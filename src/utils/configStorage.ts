@@ -89,10 +89,14 @@ const isBlank = (text: string) => text.trim() === '';
  * app loads. The editor text of `singleConfig` is newer, so it becomes the
  * active configuration "Legacy Config" when it is not blank. Otherwise the text
  * of `legacyConfig` does. A `legacyConfig` text that is not blank and differs
- * from the active one becomes "Legacy Config (older)". When any text is copied,
- * or a "Legacy Config" exists, both keys are cleared. `newId` gives the id of
- * each added configuration. Applied to its own `stored` result, it returns the
- * same result.
+ * from the active one becomes "Legacy Config (older)". Each added configuration
+ * gets a name that no other configuration has, such as "Legacy Config 2".
+ *
+ * A stored "Legacy Config" means that an earlier load copied the keys. Then the
+ * active configuration stays, and a text that a stored configuration holds is
+ * not copied again. Both keys are cleared once each text that is not blank is
+ * in a configuration. `newId` gives the id of each added configuration. Applied
+ * to its own `stored` result, it returns the same result.
  */
 export const migrateConfigStorage = (
   stored: StoredConfigs,
@@ -107,31 +111,45 @@ export const migrateConfigStorage = (
     return { container, stored, readError };
   }
 
+  const copiedBefore = container.configs.some(
+    (c) => c.name === LEGACY_CONFIG_NAME
+  );
+  const isSaved = (text: string) =>
+    copiedBefore && container.configs.some((c) => c.config === text);
+  const names = new Set(container.configs.map((c) => c.name));
+  const newConfig = (baseName: string, config: string): SavedConfig => {
+    let name = baseName;
+    for (let count = 2; names.has(name); count++) {
+      name = `${baseName} ${count}`;
+    }
+    names.add(name);
+    return { id: newId(), name, config, createdAt: now, updatedAt: now };
+  };
+  const added = [
+    {
+      name: OLDER_LEGACY_CONFIG_NAME,
+      text: legacyText === activeText ? '' : legacyText,
+    },
+    { name: LEGACY_CONFIG_NAME, text: activeText },
+  ]
+    .filter(({ text }) => !isBlank(text) && !isSaved(text))
+    .map(({ name, text }) => newConfig(name, text));
+
   const withoutLegacyKeys = {
     ...stored,
     legacyConfig: null,
     singleConfig: null,
   };
-  if (container.configs.some((c) => c.name === LEGACY_CONFIG_NAME)) {
+  if (added.length === 0) {
     return { container, stored: withoutLegacyKeys, readError };
   }
 
-  const newConfig = (name: string, config: string): SavedConfig => ({
-    id: newId(),
-    name,
-    config,
-    createdAt: now,
-    updatedAt: now,
-  });
-  const olderConfigs =
-    isBlank(legacyText) || legacyText === activeText
-      ? []
-      : [newConfig(OLDER_LEGACY_CONFIG_NAME, legacyText)];
-  const activeConfig = newConfig(LEGACY_CONFIG_NAME, activeText);
   const migrated: MultiConfigContainer = {
     version: 2,
-    activeConfigId: activeConfig.id,
-    configs: [...container.configs, ...olderConfigs, activeConfig],
+    activeConfigId: copiedBefore
+      ? container.activeConfigId
+      : added[added.length - 1].id,
+    configs: [...container.configs, ...added],
   };
   return {
     container: migrated,
