@@ -23,6 +23,8 @@ import {
   setSendUsageMetricsEnabled,
   trackError,
 } from '../utils/analytics';
+import { diagnosticCatalog, type DiagnosticCode } from '../diagnostics/catalog';
+import { sendableErrorMessage } from '../diagnostics/diagnostic';
 import {
   analyzeConfiguration,
   KeyboardAnalyticsPayload,
@@ -804,6 +806,8 @@ const ConfigContextProvider = ({
           response.type === 'error'
             ? response.error || 'Unknown worker error'
             : 'Unknown worker error';
+        const errorCode: DiagnosticCode =
+          response.type === 'error' ? response.code : 'UNCLASSIFIED';
         console.error('--- Ergogen worker error:', errorMsg);
         setError(errorMsg);
         setIsGenerating(false);
@@ -811,7 +815,9 @@ const ConfigContextProvider = ({
         queueGenerationEvent(
           'generation_failed',
           {
-            error_message: errorMsg,
+            error_message: sendableErrorMessage(errorCode, errorMsg),
+            error_code: errorCode,
+            error_kind: diagnosticCatalog[errorCode].kind,
             stored_configs_count: configsRef.current.length,
             trigger: classification.isManual ? 'manual' : 'auto',
           },

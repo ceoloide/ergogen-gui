@@ -207,7 +207,7 @@ describe('Ergogen preview_loaded tracking', () => {
     expect(countPreviewLoadedCalls()).toBe(1);
     expect(mockTrackEvent).toHaveBeenCalledWith('preview_loaded', {
       preview_type: 'svg',
-      preview_key: 'demo.svg',
+      preview_kind: 'demo',
     });
   });
 

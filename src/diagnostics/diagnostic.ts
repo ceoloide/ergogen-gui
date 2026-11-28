@@ -30,6 +30,17 @@ export class DiagnosticError extends Error {
   }
 }
 
+/**
+ * The message that analytics may send for an error. The message of a `config`
+ * error repeats names and values from the user's configuration, so such an
+ * error is sent by its code alone.
+ */
+export const sendableErrorMessage = (
+  code: DiagnosticCode,
+  message: string
+): string | undefined =>
+  diagnosticCatalog[code].kind === 'config' ? undefined : message;
+
 const DOCS_URL =
   'https://github.com/ceoloide/ergogen-gui/blob/main/docs/diagnostics.md';
 const SKILL_PATH = '.agents/skills/ergogen-gui-diagnostics/SKILL.md';

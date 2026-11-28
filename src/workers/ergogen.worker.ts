@@ -14,6 +14,7 @@ self.onerror = (error) => {
   self.postMessage({
     type: 'error',
     error: `Ergogen worker initialization or execution error: ${errorMessage}`,
+    code: 'GENERATION_WORKER_FAILED',
   });
   return true; // Prevent default error handling
 };
@@ -33,6 +34,7 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
     self.postMessage({
       type: 'error',
       error: `Unknown message type: ${type}`,
+      code: 'UNCLASSIFIED',
       requestId,
     });
     return;
@@ -54,6 +56,7 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
               type: 'error',
               error:
                 (injectionError as Error).message || String(injectionError),
+              code: 'INJECTION_INVALID',
               requestId,
             });
             return true;
@@ -85,6 +88,7 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
     self.postMessage({
       type: 'error',
       error: errorMessage,
+      code: 'CONFIG_INVALID',
       requestId,
     });
   }

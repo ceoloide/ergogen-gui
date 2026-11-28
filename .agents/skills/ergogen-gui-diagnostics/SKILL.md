@@ -1,6 +1,6 @@
 ---
 name: ergogen-gui-diagnostics
-description: Repair an error that Ergogen Web UI reports with a diagnostic code, such as GENERATION_WORKER_FAILED, from its console output or from an exception event in analytics. Use when a console line or an error_code names a code of src/diagnostics/catalog.ts in ceoloide/ergogen-gui; not for errors of the Ergogen engine or of other projects.
+description: Repair an error that Ergogen Web UI reports with a diagnostic code, such as GENERATION_WORKER_FAILED, from its console output or from an exception event in analytics. Use when a console line or an error_code names a code of src/diagnostics/catalog.ts in ceoloide/ergogen-gui; not for defects of the Ergogen engine or of other projects.
 ---
 
 # Repair a diagnostic code
@@ -84,6 +84,27 @@ logs `Error parsing STL:`, so a bad STL file does not reach this code.
 
 To reproduce the error, open the 3D preview of a case in a browser with WebGL
 turned off, or throw from `SceneContent` in a local change.
+
+## `CONFIG_INVALID`
+
+`src/workers/ergogen.worker.ts` posts this code when `ergogen.process` throws.
+`ConfigContext` shows the message under the editor and logs it with
+`--- Ergogen worker error:`. The configuration is at fault, not the app, so fix
+the configuration as the message says.
+
+If the Ergogen CLI accepts the same configuration, the app changed the input on
+its way to the engine. Compare the input that the worker logs with
+`<<< Ergogen worker received a message:` against the editor text. Then fix
+`parseConfig` or `preparePreviewConfig` in the app.
+
+## `INJECTION_INVALID`
+
+`src/workers/ergogen.worker.ts` posts this code when `createInjectionModule` in
+`src/utils/injectionEvaluator.ts` or `ergogen.inject` throws for a custom
+footprint, template, or outline. Fix or delete the injection that the message
+names, in **Custom Libraries** in the settings. An injection whose type is not
+`footprint`, `outline`, or `template` always fails. A share link or a file can
+hold one.
 
 ## `UNCLASSIFIED`
 

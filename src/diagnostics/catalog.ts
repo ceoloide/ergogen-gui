@@ -33,6 +33,16 @@ export const diagnosticCatalog = {
     message: 'The 3D preview of a case failed to render.',
     fix: 'Check that the browser has WebGL turned on. If the error comes back, turn off STL Preview in the settings and report the error with this console output.',
   },
+  CONFIG_INVALID: {
+    kind: 'config',
+    message: 'Ergogen could not generate the configuration.',
+    fix: 'Correct the configuration as the error under the editor says, then generate again.',
+  },
+  INJECTION_INVALID: {
+    kind: 'config',
+    message: 'A custom footprint, template, or outline could not be loaded.',
+    fix: 'Correct or delete the custom footprint, template, or outline that the error names, then generate again.',
+  },
   UNCLASSIFIED: {
     kind: 'app',
     message: 'The app caught an error that has no diagnostic code.',

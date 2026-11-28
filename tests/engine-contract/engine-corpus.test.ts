@@ -319,28 +319,32 @@ describe('invalid corpus inputs through the app worker', () => {
       invalidSyntaxConfig,
       [],
       'Input is not valid YAML, JSON, or JS Code!',
+      'CONFIG_INVALID',
     ],
     [
       'a reference to a missing outline',
       unknownOutlineConfig,
       [],
       'Field "outlines.board.0.name" does not name an existing outline!',
+      'CONFIG_INVALID',
     ],
     [
       'a custom footprint that throws while loading',
       staggeredThumbsConfig,
       [['footprint', 'corpus/broken', "throw new Error('broken footprint');"]],
       'broken footprint',
+      'INJECTION_INVALID',
     ],
   ])(
     'reports %s instead of returning output',
-    async (_, config, injections, message) => {
+    async (_, config, injections, message, code) => {
       // Act
       const response = await generate(config, injections as string[][]);
       // Assert
       expect(response).toEqual({
         type: 'error',
         error: expect.stringContaining(message),
+        code,
         requestId: 'corpus',
       });
     }
