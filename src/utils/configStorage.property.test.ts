@@ -6,7 +6,7 @@ import { migrateConfigStorage, type StoredConfigs } from './configStorage';
 // and the two keys of releases before the container, `LOCAL_STORAGE_CONFIG`
 // (`legacyConfig`) and `ergogen:config` (`singleConfig`).
 
-// 200 inputs per property keep the file well under one second of test time.
+// 200 inputs per property keep the file at about one second of test time.
 const runs = { numRuns: 200 };
 
 const now = '2026-11-27T12:00:00.000Z';
@@ -93,6 +93,16 @@ const emptyLegacyKey = fc.oneof(
   blankText.map((text) => JSON.stringify(text)),
   blankText
 );
+const legacyKey = fc.oneof(
+  legacyKeyWithText,
+  emptyLegacyKey.map((value) => ({ value, text: '' }))
+);
+const containerWithLegacyConfig = fc
+  .tuple(container, fc.uuid(), configText)
+  .map(([stored, id, config]) => ({
+    ...stored,
+    configs: [...stored.configs, { id, name: 'Legacy Config', config }],
+  }));
 
 // Any storage: a container, JSON without a version, unreadable text, or
 // nothing under each key.
@@ -223,6 +233,82 @@ describe('storage migration properties', () => {
           expect(JSON.parse(migrated.multiConfig ?? 'null')).toEqual(loaded);
           expect(migrated.legacyConfig).toBeNull();
           expect(migrated.singleConfig).toBeNull();
+        }
+      ),
+      runs
+    );
+  });
+
+  it('clears a legacy key that holds text only when a stored configuration holds that text', () => {
+    fc.assert(
+      fc.property(
+        fc.option(container, { nil: null }),
+        legacyKey,
+        legacyKey,
+        (stored, legacy, single) => {
+          const { stored: after } = migrateConfigStorage(
+            {
+              multiConfig: stored && JSON.stringify(stored),
+              legacyConfig: legacy.value,
+              singleConfig: single.value,
+            },
+            now,
+            newIds('new')
+          );
+
+          const savedTexts = after.multiConfig
+            ? (
+                JSON.parse(after.multiConfig) as {
+                  configs: { config: string }[];
+                }
+              ).configs.map(({ config }) => config)
+            : [];
+          for (const [key, { value, text }] of [
+            ['legacyConfig', legacy],
+            ['singleConfig', single],
+          ] as const) {
+            if (text.trim() !== '' && after[key] !== value) {
+              expect(savedTexts).toContain(text);
+            }
+          }
+        }
+      ),
+      runs
+    );
+  });
+
+  it('keeps the active configuration and adds each legacy text that no stored configuration holds, under a new name, when "Legacy Config" is stored', () => {
+    fc.assert(
+      fc.property(
+        containerWithLegacyConfig,
+        legacyKey,
+        legacyKey,
+        (stored, legacy, single) => {
+          const { container: loaded } = migrateConfigStorage(
+            {
+              multiConfig: JSON.stringify(stored),
+              legacyConfig: legacy.value,
+              singleConfig: single.value,
+            },
+            now,
+            newIds('new')
+          );
+
+          const storedTexts = stored.configs.map(({ config }) => config);
+          const textsToAdd = new Set(
+            [legacy.text, single.text].filter(
+              (text) => text.trim() !== '' && !storedTexts.includes(text)
+            )
+          );
+          const added = loaded.configs.slice(stored.configs.length);
+          const names = loaded.configs.map(({ name }) => name);
+          expect(loaded.activeConfigId).toBe(stored.activeConfigId);
+          expect(added.map(({ config }) => config).sort()).toEqual(
+            [...textsToAdd].sort()
+          );
+          expect(new Set(names).size).toBe(
+            new Set(stored.configs.map(({ name }) => name)).size + added.length
+          );
         }
       ),
       runs

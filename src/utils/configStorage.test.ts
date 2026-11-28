@@ -141,6 +141,117 @@ describe('migrateConfigStorage', () => {
     }
   );
 
+  describe('when a configuration named Legacy Config is stored', () => {
+    const legacyConfig: SavedConfig = {
+      id: 'legacy-id',
+      name: 'Legacy Config',
+      config: 'units:\n  kx: 18',
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-02T00:00:00.000Z',
+    };
+    const olderLegacyConfig: SavedConfig = {
+      ...legacyConfig,
+      id: 'older-legacy-id',
+      name: 'Legacy Config (older)',
+      config: 'units:\n  kx: 17',
+    };
+    const storedConfigs = [savedConfig, olderLegacyConfig, legacyConfig];
+    const multiConfigWithLegacy = JSON.stringify({
+      version: 2,
+      activeConfigId: savedConfig.id,
+      configs: storedConfigs,
+    });
+
+    const textsInStorage = (stored: StoredConfigs) =>
+      (
+        JSON.parse(stored.multiConfig ?? 'null') as MultiConfigContainer
+      ).configs.map(({ config }) => config);
+
+    describe.each(['legacyConfig', 'singleConfig'] as const)(
+      'with other text under %s',
+      (key) => {
+        it.each([
+          [
+            'a JSON string',
+            JSON.stringify('units:\n  kx: 19'),
+            'units:\n  kx: 19',
+          ],
+          ['text that is not JSON', 'units: [', 'units: ['],
+          ['JSON that is not a string', '{}', '{}'],
+        ])(
+          'keeps %s in a stored configuration before it clears the key, and keeps the active configuration',
+          (_, value, text) => {
+            const stored: StoredConfigs = {
+              multiConfig: multiConfigWithLegacy,
+              legacyConfig: null,
+              singleConfig: null,
+              [key]: value,
+            };
+
+            const once = migrateConfigStorage(stored, now, newIds());
+            const twice = migrateConfigStorage(once.stored, now, newIds());
+
+            expect(textsInStorage(once.stored)).toEqual([
+              ...storedConfigs.map(({ config }) => config),
+              text,
+            ]);
+            expect(once.container.configs.slice(0, 3)).toEqual(storedConfigs);
+            expect(once.container.activeConfigId).toBe(savedConfig.id);
+            expect(once.stored.legacyConfig).toBeNull();
+            expect(once.stored.singleConfig).toBeNull();
+            expect(twice.stored).toEqual(once.stored);
+            expect(twice.container).toEqual(once.container);
+          }
+        );
+
+        it('adds no configuration and clears the key when a stored configuration holds the same text', () => {
+          const stored: StoredConfigs = {
+            multiConfig: multiConfigWithLegacy,
+            legacyConfig: null,
+            singleConfig: null,
+            [key]: JSON.stringify(olderLegacyConfig.config),
+          };
+
+          const { container, stored: after } = migrateConfigStorage(
+            stored,
+            now,
+            newIds()
+          );
+
+          expect(container.configs).toEqual(storedConfigs);
+          expect(after).toEqual({
+            multiConfig: multiConfigWithLegacy,
+            legacyConfig: null,
+            singleConfig: null,
+          });
+        });
+      }
+    );
+
+    it('keeps both texts under names that no stored configuration has, when both keys hold other text', () => {
+      const stored: StoredConfigs = {
+        multiConfig: multiConfigWithLegacy,
+        legacyConfig: JSON.stringify('units:\n  kx: 19'),
+        singleConfig: JSON.stringify('units:\n  kx: 20'),
+      };
+
+      const { container, stored: after } = migrateConfigStorage(
+        stored,
+        now,
+        newIds()
+      );
+
+      expect(configsByName(container).slice(3)).toEqual([
+        { name: 'Legacy Config (older) 2', config: 'units:\n  kx: 19' },
+        { name: 'Legacy Config 2', config: 'units:\n  kx: 20' },
+      ]);
+      expect(container.activeConfigId).toBe(savedConfig.id);
+      expect(JSON.parse(after.multiConfig ?? 'null')).toEqual(container);
+      expect(after.legacyConfig).toBeNull();
+      expect(after.singleConfig).toBeNull();
+    });
+  });
+
   it.each(['null', '0', '123', 'true', '{}', '[]'])(
     'makes the ergogen:config text active and keeps %s from LOCAL_STORAGE_CONFIG as its stored text',
     (legacyConfig) => {
