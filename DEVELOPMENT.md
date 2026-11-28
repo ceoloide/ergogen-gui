@@ -828,6 +828,23 @@ credentials in this order:
    impersonates through the IAM Credentials API using your `gcloud` login.
 3. `gcloud auth application-default print-access-token` as the default fallback.
 
+## Version
+
+The app shows `version` from `package.json`, writes it to share links, and sends
+it with analytics events. A pull request raises it at most once, from the version
+on `main`:
+
+- A pull request that changes the web app (a fix, or any other change under
+  `src/`, `public/`, or `index.html`) raises the patch number by one.
+- A pull request with a change that users can see (a new feature, or a changed
+  screen or behavior) raises the minor number by one and sets the patch number
+  to 0.
+- A pull request that changes only CI, tests, tooling, docs, or agent skills
+  keeps the version.
+
+A change that users notice also gets a [changelog](#changelog) entry. A raise
+creates no tag and no release.
+
 ## Changelog
 
 `CHANGELOG.md` holds user-facing changes, newest first. Follow the conventions

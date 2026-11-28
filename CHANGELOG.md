@@ -1,5 +1,74 @@
 # Changelog
 
+## Keeping Configurations From Older Versions
+
+November 27, 2026
+
+Bringing over the editor text that an older version stored in your browser could
+go wrong. When there were two old texts, the newer one was lost. A blank value
+could hide the other text, and some stored values left a blank page.
+
+Now, if you have no saved configuration named **Legacy Config**, the app opens
+the newer text under that name and keeps a different older text next to it. Text
+that an earlier version already deleted cannot be restored.
+
+**What changed:**
+
+- **Both texts kept**: A different older one is listed as
+  **Legacy Config (older)**.
+- **Blank values**: A blank value no longer hides the other text.
+- **No blank page**: A stored number, list, or object no longer breaks the page.
+
+## Retrying After Ergogen Fails to Load
+
+November 27, 2026
+
+When the part of the app that runs Ergogen failed to load or start, you saw
+**No outputs** and a loading bar that never stopped. **Generate** did not help
+until you reloaded the page.
+
+The app now shows the error instead, and **Generate** tries again without a
+reload.
+
+**What changed:**
+
+- **Visible error**: The failure stays on screen instead of an endless loading
+  bar.
+- **Retry in place**: **Generate** starts Ergogen again. Editing alone does not
+  retry.
+
+## Share Links on a First Visit
+
+November 27, 2026
+
+Opening a share link in a browser with no saved configuration showed the Welcome
+page instead of the shared configuration.
+
+The link now opens its configuration in the editor and generates it. If the app
+has to ask you something first, it no longer shows the Welcome page behind the
+question.
+
+**What changed:**
+
+- **First visit**: A share link opens straight in the editor.
+- **Dialogs**: You answer a version warning or a footprint conflict before the
+  app picks a page.
+- **Cancelling**: If you cancel and nothing was loaded, you get the Welcome page.
+
+## Deleting a Configuration Keeps Yours Open
+
+November 22, 2026
+
+With two saved configurations, deleting the one that was not open also closed the
+open one and sent you to the Welcome page.
+
+The open configuration now stays in the editor when you delete the other one.
+
+**What changed:**
+
+- **Your work**: The open configuration and its outputs stay on screen.
+- **Deleting the open one**: It still closes, as before.
+
 ## Symmetric Hull Outlines
 
 November 15, 2026
