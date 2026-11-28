@@ -1,5 +1,28 @@
 # Changelog
 
+## Usage Metrics Without Your Names
+
+November 28, 2026
+
+With **Send Usage Metrics** on, two events could carry text from your
+configuration. Opening a preview sent the name that you gave an outline, a case,
+or a PCB. A failed generation could send part of the error message, which often
+repeats your names and values.
+
+Now the app sends only the kind of preview, such as an outline or a PCB, and
+only a code for an error in your configuration. The error message still shows
+under the editor, but the app no longer sends it to Google Analytics. An error
+of the app itself still sends its message, with quoted values masked.
+
+**What changed:**
+
+- **Previews**: The app reports that you opened an outline, a case, or a PCB,
+  not its name.
+- **Configuration errors**: The app reports a code, such as `CONFIG_INVALID`,
+  instead of the message.
+- **Custom libraries**: An injection type that the app does not know is reported
+  as `other`.
+
 ## Keeping Configurations From Older Versions
 
 November 28, 2026
