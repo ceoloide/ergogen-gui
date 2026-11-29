@@ -1,5 +1,29 @@
 # Changelog
 
+## No Addresses or Error Messages in Usage Metrics
+
+November 29, 2026
+
+With **Send Usage Metrics** on, two kinds of text could still reach Google
+Analytics. When you opened the app from another of its pages, such as one with
+`?github=` in its address, the full address of that page was sent as the
+referrer. An error of the app itself sent the first line of its message, which
+could name a file, a configuration, or a library symbol.
+
+Now the address of an earlier page of the app is sent without its query, as the
+address of the page that you are on already was. A referrer from another site is
+sent as your browser gives it. An error is sent only by its code and the place
+where it happened, and the full message still shows in the browser console.
+
+**What changed:**
+
+- **Referrer**: An earlier page of the app arrives without its query or
+  fragment.
+- **App errors**: The app reports a code, such as `UNCLASSIFIED`, instead of the
+  message.
+- **Download All**: A failed download reports a reason from a short list, not
+  the message.
+
 ## Usage Metrics Without Your Names
 
 November 28, 2026
