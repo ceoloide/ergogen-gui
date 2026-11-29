@@ -3,6 +3,7 @@ import { diagnosticCatalog, type DiagnosticCode } from '../diagnostics/catalog';
 import {
   DiagnosticError,
   formatDiagnostic,
+  sendableErrorMessage,
   type DiagnosticLocation,
 } from '../diagnostics/diagnostic';
 import { getFullErgogenVersion } from './version';
@@ -293,6 +294,15 @@ export const classifyFileType = (fileName: string): string => {
   return SUPPORTED_FILE_TYPES.has(extension) ? extension : 'other';
 };
 
+const INJECTION_TYPES = new Set(['footprint', 'outline', 'template']);
+
+/**
+ * Maps the type of a stored injection to a fixed analytics type. A share link
+ * or a file can give an injection any type, so anything else is `other`.
+ */
+export const classifyInjectionType = (type: string): string =>
+  INJECTION_TYPES.has(type) ? type : 'other';
+
 /**
  * GA4 truncates event parameter values at 100 characters.
  */
@@ -401,7 +411,7 @@ export const trackError = (
 
   console.error(formatDiagnostic(code, location, message));
   trackEvent('exception', {
-    description: `[${location}] ${message}`,
+    description: `[${location}] ${sendableErrorMessage(code, message) ?? code}`,
     fatal,
     error_stack: stack,
     error_code: code,

@@ -108,7 +108,7 @@ const replyWithOutline = (requestId: string, outline: string) =>
   });
 
 const replyWithError = (requestId: string, error: string) =>
-  replyFromErgogen(requestId, { type: 'error', error });
+  replyFromErgogen(requestId, { type: 'error', error, code: 'CONFIG_INVALID' });
 
 const listedDxfFiles = (): string[] =>
   screen.queryAllByText(/^\w+\.dxf$/).map((file) => file.textContent ?? '');
@@ -245,7 +245,7 @@ describe('generation lifecycle', { timeout: 20000 }, () => {
     await waitPastAutoGeneration();
     await replyWithOutline(latestRequestId(), 'plate_b');
 
-    const demoPreview = { preview_type: 'svg', preview_key: 'demo.svg' };
+    const demoPreview = { preview_type: 'svg', preview_kind: 'demo' };
     expect(previewLoadedEvents()).toEqual([
       ['preview_loaded', demoPreview],
       ['preview_loaded', demoPreview],

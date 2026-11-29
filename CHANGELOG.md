@@ -1,21 +1,49 @@
 # Changelog
 
+## Usage Metrics Without Your Names
+
+November 28, 2026
+
+With **Send Usage Metrics** on, two events could carry text from your
+configuration. Opening a preview sent the name that you gave an outline, a case,
+or a PCB. A failed generation could send part of the error message, which often
+repeats your names and values.
+
+Now the app sends only the kind of preview, such as an outline or a PCB, and
+only a code for an error in your configuration. The error message still shows
+under the editor, but the app no longer sends it to Google Analytics. An error
+of the app itself still sends its message, with quoted values masked.
+
+**What changed:**
+
+- **Previews**: The app reports that you opened an outline, a case, or a PCB,
+  not its name.
+- **Configuration errors**: The app reports a code, such as `CONFIG_INVALID`,
+  instead of the message.
+- **Custom libraries**: An injection type that the app does not know is reported
+  as `other`.
+
 ## Keeping Configurations From Older Versions
 
-November 27, 2026
+November 28, 2026
 
 Bringing over the editor text that an older version stored in your browser could
 go wrong. When there were two old texts, the newer one was lost. A blank value
-could hide the other text, and some stored values left a blank page.
+could hide the other text, and some stored values left a blank page. If you
+already had a saved configuration named **Legacy Config**, the app deleted the
+old text without copying it.
 
 Now, if you have no saved configuration named **Legacy Config**, the app opens
-the newer text under that name and keeps a different older text next to it. Text
-that an earlier version already deleted cannot be restored.
+the newer text under that name and keeps a different older text next to it. If
+you have one, the app keeps each old text that none of your configurations holds
+under a new name, such as **Legacy Config 2**, and your open configuration stays
+open. Text that an earlier version already deleted cannot be restored.
 
 **What changed:**
 
 - **Both texts kept**: A different older one is listed as
   **Legacy Config (older)**.
+- **Existing Legacy Config**: Old text gets a new name instead of being deleted.
 - **Blank values**: A blank value no longer hides the other text.
 - **No blank page**: A stored number, list, or object no longer breaks the page.
 

@@ -19,7 +19,7 @@ import { Preview } from './types/preview';
 
 import { useConfigContext } from './context/ConfigContext';
 import { getLatestConfigInput } from './utils/generationHelpers';
-import { resolvePreview } from './utils/preview';
+import { previewKind, resolvePreview } from './utils/preview';
 import { isMacOS } from './utils/platform';
 import Input from './atoms/Input';
 import { Injection } from './atoms/InjectionRow';
@@ -32,7 +32,7 @@ import { SettingsCard, SettingsGroupTitle } from './atoms/SettingsLayout';
 import OfflineOption from './atoms/OfflineOption';
 import type { PwaState } from './App';
 
-import { trackEvent } from './utils/analytics';
+import { classifyInjectionType, trackEvent } from './utils/analytics';
 import ShareDialog from './molecules/ShareDialog';
 import { createZip } from './utils/zip';
 
@@ -444,7 +444,7 @@ const Ergogen = ({ pwaState }: ErgogenProps) => {
     lastTrackedPreviewRef.current = previewId;
     trackEvent('preview_loaded', {
       preview_type: resolvedPreview.extension,
-      preview_key: resolvedPreview.key,
+      preview_kind: previewKind(resolvedPreview.key),
     });
   }, [resolvedPreview.key, resolvedPreview.extension, hasResults]);
 
@@ -468,7 +468,9 @@ const Ergogen = ({ pwaState }: ErgogenProps) => {
    */
   const handleDeleteInjection = (injectionToDelete: Injection) => {
     if (!Array.isArray(configContext?.injectionInput)) return;
-    trackEvent('injection_deleted', { injection_type: injectionToDelete.type });
+    trackEvent('injection_deleted', {
+      injection_type: classifyInjectionType(injectionToDelete.type),
+    });
     const injections = [...configContext.injectionInput].filter((e, i) => {
       return i !== injectionToDelete.key;
     });

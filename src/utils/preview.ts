@@ -4,6 +4,44 @@ import { Results } from '../types/results';
 import { findResult } from './object';
 
 /**
+ * The kinds of preview that analytics may report. The key of an outline, a
+ * case, or a PCB holds the name that the configuration gives it, so analytics
+ * report the kind instead of the key.
+ */
+type PreviewKind =
+  | 'raw'
+  | 'canonical'
+  | 'demo'
+  | 'points'
+  | 'units'
+  | 'outline'
+  | 'case'
+  | 'pcb'
+  | 'other';
+
+const KIND_OF_FIXED_KEY = new Map<string, PreviewKind>([
+  ['raw', 'raw'],
+  ['canonical', 'canonical'],
+  ['demo.svg', 'demo'],
+  ['points', 'points'],
+  ['units', 'units'],
+]);
+
+const KIND_OF_KEY_PREFIX: [prefix: string, kind: PreviewKind][] = [
+  ['outlines.', 'outline'],
+  ['cases.', 'case'],
+  ['pcbs.', 'pcb'],
+];
+
+/**
+ * Maps a preview key, as src/molecules/Downloads.tsx builds it, to a kind.
+ */
+export const previewKind = (key: string): PreviewKind =>
+  KIND_OF_FIXED_KEY.get(key) ??
+  KIND_OF_KEY_PREFIX.find(([prefix]) => key.startsWith(prefix))?.[1] ??
+  'other';
+
+/**
  * Resolve the preview payload for the selected output key and extension
  * without mutating caller state, falling back to `demo.svg` if missing.
  */

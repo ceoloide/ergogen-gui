@@ -8,7 +8,7 @@ import GrowButton from '../atoms/GrowButton';
 import { useInjectionConflictResolution } from '../hooks/useInjectionConflictResolution';
 import ConflictResolutionDialog from './ConflictResolutionDialog';
 import Title from '../atoms/Title';
-import { trackEvent } from '../utils/analytics';
+import { classifyInjectionType, trackEvent } from '../utils/analytics';
 import { isFeatureEnabled } from '../utils/featureFlags';
 import { parseSvgToMakerJsOutline } from '../utils/svgParser';
 
@@ -479,7 +479,7 @@ const Injections = ({
                 injection={template}
                 setInjectionToEdit={(injection) => {
                   trackEvent('injection_editor_opened', {
-                    injection_type: injection.type,
+                    injection_type: classifyInjectionType(injection.type),
                   });
                   setInjectionToEdit(injection);
                   // Show editor on mobile when injection is selected
