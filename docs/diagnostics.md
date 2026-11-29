@@ -32,26 +32,30 @@ Agents: .agents/skills/ergogen-gui-diagnostics/SKILL.md#generation_worker_failed
 ## Analytics parameters
 
 With **Send Usage Metrics** on, `trackError()` sends an `exception` event with
-three parameters in addition to `description`, `fatal`, and `error_stack`, which
-keep the values that earlier versions sent:
+these parameters:
 
 | Parameter        | Value                                                                                          |
 | ---------------- | ---------------------------------------------------------------------------------------------- |
+| `description`    | The location and the code, such as `[ergogen_worker] GENERATION_WORKER_FAILED`.                |
+| `fatal`          | Whether the error stopped a part of the app.                                                   |
+| `error_stack`    | The stack frames of an `Error`, without its name and message, cut to 100 characters.           |
 | `error_code`     | A code of the catalog, or `UNCLASSIFIED`.                                                      |
 | `error_kind`     | `app` for a defect of the app, or `config` for an error in a configuration.                    |
 | `error_location` | A name from `DiagnosticLocation` in `src/diagnostics/diagnostic.ts`, such as `ergogen_worker`. |
 
-The types allow only these fixed values, so none of the three parameters can
-hold configuration text, a share link, a URL, or a file path. Each value is
-shorter than the 100 characters that GA4 keeps. `scripts/ga/ga-config.mjs`
-registers the three parameters on the GA4 property.
+No parameter holds the message of the error. A message can repeat names and
+values from a configuration, a file, or a library, and only the console block
+above shows it. The types allow only fixed values for `description`,
+`error_code`, `error_kind`, and `error_location`, so none of them can hold
+configuration text, a share link, a URL, or a file path. `error_stack` keeps
+only the lines in the form of a stack frame, after the name and the message
+that V8 puts at the start of a stack. `scripts/ga/ga-config.mjs` registers each
+parameter on the GA4 property.
 
-The `generation_failed` event also sends `error_code` and `error_kind`. The
-message of an error of kind `config` repeats names and values from the
-configuration, so the app sends no message for it. `generation_failed` leaves
-out `error_message`, and the `description` of `exception` holds the code instead
-of the message. `sendableErrorMessage()` in `src/diagnostics/diagnostic.ts`
-makes this choice for both events.
+The `generation_failed` event sends `error_code` and `error_kind`, and no
+message. `bulk_download_failed` sends a `failure_reason` from the fixed list in
+`src/molecules/BulkDownloadDialog.tsx`, `all_configs_failed` or `export_threw`,
+and the `error_code` of a `DiagnosticError`.
 
 ## How an error gets its code
 

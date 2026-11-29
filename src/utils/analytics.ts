@@ -3,7 +3,6 @@ import { diagnosticCatalog, type DiagnosticCode } from '../diagnostics/catalog';
 import {
   DiagnosticError,
   formatDiagnostic,
-  sendableErrorMessage,
   type DiagnosticLocation,
 } from '../diagnostics/diagnostic';
 import { getFullErgogenVersion } from './version';
@@ -110,6 +109,30 @@ const getSanitizedPageLocation = (): string | undefined => {
       ? window.location.origin
       : `${window.location.protocol || 'https:'}//${window.location.hostname || 'localhost'}`;
   return `${origin}${window.location.pathname || '/'}`;
+};
+
+/**
+ * gtag.js sends document.referrer as dr= unless page_referrer is set, and an
+ * earlier page of the app can hold a repository or other text in its query.
+ * A referrer on the origin of the app keeps only its origin and path, as
+ * getSanitizedPageLocation() does. A referrer on another origin is sent as the
+ * browser gives it, so the source of the traffic stays. A page without a
+ * referrer, or with one that is not a URL, sets none.
+ */
+const getPageReferrerParams = (): { page_referrer?: string } => {
+  if (typeof document === 'undefined' || !document.referrer) return {};
+  let referrer: URL;
+  try {
+    referrer = new URL(document.referrer);
+  } catch {
+    return {};
+  }
+  return {
+    page_referrer:
+      referrer.origin === window.location.origin
+        ? `${referrer.origin}${referrer.pathname}`
+        : document.referrer,
+  };
 };
 
 /**
@@ -233,9 +256,13 @@ export const initAnalytics = (): void => {
     };
     // Set page_location globally rather than in the config call: config
     // parameters stick to every later event, which would attribute them all
-    // to the landing page. trackEvent() refreshes it on each event.
+    // to the landing page. trackEvent() refreshes it on each event. The
+    // referrer stays the same for the whole page, so it also goes in config.
     const setCurrentPageLocation = () =>
-      win.gtag?.('set', { page_location: getSanitizedPageLocation() });
+      win.gtag?.('set', {
+        page_location: getSanitizedPageLocation(),
+        ...getPageReferrerParams(),
+      });
 
     if (!existingScript) {
       const script = document.createElement('script');
@@ -253,11 +280,17 @@ export const initAnalytics = (): void => {
       };
       win.gtag('js', new Date());
       setCurrentPageLocation();
-      win.gtag('config', trackingId, configOptions);
+      win.gtag('config', trackingId, {
+        ...configOptions,
+        ...getPageReferrerParams(),
+      });
       wasDisabledAfterLoad = false;
     } else if (wasDisabledAfterLoad) {
       setCurrentPageLocation();
-      win.gtag?.('config', trackingId, configOptions);
+      win.gtag?.('config', trackingId, {
+        ...configOptions,
+        ...getPageReferrerParams(),
+      });
       wasDisabledAfterLoad = false;
     }
 
@@ -309,31 +342,22 @@ export const classifyInjectionType = (type: string): string =>
 const GA4_PARAM_VALUE_LIMIT = 100;
 
 /**
- * Quoted segments in compiler and runtime errors usually echo user-written
- * config keys or values (zone names, field paths, footprint names).
- */
-const QUOTED_TEXT = /"[^"\n]*"|'[^'\n]*'|`[^`\n]*`/g;
-
-/**
  * A stack frame line in V8 (`at fn (url:1:2)`) or Firefox/Safari (`fn@url:1:2`).
  */
 const STACK_FRAME = /^at\s|^[^\s@]*@\S+:\d+:\d+$/;
 
 /**
- * Keeps the first line of an error, replaces quoted values with `*`, and
- * caps it at the GA4 limit. Later lines (such as YAML excerpts) are dropped.
+ * Keeps only the stack frame lines of an error. V8 starts the stack with the
+ * name and the whole message of the error, and a later line of a message,
+ * such as a line of a file that a library quotes, can look like a frame, so
+ * that header is dropped before the lines are read.
  */
-const scrubErrorText = (text: string): string =>
-  text
-    .split('\n')[0]
-    .replace(QUOTED_TEXT, (quoted) => `${quoted[0]}*${quoted[0]}`)
-    .trim()
-    .slice(0, GA4_PARAM_VALUE_LIMIT);
-
-/**
- * Keeps only stack frame lines, dropping the message line that V8 prepends.
- */
-const scrubStack = (stack: string): string | undefined => {
+const getStackFrames = (error: Error): string | undefined => {
+  if (!error.stack) return undefined;
+  const header = String(error);
+  const stack = error.stack.startsWith(header)
+    ? error.stack.slice(header.length)
+    : error.stack;
   const frames = stack
     .split('\n')
     .map((line) => line.trim())
@@ -344,21 +368,6 @@ const scrubStack = (stack: string): string | undefined => {
 };
 
 type EventParams = { [key: string]: string | number | boolean | undefined };
-
-/**
- * Applies the error scrubbing rules to any event that carries error text.
- */
-const scrubEventParams = (params: EventParams): EventParams => {
-  const scrubbed = { ...params };
-  for (const key of ['error_message', 'description'] as const) {
-    const value = scrubbed[key];
-    if (typeof value === 'string') scrubbed[key] = scrubErrorText(value);
-  }
-  if (typeof scrubbed.error_stack === 'string') {
-    scrubbed.error_stack = scrubStack(scrubbed.error_stack);
-  }
-  return scrubbed;
-};
 
 /**
  * Tracks a Google Analytics event if enabled and window.gtag is available.
@@ -377,23 +386,27 @@ export const trackEvent = (
   ) {
     // Keep the global value current so automatic Enhanced Measurement events
     // (scrolls, outbound clicks) are attributed to the page the user is on.
-    const pageLocation = getSanitizedPageLocation();
-    window.gtag('set', { page_location: pageLocation });
+    const pageParams = {
+      page_location: getSanitizedPageLocation(),
+      ...getPageReferrerParams(),
+    };
+    window.gtag('set', pageParams);
     window.gtag('event', eventName, {
-      page_location: pageLocation,
+      ...pageParams,
       gui_version: guiPkg.version,
       ergogen_version: getFullErgogenVersion(
         import.meta.env.VITE_ERGOGEN_VERSION
       ),
       is_pwa: checkIsPWA(),
-      ...scrubEventParams(eventParams ?? {}),
+      ...eventParams,
     });
   }
 };
 
 /**
  * Prints an error to the console with its diagnostic code, and sends it to GA4
- * as an `exception` event.
+ * as an `exception` event. The event holds only fixed values and stack frames,
+ * never the message, which can repeat names that the user wrote.
  * @param error - The Error object or message
  * @param fatal - Whether the error is fatal / crashed the app/component
  * @param location - The place in the app that reports the error
@@ -406,14 +419,13 @@ export const trackError = (
   fallbackCode: DiagnosticCode = 'UNCLASSIFIED'
 ): void => {
   const message = error instanceof Error ? error.message : error;
-  const stack = error instanceof Error ? error.stack : undefined;
   const code = error instanceof DiagnosticError ? error.code : fallbackCode;
 
   console.error(formatDiagnostic(code, location, message));
   trackEvent('exception', {
-    description: `[${location}] ${sendableErrorMessage(code, message) ?? code}`,
+    description: `[${location}] ${code}`,
     fatal,
-    error_stack: stack,
+    error_stack: error instanceof Error ? getStackFrames(error) : undefined,
     error_code: code,
     error_kind: diagnosticCatalog[code].kind,
     error_location: location,

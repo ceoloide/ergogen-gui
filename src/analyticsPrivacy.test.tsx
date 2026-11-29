@@ -260,4 +260,50 @@ describe('analytics events', { timeout: 60000 }, () => {
     }
     expect(callsWithMarker()).toEqual([]);
   });
+
+  it('carry no text of an error of the app or of a failed bulk download', async () => {
+    // Arrange: messages in the shapes that JSZip and KiCanvas write. JSZip
+    // quotes the name after the apostrophe of "Can't", and KiCanvas names a
+    // library symbol without quotes. The ZIP of a bulk download fails with
+    // the message of JSZip.
+    storeSettingsAndConfigs();
+    const jszipMessage = `Can't read the data of '${failingSavedConfig.name}.yaml'. Is it in a supported JavaScript type (String, Blob, ArrayBuffer, etc) ?`;
+    const kicanvasMessage = 'No pin numbered 3 on library symbol MarkerSymbol';
+    const { default: JSZip } = await import('jszip');
+    vi.spyOn(JSZip.prototype, 'generateAsync').mockRejectedValue(
+      new Error(jszipMessage)
+    );
+
+    // Act: the page gets an uncaught error and an unhandled rejection, then
+    // the user downloads every saved configuration.
+    openApp('/');
+    await advanceUntilShown('No outputs');
+    act(() => {
+      window.dispatchEvent(
+        new ErrorEvent('error', {
+          error: new Error(jszipMessage),
+          message: jszipMessage,
+        })
+      );
+      window.dispatchEvent(
+        Object.assign(new Event('unhandledrejection'), {
+          reason: new Error(kicanvasMessage),
+        })
+      );
+    });
+    fireEvent.click(screen.getByLabelText('Show navigation panel'));
+    fireEvent.click(screen.getByRole('button', { name: 'Download All' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Download (1)' }));
+    await act(() => vi.advanceTimersByTimeAsync(100));
+
+    // Assert
+    const exceptionLocations = eventCalls('exception').map(
+      ([, , params]) => (params as { error_location?: string }).error_location
+    );
+    expect(exceptionLocations).toEqual(
+      expect.arrayContaining(['unhandled_error', 'unhandled_rejection'])
+    );
+    expect(eventCalls('bulk_download_failed')).toHaveLength(1);
+    expect(callsWithMarker()).toEqual([]);
+  });
 });

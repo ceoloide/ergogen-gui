@@ -434,6 +434,66 @@ describe('Analytics Utility', () => {
     });
   });
 
+  describe('page_referrer', () => {
+    /** The last argument of each gtag call that sets page fields. */
+    const pageFieldsOfEachCall = () =>
+      Array.from((window as any).dataLayer as IArguments[])
+        .filter((entry) => ['config', 'set', 'event'].includes(entry[0]))
+        .map((entry) => entry[entry.length - 1]);
+
+    const openWithReferrer = (referrer: string) => {
+      vi.spyOn(document, 'referrer', 'get').mockReturnValue(referrer);
+      delete (window as any).gtag;
+      setSendUsageMetricsEnabled(true);
+      initAnalytics();
+      trackEvent('page_view');
+    };
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    it('should send a referrer on the origin of the app without its query and fragment', () => {
+      // Arrange / Act
+      openWithReferrer(
+        `${window.location.origin}/new?from=MarkerFrom#MarkerHash`
+      );
+
+      // Assert
+      const fields = pageFieldsOfEachCall();
+      expect(fields.length).toBeGreaterThanOrEqual(3);
+      for (const params of fields) {
+        expect(params.page_referrer).toBe(`${window.location.origin}/new`);
+      }
+    });
+
+    it('should send a referrer on another origin as the browser gives it', () => {
+      // Arrange
+      const referrer = 'https://example.com/a/page?q=keyboard';
+
+      // Act
+      openWithReferrer(referrer);
+
+      // Assert
+      for (const params of pageFieldsOfEachCall()) {
+        expect(params.page_referrer).toBe(referrer);
+      }
+    });
+
+    it.each([
+      ['no referrer', ''],
+      ['a referrer that is not a URL', 'not a url'],
+    ])('should set no page_referrer for %s', (_, referrer) => {
+      // Arrange / Act
+      openWithReferrer(referrer);
+
+      // Assert
+      for (const params of pageFieldsOfEachCall()) {
+        expect(params).not.toHaveProperty('page_referrer');
+      }
+    });
+  });
+
   describe('classifyFileType', () => {
     it('should map supported extensions case-insensitively', () => {
       expect(classifyFileType('corne.yaml')).toBe('yaml');
@@ -463,51 +523,39 @@ describe('Analytics Utility', () => {
     });
   });
 
-  describe('error text scrubbing', () => {
-    it('should replace quoted user values and drop extra lines from error_message', () => {
-      setSendUsageMetricsEnabled(true);
+  describe('error text', () => {
+    it.each([
+      [
+        'a name after an apostrophe',
+        "Can't read the data of 'MarkerFile.zip'. Is it in a supported JavaScript type?",
+      ],
+      [
+        'a name without quotes',
+        'No pin numbered 3 on library symbol MarkerSymbol',
+      ],
+    ])(
+      'should send an exception with %s by its location and code alone',
+      (_, message) => {
+        // Arrange
+        setSendUsageMetricsEnabled(true);
+        const err = new TypeError(message);
+        err.stack = [
+          `TypeError: ${message}`,
+          '    at analyze (https://ergogen.ceoloide.com/assets/index-abc.js:1:200)',
+          '    at run (https://ergogen.ceoloide.com/assets/index-abc.js:1:300)',
+        ].join('\n');
 
-      trackEvent('generation_failed', {
-        error_message:
-          'Unexpected key "secret_zone" within field \'points.zones.my_board\'!\n 1 | meta:\n 2 |   author: Jane Doe',
-      });
+        // Act
+        trackError(err, false, 'unhandled_error');
 
-      expect((window.gtag as Mock).mock.calls[1][2].error_message).toBe(
-        'Unexpected key "*" within field \'*\'!'
-      );
-    });
-
-    it('should cap error_message at the GA4 limit of 100 characters', () => {
-      setSendUsageMetricsEnabled(true);
-
-      trackEvent('generation_failed', { error_message: 'x'.repeat(300) });
-
-      expect((window.gtag as Mock).mock.calls[1][2].error_message).toHaveLength(
-        100
-      );
-    });
-
-    it('should scrub exception descriptions and keep only stack frames', () => {
-      setSendUsageMetricsEnabled(true);
-      const err = new Error(
-        'Cannot read properties of undefined (reading `name`)'
-      );
-      err.stack = [
-        'TypeError: Cannot read properties of undefined (reading `name`)',
-        '    at analyze (https://ergogen.ceoloide.com/assets/index-abc.js:1:200)',
-        '    at run (https://ergogen.ceoloide.com/assets/index-abc.js:1:300)',
-      ].join('\n');
-
-      trackError(err, false, 'unhandled_error');
-
-      const params = (window.gtag as Mock).mock.calls[1][2];
-      expect(params.description).toBe(
-        '[unhandled_error] Cannot read properties of undefined (reading `*`)'
-      );
-      expect(params.error_stack).not.toContain('reading');
-      expect(params.error_stack.startsWith('at analyze')).toBe(true);
-      expect(params.error_stack.length).toBeLessThanOrEqual(100);
-    });
+        // Assert
+        const params = (window.gtag as Mock).mock.calls[1][2];
+        expect(params.description).toBe('[unhandled_error] UNCLASSIFIED');
+        expect(params.error_stack.startsWith('at analyze')).toBe(true);
+        expect(params.error_stack.length).toBeLessThanOrEqual(100);
+        expect(JSON.stringify(params)).not.toMatch(/marker/i);
+      }
+    );
   });
 
   describe('trackError', () => {
@@ -520,7 +568,7 @@ describe('Analytics Utility', () => {
         ergogen_version: `github:ergogen/ergogen#v${ergogenPkg.version}`,
         is_pwa: false,
         page_location: `${window.location.origin}/`,
-        description: '[unhandled_error] test error message',
+        description: '[unhandled_error] UNCLASSIFIED',
         fatal: true,
         error_stack: undefined,
         error_code: 'UNCLASSIFIED',
@@ -529,7 +577,7 @@ describe('Analytics Utility', () => {
       });
     });
 
-    it('should extract error message and stack from Error object', () => {
+    it('should send the stack of an Error object without its message', () => {
       setSendUsageMetricsEnabled(true);
       const err = new Error('nested failure');
       trackError(err, false, 'canvas_renderer');
@@ -539,7 +587,7 @@ describe('Analytics Utility', () => {
         ergogen_version: `github:ergogen/ergogen#v${ergogenPkg.version}`,
         is_pwa: false,
         page_location: `${window.location.origin}/`,
-        description: '[canvas_renderer] nested failure',
+        description: '[canvas_renderer] UNCLASSIFIED',
         fatal: false,
         error_stack: expect.any(String),
         error_code: 'UNCLASSIFIED',
@@ -562,7 +610,7 @@ describe('Analytics Utility', () => {
         'event',
         'exception',
         expect.objectContaining({
-          description: '[ergogen_worker] Worker crash',
+          description: '[ergogen_worker] GENERATION_WORKER_FAILED',
           error_stack: undefined,
           error_code: 'GENERATION_WORKER_FAILED',
           error_kind: 'app',
@@ -585,8 +633,7 @@ describe('Analytics Utility', () => {
         'event',
         'exception',
         expect.objectContaining({
-          description:
-            '[canvas_renderer] The STL conversion worker failed to load or threw an uncaught error.',
+          description: '[canvas_renderer] STL_WORKER_FAILED',
           error_code: 'STL_WORKER_FAILED',
           error_location: 'canvas_renderer',
         })
@@ -612,6 +659,25 @@ describe('Analytics Utility', () => {
           error_kind: 'config',
         })
       );
+    });
+
+    it('should send no line of a message that looks like a stack frame', () => {
+      // Arrange: KiCanvas puts the line of the file that it could not read
+      // after the first line of its message, and V8 starts the stack with the
+      // whole message.
+      setSendUsageMetricsEnabled(true);
+      const err = new Error(
+        'Unexpected character at index 4: (\nContext: \n  at MarkerFunction (MarkerFile.js:1:2)'
+      );
+
+      // Act
+      trackError(err, false, 'unhandled_error');
+
+      // Assert
+      const params = (window.gtag as Mock).mock.calls[1][2];
+      expect(err.stack).toMatch(/at MarkerFunction/);
+      expect(params.error_stack).toMatch(/^at /);
+      expect(JSON.stringify(params)).not.toMatch(/marker/i);
     });
 
     it('should accept only a code of the catalog', () => {
@@ -707,7 +773,7 @@ describe('Analytics Utility', () => {
         'event',
         'exception',
         expect.objectContaining({
-          description: '[unhandled_error] unhandled crash',
+          description: '[unhandled_error] UNCLASSIFIED',
           fatal: false,
           error_code: 'UNCLASSIFIED',
           error_location: 'unhandled_error',
@@ -725,7 +791,7 @@ describe('Analytics Utility', () => {
         'event',
         'exception',
         expect.objectContaining({
-          description: '[unhandled_rejection] promise failure',
+          description: '[unhandled_rejection] UNCLASSIFIED',
           fatal: false,
           error_code: 'UNCLASSIFIED',
           error_location: 'unhandled_rejection',

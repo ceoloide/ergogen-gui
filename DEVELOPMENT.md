@@ -786,20 +786,25 @@ switch calls it again when toggled. Analytics follow these rules:
   reload.
 - **Data minimization.** Automatic page views, Google Signals, and ad
   personalization are off. `App.tsx` sends one `page_view` per route, and
-  `page_location` drops the query string and hash. No event carries a name or
-  text from a configuration, such as the name of a configuration, zone, column,
-  row, outline, case, PCB, or injection, an author, a filename, or a repository
-  URL. `preview_loaded` sends the kind of the preview, such as
-  `outline` or `pcb`, from the fixed list in `previewKind()` in
-  `src/utils/preview.ts`. An injection type other than `footprint`, `outline`,
-  or `template` is sent as `other`. `meta.name` and `meta.author` feed only a
-  12-character SHA-256 `config_id`. An error of kind `config` in the
-  [diagnostics catalog](docs/diagnostics.md#analytics-parameters) is sent by its
-  code alone, because its message repeats the configuration. An error of kind
-  `app` keeps its message. `trackEvent()` scrubs that message on a best-effort
-  basis by keeping its first line, masking quoted values, and capping it at 100
-  characters. `src/analyticsPrivacy.test.tsx` records every gtag call of a
-  session whose names hold a marker, and fails when a call holds the marker.
+  `page_location` drops the query string and hash. gtag.js sends
+  `document.referrer` unless the app sets `page_referrer`, so the app sets it
+  with each `page_location` and in the `config` call. A referrer on the origin
+  of the app drops its query string and hash in the same way. A referrer on
+  another origin is sent as the browser gives it, and a page without a referrer
+  sets none. No event carries a name or text from a configuration, such as the
+  name of a configuration, zone, column, row, outline, case, PCB, or injection,
+  an author, a filename, or a repository URL. `preview_loaded` sends the kind of
+  the preview, such as `outline` or `pcb`, from the fixed list in
+  `previewKind()` in `src/utils/preview.ts`. An injection type other than
+  `footprint`, `outline`, or `template` is sent as `other`. `meta.name` and
+  `meta.author` feed only a 12-character SHA-256 `config_id`. No event carries
+  the text of an error message. An error is sent by its code, kind, location,
+  and stack frames, as
+  [Analytics parameters in the diagnostics page](docs/diagnostics.md#analytics-parameters)
+  lists. `src/analyticsPrivacy.test.tsx` records every gtag call of a session
+  whose names and error messages hold a marker, and fails when a call holds the
+  marker. The [analytics journey](.agents/skills/verify-ergogen-gui/features/analytics.md)
+  checks `page_referrer` in the browser.
 - **Generation events.** `ConfigContext` and `configAnalyzer.ts` send
   `generation_completed`, `generation_failed`, and `keyboard_generated`. During
   auto-generation, these events wait for a 5-second quiet period. Manual runs

@@ -4,6 +4,17 @@ import { theme } from '../theme/theme';
 import Button from '../atoms/Button';
 import { exportConfigsProgressively } from '../workers/bulkExport';
 import { trackEvent } from '../utils/analytics';
+import { DiagnosticError } from '../diagnostics/diagnostic';
+
+/**
+ * Why a bulk download failed, as `bulk_download_failed` reports it. The
+ * message of an error is never sent, because it can name a configuration.
+ */
+type BulkDownloadFailureReason =
+  /** Every selected configuration failed to compile. */
+  | 'all_configs_failed'
+  /** The export threw, for example while it wrote the ZIP. */
+  | 'export_threw';
 
 type BulkDownloadDialogProps = {
   isOpen: boolean;
@@ -99,7 +110,8 @@ const BulkDownloadDialog: React.FC<BulkDownloadDialogProps> = ({
             selected_configs_count: selectedIds.size,
             failed_configs_count: summary.failedCount,
             only_configs: onlyConfigs,
-            error_message: `All ${summary.failedCount} selected configuration(s) failed to compile`,
+            failure_reason:
+              'all_configs_failed' satisfies BulkDownloadFailureReason,
           });
         } else if (summary && summary.failedCount > 0) {
           // Kept separate from bulk_download_completed, which is a key event
@@ -121,7 +133,8 @@ const BulkDownloadDialog: React.FC<BulkDownloadDialogProps> = ({
       trackEvent('bulk_download_failed', {
         selected_configs_count: selectedIds.size,
         only_configs: onlyConfigs,
-        error_message: err instanceof Error ? err.message : String(err),
+        failure_reason: 'export_threw' satisfies BulkDownloadFailureReason,
+        ...(err instanceof DiagnosticError ? { error_code: err.code } : {}),
       });
     } finally {
       // Auto-close modal if not aborted

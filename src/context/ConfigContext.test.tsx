@@ -2111,15 +2111,10 @@ describe('ConfigContextProvider', () => {
         { error_code: 'CONFIG_INVALID', error_kind: 'config' },
       ],
       [
-        'an error of the app with its message',
+        'an error of the app with its code alone',
         'GENERATION_WORKER_FAILED',
-        'Ergogen worker initialization or execution error: boom',
-        {
-          error_code: 'GENERATION_WORKER_FAILED',
-          error_kind: 'app',
-          error_message:
-            'Ergogen worker initialization or execution error: boom',
-        },
+        'Ergogen worker initialization or execution error: Uncaught Error: MarkerFootprint',
+        { error_code: 'GENERATION_WORKER_FAILED', error_kind: 'app' },
       ],
     ])('should report %s in generation_failed', (_, code, error, expected) => {
       // Arrange
@@ -2152,10 +2147,54 @@ describe('ConfigContextProvider', () => {
         [
           'generation_failed',
           {
-            error_message: undefined,
             ...expected,
             stored_configs_count: expect.any(Number),
             trigger: 'auto',
+          },
+        ],
+      ]);
+    });
+
+    it('should report a request that the worker cannot take by a code alone', async () => {
+      // Arrange: the structured clone of postMessage names the value that it
+      // cannot copy.
+      let capturedContext: any = null;
+      const TestComponent = () => {
+        capturedContext = useConfigContext();
+        return null;
+      };
+      render(
+        <ConfigContextProvider>
+          <TestComponent />
+        </ConfigContextProvider>
+      );
+      mockErgogenWorker.postMessage.mockImplementationOnce(() => {
+        throw new DOMException(
+          'MarkerValue could not be cloned.',
+          'DataCloneError'
+        );
+      });
+
+      // Act
+      await act(async () => {
+        await capturedContext.generateNow('points: {}', undefined, {
+          pointsonly: false,
+          isManual: true,
+        });
+      });
+
+      // Assert
+      const failedCalls = (trackEvent as Mock).mock.calls.filter(
+        (call) => call[0] === 'generation_failed'
+      );
+      expect(failedCalls).toEqual([
+        [
+          'generation_failed',
+          {
+            error_code: 'UNCLASSIFIED',
+            error_kind: 'app',
+            stored_configs_count: expect.any(Number),
+            trigger: 'manual',
           },
         ],
       ]);

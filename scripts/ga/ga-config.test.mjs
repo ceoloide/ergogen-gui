@@ -5,7 +5,11 @@ import { trackEvent, trackError } from '../../src/utils/analytics';
 import { collectEventParameters } from './collect-event-parameters.mjs';
 
 // Parameters GA4 understands natively, so they need no registration.
-const BUILT_IN_PARAMETERS = new Set(['page_location', 'page_path']);
+const BUILT_IN_PARAMETERS = new Set([
+  'page_location',
+  'page_path',
+  'page_referrer',
+]);
 
 const dimensionNames = gaConfig.customDimensions.map((d) => d.parameterName);
 const metricNames = gaConfig.customMetrics.map((m) => m.parameterName);
@@ -89,6 +93,7 @@ describe('gaConfig', () => {
 
     afterEach(() => {
       vi.unstubAllEnvs();
+      vi.restoreAllMocks();
       window.gtag = originalGtag;
     });
 
@@ -98,6 +103,11 @@ describe('gaConfig', () => {
         .map((call) => call[2]);
 
     it('registers the parameters attached to every event', () => {
+      // Arrange: a page opened from another site sends page_referrer.
+      vi.spyOn(document, 'referrer', 'get').mockReturnValue(
+        'https://example.com/'
+      );
+
       // Act
       trackEvent('any_event', {});
 
