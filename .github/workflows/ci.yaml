@@ -14,9 +14,13 @@ jobs:
   lint-and-test:
     runs-on: ubuntu-26.04
     steps:
+      # HEAD is the merge commit that GitHub makes of the pull request and
+      # the tip of its base branch. A depth of 2 also fetches its parents,
+      # which the version check reads.
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          fetch-depth: 2
           persist-credentials: false
       - name: Install pnpm
         uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5.0.0
@@ -27,6 +31,11 @@ jobs:
           cache: pnpm
       - name: Install locked dependencies
         run: pnpm install --frozen-lockfile
+      # Compares the version of package.json with HEAD^1, the tip of the base
+      # branch, as the section "Version" of DEVELOPMENT.md says. It runs
+      # before validation so that a wrong version fails in seconds.
+      - name: Check version
+        run: pnpm check:version HEAD^1
       - name: Install validation tools
         run: |
           pnpm tools:install
