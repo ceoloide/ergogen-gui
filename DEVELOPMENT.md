@@ -556,7 +556,8 @@ them.
 GitHub Actions runs validation and deployment under these rules:
 
 - `ci.yaml` runs on every pull request, including stacked ones, with a
-  read-only token and unpersisted checkout credentials. It runs `pnpm metrics`,
+  read-only token and unpersisted checkout credentials. It runs
+  `pnpm check:version` as [Version](#version) describes, then `pnpm metrics`,
   then Playwright, then `pnpm test:reports`, and uploads `reports/` and
   Playwright output. See [Pull request evidence](#pull-request-evidence).
 - `deploy.yaml` runs on pushes to `main`, manual dispatch, and
@@ -850,8 +851,32 @@ on `main`:
 - A pull request that changes only CI, tests, tooling, docs, or agent skills
   keeps the version.
 
+A file under `src/` that holds only tests does not change the web app. These
+files are the `*.test.ts` and `*.test.tsx` files and `src/setupTests.tsx`.
+
 A change that users notice also gets a [changelog](#changelog) entry. A raise
 creates no tag and no release.
+
+`pnpm check:version` checks this rule. The `lint-and-test` job of `ci.yaml`
+runs it for every pull request against the base branch of that pull request,
+so each pull request of a stack raises the version once from its parent. The
+check merges the pull request into its base, as GitHub does, and compares the
+result with the base. A pull request that changes the web app passes only when
+its version is one step above the version of the base. One step is the patch
+number plus one, the minor number plus one with the patch number 0, or the
+major number plus one with the minor and patch numbers 0. Any other pull
+request passes when its version equals the version of the base or is one step
+above it. The check also fails when a version is not three numbers separated
+by dots.
+
+A pull request that raises the version and falls behind `main` raises it again
+from the new `main`. For example, when another pull request raises `main` from
+`0.19.4` to `0.19.5` first, update your branch and set `0.19.6`.
+
+To check your commits before a push, run `git fetch origin`, then
+`pnpm check:version`. It compares `HEAD` with `origin/main`, or with the base
+that you name, such as `pnpm check:version origin/my-parent-branch`. It reads
+commits only, not uncommitted changes.
 
 ## Changelog
 

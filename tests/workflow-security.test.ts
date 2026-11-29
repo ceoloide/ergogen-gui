@@ -183,6 +183,30 @@ describe('HC-013a deployment policy', () => {
     }
   });
 
+  it('checks the version against the base before validation, and the check can fail the job', () => {
+    // Arrange
+    const job = ci.jobs['lint-and-test'];
+    const commands = job.steps.map((step) => step.run);
+    const command = 'pnpm check:version HEAD^1';
+    const step = job.steps.find((candidate) => candidate.run === command);
+
+    // Assert: HEAD is the merge commit of the pull request and the tip of its
+    // base branch. HEAD^1, that tip, is in the clone only from a depth of 2.
+    expect(packageJson.scripts['check:version']).toBe(
+      'node scripts/ci/check-version.mts'
+    );
+    expect(step).toBeDefined();
+    expect(step?.if).toBeUndefined();
+    expect(step?.['continue-on-error']).not.toBe(true);
+    expect(commands.indexOf(command)).toBeLessThan(
+      commands.indexOf('pnpm metrics')
+    );
+    expect(action(job, 'actions/checkout')?.with).toEqual({
+      'fetch-depth': 2,
+      'persist-credentials': false,
+    });
+  });
+
   it('builds with VITE_GTAG_ID as the only analytics tag variable', () => {
     // Arrange: vite.config.mts reads only VITE_GTAG_ID, so GitHub builds must
     // pass only the matching repository variable.

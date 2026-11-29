@@ -182,9 +182,9 @@ This section lists what `tests/workflow-security.test.ts` checks, as
 [CI and deployment](../../DEVELOPMENT.md#ci-and-deployment) mentions.
 
 `tests/workflow-security.test.ts` checks permissions, triggers, credentials, the
-artifact handoff, the shared validation step, what the write-scoped jobs may
-run, and agreement between `ci.yaml`, the ruleset proposal, and the evidence
-contract.
+artifact handoff, the shared validation step, the version check, what the
+write-scoped jobs may run, and agreement between `ci.yaml`, the ruleset
+proposal, and the evidence contract.
 
 ## Release tests
 
