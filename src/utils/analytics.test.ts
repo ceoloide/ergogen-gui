@@ -11,6 +11,7 @@ import {
   removeGlobalErrorTracking,
   isLiveTelemetryBlocked,
   classifyFileType,
+  classifyInjectionType,
 } from './analytics';
 import guiPkg from '../../package.json';
 import ergogenPkg from 'ergogen/package.json';
@@ -449,6 +450,19 @@ describe('Analytics Utility', () => {
     });
   });
 
+  describe('classifyInjectionType', () => {
+    it('should keep the three injection types', () => {
+      expect(classifyInjectionType('footprint')).toBe('footprint');
+      expect(classifyInjectionType('outline')).toBe('outline');
+      expect(classifyInjectionType('template')).toBe('template');
+    });
+
+    it('should never return a type that a share link or a file made up', () => {
+      expect(classifyInjectionType('MarkerType')).toBe('other');
+      expect(classifyInjectionType('')).toBe('other');
+    });
+  });
+
   describe('error text scrubbing', () => {
     it('should replace quoted user values and drop extra lines from error_message', () => {
       setSendUsageMetricsEnabled(true);
@@ -575,6 +589,27 @@ describe('Analytics Utility', () => {
             '[canvas_renderer] The STL conversion worker failed to load or threw an uncaught error.',
           error_code: 'STL_WORKER_FAILED',
           error_location: 'canvas_renderer',
+        })
+      );
+    });
+
+    it('should send a configuration error by its code, without its message', () => {
+      setSendUsageMetricsEnabled(true);
+
+      trackError(
+        'Unknown point reference MarkerZone',
+        false,
+        'unhandled_error',
+        'CONFIG_INVALID'
+      );
+
+      expect(window.gtag).toHaveBeenCalledWith(
+        'event',
+        'exception',
+        expect.objectContaining({
+          description: '[unhandled_error] CONFIG_INVALID',
+          error_code: 'CONFIG_INVALID',
+          error_kind: 'config',
         })
       );
     });

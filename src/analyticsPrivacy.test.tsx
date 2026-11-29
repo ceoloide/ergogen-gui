@@ -1,0 +1,263 @@
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import type { ComponentType } from 'react';
+import { MemoryRouter } from 'react-router-dom';
+
+import type * as Analytics from './utils/analytics';
+import { encodeConfig } from './utils/share';
+import {
+  generate,
+  InProcessErgogenWorker,
+} from '../tests/engine-contract/corpus/inProcessWorker';
+
+// src/setupTests.tsx mocks the router, and the whole app needs real routes.
+vi.unmock('react-router-dom');
+
+/**
+ * Every name and meta field holds the word "Marker", which no parameter that
+ * the app sends contains otherwise.
+ */
+const MARKER = /marker/i;
+
+const markedConfig = `
+meta:
+  name: MarkerMetaName
+  version: MarkerMetaVersion
+  author: MarkerMetaAuthor
+points:
+  zones:
+    MarkerZone:
+      columns:
+        MarkerColumn: {}
+      rows:
+        MarkerRow: {}
+outlines:
+  MarkerOutline:
+    - what: rectangle
+      where: true
+      size: [18, 18]
+cases:
+  MarkerCase:
+    - what: outline
+      name: MarkerOutline
+      extrude: 1
+pcbs:
+  MarkerPcb:
+    template: kicad8
+    outlines:
+      edge:
+        outline: MarkerOutline
+        layer: Edge.Cuts
+    footprints:
+      switches:
+        what: mx
+        where: true
+        params:
+          from: '{{colrow}}'
+          to: GND
+`;
+
+// The engine rejects this configuration with an error whose first line holds
+// the marker outside quotes: "... doesn't satisfy config's engine requirement
+// (99.0.0-MarkerEngine)!".
+const failingSavedConfig = {
+  id: 'failing',
+  name: 'MarkerSavedName',
+  config: `
+meta:
+  engine: 99.0.0-MarkerEngine
+points:
+  zones:
+    MarkerZone: {}
+`,
+};
+
+// Every output that the downloads panel can preview, in debug mode, with
+// KiCanvas on and STL Preview off.
+const previewedFiles = [
+  'raw.txt',
+  'canonical.yaml',
+  'points.yaml',
+  'units.yaml',
+  'MarkerOutline.dxf',
+  'MarkerCase.jscad',
+  'MarkerPcb.kicad_pcb',
+];
+
+const storeSettingsAndConfigs = () => {
+  localStorage.setItem(
+    'ergogen:settings',
+    JSON.stringify({
+      debug: true,
+      autoGen: true,
+      autoGen3D: true,
+      kicanvasPreview: true,
+      stlPreview: false,
+      sendUsageMetrics: true,
+    })
+  );
+  const savedAt = '2026-01-01T00:00:00.000Z';
+  localStorage.setItem(
+    'ergogen:multi-config',
+    JSON.stringify({
+      version: 2,
+      activeConfigId: failingSavedConfig.id,
+      configs: [
+        { ...failingSavedConfig, createdAt: savedAt, updatedAt: savedAt },
+      ],
+    })
+  );
+};
+
+/** initAnalytics() pushes the arguments of each gtag call to dataLayer. */
+const analyticsWindow = window as Window & {
+  dataLayer?: ArrayLike<unknown>[];
+};
+
+/** Each gtag call that reached window.dataLayer, as an array of arguments. */
+const gtagCalls = (): unknown[][] =>
+  (analyticsWindow.dataLayer ?? []).map((entry) => Array.from(entry));
+
+const eventCalls = (name: string) =>
+  gtagCalls().filter(
+    ([command, event]) => command === 'event' && event === name
+  );
+
+const callsWithMarker = () =>
+  gtagCalls()
+    .map((call) => JSON.stringify(call))
+    .filter((text) => MARKER.test(text));
+
+/**
+ * Lets the app's timers run, a slice at a time, until `text` is on screen. The
+ * engine runs in this process, so a generation ends between two slices.
+ */
+const advanceUntilShown = async (text: string | RegExp) => {
+  for (let slice = 0; slice < 100 && !screen.queryByText(text); slice++) {
+    await act(() => vi.advanceTimersByTimeAsync(100));
+  }
+  return screen.getByText(text);
+};
+
+/** Waits out the debounce that holds auto-generation analytics. */
+const flushDebouncedEvents = () => act(() => vi.advanceTimersByTimeAsync(6000));
+
+let App: ComponentType;
+let analytics: typeof Analytics;
+
+/**
+ * Starts analytics and renders the app at `url`, as src/index.tsx does.
+ */
+const openApp = (url: string) => {
+  window.history.replaceState({}, '', url);
+  analytics.initAnalytics();
+  render(
+    <MemoryRouter initialEntries={[url]}>
+      <App />
+    </MemoryRouter>
+  );
+};
+
+describe('analytics events', { timeout: 60000 }, () => {
+  beforeAll(async () => {
+    // Load the engine once with real timers, so later generations run on
+    // promises alone.
+    await generate('points: {zones: {matrix: {}}}');
+  });
+
+  beforeEach(async () => {
+    localStorage.clear();
+    vi.stubEnv('VITE_GTAG_ID', 'G-TESTPRIVACY');
+    // App.tsx reads the share link once per module, so each test imports the
+    // app anew.
+    vi.resetModules();
+    App = (await import('./App')).default;
+    analytics = await import('./utils/analytics');
+    const workerFactory = await import('./workers/workerFactory');
+    vi.spyOn(workerFactory, 'createErgogenWorker').mockImplementation(
+      () => new InProcessErgogenWorker() as unknown as Worker
+    );
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    vi.unstubAllEnvs();
+    analytics.removeGlobalErrorTracking();
+    document.getElementById('gtag-script')?.remove();
+    delete window.gtag;
+    delete analyticsWindow.dataLayer;
+    window.history.replaceState({}, '', '/');
+  });
+
+  it('carry no name or text from the configuration', async () => {
+    // Arrange: a saved configuration that fails, and a share link that opens
+    // the marked configuration.
+    storeSettingsAndConfigs();
+    const fragment = encodeConfig(markedConfig);
+
+    // Act: open the share link, preview each output, then select the saved
+    // configuration that fails.
+    openApp(`/#${fragment}`);
+    await advanceUntilShown('MarkerPcb.kicad_pcb');
+    const previewsBefore = eventCalls('preview_loaded').length;
+    for (const file of previewedFiles) {
+      fireEvent.click(screen.getByText(file));
+    }
+    const previewsLoaded = eventCalls('preview_loaded').length - previewsBefore;
+    // A switch of configuration drops a keyboard_generated that still waits.
+    await flushDebouncedEvents();
+
+    fireEvent.click(screen.getByLabelText('Show navigation panel'));
+    fireEvent.click(screen.getByText(failingSavedConfig.name));
+    await advanceUntilShown('No outputs');
+    await flushDebouncedEvents();
+
+    // Assert: the events of each step were sent.
+    expect(previewsLoaded).toBe(previewedFiles.length);
+    for (const name of [
+      'page_view',
+      'generation_completed',
+      'keyboard_generated',
+      'config_selected',
+      'generation_failed',
+    ]) {
+      expect(eventCalls(name), name).not.toHaveLength(0);
+    }
+    // Assert: no gtag call holds a marker or the share link fragment.
+    const fragmentStart = fragment.slice(0, 32);
+    const callsWithFragment = gtagCalls()
+      .map((call) => JSON.stringify(call))
+      .filter((text) => text.includes(fragmentStart));
+    expect(callsWithMarker()).toEqual([]);
+    expect(callsWithFragment).toEqual([]);
+  });
+
+  it('carry no type or text of an injection that a share link adds', async () => {
+    // Arrange: the engine knows no injection type MarkerType, so it rejects
+    // the injection with an error that quotes its name and its code.
+    const fragment = encodeConfig(markedConfig, [
+      ['MarkerType', 'MarkerInjection', 'module.exports = "MarkerCode";'],
+    ]);
+
+    // Act: open the share link, then open and delete the injection, which
+    // the settings list among the templates.
+    openApp(`/?ff_templates=true#${fragment}`);
+    await advanceUntilShown(/Unknown injection type/);
+    await flushDebouncedEvents();
+    fireEvent.click(screen.getByLabelText('Show settings panel'));
+    fireEvent.click(screen.getByRole('button', { name: 'Templates' }));
+    fireEvent.click(screen.getByText('MarkerInjection'));
+    fireEvent.click(screen.getByLabelText('delete injection MarkerInjection'));
+
+    // Assert
+    for (const name of [
+      'generation_failed',
+      'injection_editor_opened',
+      'injection_deleted',
+    ]) {
+      expect(eventCalls(name), name).not.toHaveLength(0);
+    }
+    expect(callsWithMarker()).toEqual([]);
+  });
+});

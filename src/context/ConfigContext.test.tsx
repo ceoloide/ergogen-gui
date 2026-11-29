@@ -2019,6 +2019,7 @@ describe('ConfigContextProvider', () => {
             type: 'error',
             requestId: getLatestErgogenRequestId(),
             error: 'SyntaxError at line 1',
+            code: 'CONFIG_INVALID',
           },
         } as MessageEvent);
       });
@@ -2041,7 +2042,8 @@ describe('ConfigContextProvider', () => {
           data: {
             type: 'error',
             requestId: getLatestErgogenRequestId(),
-            error: 'SyntaxError at line 2',
+            error: 'Footprint corpus/broken failed to load',
+            code: 'INJECTION_INVALID',
           },
         } as MessageEvent);
       });
@@ -2055,7 +2057,7 @@ describe('ConfigContextProvider', () => {
       expect(failedCalls.length).toBe(1);
       expect(failedCalls[0][1]).toEqual(
         expect.objectContaining({
-          error_message: 'SyntaxError at line 2',
+          error_code: 'INJECTION_INVALID',
           trigger: 'auto',
         })
       );
@@ -2101,6 +2103,64 @@ describe('ConfigContextProvider', () => {
       expect(countCompleted()).toBe(1);
     });
 
+    it.each([
+      [
+        'an error in the configuration with its code alone',
+        'CONFIG_INVALID',
+        'Unknown point reference "MarkerZone" in anchor of MarkerOutline!',
+        { error_code: 'CONFIG_INVALID', error_kind: 'config' },
+      ],
+      [
+        'an error of the app with its message',
+        'GENERATION_WORKER_FAILED',
+        'Ergogen worker initialization or execution error: boom',
+        {
+          error_code: 'GENERATION_WORKER_FAILED',
+          error_kind: 'app',
+          error_message:
+            'Ergogen worker initialization or execution error: boom',
+        },
+      ],
+    ])('should report %s in generation_failed', (_, code, error, expected) => {
+      // Arrange
+      render(
+        <ConfigContextProvider>
+          <div />
+        </ConfigContextProvider>
+      );
+
+      // Act
+      act(() => {
+        mockErgogenWorker.onmessage({
+          data: {
+            type: 'error',
+            requestId: getLatestErgogenRequestId(),
+            error,
+            code,
+          },
+        } as MessageEvent);
+      });
+      act(() => {
+        vi.advanceTimersByTime(5000);
+      });
+
+      // Assert
+      const failedCalls = (trackEvent as Mock).mock.calls.filter(
+        (call) => call[0] === 'generation_failed'
+      );
+      expect(failedCalls).toEqual([
+        [
+          'generation_failed',
+          {
+            error_message: undefined,
+            ...expected,
+            stored_configs_count: expect.any(Number),
+            trigger: 'auto',
+          },
+        ],
+      ]);
+    });
+
     it('should cancel pending generation_failed when generation succeeds', async () => {
       let capturedContext: any = null;
       const TestComponent = () => {
@@ -2120,6 +2180,7 @@ describe('ConfigContextProvider', () => {
             type: 'error',
             requestId: getLatestErgogenRequestId(),
             error: 'Incomplete YAML while typing',
+            code: 'CONFIG_INVALID',
           },
         } as MessageEvent);
       });
@@ -2408,6 +2469,7 @@ pcbs:
             type: 'error',
             requestId: req1Id,
             error: 'Stale syntax error',
+            code: 'CONFIG_INVALID',
           },
         } as MessageEvent);
       });

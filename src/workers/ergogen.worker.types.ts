@@ -1,6 +1,7 @@
 /**
  * Type definitions for messages between the Ergogen worker and main thread.
  */
+import type { DiagnosticCode } from '../diagnostics/catalog';
 
 export type WorkerRequest = {
   type: 'generate';
@@ -24,6 +25,8 @@ export type WorkerResponse =
   | {
       type: 'error';
       error: string;
+      /** The worker cannot post a DiagnosticError, so it sends the code here. */
+      code: DiagnosticCode;
       /** Echo of the originating request id */
       requestId: string;
     };

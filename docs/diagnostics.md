@@ -46,6 +46,13 @@ hold configuration text, a share link, a URL, or a file path. Each value is
 shorter than the 100 characters that GA4 keeps. `scripts/ga/ga-config.mjs`
 registers the three parameters on the GA4 property.
 
+The `generation_failed` event also sends `error_code` and `error_kind`. The
+message of an error of kind `config` repeats names and values from the
+configuration, so the app sends no message for it. `generation_failed` leaves
+out `error_message`, and the `description` of `exception` holds the code instead
+of the message. `sendableErrorMessage()` in `src/diagnostics/diagnostic.ts`
+makes this choice for both events.
+
 ## How an error gets its code
 
 `trackError(error, fatal, location, fallbackCode)` picks the first of these:
@@ -64,7 +71,9 @@ clone of `postMessage` keeps the message and drops the class and its `code`.
 The two worker errors that `trackError()` reports today arrive as an `error`
 event on the `Worker` object, and the handler of that `Worker` passes the code.
 A worker that posts an error message must send the code as a separate field of
-that message.
+that message. `src/workers/ergogen.worker.ts` sends it in the `code` field of
+each error message, and `ConfigContext` reads that field for
+`generation_failed`.
 
 ## Add a code
 
@@ -112,6 +121,28 @@ cause this error. The preview shows the error message instead of the model.
 
 Check that the browser has WebGL turned on. If the error comes back, turn off
 **STL Preview** in the settings and report the error with the console output.
+
+### `CONFIG_INVALID`
+
+Kind `config`. Event `generation_failed`.
+
+Ergogen threw while it generated the configuration. The configuration is at
+fault, for example with invalid YAML, a field of the wrong type, or a reference
+to an outline that does not exist. The app shows the message of the engine under
+the editor. Analytics get only the code.
+
+Correct the configuration as the message says, then generate again.
+
+### `INJECTION_INVALID`
+
+Kind `config`. Event `generation_failed`.
+
+A custom footprint, template, or outline threw while the generation worker
+loaded it, or the engine does not know its type. The app shows the message under
+the editor. Analytics get only the code.
+
+Correct or delete the custom footprint, template, or outline that the message
+names, then generate again.
 
 ### `UNCLASSIFIED`
 

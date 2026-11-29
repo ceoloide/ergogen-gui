@@ -1,4 +1,4 @@
-import { resolvePreview } from './preview';
+import { previewKind, resolvePreview } from './preview';
 import { Results } from '../types/results';
 
 describe('resolvePreview', () => {
@@ -80,5 +80,45 @@ describe('resolvePreview', () => {
       extension: 'svg',
       content: '',
     });
+  });
+});
+
+describe('previewKind', () => {
+  it('names the kind of each preview key that the downloads panel builds', () => {
+    // Arrange
+    const keys = [
+      'raw',
+      'canonical',
+      'demo.svg',
+      'points',
+      'units',
+      'outlines.board.svg',
+      'cases.bottom',
+      'cases.bottom.stl',
+      'pcbs.board',
+    ];
+
+    // Act
+    const kinds = keys.map(previewKind);
+
+    // Assert
+    expect(kinds).toEqual([
+      'raw',
+      'canonical',
+      'demo',
+      'points',
+      'units',
+      'outline',
+      'case',
+      'case',
+      'pcb',
+    ]);
+  });
+
+  it('never returns a name from the key', () => {
+    // A name that matches a kind still reports the kind of its output.
+    expect(previewKind('outlines.pcb.svg')).toBe('outline');
+    expect(previewKind('MarkerKey')).toBe('other');
+    expect(previewKind('constructor')).toBe('other');
   });
 });
