@@ -54,16 +54,24 @@ jobs:
       - name: Browser acceptance
         id: browser
         run: pnpm test:e2e
+      # Builds the app with the tag ID G-TESTJOURNEY and answers each request
+      # to Google itself, so it needs no variable or secret. See the section
+      # "Verification" of DEVELOPMENT.md.
+      - name: Analytics journey
+        id: analytics
+        run: pnpm verify analytics
       # Fails the job when a report is missing, empty, failed or skipped a
-      # test, and records the tested commits in the step summary and in
-      # reports/evidence.json. It runs after failures too, so the summary and
-      # the artifact always describe what happened.
+      # test, or a step above did not succeed, and records the tested commits
+      # in the step summary and in reports/evidence.json. It runs after
+      # failures too, so the summary and the artifact always describe what
+      # happened.
       - name: Check test reports
         if: ${{ !cancelled() }}
         run: pnpm test:reports
         env:
           STEP_OUTCOME_VALIDATE: ${{ steps.validate.outcome }}
           STEP_OUTCOME_BROWSER: ${{ steps.browser.outcome }}
+          STEP_OUTCOME_ANALYTICS: ${{ steps.analytics.outcome }}
       # Named after the PR head (github.sha is the temporary merge commit) and
       # the attempt, so reruns never mix reports. See scripts/ci/contract.mts.
       - name: Upload validation reports
