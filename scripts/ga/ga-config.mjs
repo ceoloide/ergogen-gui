@@ -21,7 +21,6 @@ export const gaConfig = {
     // Generation
     { parameterName: 'trigger', displayName: 'Generation Trigger' },
     { parameterName: 'has_outlines', displayName: 'Has Outlines' },
-    { parameterName: 'error_message', displayName: 'Error Message' },
 
     // keyboard_generated (src/utils/configAnalyzer.ts)
     { parameterName: 'config_id', displayName: 'Config ID' },
@@ -63,6 +62,7 @@ export const gaConfig = {
     { parameterName: 'injection_type', displayName: 'Injection Type' },
     { parameterName: 'download_type', displayName: 'Download Type' },
     { parameterName: 'only_configs', displayName: 'Only Configs' },
+    { parameterName: 'failure_reason', displayName: 'Failure Reason' },
     { parameterName: 'preview_type', displayName: 'Preview Type' },
     { parameterName: 'preview_kind', displayName: 'Preview Kind' },
     { parameterName: 'strategy', displayName: 'Conflict Strategy' },
@@ -214,6 +214,7 @@ export const gaConfig = {
       'sendUsageMetrics',
       'event_category',
       'preview_key',
+      'error_message',
     ],
     customMetrics: [],
     keyEvents: ['share_button_clicked', 'bulk_download_started'],

@@ -24,7 +24,6 @@ import {
   trackError,
 } from '../utils/analytics';
 import { diagnosticCatalog, type DiagnosticCode } from '../diagnostics/catalog';
-import { sendableErrorMessage } from '../diagnostics/diagnostic';
 import {
   analyzeConfiguration,
   KeyboardAnalyticsPayload,
@@ -815,7 +814,6 @@ const ConfigContextProvider = ({
         queueGenerationEvent(
           'generation_failed',
           {
-            error_message: sendableErrorMessage(errorCode, errorMsg),
             error_code: errorCode,
             error_kind: diagnosticCatalog[errorCode].kind,
             stored_configs_count: configsRef.current.length,
@@ -1264,7 +1262,8 @@ const ConfigContextProvider = ({
         queueGenerationEvent(
           'generation_failed',
           {
-            error_message: errMsg,
+            error_code: 'UNCLASSIFIED' satisfies DiagnosticCode,
+            error_kind: diagnosticCatalog.UNCLASSIFIED.kind,
             stored_configs_count: configsRef.current.length,
             trigger: options.isManual ? 'manual' : 'auto',
           },

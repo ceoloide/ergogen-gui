@@ -20,6 +20,11 @@ cookies of Google Analytics.
   gtag.js.
 - `metrics-opt-in` resumes the events without a reload when the user turns the
   switch on again.
+- `metrics-referrer` sets `page_referrer` in each `config`, `set`, and `event`
+  entry that the app pushes to `dataLayer`, so gtag.js does not send
+  `document.referrer` by itself. A referrer on the origin of the app keeps only
+  its origin and path. A referrer on another origin keeps what the browser
+  gives, and a page without a referrer sets none.
 - `metrics-legacy` treats a `false` that an older version stored in
   `ergogen:config:sendUsageMetrics` or `ergogen:settings` as a choice to turn
   the metrics off.
@@ -62,6 +67,14 @@ Preconditions:
   `_ga_TESTJOURNEY` are set.
 - **Choose Empty Configuration.** The textbox `Editor content` appears, and the
   event `config_created` reaches `/g/collect`.
+- **Open the app from a page with a repository in its address.** Go to
+  `/?github=MarkerOwner/MarkerRepo`, then to `/` from that page with
+  `location.assign`. `document.referrer` holds the query. Each `config`,
+  `set`, and `event` entry of `/` carries the `page_referrer` `<origin>/`, and
+  no entry holds a marker. `observed["entriesFrom /?github=..."]` keeps the
+  entries.
+- **Open the app from /new with a query.** The same from `/new?from=MarkerFrom`,
+  with the `page_referrer` `<origin>/new`.
 - **Open the settings.** The checkbox `Send usage metrics` is checked.
 - **Turn off Send Usage Metrics.** Choose the text `Send Usage Metrics`. The
   checkbox is not checked, `ergogen:consent:sendUsageMetrics` holds `false`,
@@ -84,12 +97,13 @@ Preconditions:
 
 The journey does not drive the immediate stop of `metrics-opt-out` before a
 reload, `metrics-opt-in`, `metrics-legacy`, the blocked hosts of
-`metrics-host`, or `metrics-no-tag`. Do not report them as verified by this
-journey.
+`metrics-host`, `metrics-no-tag`, or a referrer from another origin or none for
+`metrics-referrer`. Do not report them as verified by this journey.
 
 `pnpm test:e2e` does not cover the feature. `src/utils/analytics.test.ts`
 checks the order of the sources of the choice, the blocked hosts, the cookies,
-the opt-out in the middle of a session, and the events without a browser.
+the opt-out in the middle of a session, `page_referrer` for each kind of
+referrer, and the events without a browser.
 `src/Ergogen.test.tsx` checks the switch with and without a tag ID.
 
 ## Gotchas
@@ -98,7 +112,9 @@ the opt-out in the middle of a session, and the events without a browser.
   gtag.js included. Register the routes of Google on the page before it opens
   the app, or the app loads no gtag.js and sends no event.
 - The served gtag.js stands in for the one of Google. A passed journey proves
-  what the app asks for and pushes, not what Google receives.
+  what the app asks for and pushes, not what Google receives. To see the `dr`
+  that the real gtag.js sends, let the page load gtag.js from Google with a
+  `G-TEST` tag ID and answer each request to `/g/collect` locally.
 - The app adds gtag.js while its first script runs, which delays the load
   event. Once a reload ends, a page that loaded no gtag.js will load none.
 - Chromium for Playwright cannot install the app or emulate the display mode

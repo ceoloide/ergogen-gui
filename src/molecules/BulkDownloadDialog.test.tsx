@@ -4,6 +4,7 @@ import { render, screen, fireEvent, act } from '@testing-library/react';
 import BulkDownloadDialog from './BulkDownloadDialog';
 import { exportConfigsProgressively } from '../workers/bulkExport';
 import { trackEvent } from '../utils/analytics';
+import { DiagnosticError } from '../diagnostics/diagnostic';
 
 vi.mock('../workers/bulkExport', () => ({
   exportConfigsProgressively: vi.fn(),
@@ -217,33 +218,51 @@ describe('BulkDownloadDialog', () => {
     });
   });
 
-  it('tracks bulk_download_failed when progressive export rejects', async () => {
-    (exportConfigsProgressively as Mock).mockRejectedValueOnce(
-      new Error('Zip generation failed')
-    );
+  it.each([
+    [
+      'an error without a code',
+      new Error("Can't read the data of 'Keyboard Alpha.yaml'."),
+      {},
+    ],
+    [
+      'the code of a DiagnosticError',
+      new DiagnosticError('UNCLASSIFIED'),
+      { error_code: 'UNCLASSIFIED' },
+    ],
+  ])(
+    'tracks bulk_download_failed with a fixed reason and %s when progressive export rejects',
+    async (_, error, code) => {
+      // Arrange
+      (exportConfigsProgressively as Mock).mockRejectedValueOnce(error);
 
-    render(
-      <BulkDownloadDialog
-        isOpen={true}
-        configs={mockConfigs}
-        injections={[]}
-        debug={false}
-        stlPreview={false}
-        onClose={mockOnClose}
-      />
-    );
+      render(
+        <BulkDownloadDialog
+          isOpen={true}
+          configs={mockConfigs}
+          injections={[]}
+          debug={false}
+          stlPreview={false}
+          onClose={mockOnClose}
+        />
+      );
 
-    const downloadBtn = screen.getByRole('button', { name: /Download \(2\)/i });
-    await act(async () => {
-      fireEvent.click(downloadBtn);
-    });
+      // Act
+      const downloadBtn = screen.getByRole('button', {
+        name: /Download \(2\)/i,
+      });
+      await act(async () => {
+        fireEvent.click(downloadBtn);
+      });
 
-    expect(trackEvent).toHaveBeenCalledWith('bulk_download_failed', {
-      selected_configs_count: 2,
-      only_configs: true,
-      error_message: 'Zip generation failed',
-    });
-  });
+      // Assert
+      expect(trackEvent).toHaveBeenCalledWith('bulk_download_failed', {
+        selected_configs_count: 2,
+        only_configs: true,
+        failure_reason: 'export_threw',
+        ...code,
+      });
+    }
+  );
 
   it('tracks bulk_download_failed instead of false completion when every config compilation fails', async () => {
     // Arrange
@@ -278,7 +297,7 @@ describe('BulkDownloadDialog', () => {
       selected_configs_count: 2,
       failed_configs_count: 2,
       only_configs: true,
-      error_message: 'All 2 selected configuration(s) failed to compile',
+      failure_reason: 'all_configs_failed',
     });
   });
 
