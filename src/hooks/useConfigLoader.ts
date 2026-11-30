@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { fetchConfigFromUrl } from '../utils/github';
 import { mapSeparateToInjectionsArray } from '../utils/ergogenBundleLoader';
+import { repositoryUrl } from '../utils/repositoryUrl';
 import '../utils/codeberg';
 import '../utils/forgejo';
 
@@ -35,6 +36,13 @@ export const useConfigLoader = ({
           remoteUrl = `https://codeberg.org/${codebergUrl}`;
         } else if (githubUrl && !githubUrl.includes('github.com')) {
           remoteUrl = `https://github.com/${githubUrl}`;
+        } else if (!githubUrl && !codebergUrl) {
+          const target = repositoryUrl('forgejo', remoteUrl);
+          if ('error' in target) {
+            setError(target.error);
+            return;
+          }
+          remoteUrl = target.url;
         }
 
         setIsLoading(true);

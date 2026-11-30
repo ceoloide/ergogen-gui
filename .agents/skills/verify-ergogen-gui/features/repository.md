@@ -26,7 +26,9 @@ adds the injections to Custom Libraries, and generates.
   only when the submodule has no branch `main`. It skips a submodule with a
   relative URL.
 - `repo-address` loads the repository that `?github=`, `?codeberg=`,
-  `?forgejo=`, or `?gitea=` in the address names, when the app opens.
+  `?forgejo=`, or `?gitea=` in the address names, when the app opens. A
+  `forgejo` or `gitea` value without a host, such as `owner/repo`, sends no
+  request and shows the error of the Welcome page.
 - `repo-conflict` asks the user to skip, overwrite, or keep both when an
   injection has the name of a stored one.
 - `repo-error` shows an error banner that starts with
@@ -41,7 +43,8 @@ adds the injections to Custom Libraries, and generates.
 - Choose another provider in `Repository provider source` first.
 - Type or paste a link to a repository on Codeberg or a Forgejo host, which
   chooses that provider.
-- Open the address of the app with `?github=user/repo`.
+- Open the address of the app with `?github=user/repo`, or with
+  `?forgejo=host/user/repo`.
 
 ## Driving it with pnpm verify
 

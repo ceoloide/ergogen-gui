@@ -11,11 +11,9 @@ points:
 const noHostMessage =
   'Forgejo/Gitea requires a URL including the host (e.g., host/owner/repo)';
 
-// The stylesheets of fonts that index.html links on every page.
-const fontOrigins = ['https://fonts.googleapis.com'];
+const indexHtmlFontOrigins = ['https://fonts.googleapis.com'];
 
-// The URL of each request that the page sends to another host than the app.
-function recordRequests(page: Page, appURL: string) {
+function recordRequestsToOtherHosts(page: Page, appURL: string) {
   const appOrigin = new URL(appURL).origin;
   const urls: string[] = [];
   page.on('request', (request) => {
@@ -24,8 +22,6 @@ function recordRequests(page: Page, appURL: string) {
   return urls;
 }
 
-// Serves config.yaml of the repository on the branch main at the origin, as
-// the API of Forgejo does. Every other path answers 404.
 async function serveForgejoConfig(page: Page, origin: string) {
   const configPath = `/api/v1/repos/${repository}/raw/config.yaml`;
   await page.route(
@@ -46,7 +42,7 @@ test.describe('Repository in the address', () => {
       page,
       baseURL,
     }) => {
-      const requests = recordRequests(page, baseURL!);
+      const requests = recordRequestsToOtherHosts(page, baseURL!);
 
       await page.goto(`/?${parameter}=${repository}`);
 
@@ -61,7 +57,9 @@ test.describe('Repository in the address', () => {
       ).toBeHidden();
       await page.waitForLoadState('networkidle');
       expect(
-        requests.filter((url) => !fontOrigins.includes(new URL(url).origin)),
+        requests.filter(
+          (url) => !indexHtmlFontOrigins.includes(new URL(url).origin)
+        ),
         'the requests to another host than the app and its fonts'
       ).toEqual([]);
     });
@@ -77,7 +75,7 @@ test.describe('Repository in the address', () => {
       baseURL,
     }) => {
       await serveForgejoConfig(page, forgejoOrigin);
-      const requests = recordRequests(page, baseURL!);
+      const requests = recordRequestsToOtherHosts(page, baseURL!);
 
       await page.goto(`/?${parameter}=${value}`);
 
