@@ -1,10 +1,13 @@
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import {
   existsSync,
+  mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -25,6 +28,7 @@ interface Step {
   shell?: string;
   id?: string;
   uses?: string;
+  'working-directory'?: string;
   run?: string;
   if?: string | boolean;
   'continue-on-error'?: boolean;
@@ -63,9 +67,17 @@ const ci = readWorkflow('ci.yaml');
 const deployment = readWorkflow('deploy.yaml');
 const mutation = readWorkflow('mutation.yaml');
 const gallery = readWorkflow('gallery.yaml');
-const workflows = [ci, deployment, mutation, gallery];
+const preview = readWorkflow('preview.yaml');
+const workflows = [ci, deployment, mutation, gallery, preview];
 const { build, deploy, rollback, smoke } = deployment.jobs;
 const writeJobs = ['deploy', 'rollback'];
+// Every job that needs more than read access to the repository, and what it
+// needs. Every other job runs with { contents: 'read' }.
+const widerAccess = new Map<Job, Record<string, string>>([
+  [deploy, { contents: 'write' }],
+  [rollback, { contents: 'write' }],
+  [preview.jobs.deploy, { 'pull-requests': 'write' }],
+]);
 const action = (job: Job, name: string) =>
   job.steps.find((step) => step.uses?.startsWith(name + '@'));
 
@@ -96,7 +108,13 @@ describe('HC-013a deployment policy', () => {
     // Assert
     expect(
       readdirSync(resolve(projectRoot, '.github/workflows')).sort()
-    ).toEqual(['ci.yaml', 'deploy.yaml', 'gallery.yaml', 'mutation.yaml']);
+    ).toEqual([
+      'ci.yaml',
+      'deploy.yaml',
+      'gallery.yaml',
+      'mutation.yaml',
+      'preview.yaml',
+    ]);
   });
   it('keeps deployment off PR events while retaining PR validation', () => {
     // Assert
@@ -127,14 +145,10 @@ describe('HC-013a deployment policy', () => {
     // Assert
     for (const workflow of workflows) {
       expect(workflow.permissions).toEqual({ contents: 'read' });
-      for (const [name, job] of Object.entries(workflow.jobs)) {
-        const access =
-          workflow === deployment && writeJobs.includes(name)
-            ? 'write'
-            : 'read';
-        expect(job.permissions ?? workflow.permissions).toEqual({
-          contents: access,
-        });
+      for (const job of Object.values(workflow.jobs)) {
+        expect(job.permissions ?? workflow.permissions).toEqual(
+          widerAccess.get(job) ?? { contents: 'read' }
+        );
       }
     }
   });
@@ -550,6 +564,503 @@ describe('pull request screenshot gallery', () => {
     expect(upload?.with).toMatchObject({
       name: 'gallery-${{ github.event.pull_request.head.sha }}-attempt-${{ github.run_attempt }}',
       path: 'reports/gallery/',
+    });
+  });
+});
+
+describe('pull request previews', () => {
+  const previewBuild = preview.jobs.build;
+  const previewDeploy = preview.jobs.deploy;
+  const stepOf = (job: Job, name: string) =>
+    job.steps.find((candidate) => candidate.name === name)!;
+  const decide = stepOf(previewBuild, 'Decide on a preview');
+  const install = stepOf(previewDeploy, 'Install Wrangler');
+  const deployPreview = stepOf(previewDeploy, 'Deploy the preview');
+  const comment = stepOf(previewDeploy, 'Comment with the address');
+  const runSteps = previewDeploy.steps.filter((step) => step.run !== undefined);
+  const repository = 'ceoloide/ergogen-gui';
+  const marker = '<!-- ergogen-gui-preview -->';
+  const deploymentUrl = 'https://0a1b2c3d.ergogen-gui-preview.pages.dev';
+
+  type Write = (path: string, content: string, mode?: number) => void;
+
+  /**
+   * Runs the script of a step as GitHub runs a bash step. The step runs in
+   * work/ of a new folder, with RUNNER_TEMP at temp/ and the stubs in bin/
+   * first on the PATH. arrange writes the files that the step reads, relative
+   * to that folder. A stub logs its calls to calls and a comment to body.
+   */
+  const runStep = (
+    script: string,
+    {
+      arrange = () => {},
+      env = {},
+    }: {
+      arrange?: (write: Write, root: string) => void;
+      env?: Record<string, string>;
+    } = {}
+  ) => {
+    const root = mkdtempSync(join(tmpdir(), 'preview-step-'));
+    const write: Write = (path, content, mode = 0o644) => {
+      mkdirSync(dirname(join(root, path)), { recursive: true });
+      writeFileSync(join(root, path), content, { mode });
+    };
+    for (const folder of ['work', 'temp', 'bin']) {
+      mkdirSync(join(root, folder));
+    }
+    arrange(write, root);
+    const result = spawnSync(
+      'bash',
+      ['--noprofile', '--norc', '-eo', 'pipefail', '-c', script],
+      {
+        cwd: join(root, 'work'),
+        env: {
+          PATH: `${join(root, 'bin')}:${process.env.PATH}`,
+          RUNNER_TEMP: join(root, 'temp'),
+          GITHUB_EVENT_PATH: join(root, 'event.json'),
+          GITHUB_OUTPUT: join(root, 'output'),
+          GITHUB_STEP_SUMMARY: join(root, 'summary'),
+          CALLS: join(root, 'calls'),
+          BODY: join(root, 'body'),
+          COMMENTS: join(root, 'comments.json'),
+          ...env,
+        },
+        encoding: 'utf8',
+      }
+    );
+    const read = (path: string) =>
+      existsSync(join(root, path))
+        ? readFileSync(join(root, path), 'utf8')
+        : '';
+    const run = {
+      status: result.status,
+      stdout: result.stdout,
+      output: read('output'),
+      summary: read('summary'),
+      calls: read('calls').split('\n').filter(Boolean),
+      body: read('body'),
+      workFiles: readdirSync(join(root, 'work')),
+    };
+    rmSync(root, { recursive: true, force: true });
+    return run;
+  };
+
+  /** The fields of a pull_request event that the decision reads. */
+  const pullRequestEvent = (
+    base: string,
+    head: string | null,
+    sender: string
+  ) => ({
+    action: 'synchronize',
+    number: 7,
+    pull_request: {
+      number: 7,
+      user: { login: sender },
+      head: {
+        ref: 'feature',
+        sha: 'a'.repeat(40),
+        repo: head === null ? null : { full_name: head },
+      },
+      base: { ref: 'main', repo: { full_name: base } },
+    },
+    repository: { full_name: base },
+    sender: { login: sender },
+  });
+
+  const decideFor = (event: ReturnType<typeof pullRequestEvent>) =>
+    runStep(decide.run!, {
+      arrange: (write) => write('event.json', JSON.stringify(event)),
+    });
+
+  it('runs for each pull request in jobs of its own, which are not the required job', () => {
+    // Assert: pull_request_target would run with the secrets for a fork.
+    expect(preview.on).toEqual({ pull_request: null });
+    expect(Object.keys(preview.jobs)).toEqual(['build', 'deploy']);
+    expect(Object.keys(ci.jobs)).toEqual([requiredJob]);
+  });
+
+  it('cancels the preview of an older push to the same pull request', () => {
+    // Assert
+    expect(preview.concurrency).toEqual({
+      group: 'preview-${{ github.event.pull_request.number }}',
+      'cancel-in-progress': true,
+    });
+  });
+
+  it('deploys a pull request from a branch of this repository', () => {
+    // Act
+    const run = decideFor(pullRequestEvent(repository, repository, 'ceoloide'));
+
+    // Assert
+    expect(run.status).toBe(0);
+    expect(run.output).toBe('deploy=true\n');
+    expect(run.summary).toBe('');
+  });
+
+  it.each([
+    [
+      'a fork',
+      pullRequestEvent(repository, 'someone/ergogen-gui', 'someone'),
+      'fork',
+    ],
+    ['a deleted fork', pullRequestEvent(repository, null, 'someone'), 'fork'],
+    [
+      'Dependabot',
+      pullRequestEvent(repository, repository, 'dependabot[bot]'),
+      'Dependabot',
+    ],
+    [
+      'a branch of another repository',
+      pullRequestEvent('someone/ergogen-gui', 'someone/ergogen-gui', 'someone'),
+      'Only ceoloide/ergogen-gui',
+    ],
+  ])(
+    'passes without a preview for %s and says why in the summary',
+    (_, event, reason) => {
+      // Act
+      const run = decideFor(event);
+
+      // Assert
+      expect(run.status).toBe(0);
+      expect(run.output).toBe('deploy=false\n');
+      expect(run.summary).toContain('### No preview');
+      expect(run.summary).toContain(reason);
+    }
+  );
+
+  it('builds with no secret, no variable and no analytics tag, at the root path', () => {
+    // Assert: vite.config.mts uses the base path / and no tag ID without
+    // VITE_PUBLIC_URL and VITE_GTAG_ID.
+    expect(previewBuild.permissions).toBeUndefined();
+    expect(JSON.stringify(previewBuild)).not.toMatch(/secrets\.|vars\.|VITE_/);
+    expect(stepOf(previewBuild, 'Build')).toEqual({
+      name: 'Build',
+      run: 'pnpm build',
+    });
+    expect(packageJson.scripts.build).toBe('vite build');
+  });
+
+  it('fails the build when the files hold an analytics tag ID', () => {
+    // Arrange
+    const check = stepOf(
+      previewBuild,
+      'Check that the build has no analytics tag'
+    );
+    const buildWith = (tag: string) => (write: Write) =>
+      write('work/dist/assets/index.js', `const tag = "${tag}";`);
+
+    // Act
+    const tagged = runStep(check.run!, { arrange: buildWith('G-ABCDEF1234') });
+    const untagged = runStep(check.run!, { arrange: buildWith('') });
+
+    // Assert
+    expect(tagged.status).toBe(1);
+    expect(tagged.stdout).toContain('dist/assets/index.js');
+    expect(untagged.status).toBe(0);
+  });
+
+  it('deploys only the artifacts that the build job uploaded in this run', () => {
+    // Arrange
+    const uploads = previewBuild.steps.filter((step) =>
+      step.uses?.startsWith('actions/upload-artifact@')
+    );
+    const downloads = previewDeploy.steps.filter((step) =>
+      step.uses?.startsWith('actions/download-artifact@')
+    );
+
+    // Assert
+    expect(previewDeploy.needs).toBe('build');
+    expect(previewDeploy.if).toBe("needs.build.outputs.deploy == 'true'");
+    expect(previewBuild.outputs).toEqual({
+      deploy: '${{ steps.decide.outputs.deploy }}',
+      'site-artifact-id': '${{ steps.upload-site.outputs.artifact-id }}',
+      'wrangler-artifact-id':
+        '${{ steps.upload-wrangler.outputs.artifact-id }}',
+    });
+    expect(uploads.map((step) => [step.id, step.with?.path])).toEqual([
+      [
+        'upload-wrangler',
+        '.github/preview/package.json\n.github/preview/package-lock.json\n',
+      ],
+      ['upload-site', 'dist/'],
+    ]);
+    expect(downloads.map((step) => step.with)).toEqual([
+      {
+        'artifact-ids': '${{ needs.build.outputs.wrangler-artifact-id }}',
+        path: './preview-wrangler',
+        'digest-mismatch': 'error',
+      },
+      {
+        'artifact-ids': '${{ needs.build.outputs.site-artifact-id }}',
+        path: './site',
+        'digest-mismatch': 'error',
+      },
+    ]);
+  });
+
+  it('checks out nothing and runs no file of the pull request in the job that holds the secrets', () => {
+    // Assert: Wrangler runs from the workspace, which holds no file that
+    // Wrangler reads as configuration.
+    expect(previewDeploy.steps.map((step) => step.uses?.split('@')[0])).toEqual(
+      [
+        'actions/download-artifact',
+        'actions/download-artifact',
+        undefined,
+        undefined,
+        undefined,
+      ]
+    );
+    expect(previewDeploy['continue-on-error']).not.toBe(true);
+    for (const step of previewDeploy.steps) {
+      expect(step.if).toBeUndefined();
+      expect(step['continue-on-error']).not.toBe(true);
+      expect(step['working-directory']).toBeUndefined();
+    }
+    for (const step of runSteps) {
+      expect(step.shell).toBe('bash');
+      expect(step.run).not.toContain('${{');
+      expect(step.run).not.toMatch(/\b(?:pnpm|npx|node)\b|\.\//);
+    }
+    expect(runSteps.filter((step) => /\bnpm\b/.test(step.run!))).toEqual([
+      install,
+    ]);
+    expect(install.run).toMatch(
+      /^npm ci --ignore-scripts --no-audit --no-fund$/m
+    );
+    expect(deployPreview.run).not.toMatch(/\bcd\b|--cwd/);
+  });
+
+  it('passes each secret only to the step that uses it', () => {
+    // Arrange
+    const withSecrets = Object.entries(preview.jobs).flatMap(([name, job]) =>
+      job.steps
+        .filter((step) => JSON.stringify(step).includes('secrets.'))
+        .map((step) => `${name}: ${step.name}`)
+    );
+
+    // Assert
+    expect(withSecrets).toEqual([
+      'deploy: Deploy the preview',
+      'deploy: Comment with the address',
+    ]);
+    expect(install.env).toBeUndefined();
+    expect(deployPreview.env).toEqual({
+      CLOUDFLARE_API_TOKEN: '${{ secrets.CLOUDFLARE_API_TOKEN }}',
+      CLOUDFLARE_ACCOUNT_ID: '${{ secrets.CLOUDFLARE_ACCOUNT_ID }}',
+      WRANGLER_SEND_METRICS: 'false',
+      BRANCH: '${{ github.head_ref }}',
+      HEAD_SHA: '${{ github.event.pull_request.head.sha }}',
+    });
+    expect(comment.env).toEqual({
+      GH_TOKEN: '${{ secrets.GITHUB_TOKEN }}',
+      REPOSITORY: '${{ github.repository }}',
+      PR_NUMBER: '${{ github.event.pull_request.number }}',
+      HEAD_SHA: '${{ github.event.pull_request.head.sha }}',
+      PREVIEW_URL: '${{ steps.deploy.outputs.url }}',
+    });
+  });
+
+  describe('Wrangler install', () => {
+    const committed = (name: string) =>
+      readFileSync(resolve(projectRoot, '.github/preview', name), 'utf8');
+    const installWith = (lockfile: string) =>
+      runStep(install.run!, {
+        arrange: (write) => {
+          write(
+            'work/preview-wrangler/package.json',
+            committed('package.json')
+          );
+          write('work/preview-wrangler/package-lock.json', lockfile);
+          write('work/preview-wrangler/.npmrc', 'ignore-scripts=false\n');
+          write(
+            'bin/npm',
+            '#!/bin/sh\necho "npm $* in $(ls -A | tr \'\\n\' \' \')" >> "$CALLS"\n',
+            0o755
+          );
+        },
+      });
+
+    it('pins Wrangler to an exact version, and the workflow pins the hashes of its manifest and lockfile', () => {
+      // Arrange
+      const hash = (name: string) =>
+        createHash('sha256').update(committed(name)).digest('hex');
+      const manifest = JSON.parse(committed('package.json')) as {
+        dependencies: Record<string, string>;
+      };
+
+      // Assert
+      expect(manifest.dependencies).toEqual({
+        wrangler: expect.stringMatching(/^\d+\.\d+\.\d+$/),
+      });
+      expect(install.run).toContain(
+        `${hash('package.json')}  package.json\n${hash('package-lock.json')}  package-lock.json\n`
+      );
+    });
+
+    it('installs from the committed lockfile, without the other files of the artifact', () => {
+      // Act
+      const run = installWith(committed('package-lock.json'));
+
+      // Assert
+      expect(run.status).toBe(0);
+      expect(run.calls).toEqual([
+        'npm ci --ignore-scripts --no-audit --no-fund in package-lock.json package.json ',
+      ]);
+    });
+
+    it('installs nothing from a lockfile that differs from the committed one', () => {
+      // Act
+      const run = installWith(committed('package-lock.json') + ' ');
+
+      // Assert
+      expect(run.status).not.toBe(0);
+      expect(run.calls).toEqual([]);
+    });
+  });
+
+  describe('deploy step', () => {
+    const wranglerStub = (output: string) =>
+      [
+        '#!/bin/sh',
+        'printf "%s\\n" "wrangler in $(basename "$PWD")" "$@" >> "$CALLS"',
+        `printf '%s\\n' '{"type":"wrangler-session","version":1}' '${output}' > "$WRANGLER_OUTPUT_FILE_PATH"`,
+      ].join('\n') + '\n';
+    const detailed = JSON.stringify({
+      type: 'pages-deploy-detailed',
+      version: 1,
+      url: deploymentUrl,
+      alias: 'https://feature.ergogen-gui-preview.pages.dev',
+      environment: 'preview',
+    });
+    const deployWith = (
+      arrange: (write: Write, root: string) => void,
+      output = detailed
+    ) =>
+      runStep(deployPreview.run!, {
+        arrange: (write, root) => {
+          write('work/site/index.html', '<!doctype html>');
+          write(
+            'temp/wrangler/node_modules/.bin/wrangler',
+            wranglerStub(output),
+            0o755
+          );
+          arrange(write, root);
+        },
+        env: { BRANCH: '$(touch pwned)', HEAD_SHA: 'b'.repeat(40) },
+      });
+
+    it('deploys site/ from the workspace with the branch as one argument, and reports the URL of the deployment', () => {
+      // Act
+      const run = deployWith(() => {});
+
+      // Assert: the alias of the branch is not the URL.
+      expect(run.status).toBe(0);
+      expect(run.calls).toEqual([
+        'wrangler in work',
+        'pages',
+        'deploy',
+        'site',
+        '--project-name=ergogen-gui-preview',
+        '--branch=$(touch pwned)',
+        `--commit-hash=${'b'.repeat(40)}`,
+      ]);
+      expect(run.workFiles).not.toContain('pwned');
+      expect(run.output).toBe(`url=${deploymentUrl}\n`);
+      expect(run.summary).toContain(deploymentUrl);
+    });
+
+    it.each([
+      [
+        'a _worker.js',
+        (write: Write) => write('work/site/_worker.js', 'export default {};'),
+      ],
+      [
+        'a link',
+        (_: Write, root: string) =>
+          symlinkSync(
+            '/proc/self/environ',
+            join(root, 'work/site/environ.txt')
+          ),
+      ],
+    ])('deploys nothing from a build that holds %s', (_, arrange) => {
+      // Act
+      const run = deployWith(arrange);
+
+      // Assert
+      expect(run.status).toBe(1);
+      expect(run.calls).toEqual([]);
+      expect(run.output).toBe('');
+    });
+
+    it('fails when Wrangler reports no deployment URL', () => {
+      // Act
+      const run = deployWith(() => {}, '{"type":"pages-deploy","version":1}');
+
+      // Assert
+      expect(run.status).toBe(1);
+      expect(run.output).toBe('');
+    });
+  });
+
+  describe('comment step', () => {
+    const ghStub = [
+      '#!/bin/sh',
+      'if [ "$2" = --paginate ]; then cat "$COMMENTS"; exit 0; fi',
+      'echo "gh $1 $2 $3 $4" >> "$CALLS"',
+      'for arg; do case $arg in body=*) printf "%s" "${arg#body=}" > "$BODY";; esac; done',
+    ].join('\n');
+    const commentWith = (pages: unknown[][]) =>
+      runStep(comment.run!, {
+        arrange: (write) => {
+          write('bin/gh', ghStub + '\n', 0o755);
+          write(
+            'comments.json',
+            pages.map((page) => JSON.stringify(page)).join('\n')
+          );
+        },
+        env: {
+          REPOSITORY: repository,
+          PR_NUMBER: '7',
+          HEAD_SHA: 'b'.repeat(40),
+          PREVIEW_URL: deploymentUrl,
+        },
+      });
+    const byBot = {
+      id: 2,
+      user: { login: 'github-actions[bot]' },
+      body: `${marker}\nPreview of an older push`,
+    };
+    const byPerson = {
+      id: 1,
+      user: { login: 'someone' },
+      body: `${marker}\nNot the preview`,
+    };
+
+    it('adds the comment when the pull request has none', () => {
+      // Act
+      const run = commentWith([[byPerson]]);
+
+      // Assert: it never edits a comment that a person wrote.
+      expect(run.status).toBe(0);
+      expect(run.calls).toEqual([
+        `gh api --method POST repos/${repository}/issues/7/comments`,
+      ]);
+      expect(run.body.startsWith(`${marker}\n`)).toBe(true);
+      expect(run.body).toContain(
+        `Preview of ${'b'.repeat(40)}: ${deploymentUrl}`
+      );
+    });
+
+    it('edits its own comment in place, also on a later page', () => {
+      // Act
+      const run = commentWith([[byPerson], [byBot]]);
+
+      // Assert
+      expect(run.status).toBe(0);
+      expect(run.calls).toEqual([
+        `gh api --method PATCH repos/${repository}/issues/comments/2`,
+      ]);
+      expect(run.body).toContain(deploymentUrl);
     });
   });
 });

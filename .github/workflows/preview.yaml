@@ -1,0 +1,190 @@
+name: Preview
+
+# Each pull request from a branch of this repository gets a preview on the
+# Cloudflare Pages project ergogen-gui-preview, on a hostname of its own, and a
+# comment with its address. The jobs are not required checks. DEVELOPMENT.md
+# ("Pull request previews") says who gets a preview and how long it lives.
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+# A newer push to the pull request cancels the preview of an older push.
+concurrency:
+  group: preview-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  # Builds the pull request with a read-only token and no secret, and hands
+  # the files to the deploy job as artifacts of this run.
+  build:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    outputs:
+      deploy: ${{ steps.decide.outputs.deploy }}
+      site-artifact-id: ${{ steps.upload-site.outputs.artifact-id }}
+      wrangler-artifact-id: ${{ steps.upload-wrangler.outputs.artifact-id }}
+    steps:
+      # GitHub gives no secret to a pull request from a fork or to a run that
+      # Dependabot starts, and only this repository has the Cloudflare
+      # project. The step reads these facts from the event, so the deploy job
+      # runs only where the secrets exist. The sender of the event is
+      # github.actor, the account whose rights the run has.
+      - name: Decide on a preview
+        id: decide
+        shell: bash
+        run: |
+          base=$(jq -r '.repository.full_name' "$GITHUB_EVENT_PATH")
+          head=$(jq -r '.pull_request.head.repo.full_name // ""' "$GITHUB_EVENT_PATH")
+          actor=$(jq -r '.sender.login' "$GITHUB_EVENT_PATH")
+          if [ "$base" != ceoloide/ergogen-gui ]; then
+            reason="Only ceoloide/ergogen-gui has the Cloudflare Pages project for previews."
+          elif [ "$head" != "$base" ]; then
+            reason="This pull request comes from a fork, and GitHub gives a fork no secret."
+          elif [ "$actor" = 'dependabot[bot]' ]; then
+            reason="Dependabot started this run, and GitHub gives Dependabot no secret of Actions."
+          else
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "deploy=false" >> "$GITHUB_OUTPUT"
+          printf '### No preview\n\n%s\n' "$reason" >> "$GITHUB_STEP_SUMMARY"
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      # The deploy job checks the hashes of these two files before it installs
+      # Wrangler from them, so no step of this job can change what it installs.
+      - name: Upload the Wrangler lockfile
+        id: upload-wrangler
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: preview-wrangler
+          path: |
+            .github/preview/package.json
+            .github/preview/package-lock.json
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
+      - name: Install pnpm
+        uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5.0.0
+      - name: Setup Node
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - name: Install locked dependencies
+        run: pnpm install --frozen-lockfile
+      # The preview is served from the root of its hostname, so the build keeps
+      # the base path /. It gets no VITE_GTAG_ID, so it loads no analytics.
+      - name: Build
+        run: pnpm build
+      - name: Check that the build has no analytics tag
+        shell: bash
+        run: |
+          if grep -rlE '\bG-[A-Z0-9]{6,}\b' dist; then
+            echo "::error::The files above hold an analytics tag ID. A preview sends no analytics."
+            exit 1
+          fi
+      - name: Upload the build
+        id: upload-site
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: preview-site
+          path: dist/
+          if-no-files-found: error
+          retention-days: 1
+
+  # Deploys the build and writes the comment. This job holds the secrets, so it
+  # checks out nothing and runs no file of the pull request. Code in the build
+  # job can change both artifacts, so this job trusts only the two Wrangler
+  # files whose hashes it checks. Wrangler reads .env, .env.local,
+  # wrangler.toml and functions/ from its working directory, which holds only
+  # the downloaded artifacts in site/ and preview-wrangler/.
+  deploy:
+    needs: build
+    if: needs.build.outputs.deploy == 'true'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      pull-requests: write # to write the comment with the address
+    steps:
+      # By ID, so only the artifacts the build job uploaded in this run can
+      # arrive; the action fails on a digest mismatch.
+      - name: Download the Wrangler lockfile
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          artifact-ids: ${{ needs.build.outputs.wrangler-artifact-id }}
+          path: ./preview-wrangler
+          digest-mismatch: error
+      - name: Download the build
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          artifact-ids: ${{ needs.build.outputs.site-artifact-id }}
+          path: ./site
+          digest-mismatch: error
+      # Copies only the two files, and only installs them when their hashes
+      # match .github/preview at the commit of this workflow. The lockfile pins
+      # each package by its sha512 hash. The step holds no secret and runs no
+      # install script.
+      - name: Install Wrangler
+        shell: bash
+        run: |
+          mkdir "$RUNNER_TEMP/wrangler"
+          cp preview-wrangler/package.json preview-wrangler/package-lock.json "$RUNNER_TEMP/wrangler/"
+          cd "$RUNNER_TEMP/wrangler"
+          sha256sum --check --strict <<'EOF'
+          78f7b35495f7c1d0ae2281f391703050757d5744b1684339b149c0139342d214  package.json
+          abaffd03b91706b336a7c9296a6df456e25089d5782a2dfc17b5a778dfb175c7  package-lock.json
+          EOF
+          npm ci --ignore-scripts --no-audit --no-fund
+      # Wrangler would upload the file that a link points to, and would bundle
+      # a _worker.js of the build into server code with the files it imports
+      # from this runner, so the step refuses both. The comment gives the URL
+      # of the deployment, which is new for each push. Cloudflare shortens the
+      # branch alias to 28 characters, so two branches can share it.
+      - name: Deploy the preview
+        id: deploy
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: 'false'
+          BRANCH: ${{ github.head_ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          fail() { echo "::error::$1"; exit 1; }
+          [ -z "$(find site ! -type f ! -type d)" ] ||
+            fail "The build may hold only regular files and folders."
+          [ ! -e site/_worker.js ] ||
+            fail "The build holds _worker.js. A preview serves only static files."
+          output="$RUNNER_TEMP/wrangler-output.ndjson"
+          WRANGLER_OUTPUT_FILE_PATH="$output" "$RUNNER_TEMP/wrangler/node_modules/.bin/wrangler" \
+            pages deploy site --project-name=ergogen-gui-preview --branch="$BRANCH" --commit-hash="$HEAD_SHA"
+          url=$(jq -r 'select(.type == "pages-deploy-detailed") | .url' "$output")
+          [[ $url =~ ^https://[a-z0-9-]+\.ergogen-gui-preview\.pages\.dev$ ]] ||
+            fail "Wrangler reported no deployment URL."
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "Preview of $HEAD_SHA: $url" >> "$GITHUB_STEP_SUMMARY"
+      # One comment per pull request: the step edits the comment of
+      # github-actions[bot] that starts with the marker, or adds it.
+      - name: Comment with the address
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PREVIEW_URL: ${{ steps.deploy.outputs.url }}
+        run: |
+          marker='<!-- ergogen-gui-preview -->'
+          body=$(printf '%s\nPreview of %s: %s\n\nEach push deploys to a new address, and this comment shows the newest.\n' \
+            "$marker" "$HEAD_SHA" "$PREVIEW_URL")
+          comment=$(gh api --paginate "repos/$REPOSITORY/issues/$PR_NUMBER/comments" |
+            jq -rn --arg marker "$marker" '[inputs[] | select(.user.login == "github-actions[bot]" and (.body | startswith($marker))) | .id] | first // empty')
+          if [ -n "$comment" ]; then
+            gh api --method PATCH "repos/$REPOSITORY/issues/comments/$comment" -f body="$body" > /dev/null
+          else
+            gh api --method POST "repos/$REPOSITORY/issues/$PR_NUMBER/comments" -f body="$body" > /dev/null
+          fi

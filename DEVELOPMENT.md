@@ -576,6 +576,10 @@ GitHub Actions runs validation and deployment under these rules:
 - `gallery.yaml` runs on every pull request with a read-only token and no
   secret. Its `gallery` job is not a required check. It builds the screenshot
   gallery as [Screenshot gallery in CI](#screenshot-gallery-in-ci) describes.
+- `preview.yaml` runs on every pull request. Its `build` job has a read-only
+  token and no secret, and its `deploy` job deploys a preview as
+  [Pull request previews](#pull-request-previews) describes. Neither job is a
+  required check.
 - `mutation.yaml` runs each night and on manual dispatch with a read-only
   token, as [Mutation testing](#mutation-testing) describes.
 - Build variables come from repository variables as listed in
@@ -743,6 +747,47 @@ to confirm that GitHub still enforces both settings.
 [Branch rules in docs/records](docs/records/branch-rules.md) holds their limits,
 the cutover record, and the procedures to change the required check and to
 re-apply or roll back the settings.
+
+### Pull request previews
+
+`preview.yaml` deploys each pull request from a branch of this repository to
+the Cloudflare Pages project `ergogen-gui-preview`. The QA and production sites
+stay on GitHub Pages. The workflow has two jobs:
+
+1. **Build (`build`, read-only token, no secret).** This job builds the merge
+   commit that GitHub makes of the pull request with `pnpm build`, at the base
+   path `/` and without `VITE_GTAG_ID`, and fails when a file of the build holds
+   an analytics tag ID. It uploads the build and the two files of
+   `.github/preview` as artifacts.
+2. **Deploy (`deploy`, `pull-requests: write`).** This job checks out nothing.
+   It installs Wrangler with `npm ci --ignore-scripts` from the two files of
+   `.github/preview`, only when their hashes match the **Install Wrangler**
+   step. It runs `wrangler pages deploy` with the repository secrets
+   `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` in that one step's
+   environment, and then writes the address in a comment.
+
+Each push gets a deployment on a hostname of its own,
+`https://<deployment ID>.ergogen-gui-preview.pages.dev`. Saved configurations
+and the service worker belong to one hostname, so previews never share them.
+The pull request has one comment that starts with `<!-- ergogen-gui-preview -->`,
+and each push edits it to show the newest address. Cloudflare deletes a
+deployment after 30 days and keeps the 100 newest.
+
+A pull request from a fork, a run that Dependabot starts, and a pull request in
+another repository get no preview and no comment, because GitHub gives them no
+secret of this repository. The `build` job decides this from the event, passes,
+and says why in its summary.
+
+Dependabot does not update Wrangler. To update it, set the version in
+`.github/preview/package.json`, then run:
+
+```shell
+npm install --package-lock-only --ignore-scripts --prefix .github/preview
+sha256sum .github/preview/package.json .github/preview/package-lock.json
+```
+
+Replace the two hashes in the **Install Wrangler** step of `preview.yaml` with
+the output. `tests/workflow-security.test.ts` fails until they match.
 
 ## Service worker
 

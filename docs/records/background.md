@@ -185,7 +185,9 @@ This section lists what `tests/workflow-security.test.ts` checks, as
 artifact handoff, the shared validation step, the version check, what the
 write-scoped jobs may run, and agreement between `ci.yaml`, the ruleset
 proposal, and the evidence contract. It also runs the script of the gallery
-step of `gallery.yaml` with stub commands.
+step of `gallery.yaml`, and the scripts of the steps of `preview.yaml` that
+decide, check, install, deploy, and comment, with pull request events and stub
+commands.
 
 ## Release tests
 
