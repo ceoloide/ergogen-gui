@@ -175,7 +175,13 @@ describe('HC-013a deployment policy', () => {
     // pnpm metrics runs every stage of scripts/ci/validate.mts, and
     // tests/validate.test.ts checks that pnpm validate runs the same stages.
     expect(packageJson.scripts.metrics).toBe('node scripts/ci/metrics.mts');
-    for (const command of ['pnpm metrics', 'pnpm test:e2e']) {
+    // pnpm verify exits with 1 when a journey fails or does not run.
+    expect(packageJson.scripts.verify).toBe('node scripts/verify/verify.mts');
+    for (const command of [
+      'pnpm metrics',
+      'pnpm test:e2e',
+      'pnpm verify analytics',
+    ]) {
       const step = job.steps.find((candidate) => candidate.run === command);
       expect(step).toBeDefined();
       expect(step?.if).toBeUndefined();
@@ -216,11 +222,17 @@ describe('HC-013a deployment policy', () => {
       ),
       build.steps.find((step) => step.run === 'pnpm validate'),
     ];
+    const journey = ci.jobs['lint-and-test'].steps.find(
+      (step) => step.run === 'pnpm verify analytics'
+    );
 
     // Assert
     for (const step of validations) {
       expect(step?.env?.VITE_GTAG_ID).toBe('${{ vars.VITE_GTAG_ID }}');
     }
+    // scripts/verify/playwright.config.mts builds the journey with the tag ID
+    // G-TESTJOURNEY, so the step needs no variable and no secret.
+    expect(journey?.env).toBeUndefined();
   });
 
   it('requires the reviewed publish guards and successful build dependency', () => {
@@ -636,6 +648,7 @@ describe('HC-014 validation evidence contract', () => {
     }
     expect(step('Validate')?.id).toBe('validate');
     expect(step('Browser acceptance')?.id).toBe('browser');
+    expect(step('Analytics journey')?.id).toBe('analytics');
   });
 
   it('checks reports after failures too and passes the real step outcomes', () => {
@@ -651,6 +664,7 @@ describe('HC-014 validation evidence contract', () => {
     expect(check?.env).toEqual({
       STEP_OUTCOME_VALIDATE: '${{ steps.validate.outcome }}',
       STEP_OUTCOME_BROWSER: '${{ steps.browser.outcome }}',
+      STEP_OUTCOME_ANALYTICS: '${{ steps.analytics.outcome }}',
     });
   });
 

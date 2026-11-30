@@ -16,6 +16,7 @@ export const githubActionsAppId = 15368;
 export const requiredSteps = [
   'Validate',
   'Browser acceptance',
+  'Analytics journey',
   'Check test reports',
   'Upload validation reports',
 ] as const;
