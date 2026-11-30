@@ -760,11 +760,14 @@ stay on GitHub Pages. The workflow has two jobs:
    an analytics tag ID. It uploads the build and the two files of
    `.github/preview` as artifacts.
 2. **Deploy (`deploy`, `pull-requests: write`).** This job checks out nothing.
-   It installs Wrangler with `npm ci --ignore-scripts` from the two files of
-   `.github/preview`, only when their hashes match the **Install Wrangler**
-   step. It runs `wrangler pages deploy` with the repository secrets
-   `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` in that one step's
-   environment, and then writes the address in a comment.
+   It refuses an artifact ID that is not one decimal number, so each artifact
+   lands only in its own folder. It installs Wrangler with
+   `npm ci --ignore-scripts` from the two files of `.github/preview`, only
+   when their hashes match the **Install Wrangler** step. It runs
+   `wrangler pages deploy` from a new empty folder, so Wrangler reads no
+   configuration file that the build job wrote. The repository secrets
+   `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` are in the environment
+   of that one step. The job then writes the address in a comment.
 
 Each push gets a deployment on a hostname of its own,
 `https://<deployment ID>.ergogen-gui-preview.pages.dev`. Saved configurations

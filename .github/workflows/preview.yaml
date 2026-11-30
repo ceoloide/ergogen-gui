@@ -99,9 +99,8 @@ jobs:
   # Deploys the build and writes the comment. This job holds the secrets, so it
   # checks out nothing and runs no file of the pull request. Code in the build
   # job can change both artifacts, so this job trusts only the two Wrangler
-  # files whose hashes it checks. Wrangler reads .env, .env.local,
-  # wrangler.toml and functions/ from its working directory, which holds only
-  # the downloaded artifacts in site/ and preview-wrangler/.
+  # files whose hashes it checks, and runs Wrangler and npm in folders that no
+  # artifact can reach.
   deploy:
     needs: build
     if: needs.build.outputs.deploy == 'true'
@@ -110,6 +109,23 @@ jobs:
     permissions:
       pull-requests: write # to write the comment with the address
     steps:
+      # Code of the pull request runs in the build job while that job uploads
+      # the build, and it can add IDs to the output of the upload step.
+      # download-artifact puts each of several artifacts in a folder named
+      # after the artifact, and a name can be "..", which is the workspace.
+      # With one ID, it extracts the artifact into the given folder.
+      - name: Check the artifact IDs
+        shell: bash
+        env:
+          SITE_ARTIFACT_ID: ${{ needs.build.outputs.site-artifact-id }}
+          WRANGLER_ARTIFACT_ID: ${{ needs.build.outputs.wrangler-artifact-id }}
+        run: |
+          for id in "$SITE_ARTIFACT_ID" "$WRANGLER_ARTIFACT_ID"; do
+            if [[ ! $id =~ ^[0-9]+$ ]]; then
+              echo "::error::An artifact ID must be one decimal number."
+              exit 1
+            fi
+          done
       # By ID, so only the artifacts the build job uploaded in this run can
       # arrive; the action fails on a digest mismatch.
       - name: Download the Wrangler lockfile
@@ -141,9 +157,12 @@ jobs:
           npm ci --ignore-scripts --no-audit --no-fund
       # Wrangler would upload the file that a link points to, and would bundle
       # a _worker.js of the build into server code with the files it imports
-      # from this runner, so the step refuses both. The comment gives the URL
-      # of the deployment, which is new for each push. Cloudflare shortens the
-      # branch alias to 28 characters, so two branches can share it.
+      # from this runner, so the step refuses both. Wrangler reads .env,
+      # .env.local, wrangler.toml and functions/ from its working directory,
+      # and wrangler.toml from each folder above it, so it runs from a new
+      # empty folder outside the workspace. The comment gives the URL of the
+      # deployment, which is new for each push. Cloudflare shortens the branch
+      # alias to 28 characters, so two branches can share it.
       - name: Deploy the preview
         id: deploy
         shell: bash
@@ -155,13 +174,16 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           fail() { echo "::error::$1"; exit 1; }
-          [ -z "$(find site ! -type f ! -type d)" ] ||
+          site="$GITHUB_WORKSPACE/site"
+          [ -z "$(find "$site" ! -type f ! -type d)" ] ||
             fail "The build may hold only regular files and folders."
-          [ ! -e site/_worker.js ] ||
+          [ ! -e "$site/_worker.js" ] ||
             fail "The build holds _worker.js. A preview serves only static files."
           output="$RUNNER_TEMP/wrangler-output.ndjson"
+          mkdir "$RUNNER_TEMP/empty"
+          cd "$RUNNER_TEMP/empty"
           WRANGLER_OUTPUT_FILE_PATH="$output" "$RUNNER_TEMP/wrangler/node_modules/.bin/wrangler" \
-            pages deploy site --project-name=ergogen-gui-preview --branch="$BRANCH" --commit-hash="$HEAD_SHA"
+            pages deploy "$site" --project-name=ergogen-gui-preview --branch="$BRANCH" --commit-hash="$HEAD_SHA"
           url=$(jq -r 'select(.type == "pages-deploy-detailed") | .url' "$output")
           [[ $url =~ ^https://[a-z0-9-]+\.ergogen-gui-preview\.pages\.dev$ ]] ||
             fail "Wrangler reported no deployment URL."
