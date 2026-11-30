@@ -81,7 +81,7 @@ export const useConfigLoader = ({
             '[useConfigLoader] Failed to load from remote repository:',
             e
           );
-          setError(
+          showAddressError(
             `Failed to load from remote repository: ${e instanceof Error ? e.message : String(e)}`
           );
         } finally {
