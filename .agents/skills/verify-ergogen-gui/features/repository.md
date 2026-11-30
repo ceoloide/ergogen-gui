@@ -111,7 +111,10 @@ fallbacks of `repo-config-search`, outlines and templates of
 `pnpm test:e2e` covers part of the feature too. `e2e/github-loading.spec.ts`
 loads mocked repositories from the field and from `?github=`, with a
 submodule and with a link to a file, and checks the conflict dialog of a
-second load. `src/utils/github.test.ts` and `src/utils/gitProvider.test.ts`
+second load. `e2e/repository-address.spec.ts` opens the app with
+`?forgejo=` and `?gitea=`. A value with the host loads from that host. A value
+without a host sends no request and shows the error of the Welcome page.
+`src/utils/github.test.ts` and `src/utils/gitProvider.test.ts`
 check the parsing of the address and the order of the searches without a
 browser.
 
