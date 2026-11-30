@@ -917,7 +917,8 @@ shows each screenshot of the journeys beside the screenshot of the same step
 from `main`, and marks each step whose screenshot differs. Open it from the
 disk; it needs no server. `--base <ref>` compares with another commit, and
 `--base-proof <folder>` takes the screenshots of the base from the
-`reports/verify` folder of another run. The
+`reports/verify` folder of another run, outside `reports/verify` and
+`reports/gallery` of this checkout. The
 [gallery section of the verify skill](.agents/skills/verify-ergogen-gui/SKILL.md#gallery)
 says how to make and read the gallery.
 

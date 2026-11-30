@@ -4,8 +4,10 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -359,6 +361,51 @@ describe('pnpm verify', () => {
     );
   });
 
+  it('turns off the dependency check of pnpm in each run, so that no run installs', async () => {
+    // Act
+    const status = await main(['--gallery'], context(0, picturesByCheckout));
+
+    // Assert
+    expect(status).toBe(0);
+    expect(
+      runs.map((run) => run.env.pnpm_config_verify_deps_before_run)
+    ).toEqual(['false', 'false']);
+  });
+
+  it('gives the base the packages, shims, and engine of this checkout, but not its pnpm state or caches', async () => {
+    // Arrange
+    const nodeModules = join(root, 'node_modules');
+    for (const folder of ['.bin', '.pnpm', '.ergogen-engine', '.vite']) {
+      mkdirSync(join(nodeModules, folder));
+    }
+    writeFileSync(join(nodeModules, '.pnpm-workspace-state-v1.json'), '{}');
+    writeFileSync(join(nodeModules, '.modules.yaml'), '');
+    let baseEntries: string[] = [];
+
+    // Act: the base lists its node_modules, then writes a cache as a build does
+    const status = await main(
+      ['--gallery', 'generate'],
+      context(0, (env, runRoot) => {
+        picturesByCheckout(env, runRoot);
+        if (runRoot === root) return;
+        const baseModules = join(runRoot, 'node_modules');
+        baseEntries = readdirSync(baseModules).sort();
+        mkdirSync(join(baseModules, '.vite', 'deps'), { recursive: true });
+        writeFileSync(join(baseModules, '.vite', 'deps', 'base.js'), '');
+      })
+    );
+
+    // Assert
+    expect(status).toBe(0);
+    expect(baseEntries).toEqual([
+      '.bin',
+      '.ergogen-engine',
+      '.pnpm',
+      'some-package',
+    ]);
+    expect(readdirSync(join(nodeModules, '.vite'))).toEqual([]);
+  });
+
   it('runs in the base only the journeys that the base has', async () => {
     // Arrange
     addJourney(root, 'export');
@@ -418,6 +465,42 @@ describe('pnpm verify', () => {
     );
     expect(runs).toHaveLength(0);
   });
+
+  it.each([
+    join('reports', 'verify'),
+    join('reports', 'verify', 'generate'),
+    join('reports', 'gallery'),
+    'reports',
+    '.',
+    'link-to-proof',
+  ])(
+    'exits with 2 and keeps the proof when --base-proof %s overlaps a folder that the run replaces',
+    async (folder) => {
+      // Arrange: the proof of a run of the base, kept in this checkout
+      writeStepProof(proofFolder(root, 'generate'), 'base');
+      mkdirSync(join(root, 'reports', 'gallery'));
+      symlinkSync(join(root, 'reports', 'verify'), join(root, 'link-to-proof'));
+
+      // Act
+      const status = await main(
+        ['--gallery', '--base-proof', join(root, folder)],
+        context(0, picturesByCheckout)
+      );
+
+      // Assert
+      expect(status).toBe(2);
+      expect(runs).toHaveLength(0);
+      expect(errors.join('\n')).toContain(
+        'overlaps reports/verify/ or reports/gallery/'
+      );
+      expect(
+        readFileSync(
+          join(proofFolder(root, 'generate'), '01-open-the-app.png'),
+          'utf8'
+        )
+      ).toBe('base');
+    }
+  );
 
   it.each([
     [['--base', 'main']],

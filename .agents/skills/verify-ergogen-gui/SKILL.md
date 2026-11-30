@@ -246,8 +246,10 @@ One run does these steps:
    `pnpm verify` does.
 2. It checks out the base, `main` or the commit that `--base` names, as a
    detached Git worktree in a new folder `ergogen-gui-gallery-<random>` in the
-   temporary folder of the system. The worktree uses the `node_modules` of
-   this checkout through links, so the base installs nothing. It runs there
+   temporary folder of the system. The worktree uses the packages, shims, and
+   engine in `node_modules` of this checkout through links, but not the state
+   of pnpm or a cache. Each run turns off the dependency check of pnpm, also
+   when node starts the script, so the base installs nothing. It runs there
    each chosen journey that the base has, the same way.
 3. It writes `reports/gallery/` and removes the worktree, also when a journey
    fails or you stop the run.
@@ -258,7 +260,11 @@ because the base would then run with dependencies that are not its own. For
 such a base, run `pnpm verify` in a checkout of the base and pass its
 `reports/verify` folder with `--base-proof`. With `--base-proof`, the command
 runs no base and takes the proof of the base from the folder, which holds
-`<feature>/result.json` and the screenshots, as `reports/verify/` does.
+`<feature>/result.json` and the screenshots, as `reports/verify/` does. The
+run replaces `reports/verify/` and `reports/gallery/` of this checkout, so the
+command exits with status 2 when the folder is one of them, lies in one, or
+holds one. To compare with proof that an earlier run left in this checkout,
+copy `reports/verify` to another folder first.
 
 The exit status is the one of `pnpm verify` for the journeys of this
 checkout, and 1 when you stop the run before it writes the gallery. A changed

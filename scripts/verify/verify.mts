@@ -33,8 +33,9 @@
 // dependencies of this checkout, and removes the worktree, also when the run
 // fails or stops. It stops with exit status 2 before any run when the base has
 // other dependencies than this checkout. --base-proof takes the proof of the
-// base from a folder instead, such as reports/verify/ of a run of the base,
-// and runs no base.
+// base from a folder instead, such as a copy of reports/verify/ from a run of
+// the base, and runs no base. It stops with exit status 2 when that folder
+// overlaps reports/verify/ or reports/gallery/, which the run replaces.
 //
 // --list prints the features. --doctor checks, without a change, that this
 // checkout can run the journeys: the Node.js version, the Chromium of
@@ -54,12 +55,21 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   rmSync,
   statSync,
   symlinkSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, relative, resolve } from 'node:path';
+import {
+  basename,
+  dirname,
+  isAbsolute,
+  join,
+  relative,
+  resolve,
+  sep,
+} from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { chromium } from '@playwright/test';
@@ -194,6 +204,12 @@ async function verify(chosen: string[], context: Context): Promise<number> {
     status = await context.runPlaywright({
       root,
       env: {
+        // A pnpm command checks the dependencies first and installs them when
+        // they look out of date, unless `pnpm run` started it. In the worktree
+        // of the base, which links to the node_modules of this checkout, such
+        // an install rewrites this checkout's shims. Turn the check off, as
+        // `pnpm verify` does, also when node starts this script.
+        pnpm_config_verify_deps_before_run: 'false',
         VERIFY_BUILD_ID: buildId,
         VERIFY_BUILD_DIR: buildDir,
         VERIFY_FEATURES: chosen.join(','),
@@ -228,14 +244,23 @@ async function verify(chosen: string[], context: Context): Promise<number> {
 const git = (root: string, ...args: string[]) =>
   execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: 'pipe' });
 
+/**
+ * The entries of node_modules, other than the packages, that a run of the base
+ * reads: the shims, the virtual store of pnpm, and the engine that `pnpm build`
+ * prepares. Each other entry that starts with a dot holds the state of pnpm or
+ * a cache of this checkout, such as .pnpm-workspace-state-v1.json and .vite.
+ */
+const SHARED_DOT_ENTRIES = new Set(['.bin', '.pnpm', '.ergogen-engine']);
+
 // Gives the base worktree the dependencies of this checkout. Each entry of
-// node_modules is a link of its own, so a file that the build of the base
-// writes there, such as the bundled Vite configuration, stays in the worktree.
+// node_modules is a link of its own, so a file that the base writes there,
+// such as a cache of Vite, stays in the worktree.
 function linkDependencies(root: string, checkout: string) {
   const from = join(root, 'node_modules');
   const to = join(checkout, 'node_modules');
   mkdirSync(to);
   for (const entry of readdirSync(from)) {
+    if (entry.startsWith('.') && !SHARED_DOT_ENTRIES.has(entry)) continue;
     symlinkSync(join(from, entry), join(to, entry));
   }
 }
@@ -330,6 +355,20 @@ async function gallery(
   }
 }
 
+// The real path of a folder that need not exist yet: the real path of its
+// nearest folder that exists, followed by the rest.
+function realFolder(path: string): string {
+  return existsSync(path)
+    ? realpathSync(path)
+    : join(realFolder(dirname(path)), basename(path));
+}
+
+// Whether the folder is the parent or inside it.
+function holds(parent: string, folder: string): boolean {
+  const path = relative(parent, folder);
+  return path !== '..' && !path.startsWith(`..${sep}`) && !isAbsolute(path);
+}
+
 // The base that the options name, or an error message.
 function chooseBase(
   root: string,
@@ -338,9 +377,22 @@ function chooseBase(
 ): Base | string {
   if (proof !== undefined) {
     const proofDir = resolve(proof);
-    return existsSync(proofDir) && statSync(proofDir).isDirectory()
-      ? { proofDir }
-      : `No folder ${proof} for --base-proof.`;
+    if (!existsSync(proofDir) || !statSync(proofDir).isDirectory()) {
+      return `No folder ${proof} for --base-proof.`;
+    }
+    // The run replaces the proof of this checkout and the gallery before it
+    // reads the proof of the base, so that proof must be in neither folder.
+    const baseDir = realpathSync(proofDir);
+    const overlaps = [PROOF_PATH, GALLERY_PATH]
+      .map((path) => realFolder(join(root, path)))
+      .some((folder) => holds(folder, baseDir) || holds(baseDir, folder));
+    if (overlaps) {
+      return (
+        `The folder ${proof} of --base-proof overlaps ${PROOF_PATH}/ or ${GALLERY_PATH}/, which the run replaces.` +
+        ` Copy the proof of the base to another folder, and pass that folder.`
+      );
+    }
+    return { proofDir };
   }
   const name = ref ?? 'main';
   let commit;
