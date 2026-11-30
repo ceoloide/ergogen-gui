@@ -273,6 +273,10 @@ screenshot or a failed journey of the base does not change it. On a machine
 with 4 CPUs, a run of every journey takes about 7 minutes: about 3.5 for this
 checkout and as long again for the base.
 
+CI builds the gallery of each pull request and uploads it as an artifact.
+[Screenshot gallery in CI](../../../DEVELOPMENT.md#screenshot-gallery-in-ci)
+says how to download it.
+
 Open `reports/gallery/index.html` in a browser. The page needs no server and
 makes no request. It names the commit of each side, and a table lists each
 feature with its status on each side and the count of marked steps. Each

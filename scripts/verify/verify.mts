@@ -98,7 +98,11 @@ const JOURNEYS_PATH = join('e2e', 'journeys');
  * The files that decide what node_modules holds. The base runs with the
  * node_modules of this checkout, which fits the base only when these match.
  */
-const DEPENDENCY_INPUTS = ['pnpm-lock.yaml', 'pnpm-workspace.yaml', 'patch'];
+export const DEPENDENCY_INPUTS = [
+  'pnpm-lock.yaml',
+  'pnpm-workspace.yaml',
+  'patch',
+];
 
 /** Where the gallery takes the proof of the base from. */
 type Base = { ref: string; commit: string } | { proofDir: string };

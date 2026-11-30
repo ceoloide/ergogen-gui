@@ -1,0 +1,74 @@
+name: Gallery
+
+# Each pull request gets a screenshot gallery. The job runs every journey on
+# the pull request and on its base, and uploads reports/gallery/ as an
+# artifact. The job is not a required check. DEVELOPMENT.md ("Screenshot
+# gallery in CI") says how to open the gallery.
+on:
+  pull_request:
+
+# The job only reads the repository, and it reads no secret, so a pull request
+# from a fork gets the same gallery. Its results leave only as an artifact.
+permissions:
+  contents: read
+
+# A newer push to the pull request cancels the gallery of an older push.
+concurrency:
+  group: gallery-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  gallery:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      # HEAD is the merge commit that GitHub makes of the pull request and
+      # the tip of its base branch. A depth of 2 also fetches its parents. The
+      # gallery checks out HEAD^1, that tip, as the base.
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Install pnpm
+        uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5.0.0
+      - name: Setup Node
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - name: Install locked dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Install browser
+        run: pnpm exec playwright install --with-deps chromium
+      # pnpm verify --gallery --base runs the base with the dependencies of
+      # this checkout, so it stops with exit status 2 when the files in
+      # DEPENDENCY_INPUTS of scripts/verify/verify.mts differ from the base.
+      # tests/workflow-security.test.ts checks that git diff names the same
+      # files. A pull request that changes them gets no gallery, and the job
+      # summary says why. A failed journey fails the step.
+      - name: Build the gallery
+        run: |
+          if ! git diff --quiet HEAD^1 -- pnpm-lock.yaml pnpm-workspace.yaml patch; then
+            cat >> "$GITHUB_STEP_SUMMARY" <<'EOF'
+          ### No screenshot gallery
+
+          This pull request changes pnpm-lock.yaml, pnpm-workspace.yaml, or patch/.
+          The gallery runs the base with the dependencies of the pull request,
+          so it cannot compare the two. DEVELOPMENT.md ("Screenshot gallery in CI")
+          says how to compare them on your machine.
+          EOF
+            exit 0
+          fi
+          pnpm verify --gallery --base HEAD^1
+      # Uploads the gallery also when a journey failed, since the page shows
+      # the failure. A pull request that changes the dependencies has no
+      # gallery, so a missing folder is no error.
+      - name: Upload the gallery
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: gallery-${{ github.event.pull_request.head.sha }}-attempt-${{ github.run_attempt }}
+          path: reports/gallery/
+          if-no-files-found: ignore
+          retention-days: 7

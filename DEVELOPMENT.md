@@ -573,6 +573,9 @@ GitHub Actions runs validation and deployment under these rules:
   `repository_dispatch`, and never on pull requests. Its `build`, `deploy`, and
   `smoke` jobs build once and publish that exact build, as
   [Releases and rollback](#releases-and-rollback) describes.
+- `gallery.yaml` runs on every pull request with a read-only token and no
+  secret. Its `gallery` job is not a required check. It builds the screenshot
+  gallery as [Screenshot gallery in CI](#screenshot-gallery-in-ci) describes.
 - `mutation.yaml` runs each night and on manual dispatch with a read-only
   token, as [Mutation testing](#mutation-testing) describes.
 - Build variables come from repository variables as listed in
@@ -922,8 +925,47 @@ disk; it needs no server. `--base <ref>` compares with another commit, and
 [gallery section of the verify skill](.agents/skills/verify-ergogen-gui/SKILL.md#gallery)
 says how to make and read the gallery.
 
-CI runs one journey. The `lint-and-test` job runs `pnpm verify analytics` after
-the browser tests and fails when the journey fails or does not run. The build
-of the journey uses the tag ID `G-TESTJOURNEY`, and the journey answers each
-request to Google itself, so the step reaches no analytics property. The other
-journeys run only when you run them.
+The required `lint-and-test` job runs one journey. It runs
+`pnpm verify analytics` after the browser tests and fails when the journey
+fails or does not run. The build of the journey uses the tag ID
+`G-TESTJOURNEY`, and the journey answers each request to Google itself, so the
+step reaches no analytics property. The `gallery` job runs every journey, as
+the next section describes.
+
+### Screenshot gallery in CI
+
+`gallery.yaml` builds the gallery of each pull request in one job. The job
+checks out the merge commit that GitHub makes of the pull request and runs
+`pnpm verify --gallery --base HEAD^1`. `HEAD^1` is the tip of the base branch,
+so the page names the merge commit as this checkout and that tip as the base.
+The job then uploads `reports/gallery/` as the artifact
+`gallery-<PR head>-attempt-<n>`, also when a journey fails. A failed journey
+fails the job, but the job is not a required check. A newer push to the pull
+request cancels the job of the older push. The artifact expires after seven
+days.
+
+To open the gallery of a pull request:
+
+1. Find the run of the **Gallery** workflow for the head of the pull request:
+
+   ```shell
+   gh run list -R ceoloide/ergogen-gui --workflow gallery.yaml --branch <PR branch>
+   ```
+
+2. Download the artifact into a new folder:
+
+   ```shell
+   gh run download <run ID> -R ceoloide/ergogen-gui --dir <folder>
+   ```
+
+3. Open `<folder>/gallery-<PR head>-attempt-<n>/index.html` in a browser.
+
+The [gallery section of the verify skill](.agents/skills/verify-ergogen-gui/SKILL.md#gallery)
+says how to read the page.
+
+A pull request that changes `pnpm-lock.yaml`, `pnpm-workspace.yaml`, or
+`patch/` gets no gallery, because the base would run with the dependencies of
+the pull request. The job passes, and its summary says why. To compare such a
+pull request, run `pnpm verify` in a checkout of the base, then run
+`pnpm verify --gallery --base-proof <folder>` in a checkout of the pull request
+with a copy of the `reports/verify` folder of the base.
