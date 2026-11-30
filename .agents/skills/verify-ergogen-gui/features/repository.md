@@ -22,7 +22,9 @@ adds the injections to Custom Libraries, and generates.
   can also hold `.svg` files, and `templates` the same way.
 - `repo-submodules` loads the footprints of each submodule in `.gitmodules`
   whose path is below the folder `footprints`, from the host that the URL of
-  the submodule names. It skips a submodule with a relative URL.
+  the submodule names. It reads the branch `main`, and the branch `master`
+  only when the submodule has no branch `main`. It skips a submodule with a
+  relative URL.
 - `repo-address` loads the repository that `?github=`, `?codeberg=`,
   `?forgejo=`, or `?gitea=` in the address names, when the app opens.
 - `repo-conflict` asks the user to skip, overwrite, or keep both when an

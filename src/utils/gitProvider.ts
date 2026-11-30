@@ -14,6 +14,17 @@ export class RateLimitError extends Error {
   }
 }
 
+/**
+ * A host answered a listing with 404, because the folder or the branch does
+ * not exist.
+ */
+export class NotFoundError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'NotFoundError';
+  }
+}
+
 export interface GitInjection {
   name: string;
   content: string;
@@ -222,6 +233,9 @@ export abstract class BaseGitProvider implements GitProvider {
               } catch (_e) {
                 if (_e instanceof RateLimitError) throw _e;
                 try {
+                  // The read lists the root of the submodule, which every
+                  // branch has, so only a 404 means there is no branch main.
+                  if (!(_e instanceof NotFoundError)) throw _e;
                   submoduleFootprints =
                     await subProvider.fetchFootprintsFromDirectory(
                       subParsed.owner,
@@ -581,6 +595,8 @@ export abstract class BaseGitProvider implements GitProvider {
 
   /**
    * Recursively fetches footprint/outline/template files from a directory.
+   * Throws when `dirPath` itself cannot be listed, such as when it or the
+   * branch is missing. A subfolder that cannot be listed is skipped.
    */
   async fetchFootprintsFromDirectory(
     owner: string,
@@ -634,7 +650,8 @@ export abstract class BaseGitProvider implements GitProvider {
         }
       } catch (_e) {
         if (_e instanceof RateLimitError) throw _e;
-        // Folder directory does not exist or inaccessible (standard case)
+        // The caller handles a missing folder or branch. Subfolders are skipped.
+        if (p === dirPath) throw _e;
       }
     };
     await fetchRec(dirPath);
