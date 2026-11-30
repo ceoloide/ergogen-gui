@@ -21,7 +21,8 @@ adds the injections to Custom Libraries, and generates.
   `.js`. While the feature flags are on, it loads the folders `outlines`, which
   can also hold `.svg` files, and `templates` the same way.
 - `repo-submodules` loads the footprints of each submodule in `.gitmodules`
-  whose path is below the folder `footprints`.
+  whose path is below the folder `footprints`, from the host that the URL of
+  the submodule names. It skips a submodule with a relative URL.
 - `repo-address` loads the repository that `?github=`, `?codeberg=`,
   `?forgejo=`, or `?gitea=` in the address names, when the app opens.
 - `repo-conflict` asks the user to skip, overwrite, or keep both when an
@@ -78,27 +79,32 @@ Preconditions:
   `Repository URL or path` with
   `https://codeberg.org/journey-owner/journey-keyboard` and choose the button
   `Load configuration from repository`. The editor shows
-  `what: journey_marker` within 30 seconds.
-- **Download board.kicad_pcb of the Codeberg repository.** The label
+  `what: journey_marker` within 30 seconds, and each request that names
+  `journey-owner/journey-keyboard` went to the host of the link.
+- **Download board.kicad_pcb of the Codeberg link.** The label
   `Download board.kicad_pcb` appears within 30 seconds, no error banner shows,
   and the saved PCB holds `journey_marker` with the references `JM1` to `JM4`.
-  `observed.codeberg` keeps the link, the files that the app read, and the
-  footprints.
+  `observed.codeberg` keeps the link, the files that the app read, the
+  requests that name the repository, and the footprints.
 - **Open the app for Forgejo**, **Load the Forgejo link From Repo**, and
-  **Download board.kicad_pcb of the Forgejo repository** do the same with the
-  link to the file,
-  `https://forgejo.journey.test/journey-owner/journey-keyboard/src/branch/main/config.yaml`.
+  **Download board.kicad_pcb of the Forgejo link** do the same with the link
+  to the repository,
+  `https://forgejo.journey.test/journey-owner/journey-keyboard`.
   `observed.forgejo` keeps the result.
+- **Open the app for Forgejo config.yaml**, **Load the Forgejo config.yaml
+  link From Repo**, and **Download board.kicad_pcb of the Forgejo config.yaml
+  link** do the same with the link to the file,
+  `https://forgejo.journey.test/journey-owner/journey-keyboard/src/branch/main/config.yaml`.
+  `observed.forgejoConfig` keeps the result.
 - **Proof.** `reports/verify/repository/` holds a screenshot and an ARIA
   snapshot after each step, and `result.json` with the observed values.
 
 The journey reaches `repo-codeberg` and `repo-forgejo` through a link, not
 through the menu `Repository provider source`, and loads from no Gitea host.
-It loads `repo-file` only from the Forgejo host. It does not drive a link to
-the root of a repository on a Forgejo host, the fallbacks of
-`repo-config-search`, outlines and templates of `repo-injections`,
-`repo-submodules`, `repo-address`, `repo-conflict`, or `repo-error`. Do not
-report them as verified by this journey.
+It loads `repo-file` only from the Forgejo host. It does not drive the
+fallbacks of `repo-config-search`, outlines and templates of
+`repo-injections`, `repo-submodules`, `repo-address`, `repo-conflict`, or
+`repo-error`. Do not report them as verified by this journey.
 
 `pnpm test:e2e` covers part of the feature too. `e2e/github-loading.spec.ts`
 loads mocked repositories from the field and from `?github=`, with a
@@ -118,12 +124,11 @@ browser.
   `/contents/<folder>?ref=<branch>` and reads each file from
   `/raw/<path>?ref=<branch>`, both below `/api/v1/repos/<owner>/<repo>` on that
   host. A route must answer both.
-- A link to the root of a repository on a Forgejo host reads `config.yaml`
-  from the host, but lists the folders `footprints`, `outlines`, and
-  `templates` on `codeberg.org`. The fixture blocks that host, so the
-  configuration opens without its footprints and the generation fails. The
-  journey links to `config.yaml` on the Forgejo host, which reads every file
-  from the host.
+- A request to a host that the journey does not serve is blocked, and the
+  load goes on without that file. The step `Load the <name> link From Repo`
+  fails when a request that names the repository went to another host than
+  the host of the link, so a missing file shows there and not only as a
+  missing footprint later.
 - The items of the menu `Repository provider source` have no role, so a
   journey cannot choose one by role. A link to a repository on Codeberg or a
   Forgejo host chooses the provider instead.

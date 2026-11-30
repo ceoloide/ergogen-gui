@@ -84,10 +84,9 @@ class ForgejoProvider extends BaseGitProvider {
     repo: string,
     path: string,
     ref: string,
-    host?: string
+    host: string
   ): Promise<string> {
-    const resolvedHost = host || 'https://codeberg.org';
-    const rawUrl = `${resolvedHost}/api/v1/repos/${owner}/${repo}/raw/${path}?ref=${ref}`;
+    const rawUrl = `${host}/api/v1/repos/${owner}/${repo}/raw/${path}?ref=${ref}`;
     const res = await fetch(rawUrl);
     if (!res.ok) {
       throw new Error(
@@ -102,11 +101,10 @@ class ForgejoProvider extends BaseGitProvider {
     repo: string,
     path: string,
     ref: string,
-    host?: string
+    host: string
   ): Promise<GitFileItem[]> {
-    const resolvedHost = host || 'https://codeberg.org';
     const pathPart = path ? `/${path}` : '';
-    const apiUrl = `${resolvedHost}/api/v1/repos/${owner}/${repo}/contents${pathPart}?ref=${ref}`;
+    const apiUrl = `${host}/api/v1/repos/${owner}/${repo}/contents${pathPart}?ref=${ref}`;
     const res = await fetch(apiUrl);
     if (!res.ok) {
       throw new Error(
