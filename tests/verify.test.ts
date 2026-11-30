@@ -9,7 +9,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { JourneyResult } from '../scripts/verify/proof.mts';
 import {
@@ -18,21 +18,13 @@ import {
   type RunPlaywright,
 } from '../scripts/verify/verify.mts';
 
-/** A repository with one commit and a journey file for each feature. */
-function fakeRepository(features: string[]) {
-  const root = mkdtempSync(join(tmpdir(), 'verify-test-'));
-  const git = (...args: string[]) =>
-    execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
-  git('init', '--quiet');
-  writeFileSync(join(root, '.node-version'), `${process.versions.node}\n`);
-  writeFileSync(join(root, '.gitignore'), 'reports/\n');
-  mkdirSync(join(root, 'e2e', 'journeys'), { recursive: true });
-  writeFileSync(join(root, 'e2e', 'journeys', 'journey.ts'), '');
-  for (const feature of features) {
-    writeFileSync(join(root, 'e2e', 'journeys', `${feature}.journey.ts`), '');
-  }
-  git('add', '.');
+const git = (root: string, ...args: string[]) =>
+  execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
+
+const commitAll = (root: string, message: string) => {
+  git(root, 'add', '.');
   git(
+    root,
     '-c',
     'user.name=Test',
     '-c',
@@ -40,9 +32,29 @@ function fakeRepository(features: string[]) {
     'commit',
     '--quiet',
     '-m',
-    'journeys'
+    message
   );
-  return { root, commit: git('rev-parse', 'HEAD') };
+  return git(root, 'rev-parse', 'HEAD');
+};
+
+const addJourney = (root: string, feature: string) =>
+  writeFileSync(join(root, 'e2e', 'journeys', `${feature}.journey.ts`), '');
+
+/**
+ * A repository on the branch main with one commit, a journey file for each
+ * feature, and a package in node_modules.
+ */
+function fakeRepository(features: string[]) {
+  const root = mkdtempSync(join(tmpdir(), 'verify-test-'));
+  git(root, 'init', '--quiet', '--initial-branch=main');
+  writeFileSync(join(root, '.node-version'), `${process.versions.node}\n`);
+  writeFileSync(join(root, '.gitignore'), 'reports/\nnode_modules/\n');
+  mkdirSync(join(root, 'node_modules', 'some-package'), { recursive: true });
+  writeFileSync(join(root, 'node_modules', 'some-package', 'index.js'), '');
+  mkdirSync(join(root, 'e2e', 'journeys'), { recursive: true });
+  writeFileSync(join(root, 'e2e', 'journeys', 'journey.ts'), '');
+  for (const feature of features) addJourney(root, feature);
+  return { root, commit: commitAll(root, 'journeys') };
 }
 
 const proofFolder = (root: string, feature: string) =>
@@ -52,6 +64,27 @@ const readProof = (root: string, feature: string): JourneyResult =>
   JSON.parse(
     readFileSync(join(proofFolder(root, feature), 'result.json'), 'utf8')
   );
+
+/** A result with one step and its screenshot, which holds `picture`. */
+function writeStepProof(folder: string, picture: string) {
+  mkdirSync(folder, { recursive: true });
+  writeFileSync(join(folder, '01-open-the-app.png'), picture);
+  writeFileSync(
+    join(folder, 'result.json'),
+    JSON.stringify({
+      status: 'passed',
+      commit: '0'.repeat(40),
+      dirty: false,
+      steps: [
+        {
+          name: 'Open the app',
+          status: 'passed',
+          screenshot: '01-open-the-app.png',
+        },
+      ],
+    })
+  );
+}
 
 /** A result that a journey writes, with only the fields that the tests read. */
 function writeJourneyResult(
@@ -73,20 +106,34 @@ describe('pnpm verify', () => {
   let runs: Parameters<RunPlaywright>[0][];
   let errors: string[];
 
-  // A context whose Playwright runs `journeys` and exits with `status`.
+  // A context whose Playwright runs `journeys` in the checkout at `runRoot`
+  // and exits with `status`.
   const context = (
     status: number,
-    journeys: (env: Record<string, string>) => void = () => {}
+    journeys: (env: Record<string, string>, runRoot: string) => void = () => {}
   ): Context => ({
     root,
     print: (line) => printed.push(line),
     runPlaywright: async (options) => {
       runs.push(options);
       mkdirSync(options.env.VERIFY_BUILD_DIR, { recursive: true });
-      journeys(options.env);
+      journeys(options.env, options.root);
       return status;
     },
   });
+
+  // Journeys that keep a screenshot that differs between this checkout and
+  // any other checkout.
+  const picturesByCheckout = (env: Record<string, string>, runRoot: string) => {
+    for (const feature of env.VERIFY_FEATURES.split(',')) {
+      writeStepProof(
+        proofFolder(runRoot, feature),
+        runRoot === root ? 'this checkout' : 'base'
+      );
+    }
+  };
+
+  const galleryPage = () => join(root, 'reports', 'gallery', 'index.html');
 
   beforeEach(() => {
     ({ root, commit } = fakeRepository(['generate', 'share']));
@@ -251,6 +298,139 @@ describe('pnpm verify', () => {
       `fail Node.js ${process.versions.node}, and .node-version pins 0.0.1.`
     );
     expect(printed).toContain('ok   Journeys: generate, share.');
+    expect(runs).toHaveLength(0);
+  });
+
+  it('writes the gallery against the proof in a base folder, and exits with the status of this checkout', async () => {
+    // Arrange
+    const baseFolder = join(root, 'base-proof');
+    writeStepProof(join(baseFolder, 'generate'), 'base');
+    writeStepProof(join(baseFolder, 'share'), 'this checkout');
+
+    // Act
+    const status = await main(
+      ['--gallery', '--base-proof', baseFolder],
+      context(1, picturesByCheckout)
+    );
+
+    // Assert
+    expect(status).toBe(1);
+    expect(runs.map((run) => run.root)).toEqual([root]);
+    expect(existsSync(galleryPage())).toBe(true);
+    expect(printed.slice(-2)).toEqual([
+      'generate: 1 of 1 steps marked.',
+      'Gallery in reports/gallery/index.html: 1 of 2 steps marked.',
+    ]);
+  });
+
+  it('runs the journeys of main in a worktree with the dependencies of this checkout, and removes the worktree', async () => {
+    // Arrange
+    let baseHadDependencies = false;
+
+    // Act
+    const status = await main(
+      ['--gallery'],
+      context(0, (env, runRoot) => {
+        picturesByCheckout(env, runRoot);
+        if (runRoot !== root) {
+          baseHadDependencies = existsSync(
+            join(runRoot, 'node_modules', 'some-package', 'index.js')
+          );
+        }
+      })
+    );
+
+    // Assert
+    expect(status).toBe(0);
+    expect(runs).toHaveLength(2);
+    const baseRoot = runs[1].root;
+    expect(baseRoot).toContain('ergogen-gui-gallery-');
+    expect(baseHadDependencies).toBe(true);
+    expect(existsSync(dirname(baseRoot))).toBe(false);
+    expect(git(root, 'worktree', 'list', '--porcelain')).not.toContain(
+      baseRoot
+    );
+    expect(
+      existsSync(join(root, 'node_modules', 'some-package', 'index.js'))
+    ).toBe(true);
+    expect(existsSync(galleryPage())).toBe(true);
+    expect(printed.at(-1)).toBe(
+      'Gallery in reports/gallery/index.html: 2 of 2 steps marked.'
+    );
+  });
+
+  it('runs in the base only the journeys that the base has', async () => {
+    // Arrange
+    addJourney(root, 'export');
+    commitAll(root, 'export journey');
+
+    // Act
+    const status = await main(
+      ['--gallery', '--base', commit],
+      context(0, picturesByCheckout)
+    );
+
+    // Assert
+    expect(status).toBe(0);
+    expect(runs.map((run) => run.env.VERIFY_FEATURES)).toEqual([
+      'export,generate,share',
+      'generate,share',
+    ]);
+    expect(readFileSync(galleryPage(), 'utf8')).toContain(
+      'The base has no proof for this feature.'
+    );
+  });
+
+  it('removes the worktree and writes no gallery when the run stops in the base', async () => {
+    // Act
+    const status = await main(
+      ['--gallery', 'generate'],
+      context(0, (env, runRoot) => {
+        picturesByCheckout(env, runRoot);
+        if (runRoot !== root) process.emit('SIGINT');
+      })
+    );
+
+    // Assert
+    expect(status).toBe(1);
+    expect(runs).toHaveLength(2);
+    expect(existsSync(dirname(runs[1].root))).toBe(false);
+    expect(git(root, 'worktree', 'list', '--porcelain')).not.toContain(
+      runs[1].root
+    );
+    expect(existsSync(galleryPage())).toBe(false);
+    expect(printed.at(-1)).toBe('The run stopped before the gallery.');
+  });
+
+  it('exits with 2 before any run when the base has other dependencies', async () => {
+    // Arrange
+    writeFileSync(join(root, 'pnpm-lock.yaml'), 'lockfileVersion: 1\n');
+    commitAll(root, 'lockfile');
+    writeFileSync(join(root, 'pnpm-lock.yaml'), 'lockfileVersion: 2\n');
+
+    // Act
+    const status = await main(['--gallery'], context(0));
+
+    // Assert
+    expect(status).toBe(2);
+    expect(errors.join('\n')).toContain(
+      'The base main has other dependencies than this checkout'
+    );
+    expect(runs).toHaveLength(0);
+  });
+
+  it.each([
+    [['--base', 'main']],
+    [['--gallery', '--base', 'no-such-branch']],
+    [['--gallery', '--base-proof', 'no-such-folder']],
+    [['--gallery', '--base', 'main', '--base-proof', '.']],
+    [['--list', '--gallery']],
+  ])('exits with 2 and runs nothing for %j', async (args) => {
+    // Act
+    const status = await main(args, context(0));
+
+    // Assert
+    expect(status).toBe(2);
     expect(runs).toHaveLength(0);
   });
 

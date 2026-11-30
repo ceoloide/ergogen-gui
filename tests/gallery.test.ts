@@ -1,0 +1,218 @@
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { writeGallery } from '../scripts/verify/gallery.mts';
+import type { JourneyResult, StepProof } from '../scripts/verify/proof.mts';
+
+// Real PNG pictures of 2 × 2 pixels, one green and one blue.
+const GREEN = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEElEQVR4nGPQWO4KRAwQCgAdygRRvMGMdAAAAABJRU5ErkJggg==',
+  'base64'
+);
+const BLUE = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAD0lEQVR4nGNgqP4PQhAKACVqBeniFlYVAAAAAElFTkSuQmCC',
+  'base64'
+);
+const HEAD_COMMIT = '1'.repeat(40);
+const BASE_COMMIT = '2'.repeat(40);
+
+/** A step and its screenshot, or no screenshot when the step failed. */
+type Step = [name: string, picture?: Buffer];
+
+/** Writes result.json and the screenshots of one journey, as a run does. */
+function writeProof(
+  dir: string,
+  feature: string,
+  commit: string,
+  steps: Step[],
+  failure?: { error: string; picture: Buffer }
+) {
+  const folder = join(dir, feature);
+  mkdirSync(folder, { recursive: true });
+  const proofs = steps.map(([name, picture], index): StepProof => {
+    if (!picture) return { name, status: 'failed', durationMs: 1 };
+    const screenshot = `${index + 1}-${name.replace(/\W+/g, '-')}.png`;
+    writeFileSync(join(folder, screenshot), picture);
+    return { name, status: 'passed', durationMs: 1, screenshot };
+  });
+  if (failure) writeFileSync(join(folder, 'failed.png'), failure.picture);
+  const result: JourneyResult = {
+    feature,
+    journey: `the ${feature} journey`,
+    status: failure ? 'failed' : 'passed',
+    error: failure ? failure.error : null,
+    commit,
+    dirty: false,
+    buildId: 'build',
+    baseURL: 'http://127.0.0.1:4173',
+    startedAt: '2026-11-30T12:00:00.000Z',
+    finishedAt: '2026-11-30T12:00:10.000Z',
+    steps: proofs,
+    observed: {},
+    pageErrors: [],
+    readiness: '',
+    ...(failure && { failure: { screenshot: 'failed.png' } }),
+  };
+  writeFileSync(join(folder, 'result.json'), JSON.stringify(result));
+}
+
+describe('the screenshot gallery', () => {
+  let folder: string;
+  let headDir: string;
+  let baseDir: string;
+  let outDir: string;
+
+  const write = (features: string[]) =>
+    writeGallery({ headDir, baseDir, baseName: 'main', features, outDir });
+
+  // The page, and the bytes of a picture that it shows.
+  const openPage = () => {
+    document.documentElement.innerHTML = readFileSync(
+      join(outDir, 'index.html'),
+      'utf8'
+    );
+    const view = within(document.body);
+    const pictureOf = (alt: string) =>
+      readFileSync(
+        join(
+          outDir,
+          decodeURIComponent(
+            view.getByRole('img', { name: alt }).getAttribute('src') ?? ''
+          )
+        )
+      );
+    const rows = () =>
+      view
+        .getAllByRole('heading', { level: 3 })
+        .map((heading) => heading.textContent);
+    return { view, pictureOf, rows };
+  };
+
+  beforeEach(() => {
+    folder = mkdtempSync(join(tmpdir(), 'gallery-test-'));
+    headDir = join(folder, 'head');
+    baseDir = join(folder, 'base');
+    outDir = join(folder, 'gallery');
+  });
+
+  afterEach(() => {
+    rmSync(folder, { recursive: true, force: true });
+  });
+
+  it('marks a changed step and each step that one side lacks, and not an unchanged step', () => {
+    // Arrange
+    writeProof(headDir, 'generate', HEAD_COMMIT, [
+      ['Open the app', GREEN],
+      ['Choose Generate', BLUE],
+      ['Choose board.dxf', GREEN],
+    ]);
+    writeProof(baseDir, 'generate', BASE_COMMIT, [
+      ['Open the app', GREEN],
+      ['Paste a board', GREEN],
+      ['Choose Generate', GREEN],
+    ]);
+
+    // Act
+    write(['generate']);
+
+    // Assert
+    const { view, pictureOf, rows } = openPage();
+    expect(rows()).toEqual([
+      '1. Open the app Same as the base',
+      '2. Paste a board Only the base has a picture',
+      '3. Choose Generate Changed',
+      '4. Choose board.dxf Only this checkout has a picture',
+    ]);
+    expect(pictureOf('Base and this checkout: Open the app')).toEqual(GREEN);
+    expect(pictureOf('Base: Paste a board')).toEqual(GREEN);
+    expect(pictureOf('Base: Choose Generate')).toEqual(GREEN);
+    expect(pictureOf('This checkout: Choose Generate')).toEqual(BLUE);
+    expect(pictureOf('This checkout: Choose board.dxf')).toEqual(GREEN);
+    expect(view.getByText('3 of 4 steps marked.')).toBeTruthy();
+    expect(view.getByText(`Base: main, commit ${BASE_COMMIT}.`)).toBeTruthy();
+    expect(
+      view.getByText(`This checkout: commit ${HEAD_COMMIT}.`)
+    ).toBeTruthy();
+    const references = Array.from(
+      document.querySelectorAll('[src], [href]'),
+      (element) =>
+        element.getAttribute('src') ?? element.getAttribute('href') ?? ''
+    );
+    expect(references.length).toBeGreaterThan(0);
+    for (const reference of references) {
+      expect(reference).not.toMatch(/^(\/|[a-z][a-z0-9+.-]*:)/i);
+    }
+  });
+
+  it('says when the base has no proof for a feature, and marks each step', () => {
+    // Arrange
+    writeProof(headDir, 'share', HEAD_COMMIT, [['Open the app', GREEN]]);
+    mkdirSync(baseDir);
+
+    // Act
+    write(['share']);
+
+    // Assert
+    const { view, rows } = openPage();
+    expect(
+      view.getByText('The base has no proof for this feature.')
+    ).toBeTruthy();
+    expect(rows()).toEqual([
+      '1. Open the app Only this checkout has a picture',
+    ]);
+    expect(view.getByText('1 of 1 steps marked.')).toBeTruthy();
+  });
+
+  it('says when the journey failed in this checkout, and shows the page when it failed', () => {
+    // Arrange
+    writeProof(
+      headDir,
+      'download',
+      HEAD_COMMIT,
+      [['Open the app', GREEN], ['Choose Download']],
+      { error: 'Timed out waiting for the download', picture: BLUE }
+    );
+    writeProof(baseDir, 'download', BASE_COMMIT, [
+      ['Open the app', GREEN],
+      ['Choose Download', GREEN],
+    ]);
+
+    // Act
+    write(['download']);
+
+    // Assert
+    const { view, pictureOf, rows } = openPage();
+    expect(view.getByText('This checkout: the journey failed.')).toBeTruthy();
+    expect(view.getByText('Timed out waiting for the download')).toBeTruthy();
+    expect(rows()).toEqual([
+      '1. Open the app Same as the base',
+      '2. Choose Download Only the base has a picture',
+      '3. The page when the journey failed Only this checkout has a picture',
+    ]);
+    expect(
+      pictureOf('This checkout: The page when the journey failed')
+    ).toEqual(BLUE);
+  });
+
+  it('keeps one copy of a picture that both sides share', () => {
+    // Arrange
+    writeProof(headDir, 'welcome', HEAD_COMMIT, [['Open the app', GREEN]]);
+    writeProof(baseDir, 'welcome', BASE_COMMIT, [['Open the app', GREEN]]);
+
+    // Act
+    write(['welcome']);
+
+    // Assert
+    expect(existsSync(join(outDir, 'head', 'welcome'))).toBe(true);
+    expect(existsSync(join(outDir, 'base'))).toBe(false);
+  });
+});

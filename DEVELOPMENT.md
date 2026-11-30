@@ -909,6 +909,15 @@ to run a journey, read its proof, and add a journey, and its
 [feature map](.agents/skills/verify-ergogen-gui/features/README.md) describes
 each feature. `pnpm test:e2e` does not run the journeys.
 
+`pnpm verify --gallery` also writes `reports/gallery/index.html`. The page
+shows each screenshot of the journeys beside the screenshot of the same step
+from `main`, and marks each step whose screenshot differs. Open it from the
+disk; it needs no server. `--base <ref>` compares with another commit, and
+`--base-proof <folder>` takes the screenshots of the base from the
+`reports/verify` folder of another run. The
+[gallery section of the verify skill](.agents/skills/verify-ergogen-gui/SKILL.md#gallery)
+says how to make and read the gallery.
+
 CI runs one journey. The `lint-and-test` job runs `pnpm verify analytics` after
 the browser tests and fails when the journey fails or does not run. The build
 of the journey uses the tag ID `G-TESTJOURNEY`, and the journey answers each
