@@ -22,8 +22,9 @@ without a host sends no request and shows the error of the Welcome page.
   host** and loads nothing. With a saved configuration, the app opens that
   configuration, and the message stays until you close it.
 - **Errors for returning users**: With a saved configuration, the error of a
-  failed `?codeberg=`, `?forgejo=`, or `?gitea=` load showed for a moment and
-  then disappeared. It now stays, as it does for `?github=`.
+  failed `?github=`, `?codeberg=`, `?forgejo=`, or `?gitea=` load could show
+  for a moment and then disappear when the saved configuration generated. It
+  now stays until you close it.
 - **Host without a scheme**: `?forgejo=git.example/owner/repository` loads from
   `git.example`.
 - **Other links**: `?github=`, `?codeberg=`, and a `forgejo` or `gitea` value

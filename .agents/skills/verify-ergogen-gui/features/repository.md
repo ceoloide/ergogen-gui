@@ -29,7 +29,8 @@ adds the injections to Custom Libraries, and generates.
   `?forgejo=`, or `?gitea=` in the address names, when the app opens. A
   `forgejo` or `gitea` value without a host, such as `owner/repo`, sends no
   request and shows the error of the Welcome page. With a saved configuration,
-  the app opens it, and the error stays until the user closes it.
+  the app opens it, and the error of a failed load from the address stays
+  until the user closes it.
 - `repo-conflict` asks the user to skip, overwrite, or keep both when an
   injection has the name of a stored one.
 - `repo-error` shows an error banner that starts with
@@ -118,8 +119,9 @@ submodule and with a link to a file, and checks the conflict dialog of a
 second load. `e2e/repository-address.spec.ts` opens the app with
 `?forgejo=` and `?gitea=`, for a new user and for one with a saved
 configuration. A value with the host loads from that host. A value without a
-host sends no request and shows the error of the Welcome page.
-`src/utils/github.test.ts` and `src/utils/gitProvider.test.ts`
+host sends no request and shows the error of the Welcome page. A value with a
+host but no repository keeps its load error after the saved configuration
+generates. `src/utils/github.test.ts` and `src/utils/gitProvider.test.ts`
 check the parsing of the address and the order of the searches without a
 browser.
 
