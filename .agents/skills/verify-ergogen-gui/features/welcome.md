@@ -62,6 +62,7 @@ verified by this journey.
 `pnpm test:e2e` covers part of the feature too. `e2e/routing.spec.ts` loads an
 example and the empty configuration, and `e2e/base-path.spec.ts` checks the
 previews at the root and below the subpath `/ergogen-gui/`.
+`e2e/debug.spec.ts` checks that `/` shows the text `Ergogen Web UI`.
 
 ## Gotchas
 

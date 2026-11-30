@@ -279,6 +279,8 @@ journeys:
 Read the file of a feature before you drive or change it. When you add a
 journey, add its feature file in the same pull request. When a change alters a
 user path, change the feature file and the journey in the same pull request.
+A new route or spec needs an entry too, as the
+[feature entry contract](features/README.md#feature-entry-contract) says.
 
 These traps apply to every journey:
 

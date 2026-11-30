@@ -64,6 +64,14 @@ Preconditions:
 The journey does not drive `generate-error` or `generate-narrow`. Do not report
 them as verified by this journey.
 
+`pnpm test:e2e` covers part of the feature too. `e2e/diode.spec.ts` generates
+a PCB with the footprint `infused-kim/diode` and downloads it. It also checks
+that the unknown footprint `infused-kimo/isde` shows an error and no
+`Download board.kicad_pcb`.
+`e2e/worker-failure.spec.ts` checks that `Ergogen worker error` stays when the
+worker script fails to load, and that `Generate configuration` then generates
+without a reload.
+
 ## Gotchas
 
 - Auto-generate is on, so the paste generates by itself within about one

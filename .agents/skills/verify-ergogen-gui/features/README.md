@@ -52,6 +52,13 @@ what the user sees. Then it has exactly four H2 sections in this order:
 Name only user paths, stable handles, required state, commands, and
 observable proof. Keep details of the code out of the map.
 
+Name each route of `src/App.tsx` that the feature shows in a code span, by its
+full path, such as `/new`. Name the route `*` as `/*`, its full path. Name each
+spec and journey in `e2e/` that checks the feature in a code span, by its
+path, such as `e2e/routing.spec.ts`. `tests/feature-map.test.ts` fails when a
+route or a spec has no entry, or when an entry names a file in `e2e/` that
+does not exist.
+
 ## Features
 
 - [Generate](./generate.md): a configuration in the editor generates outputs

@@ -196,6 +196,10 @@ build-time settings:
 - `tests/analytics-tag-id.test.ts` checks the build-time analytics tag ID.
 - `tests/markdown-links.test.ts` checks that every relative link in Markdown
   files reaches an existing file and heading.
+- `tests/feature-map.test.ts` checks that the
+  [feature map](.agents/skills/verify-ergogen-gui/features/README.md#feature-entry-contract)
+  names each route of `src/App.tsx` and each spec and journey in `e2e/`, and
+  that each file in `e2e/` that it names exists.
 
 ### Mutation testing
 

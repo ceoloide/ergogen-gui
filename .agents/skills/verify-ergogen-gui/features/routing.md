@@ -12,7 +12,7 @@ and each page, image, and worker then loads below that base.
 - `route-editor` shows the editor at `/` while a configuration is in the
   editor, also after a reload.
 - `route-unknown` sends any other address to `/`, which then follows
-  `route-new-user` or `route-editor`.
+  `route-new-user` or `route-editor`. The route `/*` matches such an address.
 - `route-new` opens `/new` with `Start new configuration` in the header, which
   shows only at `/`, or with `New` in the navigation.
 - `route-open` opens `/` when the user chooses `Empty Configuration`, an

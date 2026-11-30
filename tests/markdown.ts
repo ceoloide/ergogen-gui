@@ -1,6 +1,6 @@
 /**
  * Reads Markdown headings the way GitHub does, for the tests that check links
- * and anchors.
+ * and anchors, and the inline code spans of a file.
  */
 
 // Blanks front matter and fenced code blocks, keeping line numbers.
@@ -33,6 +33,18 @@ export const withoutCodeBlocks = (text: string): string => {
       return '';
     })
     .join('\n');
+};
+
+/** An inline code span: a run of backticks, its text, and an equal run. */
+export const inlineCode = /(`+)(?!`)([\s\S]*?)(?<!`)\1(?!`)/g;
+
+/** The text and the line of each inline code span outside code blocks. */
+export const codeSpansOf = (text: string): { text: string; line: number }[] => {
+  const prose = withoutCodeBlocks(text);
+  return [...prose.matchAll(inlineCode)].map((match) => ({
+    text: match[2].trim(),
+    line: prose.slice(0, match.index).split('\n').length,
+  }));
 };
 
 // The anchor GitHub gives a heading, before duplicates get a numeric suffix.
