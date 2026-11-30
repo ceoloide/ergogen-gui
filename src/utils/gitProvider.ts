@@ -130,7 +130,7 @@ export abstract class BaseGitProvider implements GitProvider {
     repo: string,
     path: string,
     ref: string,
-    host?: string
+    host: string | undefined
   ): Promise<string>;
 
   abstract listDirectory(
@@ -138,7 +138,7 @@ export abstract class BaseGitProvider implements GitProvider {
     repo: string,
     path: string,
     ref: string,
-    host?: string
+    host: string | undefined
   ): Promise<GitFileItem[]>;
 
   // Hook for provider-specific response validation (e.g. rate limit checking)
@@ -507,7 +507,8 @@ export abstract class BaseGitProvider implements GitProvider {
           repo,
           footprintsPath,
           targetBranch,
-          ['.js']
+          ['.js'],
+          host
         );
         footprints.push(...resolvedFootprints);
       } catch (_e) {
@@ -522,7 +523,8 @@ export abstract class BaseGitProvider implements GitProvider {
             repo,
             outlinesPath,
             targetBranch,
-            ['.js', '.svg']
+            ['.js', '.svg'],
+            host
           );
           outlines.push(...resolvedOutlines);
         } catch (_e) {
@@ -537,7 +539,8 @@ export abstract class BaseGitProvider implements GitProvider {
             repo,
             templatesPath,
             targetBranch,
-            ['.js']
+            ['.js'],
+            host
           );
           templates.push(...resolvedTemplates);
         } catch (_e) {
@@ -585,7 +588,7 @@ export abstract class BaseGitProvider implements GitProvider {
     dirPath: string,
     branch: string,
     allowedExtensions: string[],
-    host?: string
+    host: string | undefined
   ): Promise<GitInjection[]> {
     const result: GitInjection[] = [];
     const fetchRec = async (p: string) => {
@@ -645,7 +648,7 @@ export abstract class BaseGitProvider implements GitProvider {
     owner: string,
     repo: string,
     branch: string,
-    host?: string
+    host: string | undefined
   ): Promise<{
     configYamls: string[];
     anyYamls: string[];

@@ -1,5 +1,30 @@
 # Changelog
 
+## Forgejo Repositories Load From Their Own Host
+
+November 30, 2026
+
+When you loaded a repository on a Forgejo or Gitea host by the link to the
+repository, such as `https://git.example.org/owner/keyboard`, the app read the
+configuration from that host but looked for the folders `footprints`,
+`outlines`, and `templates` on codeberg.org. The board opened without its
+custom footprints, and codeberg.org received the owner and the name of your
+repository. A repository of the same name on codeberg.org could have given the
+app its footprints instead.
+
+Now every file of the load comes from the host in the link, whether you paste
+it in **From Repo** or put it in the address with `?forgejo=`. A submodule is
+read from the host that its URL in `.gitmodules` names. Loads from GitHub and
+Codeberg send the same requests as before.
+
+**What changed:**
+
+- **Footprints, outlines, and templates**: A link to the repository loads them
+  from its Forgejo or Gitea host.
+- **Privacy**: codeberg.org no longer receives the name of a repository on
+  another host.
+- **Submodules**: Each one is read from the host that its URL names.
+
 ## No Addresses or Error Messages in Usage Metrics
 
 November 29, 2026
