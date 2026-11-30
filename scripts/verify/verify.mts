@@ -35,7 +35,8 @@
 // other dependencies than this checkout. --base-proof takes the proof of the
 // base from a folder instead, such as a copy of reports/verify/ from a run of
 // the base, and runs no base. It stops with exit status 2 when that folder
-// overlaps reports/verify/ or reports/gallery/, which the run replaces.
+// overlaps reports/verify/ or reports/gallery/, which the run replaces, or
+// holds a link at any depth into one.
 //
 // --list prints the features. --doctor checks, without a change, that this
 // checkout can run the journeys: the Node.js version, the Chromium of
@@ -51,10 +52,12 @@ import { randomUUID } from 'node:crypto';
 import {
   createWriteStream,
   existsSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
+  readlinkSync,
   realpathSync,
   rmSync,
   statSync,
@@ -355,18 +358,49 @@ async function gallery(
   }
 }
 
-// The real path of a folder that need not exist yet: the real path of its
-// nearest folder that exists, followed by the rest.
-function realFolder(path: string): string {
-  return existsSync(path)
-    ? realpathSync(path)
-    : join(realFolder(dirname(path)), basename(path));
+// The real path of a path that need not exist yet. A link leads to its
+// target, also when the target does not exist yet, and a loop of links leads
+// nowhere. Otherwise it is the real path of the nearest folder that exists,
+// followed by the rest.
+function realPath(path: string): string {
+  try {
+    return realpathSync(path);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ELOOP') return path;
+  }
+  if (lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink()) {
+    return realPath(resolve(dirname(path), readlinkSync(path)));
+  }
+  return join(realPath(dirname(path)), basename(path));
 }
 
 // Whether the folder is the parent or inside it.
 function holds(parent: string, folder: string): boolean {
   const path = relative(parent, folder);
   return path !== '..' && !path.startsWith(`..${sep}`) && !isAbsolute(path);
+}
+
+// Whether the path, or a path that it holds at any depth, lies in one of the
+// folders or holds one. It follows each link.
+function overlaps(
+  path: string,
+  folders: string[],
+  seen = new Set<string>()
+): boolean {
+  const real = realPath(path);
+  if (folders.some((folder) => holds(folder, real) || holds(real, folder))) {
+    return true;
+  }
+  if (
+    seen.has(real) ||
+    !lstatSync(real, { throwIfNoEntry: false })?.isDirectory()
+  ) {
+    return false;
+  }
+  seen.add(real);
+  return readdirSync(real).some((entry) =>
+    overlaps(join(real, entry), folders, seen)
+  );
 }
 
 // The base that the options name, or an error message.
@@ -381,14 +415,14 @@ function chooseBase(
       return `No folder ${proof} for --base-proof.`;
     }
     // The run replaces the proof of this checkout and the gallery before it
-    // reads the proof of the base, so that proof must be in neither folder.
-    const baseDir = realpathSync(proofDir);
-    const overlaps = [PROOF_PATH, GALLERY_PATH]
-      .map((path) => realFolder(join(root, path)))
-      .some((folder) => holds(folder, baseDir) || holds(baseDir, folder));
-    if (overlaps) {
+    // reads the proof of the base, so that proof must be in neither folder,
+    // also through a link.
+    const replaced = [PROOF_PATH, GALLERY_PATH].map((path) =>
+      realPath(join(root, path))
+    );
+    if (overlaps(proofDir, replaced)) {
       return (
-        `The folder ${proof} of --base-proof overlaps ${PROOF_PATH}/ or ${GALLERY_PATH}/, which the run replaces.` +
+        `The folder ${proof} of --base-proof overlaps ${PROOF_PATH}/ or ${GALLERY_PATH}/, which the run replaces, or links into one.` +
         ` Copy the proof of the base to another folder, and pass that folder.`
       );
     }
