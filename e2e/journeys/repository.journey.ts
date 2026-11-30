@@ -15,16 +15,24 @@ const repository = 'journey-owner/journey-keyboard';
 // Codeberg, and a Forgejo host that exists only in this journey. Both answer
 // the API of Forgejo, which Gitea shares. A link to a repository on one of
 // them chooses its provider in `Repository provider source`. The Forgejo host
-// gets a link to its config.yaml, because the app lists the folders of a
-// repository that a link to its root names on codeberg.org, not on the host.
-const forgejoHosts = [
+// gets a link to the repository and a link to its config.yaml, which the app
+// reads in different ways. `key` names the result in `observed`.
+const forgejoLinks = [
   {
-    provider: 'Codeberg',
+    name: 'Codeberg',
+    key: 'codeberg',
     origin: 'https://codeberg.org',
     link: `https://codeberg.org/${repository}`,
   },
   {
-    provider: 'Forgejo',
+    name: 'Forgejo',
+    key: 'forgejo',
+    origin: 'https://forgejo.journey.test',
+    link: `https://forgejo.journey.test/${repository}`,
+  },
+  {
+    name: 'Forgejo config.yaml',
+    key: 'forgejoConfig',
     origin: 'https://forgejo.journey.test',
     link: `https://forgejo.journey.test/${repository}/src/branch/main/config.yaml`,
   },
@@ -153,10 +161,10 @@ test('opens the configuration and the footprints of a repository on GitHub, Code
     journey.observe('pcb', { name: file.name, footprints });
   });
 
-  // Each host gets a new browser context with empty storage, which reaches
-  // no other host, so only that host can give the configuration and the
-  // footprint.
-  for (const { provider, origin, link } of forgejoHosts) {
+  // Each link gets a new browser context with empty storage, which reaches
+  // no other host, so only the host of the link can give the configuration
+  // and the footprint.
+  for (const { name, key, origin, link } of forgejoLinks) {
     const visitor = await newContextPage(browser, baseURL!);
     journey.follow(visitor);
     const hostRead = await serveForgejoRepository(
@@ -164,15 +172,22 @@ test('opens the configuration and the footprints of a repository on GitHub, Code
       origin,
       markerBoardFiles
     );
+    // Each request that names the repository, on any host.
+    const repositoryRequests: string[] = [];
+    visitor.on('request', (request) => {
+      if (request.url().includes(repository)) {
+        repositoryRequests.push(request.url());
+      }
+    });
 
-    await journey.step(`Open the app for ${provider}`, async () => {
+    await journey.step(`Open the app for ${name}`, async () => {
       await visitor.goto('/');
       await expect(
         visitor.getByRole('heading', { name: 'Ergogen Web UI' })
       ).toBeVisible();
     });
 
-    await journey.step(`Load the ${provider} link From Repo`, async () => {
+    await journey.step(`Load the ${name} link From Repo`, async () => {
       await visitor
         .getByRole('textbox', { name: 'Repository URL or path' })
         .fill(link);
@@ -181,27 +196,32 @@ test('opens the configuration and the footprints of a repository on GitHub, Code
         .click();
       await expect(
         visitor.getByRole('code'),
-        `the editor, with the config.yaml of the ${provider} repository`
+        `the editor, with the config.yaml of the ${name} link`
       ).toContainText(`what: ${markerFootprint.name}`, { timeout: 30_000 });
+      expect(
+        repositoryRequests.filter((url) => new URL(url).origin !== origin),
+        `the requests for ${repository} to another host than ${origin}`
+      ).toEqual([]);
     });
 
     await journey.step(
-      `Download board.kicad_pcb of the ${provider} repository`,
+      `Download board.kicad_pcb of the ${name} link`,
       async () => {
         await expect(
           downloadBoard(visitor),
-          `board.kicad_pcb, which needs the footprint ${markerFootprint.name} of the ${provider} repository`
+          `board.kicad_pcb, which needs the footprint ${markerFootprint.name} of the ${name} link`
         ).toBeVisible({ timeout: 30_000 });
         await expect(errorBanner(visitor)).toBeHidden();
         const file = await download(visitor, downloadBoard(visitor));
         const footprints = pcbFootprints(file.content.toString('utf8'));
         expect(
           footprints,
-          `the footprints of board.kicad_pcb from ${provider}`
+          `the footprints of board.kicad_pcb from the ${name} link`
         ).toEqual(markerBoardFootprints);
-        journey.observe(provider.toLowerCase(), {
+        journey.observe(key, {
           link,
           read: [...hostRead],
+          requests: [...repositoryRequests],
           pcb: { name: file.name, footprints },
         });
       }
