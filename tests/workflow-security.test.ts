@@ -71,8 +71,8 @@ const preview = readWorkflow('preview.yaml');
 const workflows = [ci, deployment, mutation, gallery, preview];
 const { build, deploy, rollback, smoke } = deployment.jobs;
 const writeJobs = ['deploy', 'rollback'];
-// Every job that needs more than read access to the repository, and what it
-// needs. Every other job runs with { contents: 'read' }.
+// Every job whose token may do more than read the repository, and what it may
+// do. Every other job runs with { contents: 'read' }.
 const widerAccess = new Map<Job, Record<string, string>>([
   [deploy, { contents: 'write' }],
   [rollback, { contents: 'write' }],
