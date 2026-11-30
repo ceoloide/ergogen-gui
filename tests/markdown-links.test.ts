@@ -4,7 +4,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, posix, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { anchorsOf, withoutCodeBlocks } from './markdown';
+import { anchorsOf, inlineCode, withoutCodeBlocks } from './markdown';
 
 /**
  * Checks the relative links in every Markdown file that Git lists. Each target
@@ -17,9 +17,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 // Blanks inline code spans, keeping offsets and line breaks.
 const withoutInlineCode = (text: string): string =>
-  text.replace(/(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)/g, (span) =>
-    span.replace(/[^\n]/g, ' ')
-  );
+  text.replace(inlineCode, (span) => span.replace(/[^\n]/g, ' '));
 
 const linkPatterns = [
   // Inline links and images: [text](target "title"), with a title in double

@@ -80,6 +80,12 @@ Preconditions:
 The journey does not drive `preview-jscad`, `preview-stl`, `preview-pcb`, or
 pan and zoom. Do not report them as verified by this journey.
 
+`pnpm test:e2e` covers part of the feature too. `e2e/app.spec.ts` checks that
+the preview of `demo.svg` shows after `Empty Configuration`.
+`e2e/responsive.spec.ts` checks at 375 × 667 that the editor shows without the
+preview, and that the preview shows in place of the editor after
+`Show outputs panel` and the downloads toggle.
+
 ## Gotchas
 
 - An outline row of Outputs names the file that it downloads, such as
