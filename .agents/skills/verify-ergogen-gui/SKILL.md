@@ -182,7 +182,10 @@ same paste reaches it.
 A run keeps this proof:
 
 - `reports/verify/<feature>/NN-<step>.png` and `NN-<step>.aria.yml`: the page
-  after each step that passed.
+  after each step that passed. The fixture takes the screenshot once the page
+  stops changing, for at most 5 seconds, and hides the cursor, the scrollbars,
+  the overview ruler, and the hints of the code editor, which change on their
+  own schedule.
 - `reports/verify/<feature>/failed.png` and `failed.aria.yml`: the page when
   the journey failed.
 - `reports/verify/<feature>/result.json`: the status, the error, the commit,
