@@ -668,7 +668,6 @@ const Ergogen = ({ pwaState }: ErgogenProps) => {
                         }
                         aria-label="Generate configuration"
                         data-testid="generate-button"
-                        style={{ backgroundColor: '#c0392b' }}
                       >
                         <span
                           style={{
