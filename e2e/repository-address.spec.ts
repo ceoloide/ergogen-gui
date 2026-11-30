@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures';
+import { MULTI_CONFIG_STORAGE_KEY } from '../src/context/constants';
 
 const repository = 'owner/repository';
 const forgejoOrigin = 'https://git.example';
@@ -12,6 +13,45 @@ const noHostMessage =
   'Forgejo/Gitea requires a URL including the host (e.g., host/owner/repo)';
 
 const indexHtmlFontOrigins = ['https://fonts.googleapis.com'];
+
+const savedConfig = `# The saved config of a returning user
+points:
+  zones:
+    matrix:
+outlines:
+  saved_plate:
+    - what: rectangle
+      where: true
+      size: 18
+`;
+
+/** Opens the app as a user who saved a config on an earlier visit. */
+async function seedSavedConfig(page: Page) {
+  const now = new Date().toISOString();
+  const container = {
+    version: 2,
+    activeConfigId: 'saved',
+    configs: [
+      {
+        id: 'saved',
+        name: 'Saved Config',
+        config: savedConfig,
+        createdAt: now,
+        updatedAt: now,
+      },
+    ],
+  };
+  await page.addInitScript(
+    ({ key, value }) => localStorage.setItem(key, value),
+    { key: MULTI_CONFIG_STORAGE_KEY, value: JSON.stringify(container) }
+  );
+}
+
+function withoutFonts(urls: string[]) {
+  return urls.filter(
+    (url) => !indexHtmlFontOrigins.includes(new URL(url).origin)
+  );
+}
 
 function recordRequestsToOtherHosts(page: Page, appURL: string) {
   const appOrigin = new URL(appURL).origin;
@@ -57,23 +97,74 @@ test.describe('Repository in the address', () => {
       ).toBeHidden();
       await page.waitForLoadState('networkidle');
       expect(
-        requests.filter(
-          (url) => !indexHtmlFontOrigins.includes(new URL(url).origin)
-        ),
+        withoutFonts(requests),
+        'the requests to another host than the app and its fonts'
+      ).toEqual([]);
+    });
+
+    test(`?${parameter}= without a host keeps the error of the Welcome page for a returning user`, async ({
+      page,
+      baseURL,
+    }) => {
+      await seedSavedConfig(page);
+      const requests = recordRequestsToOtherHosts(page, baseURL!);
+
+      await page.goto(`/?${parameter}=${repository}`);
+
+      await expect(
+        page.getByRole('code'),
+        'the editor, with the saved config'
+      ).toContainText('The saved config of a returning user');
+      await expect(
+        page.getByText('saved_plate.dxf', { exact: true }),
+        'the output of the saved config, whose generation once cleared the error'
+      ).toBeVisible({ timeout: 30_000 });
+      await page.waitForLoadState('networkidle');
+      await expect(
+        page.getByText(noHostMessage, { exact: true })
+      ).toBeVisible();
+      await expect(
+        page.getByRole('progressbar', { name: 'Loading' })
+      ).toBeHidden();
+      expect(
+        withoutFonts(requests),
         'the requests to another host than the app and its fonts'
       ).toEqual([]);
     });
   }
 
-  for (const value of [
-    `git.example/${repository}`,
-    `https://git.example/${repository}`,
+  test('an empty ?forgejo= generates the saved config of a returning user', async ({
+    page,
+    baseURL,
+  }) => {
+    await seedSavedConfig(page);
+    const requests = recordRequestsToOtherHosts(page, baseURL!);
+
+    await page.goto('/?forgejo=');
+
+    await expect(
+      page.getByText('saved_plate.dxf', { exact: true }),
+      'the output of the saved config'
+    ).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText(noHostMessage)).toHaveCount(0);
+    expect(
+      withoutFonts(requests),
+      'the requests to another host than the app and its fonts'
+    ).toEqual([]);
+  });
+
+  for (const { value, returningUser } of [
+    { value: `git.example/${repository}`, returningUser: false },
+    { value: `https://git.example/${repository}`, returningUser: false },
+    { value: `git.example/${repository}`, returningUser: true },
   ]) {
     const parameter = value.startsWith('https://') ? 'gitea' : 'forgejo';
-    test(`?${parameter}=${value} loads the repository from git.example`, async ({
+    const user = returningUser ? ' for a returning user' : '';
+    test(`?${parameter}=${value} loads the repository from git.example${user}`, async ({
       page,
       baseURL,
     }) => {
+      if (returningUser) await seedSavedConfig(page);
       await serveForgejoConfig(page, forgejoOrigin);
       const requests = recordRequestsToOtherHosts(page, baseURL!);
 
