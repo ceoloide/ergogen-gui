@@ -1,6 +1,21 @@
 /** A provider that the user chooses in `Repository provider source`. */
 export type RepositoryProvider = 'github' | 'codeberg' | 'forgejo';
 
+/**
+ * The value of the first address parameter that names a repository to load
+ * when the app opens, in the order github, codeberg, forgejo, gitea, or null.
+ * An empty value names no repository.
+ */
+export function repositoryParameter(query: URLSearchParams): string | null {
+  return (
+    query.get('github') ||
+    query.get('codeberg') ||
+    query.get('forgejo') ||
+    query.get('gitea') ||
+    null
+  );
+}
+
 const FORGEJO_HOST_REQUIRED_MESSAGE =
   'Forgejo/Gitea requires a URL including the host (e.g., host/owner/repo)';
 

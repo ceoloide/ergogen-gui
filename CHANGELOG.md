@@ -19,7 +19,11 @@ without a host sends no request and shows the error of the Welcome page.
 **What changed:**
 
 - **No host**: The app shows **Forgejo/Gitea requires a URL including the
-  host** and loads nothing.
+  host** and loads nothing. With a saved configuration, the app opens that
+  configuration, and the message stays until you close it.
+- **Errors for returning users**: With a saved configuration, the error of a
+  failed `?codeberg=`, `?forgejo=`, or `?gitea=` load showed for a moment and
+  then disappeared. It now stays, as it does for `?github=`.
 - **Host without a scheme**: `?forgejo=git.example/owner/repository` loads from
   `git.example`.
 - **Other links**: `?github=`, `?codeberg=`, and a `forgejo` or `gitea` value
