@@ -133,6 +133,35 @@ test.describe('Repository in the address', () => {
     });
   }
 
+  test('?forgejo= with a host but no repository keeps the load error for a returning user', async ({
+    page,
+    baseURL,
+  }) => {
+    await seedSavedConfig(page);
+    const requests = recordRequestsToOtherHosts(page, baseURL!);
+
+    await page.goto('/?forgejo=https://git.example/onlyone');
+
+    await expect(
+      page.getByText('saved_plate.dxf', { exact: true }),
+      'the output of the saved config, whose generation once cleared the error'
+    ).toBeVisible({ timeout: 30_000 });
+    await page.waitForLoadState('networkidle');
+    await expect(
+      page.getByText(
+        'Failed to load from remote repository: Invalid Forgejo/Gitea URL. Must contain owner and repository name.',
+        { exact: true }
+      )
+    ).toBeVisible();
+    await expect(
+      page.getByRole('progressbar', { name: 'Loading' })
+    ).toBeHidden();
+    expect(
+      withoutFonts(requests),
+      'the requests to another host than the app and its fonts'
+    ).toEqual([]);
+  });
+
   test('an empty ?forgejo= generates the saved config of a returning user', async ({
     page,
     baseURL,
