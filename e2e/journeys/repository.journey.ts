@@ -4,21 +4,55 @@ import {
   markerBoardFiles,
   markerBoardFootprints,
   markerFootprint,
+  newContextPage,
   pcbFootprints,
 } from './app';
 import { test, expect } from './journey';
 
-// A GitHub repository that exists only in this journey.
+// A repository that exists only in this journey, on each host.
 const repository = 'journey-owner/journey-keyboard';
+
+// Codeberg, and a Forgejo host that exists only in this journey. Both answer
+// the API of Forgejo, which Gitea shares. A link to a repository on one of
+// them chooses its provider in `Repository provider source`. The Forgejo host
+// gets a link to its config.yaml, because the app lists the folders of a
+// repository that a link to its root names on codeberg.org, not on the host.
+const forgejoHosts = [
+  {
+    provider: 'Codeberg',
+    origin: 'https://codeberg.org',
+    link: `https://codeberg.org/${repository}`,
+  },
+  {
+    provider: 'Forgejo',
+    origin: 'https://forgejo.journey.test',
+    link: `https://forgejo.journey.test/${repository}/src/branch/main/config.yaml`,
+  },
+];
+
+const errorBanner = (page: Page) =>
+  page.getByRole('button', { name: 'Close error message' });
+const downloadBoard = (page: Page) =>
+  page.getByLabel('Download board.kicad_pcb', { exact: true });
+
+const notFound = (route: Route) =>
+  route.fulfill({ status: 404, body: 'Not Found' });
+
+// The files below the folder, as the contents API of each host lists them.
+const filesIn = (files: Record<string, string>, folder: string) =>
+  Object.keys(files)
+    .filter((path) => path.startsWith(`${folder}/`))
+    .map((path) => ({ name: path.split('/').pop(), path, type: 'file' }));
 
 // Serves the files of the repository on the branch main as GitHub does. The
 // content of a file comes from raw.githubusercontent.com, and the list of the
 // files in a folder from the contents API of api.github.com. Any other path
 // answers 404. Returns the paths of the files that the app read, in order.
-async function serveRepository(page: Page, files: Record<string, string>) {
+async function serveGitHubRepository(
+  page: Page,
+  files: Record<string, string>
+) {
   const read: string[] = [];
-  const notFound = (route: Route) =>
-    route.fulfill({ status: 404, body: 'Not Found' });
   const pathAfter = (route: Route, prefix: string) =>
     new URL(route.request().url()).pathname.slice(prefix.length);
 
@@ -35,24 +69,50 @@ async function serveRepository(page: Page, files: Record<string, string>) {
     `https://api.github.com/repos/${repository}/contents/**`,
     (route) => {
       const folder = pathAfter(route, `/repos/${repository}/contents/`);
-      const items = Object.keys(files)
-        .filter((path) => path.startsWith(`${folder}/`))
-        .map((path) => ({ name: path.split('/').pop(), path, type: 'file' }));
+      const items = filesIn(files, folder);
       return items.length ? route.fulfill({ json: items }) : notFound(route);
     }
   );
   return read;
 }
 
-test('opens the configuration and the footprints of a GitHub repository', async ({
+// Serves the files of the repository on the branch main as the API of
+// Forgejo does at the origin. The content of a file comes from
+// /raw/<path>?ref=main, and the list of the files in a folder from
+// /contents/<folder>?ref=main. Any other path or branch answers 404. Returns
+// the paths of the files that the app read, in order.
+async function serveForgejoRepository(
+  page: Page,
+  origin: string,
+  files: Record<string, string>
+) {
+  const read: string[] = [];
+  const api = `/api/v1/repos/${repository}/`;
+  await page.route(
+    (url) => url.origin === origin && url.pathname.startsWith(api),
+    (route) => {
+      const url = new URL(route.request().url());
+      const [kind, ...rest] = url.pathname.slice(api.length).split('/');
+      const path = rest.join('/');
+      if (url.searchParams.get('ref') !== 'main') return notFound(route);
+      if (kind === 'raw' && path in files) {
+        read.push(path);
+        return route.fulfill({ body: files[path] });
+      }
+      const items = kind === 'contents' ? filesIn(files, path) : [];
+      return items.length ? route.fulfill({ json: items }) : notFound(route);
+    }
+  );
+  return read;
+}
+
+test('opens the configuration and the footprints of a repository on GitHub, Codeberg, and a Forgejo host', async ({
   page,
+  browser,
+  baseURL,
   journey,
 }) => {
-  const errorBanner = page.getByRole('button', { name: 'Close error message' });
-  const downloadBoard = page.getByLabel('Download board.kicad_pcb', {
-    exact: true,
-  });
-  const read = await serveRepository(page, markerBoardFiles);
+  const read = await serveGitHubRepository(page, markerBoardFiles);
 
   await journey.step('Open the app', async () => {
     await page.goto('/');
@@ -77,14 +137,14 @@ test('opens the configuration and the footprints of a GitHub repository', async 
 
   await journey.step('Wait for the outputs', async () => {
     await expect(
-      downloadBoard,
+      downloadBoard(page),
       `board.kicad_pcb, which needs the footprint ${markerFootprint.name} of the repository`
     ).toBeVisible({ timeout: 30_000 });
-    await expect(errorBanner).toBeHidden();
+    await expect(errorBanner(page)).toBeHidden();
   });
 
   await journey.step('Download board.kicad_pcb from Outputs', async () => {
-    const file = await download(page, downloadBoard);
+    const file = await download(page, downloadBoard(page));
     const footprints = pcbFootprints(file.content.toString('utf8'));
     expect(
       footprints,
@@ -92,4 +152,61 @@ test('opens the configuration and the footprints of a GitHub repository', async 
     ).toEqual(markerBoardFootprints);
     journey.observe('pcb', { name: file.name, footprints });
   });
+
+  // Each host gets a new browser context with empty storage, which reaches
+  // no other host, so only that host can give the configuration and the
+  // footprint.
+  for (const { provider, origin, link } of forgejoHosts) {
+    const visitor = await newContextPage(browser, baseURL!);
+    journey.follow(visitor);
+    const hostRead = await serveForgejoRepository(
+      visitor,
+      origin,
+      markerBoardFiles
+    );
+
+    await journey.step(`Open the app for ${provider}`, async () => {
+      await visitor.goto('/');
+      await expect(
+        visitor.getByRole('heading', { name: 'Ergogen Web UI' })
+      ).toBeVisible();
+    });
+
+    await journey.step(`Load the ${provider} link From Repo`, async () => {
+      await visitor
+        .getByRole('textbox', { name: 'Repository URL or path' })
+        .fill(link);
+      await visitor
+        .getByRole('button', { name: 'Load configuration from repository' })
+        .click();
+      await expect(
+        visitor.getByRole('code'),
+        `the editor, with the config.yaml of the ${provider} repository`
+      ).toContainText(`what: ${markerFootprint.name}`, { timeout: 30_000 });
+    });
+
+    await journey.step(
+      `Download board.kicad_pcb of the ${provider} repository`,
+      async () => {
+        await expect(
+          downloadBoard(visitor),
+          `board.kicad_pcb, which needs the footprint ${markerFootprint.name} of the ${provider} repository`
+        ).toBeVisible({ timeout: 30_000 });
+        await expect(errorBanner(visitor)).toBeHidden();
+        const file = await download(visitor, downloadBoard(visitor));
+        const footprints = pcbFootprints(file.content.toString('utf8'));
+        expect(
+          footprints,
+          `the footprints of board.kicad_pcb from ${provider}`
+        ).toEqual(markerBoardFootprints);
+        journey.observe(provider.toLowerCase(), {
+          link,
+          read: [...hostRead],
+          pcb: { name: file.name, footprints },
+        });
+      }
+    );
+
+    await visitor.context().close();
+  }
 });

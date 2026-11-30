@@ -36,6 +36,8 @@ adds the injections to Custom Libraries, and generates.
   under `From Repo`, and choose `Load configuration from repository` or press
   Enter.
 - Choose another provider in `Repository provider source` first.
+- Type or paste a link to a repository on Codeberg or a Forgejo host, which
+  chooses that provider.
 - Open the address of the app with `?github=user/repo`.
 
 ## Driving it with pnpm verify
@@ -53,6 +55,11 @@ Preconditions:
   footprint `journey_marker` at each of four keys of the PCB `board`, and
   `footprints/journey_marker.js`, whose designator is `JM`. Every other path
   answers 404.
+- The same files on `codeberg.org` and on the Forgejo host
+  `forgejo.journey.test`, which exists only in the journey. The journey serves
+  each host through a route for its API, `/api/v1/repos/<owner>/<repo>/raw/`
+  and `/contents/`, on the branch `main`. It loads each host in a new browser
+  context with empty storage, which reaches no other host.
 
 - **Open the app.** Go to `/`. The heading `Ergogen Web UI` is visible.
 - **Load journey-owner/journey-keyboard From Repo.** Fill the textbox
@@ -65,13 +72,33 @@ Preconditions:
 - **Download board.kicad_pcb from Outputs.** The saved PCB holds the footprint
   `journey_marker` with the references `JM1` to `JM4`, which only the served
   footprint can give. `observed.pcb` keeps them.
+- **Open the app for Codeberg.** In the new browser context, go to `/`. The
+  heading `Ergogen Web UI` is visible.
+- **Load the Codeberg link From Repo.** Fill the textbox
+  `Repository URL or path` with
+  `https://codeberg.org/journey-owner/journey-keyboard` and choose the button
+  `Load configuration from repository`. The editor shows
+  `what: journey_marker` within 30 seconds.
+- **Download board.kicad_pcb of the Codeberg repository.** The label
+  `Download board.kicad_pcb` appears within 30 seconds, no error banner shows,
+  and the saved PCB holds `journey_marker` with the references `JM1` to `JM4`.
+  `observed.codeberg` keeps the link, the files that the app read, and the
+  footprints.
+- **Open the app for Forgejo**, **Load the Forgejo link From Repo**, and
+  **Download board.kicad_pcb of the Forgejo repository** do the same with the
+  link to the file,
+  `https://forgejo.journey.test/journey-owner/journey-keyboard/src/branch/main/config.yaml`.
+  `observed.forgejo` keeps the result.
 - **Proof.** `reports/verify/repository/` holds a screenshot and an ARIA
   snapshot after each step, and `result.json` with the observed values.
 
-The journey does not drive `repo-codeberg`, `repo-forgejo`, the fallbacks of
-`repo-config-search`, `repo-file`, outlines and templates of
-`repo-injections`, `repo-submodules`, `repo-address`, `repo-conflict`, or
-`repo-error`. Do not report them as verified by this journey.
+The journey reaches `repo-codeberg` and `repo-forgejo` through a link, not
+through the menu `Repository provider source`, and loads from no Gitea host.
+It loads `repo-file` only from the Forgejo host. It does not drive a link to
+the root of a repository on a Forgejo host, the fallbacks of
+`repo-config-search`, outlines and templates of `repo-injections`,
+`repo-submodules`, `repo-address`, `repo-conflict`, or `repo-error`. Do not
+report them as verified by this journey.
 
 `pnpm test:e2e` covers part of the feature too. `e2e/github-loading.spec.ts`
 loads mocked repositories from the field and from `?github=`, with a
@@ -87,6 +114,22 @@ browser.
   it, or the load fails with an error banner.
 - The app lists a folder through the contents API of `api.github.com` and
   reads each file from `raw.githubusercontent.com`. A route must answer both.
+- On Codeberg and a Forgejo host, the app lists a folder through
+  `/contents/<folder>?ref=<branch>` and reads each file from
+  `/raw/<path>?ref=<branch>`, both below `/api/v1/repos/<owner>/<repo>` on that
+  host. A route must answer both.
+- A link to the root of a repository on a Forgejo host reads `config.yaml`
+  from the host, but lists the folders `footprints`, `outlines`, and
+  `templates` on `codeberg.org`. The fixture blocks that host, so the
+  configuration opens without its footprints and the generation fails. The
+  journey links to `config.yaml` on the Forgejo host, which reads every file
+  from the host.
+- The items of the menu `Repository provider source` have no role, so a
+  journey cannot choose one by role. A link to a repository on Codeberg or a
+  Forgejo host chooses the provider instead.
+- A second load of `journey_marker` in the same browser asks the user to skip,
+  overwrite, or keep both, because Custom Libraries already holds it. Load
+  each host in a new browser context, or serve another footprint name.
 - Each missing folder, such as `outlines`, and `.gitmodules` answer 404. The
   app treats that as an empty folder, so it shows no error.
 - The editor shows the configuration before the generation ends. Wait for an
