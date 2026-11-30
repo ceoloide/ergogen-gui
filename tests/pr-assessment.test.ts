@@ -75,8 +75,8 @@ const jobId = 132318234329;
  * The real responses as they would read for PR #238 just before it merged,
  * under this contract. Only three things differ from the recorded run, all
  * because it predates the contract: the PR is open again, the job has the
- * "Check test reports" step, and the artifact has the contract's name and
- * evidence file.
+ * "Analytics journey" and "Check test reports" steps, and the artifact has
+ * the contract's name and evidence file.
  */
 function scenario() {
   const pull = recorded('pull');
@@ -86,12 +86,16 @@ function scenario() {
   const upload = steps.findIndex(
     (step) => step.name === 'Upload validation reports'
   );
-  steps.splice(upload, 0, {
-    name: 'Check test reports',
-    status: 'completed',
-    conclusion: 'success',
-    number: upload + 1,
-  });
+  steps.splice(
+    upload,
+    0,
+    ...['Analytics journey', 'Check test reports'].map((name, index) => ({
+      name,
+      status: 'completed',
+      conclusion: 'success',
+      number: upload + 1 + index,
+    }))
+  );
   const artifacts = recorded('artifacts');
   artifacts.artifacts[0].name = `validation-${head}-attempt-1`;
   const files: Record<string, string> = {
@@ -505,6 +509,7 @@ describe('PR assessment', () => {
       `run ${failedRun} attempt 1 concluded failure`,
       'job lint-and-test concluded failure',
       'step "Browser acceptance" concluded skipped',
+      'lint-and-test has 0 "Analytics journey" steps',
       'lint-and-test has 0 "Check test reports" steps',
       `check ${failedJob} concluded failure`,
       `run ${failedRun} has 0 artifacts named validation-${failedHead}-attempt-1`,

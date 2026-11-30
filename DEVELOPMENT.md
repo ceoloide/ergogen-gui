@@ -562,8 +562,10 @@ GitHub Actions runs validation and deployment under these rules:
 - `ci.yaml` runs on every pull request, including stacked ones, with a
   read-only token and unpersisted checkout credentials. It runs
   `pnpm check:version` as [Version](#version) describes, then `pnpm metrics`,
-  then Playwright, then `pnpm test:reports`, and uploads `reports/` and
-  Playwright output. See [Pull request evidence](#pull-request-evidence).
+  then Playwright, then `pnpm verify analytics` as
+  [Verification](#verification) describes, then `pnpm test:reports`, and
+  uploads `reports/` and Playwright output. See
+  [Pull request evidence](#pull-request-evidence).
 - `deploy.yaml` runs on pushes to `main`, manual dispatch, and
   `repository_dispatch`, and never on pull requests. Its `build`, `deploy`, and
   `smoke` jobs build once and publish that exact build, as
@@ -683,14 +685,17 @@ expired.
 ### Pull request evidence
 
 `scripts/ci/contract.mts` defines a passing pull request run. It requires the
-`lint-and-test` job of `ci.yaml`, all four of its named steps, and two JUnit
+`lint-and-test` job of `ci.yaml`, all five of its named steps, and two JUnit
 reports that each hold at least one test and no failures, errors, or skipped
 tests. The browser report must include every Playwright project.
 
 In CI, `pnpm test:reports` runs even after a failed step. It fails the job when
-the reports break the contract, and it writes the identities, step outcomes,
-counts, and failed tests to the job summary and `reports/evidence.json`. The
-uploaded artifact is named `validation-<PR head>-attempt-<n>`.
+the reports break the contract or when the validation, browser, or analytics
+journey step did not succeed, and it writes the identities, step outcomes,
+counts, and failed tests to the job summary and `reports/evidence.json`. It
+counts the analytics journey by the outcome of its step and does not read
+`reports/verify/`. The uploaded artifact is named
+`validation-<PR head>-attempt-<n>` and holds that proof too.
 
 Always assess a pull request from an up-to-date `main` checkout, never from the
 pull request branch:
@@ -903,3 +908,9 @@ in `reports/verify/<feature>/`, also after it stops the server. The
 to run a journey, read its proof, and add a journey, and its
 [feature map](.agents/skills/verify-ergogen-gui/features/README.md) describes
 each feature. `pnpm test:e2e` does not run the journeys.
+
+CI runs one journey. The `lint-and-test` job runs `pnpm verify analytics` after
+the browser tests and fails when the journey fails or does not run. The build
+of the journey uses the tag ID `G-TESTJOURNEY`, and the journey answers each
+request to Google itself, so the step reaches no analytics property. The other
+journeys run only when you run them.
