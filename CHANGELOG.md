@@ -1,5 +1,29 @@
 # Changelog
 
+## Submodules Load at the Commit That Their Repository Pins
+
+December 1, 2026
+
+A repository pins each submodule to one commit, and Git checks out that
+commit. The app ignored the pin and loaded a submodule from its branch `main`,
+or `master`. When a footprint library had changed since the pin, your board
+got newer footprints than the ones its author used, and could look different
+or fail to generate.
+
+Now the app reads the pinned commit from the listing of the folder that holds
+the submodule, and loads the files of the submodule at that commit. This
+works on GitHub, Codeberg, and your Forgejo or Gitea host, and a load sends no
+more requests than before.
+
+**What changed:**
+
+- **Pinned commit**: A footprint, outline, or template submodule loads the
+  files of the commit that the repository pins, as
+  `git clone --recurse-submodules` does.
+- **Branch as a fallback**: When the host gives no pinned commit, or the
+  submodule no longer has that commit, the app loads the submodule from `main`,
+  or `master`, as before, and the browser console says so.
+
 ## Submodules with Relative URLs Load Their Footprints
 
 November 30, 2026

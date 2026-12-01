@@ -44,11 +44,10 @@ interface GitProvider {
   fetchConfig(url: string): Promise<ErgogenWorkspaceBundle>;
 }
 
-export interface GitFileItem {
-  name: string;
-  path: string;
-  type: 'file' | 'dir';
-}
+export type GitFileItem =
+  | { name: string; path: string; type: 'file' | 'dir' }
+  // `commit` is the commit that the listed repository pins for the submodule.
+  | { name: string; path: string; type: 'submodule'; commit: string };
 
 // Global registry of providers
 class GitProviderRegistry {
@@ -222,6 +221,9 @@ export abstract class BaseGitProvider implements GitProvider {
     const footprints: GitInjection[] = [];
     const outlines: GitInjection[] = [];
     const templates: GitInjection[] = [];
+    // The commit that the repository pins for each submodule path, as the
+    // listings of its footprints, outlines, and templates folders give it.
+    const pinnedCommits = new Map<string, string>();
 
     // Helper to process submodules recursively
     const processSubmodules = async (
@@ -231,7 +233,6 @@ export abstract class BaseGitProvider implements GitProvider {
       outlinesPath: string,
       templatesPath: string
     ) => {
-      console.log('[GitHub] Checking for .gitmodules file');
       try {
         const gitmodulesContent = await this.fetchFileContent(
           owner,
@@ -277,38 +278,42 @@ export abstract class BaseGitProvider implements GitProvider {
               );
               continue;
             }
+            const pinnedCommit = pinnedCommits.get(submodule.path);
+            const refs = pinnedCommit
+              ? [pinnedCommit, 'main', 'master']
+              : ['main', 'master'];
             let submoduleFootprints: GitInjection[] = [];
 
-            try {
-              submoduleFootprints =
-                await source.provider.fetchFootprintsFromDirectory(
-                  source.owner,
-                  source.repo,
-                  '',
-                  'main',
-                  ['.js'],
-                  source.host
-                );
-            } catch (_e) {
-              if (_e instanceof RateLimitError) throw _e;
+            for (const ref of refs) {
               try {
-                // The read lists the root of the submodule, which every
-                // branch has, so only a 404 means there is no branch main.
-                if (!(_e instanceof NotFoundError)) throw _e;
                 submoduleFootprints =
                   await source.provider.fetchFootprintsFromDirectory(
                     source.owner,
                     source.repo,
                     '',
-                    'master',
+                    ref,
                     ['.js'],
                     source.host
                   );
-              } catch (_e2) {
-                if (_e2 instanceof RateLimitError) throw _e2;
-                console.warn(
-                  `Failed to fetch submodule footprints from ${submodule.url}`
-                );
+                if (ref !== pinnedCommit) {
+                  console.info(
+                    pinnedCommit
+                      ? `Read submodule ${submodule.path} from its branch ${ref}, because ${submodule.url} has no commit ${pinnedCommit}.`
+                      : `Read submodule ${submodule.path} from its branch ${ref}, because the listing of its folder gives no pinned commit.`
+                  );
+                }
+                break;
+              } catch (_e) {
+                if (_e instanceof RateLimitError) throw _e;
+                // The read lists the root of the submodule, which every
+                // commit has, so only a 404 means that the commit or the
+                // branch is missing.
+                if (!(_e instanceof NotFoundError) || ref === 'master') {
+                  console.warn(
+                    `Failed to fetch submodule footprints from ${submodule.url}`
+                  );
+                  break;
+                }
               }
             }
 
@@ -367,7 +372,8 @@ export abstract class BaseGitProvider implements GitProvider {
           footprintsPath,
           branch,
           ['.js'],
-          host
+          host,
+          pinnedCommits
         );
         footprints.push(...resolvedFootprints);
       } catch (_e) {
@@ -383,7 +389,8 @@ export abstract class BaseGitProvider implements GitProvider {
             outlinesPath,
             branch,
             ['.js', '.svg'],
-            host
+            host,
+            pinnedCommits
           );
           outlines.push(...resolvedOutlines);
         } catch (_e) {
@@ -399,7 +406,8 @@ export abstract class BaseGitProvider implements GitProvider {
             templatesPath,
             branch,
             ['.js'],
-            host
+            host,
+            pinnedCommits
           );
           templates.push(...resolvedTemplates);
         } catch (_e) {
@@ -580,7 +588,8 @@ export abstract class BaseGitProvider implements GitProvider {
           footprintsPath,
           targetBranch,
           ['.js'],
-          host
+          host,
+          pinnedCommits
         );
         footprints.push(...resolvedFootprints);
       } catch (_e) {
@@ -596,7 +605,8 @@ export abstract class BaseGitProvider implements GitProvider {
             outlinesPath,
             targetBranch,
             ['.js', '.svg'],
-            host
+            host,
+            pinnedCommits
           );
           outlines.push(...resolvedOutlines);
         } catch (_e) {
@@ -612,7 +622,8 @@ export abstract class BaseGitProvider implements GitProvider {
             templatesPath,
             targetBranch,
             ['.js'],
-            host
+            host,
+            pinnedCommits
           );
           templates.push(...resolvedTemplates);
         } catch (_e) {
@@ -654,7 +665,8 @@ export abstract class BaseGitProvider implements GitProvider {
   /**
    * Recursively fetches footprint/outline/template files from a directory.
    * Throws when `dirPath` itself cannot be listed, such as when it or the
-   * branch is missing. A subfolder that cannot be listed is skipped.
+   * branch is missing. A subfolder that cannot be listed is skipped. Adds the
+   * commit of each submodule that a listing names to `pinnedCommits`.
    */
   async fetchFootprintsFromDirectory(
     owner: string,
@@ -662,7 +674,8 @@ export abstract class BaseGitProvider implements GitProvider {
     dirPath: string,
     branch: string,
     allowedExtensions: string[],
-    host: string | undefined
+    host: string | undefined,
+    pinnedCommits?: Map<string, string>
   ): Promise<GitInjection[]> {
     const result: GitInjection[] = [];
     const fetchRec = async (p: string) => {
@@ -704,6 +717,8 @@ export abstract class BaseGitProvider implements GitProvider {
             }
           } else if (item.type === 'dir') {
             await fetchRec(itemPath);
+          } else if (item.type === 'submodule') {
+            pinnedCommits?.set(itemPath, item.commit);
           }
         }
       } catch (_e) {

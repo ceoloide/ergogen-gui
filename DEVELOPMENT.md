@@ -372,8 +372,11 @@ share links with these rules:
   other HTTP or HTTPS host because Forgejo and Gitea share that API. The
   Forgejo provider reads every file of a load from the host that the link
   names. A submodule is read from the host that its URL in `.gitmodules`
-  names, from its branch `main`, or from `master` when listing its root on
-  `main` answers 404. A submodule URL that starts with `./` or `../` resolves
+  names, at the commit that the repository pins for it. That commit comes from
+  the listing of the folder that holds the submodule, so it costs no request.
+  When the listing gives no commit, or the submodule has no such commit, the
+  console says so and the submodule is read from its branch `main`, or from
+  `master` when listing its root on `main` answers 404. A submodule URL that starts with `./` or `../` resolves
   as in Git, against the repository that holds the submodule, and is read
   from the host of that repository. A submodule that names no repository the
   app can read is skipped with a console warning that names its path. All

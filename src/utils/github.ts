@@ -207,24 +207,35 @@ class GitHubProvider extends BaseGitProvider {
         : new Error(message);
     }
     const data = await res.json();
-    let itemsArray: { name?: string; path: string; type: string }[] = [];
+    type Item = {
+      name?: string;
+      path: string;
+      type: string;
+      sha: string;
+      download_url?: string | null;
+    };
+    let itemsArray: Item[] = [];
     if (Array.isArray(data)) {
-      itemsArray = data as { name?: string; path: string; type: string }[];
+      itemsArray = data as Item[];
     } else if (
       data &&
       typeof data === 'object' &&
       'tree' in data &&
       Array.isArray((data as { tree: unknown }).tree)
     ) {
-      itemsArray = (
-        data as { tree: { name?: string; path: string; type: string }[] }
-      ).tree;
+      itemsArray = (data as { tree: Item[] }).tree;
     } else {
       throw new Error('Target path is not a directory');
     }
-    return itemsArray.map(
-      (item: { name?: string; path: string; type: string }) => ({
-        name: item.name || item.path.split('/').pop() || '',
+    return itemsArray.map((item: Item): GitFileItem => {
+      const name = item.name || item.path.split('/').pop() || '';
+      // A listing gives a submodule the type file and no download URL. Its
+      // sha is the commit that the repository pins.
+      if (item.type === 'file' && item.download_url === null) {
+        return { name, path: item.path, type: 'submodule', commit: item.sha };
+      }
+      return {
+        name,
         path: item.path,
         type:
           item.type === 'tree'
@@ -232,8 +243,8 @@ class GitHubProvider extends BaseGitProvider {
             : item.type === 'blob'
               ? 'file'
               : (item.type as 'file' | 'dir'),
-      })
-    );
+      };
+    });
   }
 
   private checkRateLimits(response: Response, url: string) {
