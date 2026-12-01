@@ -18,6 +18,7 @@ import {
   requiredJob,
   requiredSteps,
 } from '../scripts/ci/contract.mts';
+import { DEPENDENCY_INPUTS } from '../scripts/verify/verify.mts';
 
 interface Step {
   name?: string;
@@ -61,7 +62,8 @@ const readWorkflow = (name: string) =>
 const ci = readWorkflow('ci.yaml');
 const deployment = readWorkflow('deploy.yaml');
 const mutation = readWorkflow('mutation.yaml');
-const workflows = [ci, deployment, mutation];
+const gallery = readWorkflow('gallery.yaml');
+const workflows = [ci, deployment, mutation, gallery];
 const { build, deploy, rollback, smoke } = deployment.jobs;
 const writeJobs = ['deploy', 'rollback'];
 const action = (job: Job, name: string) =>
@@ -94,7 +96,7 @@ describe('HC-013a deployment policy', () => {
     // Assert
     expect(
       readdirSync(resolve(projectRoot, '.github/workflows')).sort()
-    ).toEqual(['ci.yaml', 'deploy.yaml', 'mutation.yaml']);
+    ).toEqual(['ci.yaml', 'deploy.yaml', 'gallery.yaml', 'mutation.yaml']);
   });
   it('keeps deployment off PR events while retaining PR validation', () => {
     // Assert
@@ -435,6 +437,119 @@ describe('HC-013a deployment policy', () => {
       group:
         "${{ github.ref == 'refs/heads/main' && 'pages' || format('pages-build-only-{0}', github.run_id) }}",
       'cancel-in-progress': false,
+    });
+  });
+});
+
+describe('pull request screenshot gallery', () => {
+  const job = gallery.jobs.gallery;
+  const buildStep = job.steps.find((step) => step.name === 'Build the gallery');
+  const dependencyCheck = `git diff --quiet HEAD^1 -- ${DEPENDENCY_INPUTS.join(' ')}`;
+  const galleryCommand = 'pnpm verify --gallery --base HEAD^1';
+
+  /** Runs the script of the build step with stub git and pnpm commands. */
+  const runBuild = (gitStatus: number, pnpmStatus: number) => {
+    const bin = mkdtempSync(join(tmpdir(), 'gallery-build-'));
+    const calls = join(bin, 'calls');
+    const summary = join(bin, 'summary');
+    for (const [command, status] of [
+      ['git', gitStatus],
+      ['pnpm', pnpmStatus],
+    ] as const) {
+      writeFileSync(
+        join(bin, command),
+        `#!/bin/sh\necho "${command} $*" >> "${calls}"\nexit ${status}\n`,
+        { mode: 0o755 }
+      );
+    }
+    const result = spawnSync('bash', ['-e', '-c', buildStep!.run!], {
+      env: { PATH: `${bin}:${process.env.PATH}`, GITHUB_STEP_SUMMARY: summary },
+      encoding: 'utf8',
+    });
+    const read = (file: string) =>
+      existsSync(file) ? readFileSync(file, 'utf8') : '';
+    const output = {
+      status: result.status,
+      calls: read(calls).trim().split('\n'),
+      summary: read(summary),
+    };
+    rmSync(bin, { recursive: true, force: true });
+    return output;
+  };
+
+  it('runs for each pull request in a job of its own, which is not the required job', () => {
+    // Assert
+    expect(gallery.on).toEqual({ pull_request: null });
+    expect(Object.keys(gallery.jobs)).toEqual(['gallery']);
+    expect(Object.keys(ci.jobs)).toEqual([requiredJob]);
+  });
+
+  it('reads no secret, writes nothing to GitHub, and passes no expression into a script', () => {
+    // Assert
+    const text = readFileSync(
+      resolve(projectRoot, '.github/workflows/gallery.yaml'),
+      'utf8'
+    );
+    expect(job.permissions).toBeUndefined();
+    expect(text).not.toContain('secrets.');
+    expect(text).not.toMatch(/\bgit push\b|\bgh\b|\bcurl\b/);
+    for (const step of job.steps) {
+      expect(step.run ?? '').not.toContain('${{');
+    }
+  });
+
+  it('cancels the gallery of an older push to the same pull request', () => {
+    // Assert
+    expect(gallery.concurrency).toEqual({
+      group: 'gallery-${{ github.event.pull_request.number }}',
+      'cancel-in-progress': true,
+    });
+  });
+
+  it('compares with the tip of the base branch, which the checkout fetches, and can fail', () => {
+    // Assert: HEAD is the merge commit of the pull request and the tip of its
+    // base branch. HEAD^1, that tip, is in the clone only from a depth of 2.
+    expect(action(job, 'actions/checkout')?.with).toEqual({
+      'fetch-depth': 2,
+      'persist-credentials': false,
+    });
+    expect(buildStep?.run).toContain(galleryCommand);
+    expect(buildStep?.if).toBeUndefined();
+    expect(buildStep?.['continue-on-error']).not.toBe(true);
+  });
+
+  it('builds the gallery when the base has the same dependencies, and fails when a journey fails', () => {
+    // Act
+    const passed = runBuild(0, 0);
+    const failed = runBuild(0, 1);
+
+    // Assert
+    expect(passed.status).toBe(0);
+    expect(passed.calls).toEqual([dependencyCheck, galleryCommand]);
+    expect(passed.summary).toBe('');
+    expect(failed.status).toBe(1);
+  });
+
+  it('builds no gallery and says why in the summary when the dependencies differ from the base', () => {
+    // Act
+    const { status, calls, summary } = runBuild(1, 0);
+
+    // Assert
+    expect(status).toBe(0);
+    expect(calls).toEqual([dependencyCheck]);
+    expect(summary).toContain('### No screenshot gallery');
+    for (const input of DEPENDENCY_INPUTS) expect(summary).toContain(input);
+  });
+
+  it('uploads the gallery after a failed journey too, named after the head of the pull request', () => {
+    // Arrange
+    const upload = action(job, 'actions/upload-artifact');
+
+    // Assert
+    expect(upload?.if).toBe('${{ !cancelled() }}');
+    expect(upload?.with).toMatchObject({
+      name: 'gallery-${{ github.event.pull_request.head.sha }}-attempt-${{ github.run_attempt }}',
+      path: 'reports/gallery/',
     });
   });
 });

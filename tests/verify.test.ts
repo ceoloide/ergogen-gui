@@ -503,6 +503,44 @@ describe('pnpm verify', () => {
   );
 
   it.each([
+    ['a feature folder', 'generate'],
+    ['a picture', join('generate', '01-open-the-app.png')],
+    ['a feature folder that the run has not written yet', 'share'],
+  ])(
+    'exits with 2 and keeps the proof when %s in --base-proof links into reports/verify',
+    async (_, path) => {
+      // Arrange: the proof of a run of the base, kept in this checkout, and a
+      // folder outside reports/ with a link to the same path in reports/verify
+      writeStepProof(proofFolder(root, 'generate'), 'base');
+      const baseFolder = join(root, 'base-proof');
+      mkdirSync(dirname(join(baseFolder, path)), { recursive: true });
+      symlinkSync(
+        join(root, 'reports', 'verify', path),
+        join(baseFolder, path)
+      );
+
+      // Act
+      const status = await main(
+        ['--gallery', '--base-proof', baseFolder],
+        context(0, picturesByCheckout)
+      );
+
+      // Assert
+      expect(status).toBe(2);
+      expect(runs).toHaveLength(0);
+      expect(errors.join('\n')).toContain(
+        'overlaps reports/verify/ or reports/gallery/'
+      );
+      expect(
+        readFileSync(
+          join(proofFolder(root, 'generate'), '01-open-the-app.png'),
+          'utf8'
+        )
+      ).toBe('base');
+    }
+  );
+
+  it.each([
     [['--base', 'main']],
     [['--gallery', '--base', 'no-such-branch']],
     [['--gallery', '--base-proof', 'no-such-folder']],
