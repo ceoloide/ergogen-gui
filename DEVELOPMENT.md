@@ -372,8 +372,9 @@ share links with these rules:
   other HTTP or HTTPS host because Forgejo and Gitea share that API. The
   Forgejo provider reads every file of a load from the host that the link
   names. A submodule is read from the host that its URL in `.gitmodules`
-  names, and a submodule with a relative URL is skipped. All requests are
-  unauthenticated and bounded by the private constants
+  names, from its branch `main`, or from `master` when listing its root on
+  `main` answers 404. A submodule with a relative URL is skipped. All
+  requests are unauthenticated and bounded by the private constants
   `GIT_BFS_MAX_REQUESTS` and `GIT_BFS_MAX_DEPTH` in `src/utils/gitProvider.ts`.
   GitHub rate-limit responses appear as user-facing messages.
   [#164](https://github.com/ceoloide/ergogen-gui/issues/164) tracks
