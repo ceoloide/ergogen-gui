@@ -1,6 +1,6 @@
 ---
 name: verify-ergogen-gui
-description: Prove in a real browser that a feature of Ergogen Web UI works. `pnpm verify <feature>` builds and serves the app, drives the journey of the feature in Chromium, and keeps screenshots, ARIA snapshots, and a JSON result in reports/verify/. Use in ceoloide/ergogen-gui after a change to behavior that a user sees, before you claim that the change works, and to add a journey for a feature; not for unit tests or for engine output alone.
+description: Prove in a real browser that a feature of Ergogen Web UI works. `pnpm verify <feature>` builds and serves the app, drives the journey of the feature in Chromium, and keeps screenshots, ARIA snapshots, and a JSON result in reports/verify/. `pnpm verify --gallery` also shows each screenshot beside the same step from main in reports/gallery/index.html. Use in ceoloide/ergogen-gui after a change to behavior that a user sees, before you claim that the change works, and to add a journey for a feature; not for unit tests or for engine output alone.
 ---
 
 # Verify Ergogen Web UI
@@ -182,7 +182,10 @@ same paste reaches it.
 A run keeps this proof:
 
 - `reports/verify/<feature>/NN-<step>.png` and `NN-<step>.aria.yml`: the page
-  after each step that passed.
+  after each step that passed. The fixture takes the screenshot once the page
+  stops changing, for at most 5 seconds, and hides the cursor, the scrollbars,
+  the overview ruler, and the hints of the code editor, which change on their
+  own schedule.
 - `reports/verify/<feature>/failed.png` and `failed.aria.yml`: the page when
   the journey failed.
 - `reports/verify/<feature>/result.json`: the status, the error, the commit,
@@ -224,6 +227,82 @@ from auto-generate. No request received means that the worker did not start
 or the app did not ask. A request that is still running near 100% CPU fits a
 machine that is too busy.
 
+## Gallery
+
+The gallery shows each screenshot of this checkout beside the screenshot of
+the same step from a base, so that a reviewer sees what a change did to each
+screen without reading the diff.
+
+```sh
+pnpm verify --gallery
+pnpm verify --gallery generate share
+pnpm verify --gallery --base origin/main
+pnpm verify --gallery --base-proof <folder>
+```
+
+One run does these steps:
+
+1. It removes `reports/gallery/` and runs the journeys of this checkout, as
+   `pnpm verify` does.
+2. It checks out the base, `main` or the commit that `--base` names, as a
+   detached Git worktree in a new folder `ergogen-gui-gallery-<random>` in the
+   temporary folder of the system. The worktree uses the packages, shims, and
+   engine in `node_modules` of this checkout through links, but not the state
+   of pnpm or a cache. Each run turns off the dependency check of pnpm, also
+   when node starts the script, so the base installs nothing. It runs there
+   each chosen journey that the base has, the same way.
+3. It writes `reports/gallery/` and removes the worktree, also when a journey
+   fails or you stop the run.
+
+Before any run, the command exits with status 2 when the base differs from
+this checkout in `pnpm-lock.yaml`, `pnpm-workspace.yaml`, or `patch/`,
+because the base would then run with dependencies that are not its own. For
+such a base, run `pnpm verify` in a checkout of the base and pass its
+`reports/verify` folder with `--base-proof`. With `--base-proof`, the command
+runs no base and takes the proof of the base from the folder, which holds
+`<feature>/result.json` and the screenshots, as `reports/verify/` does. The
+run replaces `reports/verify/` and `reports/gallery/` of this checkout, so the
+command exits with status 2 when the folder is one of them, lies in one, or
+holds one. To compare with proof that an earlier run left in this checkout,
+copy `reports/verify` to another folder first.
+
+The exit status is the one of `pnpm verify` for the journeys of this
+checkout, and 1 when you stop the run before it writes the gallery. A changed
+screenshot or a failed journey of the base does not change it. On a machine
+with 4 CPUs, a run of every journey takes about 7 minutes: about 3.5 for this
+checkout and as long again for the base.
+
+Open `reports/gallery/index.html` in a browser. The page needs no server and
+makes no request. It names the commit of each side, and a table lists each
+feature with its status on each side and the count of marked steps. Each
+feature then lists its steps in the order of this checkout. Steps pair by
+name, so a renamed step shows as two steps, one for each side. Each step has
+one of these labels:
+
+- **Changed**: the screenshots of both sides differ in at least one byte. The
+  page shows the base, this checkout, and their difference, in which each
+  changed pixel is bright and each equal pixel is black.
+- **Same as the base**: both screenshots have the same bytes. The page folds
+  the picture.
+- **Only this checkout has a picture** or **Only the base has a picture**: the
+  other side has no such step, its step failed before the screenshot, or it
+  has no proof for the feature.
+- **Neither side has a picture**: the step failed on both sides.
+
+The page marks every step that is not the same as the base. When a journey
+failed on a side, the page gives its error, and the last step shows the page
+when it failed. When a side has no proof for a feature, such as a base without
+the journey, the page says so. `head/playwright.log` and `base/playwright.log`
+in the gallery hold the output of each run.
+
+Two runs of the same commit can still differ in a few pixels, such as the
+anti-aliasing of a rounded border or the text next to the logo in the
+header. Such a step is marked, and its difference shows only a few dim
+pixels. Read the difference of each marked step before you blame the change
+for it. A base whose journey fixture does not yet wait for the page to settle
+takes its screenshots during generations and transitions, so a gallery
+against it marks many steps that did not change.
+
 ## Cleanup
 
 A run stops its server and removes its build when it ends, also after a failed
@@ -238,7 +317,9 @@ When something killed a run with SIGKILL, its server can still run. The
 `baseURL` in `result.json` gives its port. Stop only the `vite preview`
 process with that `--port`, and remove the folder
 `ergogen-gui-verify-<build ID>` from the temporary folder of the system. Never
-stop processes by name.
+stop processes by name. When something killed a gallery run with SIGKILL,
+also remove its folder `ergogen-gui-gallery-<random>` from the temporary
+folder of the system, then run `git worktree prune`.
 
 ## Helpers
 
@@ -248,12 +329,15 @@ stop processes by name.
   and runs the journeys. Run it through `pnpm verify`, which keeps the proof of
   a journey that could not run.
 - `scripts/verify/proof.mts` defines `result.json`.
+- `scripts/verify/gallery.mts` pairs the screenshots of two runs and writes
+  the gallery page.
 - `e2e/journeys/journey.ts` is the `journey` fixture.
 - `e2e/journeys/app.ts` holds what more than one journey needs: the paste
   into the editor, the size of the SVG preview, a download, a custom
   footprint and the PCB that places it, the files of that PCB as a repository
   or an archive holds them, and a page in a new browser context.
-- `tests/verify.test.ts` tests `pnpm verify` without a browser.
+- `tests/verify.test.ts` tests `pnpm verify` without a browser, and
+  `tests/gallery.test.ts` tests the gallery with small fixture pictures.
 
 ## Feature map
 

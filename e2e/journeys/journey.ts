@@ -40,11 +40,35 @@ function stepFileName(index: number, name: string) {
   return `${String(index).padStart(2, '0')}-${slug}`;
 }
 
+// The page can still change after the check of a step passes: a generation
+// ends, a panel slides, the code editor colors its text. So a screenshot
+// counts once the next one, SETTLE_INTERVAL_MS later, has the same bytes, and
+// after SETTLE_TIMEOUT_MS the last one counts. Each screenshot hides what the
+// code editor draws on its own schedule, which no step waits for: the blinking
+// cursor, the scrollbars that fade after a scroll, the overview ruler, and the
+// hints of its language worker.
+const SETTLE_INTERVAL_MS = 100;
+const SETTLE_TIMEOUT_MS = 5000;
+const HIDE_EDITOR_TIMERS =
+  '.monaco-editor :is(.cursors-layer, .decorationsOverviewRuler, .squiggly-hint),' +
+  ' .monaco-scrollable-element > .scrollbar { visibility: hidden !important; }';
+
+async function settledScreenshot(page: Page) {
+  const deadline = Date.now() + SETTLE_TIMEOUT_MS;
+  let previous = await page.screenshot({ style: HIDE_EDITOR_TIMERS });
+  for (;;) {
+    await page.waitForTimeout(SETTLE_INTERVAL_MS);
+    const next = await page.screenshot({ style: HIDE_EDITOR_TIMERS });
+    if (next.equals(previous) || Date.now() >= deadline) return next;
+    previous = next;
+  }
+}
+
 // Saves `<name>.png` and `<name>.aria.yml` in the folder.
 async function capture(page: Page, folder: string, name: string) {
   const screenshot = `${name}.png`;
   const aria = `${name}.aria.yml`;
-  await page.screenshot({ path: join(folder, screenshot) });
+  writeFileSync(join(folder, screenshot), await settledScreenshot(page));
   writeFileSync(
     join(folder, aria),
     await page.locator('body').ariaSnapshot({ timeout: 5000 })
