@@ -979,13 +979,21 @@ to run a journey, read its proof, and add a journey, and its
 [feature map](.agents/skills/verify-ergogen-gui/features/README.md) describes
 each feature. `pnpm test:e2e` does not run the journeys.
 
-`pnpm verify --gallery` also writes `reports/gallery/index.html`. The page
-shows each screenshot of the journeys beside the screenshot of the same step
-from `main`, and marks each step whose screenshot differs. Open it from the
-disk; it needs no server. `--base <ref>` compares with another commit, and
-`--base-proof <folder>` takes the screenshots of the base from the
-`reports/verify` folder of another run, outside `reports/verify` and
-`reports/gallery` of this checkout. The
+`pnpm verify --gallery` runs the journeys at two sizes and writes
+`reports/gallery/index.html`. The desktop size is a window of 1280 × 720, as
+`pnpm verify` runs. The phone size is the Pixel 10 of Playwright 1.65,
+`devices['Pixel 10']`: a viewport of 360 × 732 at a pixel ratio of 3, with
+touch and the user agent of Chrome on Android. The phone size runs second,
+with a build of its own, and keeps its proof in
+`reports/verify/phone/<feature>/`. The page shows each screenshot beside the
+screenshot of the same step at the same size from `main`, and marks each step
+whose screenshot differs. When a journey fails at the phone size, the page
+names the step that failed, and the desktop proof of the feature stays. The
+command exits with status 1 when a journey of this checkout fails at either
+size. Open the page from the disk; it needs no server. `--base <ref>`
+compares with another commit, and `--base-proof <folder>` takes the
+screenshots of the base from the `reports/verify` folder of another run,
+outside `reports/verify` and `reports/gallery` of this checkout. The
 [gallery section of the verify skill](.agents/skills/verify-ergogen-gui/SKILL.md#gallery)
 says how to make and read the gallery.
 
@@ -1009,11 +1017,12 @@ the next section describes.
 
 `gallery.yaml` builds the gallery of each pull request in one job. The job
 checks out the merge commit that GitHub makes of the pull request and runs
-`pnpm verify --gallery --base HEAD^1`. `HEAD^1` is the tip of the base branch,
-so the page names the merge commit as this checkout and that tip as the base.
+`pnpm verify --gallery --base HEAD^1`, which runs every journey at the desktop
+and the phone size on both sides. `HEAD^1` is the tip of the base branch, so
+the page names the merge commit as this checkout and that tip as the base.
 The job then uploads `reports/gallery/` as the artifact
-`gallery-<PR head>-attempt-<n>`, also when a journey fails. A failed journey
-fails the job, but the job is not a required check. A newer push to the pull
+`gallery-<PR head>-attempt-<n>`, also when a journey fails. A journey that
+fails at either size fails the job, but the job is not a required check. A newer push to the pull
 request cancels the job of the older push. The artifact expires after seven
 days.
 

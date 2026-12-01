@@ -1,8 +1,8 @@
 name: Gallery
 
-# Each pull request gets a screenshot gallery. The job runs every journey on
-# the pull request and on its base, and uploads reports/gallery/ as an
-# artifact. The job is not a required check. DEVELOPMENT.md ("Screenshot
+# Each pull request gets a screenshot gallery. The job runs every journey at
+# the desktop and the phone size on the pull request and on its base, and
+# uploads reports/gallery/ as an artifact. The job is not a required check. DEVELOPMENT.md ("Screenshot
 # gallery in CI") says how to open the gallery.
 on:
   pull_request:
@@ -46,7 +46,7 @@ jobs:
       # DEPENDENCY_INPUTS of scripts/verify/verify.mts differ from the base.
       # tests/workflow-security.test.ts checks that git diff names the same
       # files. A pull request that changes them gets no gallery, and the job
-      # summary says why. A failed journey fails the step.
+      # summary says why. A journey that fails at either size fails the step.
       - name: Build the gallery
         run: |
           if ! git diff --quiet HEAD^1 -- pnpm-lock.yaml pnpm-workspace.yaml patch; then

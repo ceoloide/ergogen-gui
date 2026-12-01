@@ -1,6 +1,6 @@
 ---
 name: verify-ergogen-gui
-description: Prove in a real browser that a feature of Ergogen Web UI works. `pnpm verify <feature>` builds and serves the app, drives the journey of the feature in Chromium, and keeps screenshots, ARIA snapshots, and a JSON result in reports/verify/. `pnpm verify --gallery` also shows each screenshot beside the same step from main in reports/gallery/index.html. Use in ceoloide/ergogen-gui after a change to behavior that a user sees, before you claim that the change works, and to add a journey for a feature; not for unit tests or for engine output alone.
+description: Prove in a real browser that a feature of Ergogen Web UI works. `pnpm verify <feature>` builds and serves the app, drives the journey of the feature in Chromium, and keeps screenshots, ARIA snapshots, and a JSON result in reports/verify/. `pnpm verify --gallery` also runs each journey at a phone size and shows each screenshot beside the same step at the same size from main in reports/gallery/index.html. Use in ceoloide/ergogen-gui after a change to behavior that a user sees, before you claim that the change works, and to add a journey for a feature; not for unit tests or for engine output alone.
 ---
 
 # Verify Ergogen Web UI
@@ -230,8 +230,16 @@ machine that is too busy.
 ## Gallery
 
 The gallery shows each screenshot of this checkout beside the screenshot of
-the same step from a base, so that a reviewer sees what a change did to each
-screen without reading the diff.
+the same step at the same size from a base, so that a reviewer sees what a
+change did to each screen without reading the diff. It runs each journey at
+two sizes:
+
+- **Desktop**: a window of 1280 × 720, as `pnpm verify` runs.
+- **Pixel 10**: `devices['Pixel 10']` of Playwright, a viewport of 360 × 732
+  at a pixel ratio of 3, with touch and a mobile user agent. The app shows its
+  phone layout below 640 pixels. A click or another action waits at most 15
+  seconds at this size, so a control that the phone layout hides fails the
+  journey soon, with an error that names its locator.
 
 ```sh
 pnpm verify --gallery
@@ -243,14 +251,17 @@ pnpm verify --gallery --base-proof <folder>
 One run does these steps:
 
 1. It removes `reports/gallery/` and runs the journeys of this checkout, as
-   `pnpm verify` does.
+   `pnpm verify` does. It then runs them again at the phone size, with a build
+   of its own, and keeps that proof in `reports/verify/phone/<feature>/`.
 2. It checks out the base, `main` or the commit that `--base` names, as a
    detached Git worktree in a new folder `ergogen-gui-gallery-<random>` in the
    temporary folder of the system. The worktree uses the packages, shims, and
    engine in `node_modules` of this checkout through links, but not the state
    of pnpm or a cache. Each run turns off the dependency check of pnpm, also
    when node starts the script, so the base installs nothing. It runs there
-   each chosen journey that the base has, the same way.
+   each chosen journey that the base has, the same way, at both sizes. A base
+   from before the phone size runs only at the desktop size, and the page
+   says that it has no proof at the phone size.
 3. It writes `reports/gallery/` and removes the worktree, also when a journey
    fails or you stop the run.
 
@@ -260,16 +271,19 @@ because the base would then run with dependencies that are not its own. For
 such a base, run `pnpm verify` in a checkout of the base and pass its
 `reports/verify` folder with `--base-proof`. With `--base-proof`, the command
 runs no base and takes the proof of the base from the folder, which holds
-`<feature>/result.json` and the screenshots, as `reports/verify/` does. The
+`<feature>/result.json` and the screenshots, and `phone/<feature>/` for the
+phone size, as `reports/verify/` does. The
 run replaces `reports/verify/` and `reports/gallery/` of this checkout, so the
 command exits with status 2 when the folder is one of them, lies in one, holds
 one, or holds a link at any depth into one. To compare with proof that an
 earlier run left in this checkout, copy `reports/verify` to another folder
 first, without links.
 
-The exit status is the one of `pnpm verify` for the journeys of this
-checkout, and 1 when you stop the run before it writes the gallery. A changed
-screenshot or a failed journey of the base does not change it. On a machine
+The exit status is 0 when every journey of this checkout passed at both
+sizes, and 1 when one failed or did not run at either size, or when you stop
+the run before it writes the gallery. A journey that fails at one size still
+runs at the other. A changed screenshot or a failed journey of the base does
+not change the exit status. On a machine
 with 4 CPUs, a run of every journey takes about 7 minutes: about 3.5 for this
 checkout and as long again for the base.
 
@@ -278,11 +292,13 @@ CI builds the gallery of each pull request and uploads it as an artifact.
 says how to download it.
 
 Open `reports/gallery/index.html` in a browser. The page needs no server and
-makes no request. It names the commit of each side, and a table lists each
-feature with its status on each side and the count of marked steps. Each
-feature then lists its steps in the order of this checkout. Steps pair by
-name, so a renamed step shows as two steps, one for each side. Each step has
-one of these labels:
+makes no request. It names the commit of each side and the count of marked
+steps at each size. A table lists each feature at each size with its status
+on each side, the step that failed, and the count of marked steps. Each
+feature then has a part for each size, which lists its steps in the order of
+this checkout. A step pairs only with the step of the same name at the same
+size, so a renamed step shows as two steps, one for each side, and a step that
+only one size has shows only at that size. Each step has one of these labels:
 
 - **Changed**: the screenshots of both sides differ in at least one byte. The
   page shows the base, this checkout, and their difference, in which each
@@ -295,10 +311,11 @@ one of these labels:
 - **Neither side has a picture**: the step failed on both sides.
 
 The page marks every step that is not the same as the base. When a journey
-failed on a side, the page gives its error, and the last step shows the page
-when it failed. When a side has no proof for a feature, such as a base without
-the journey, the page says so. `head/playwright.log` and `base/playwright.log`
-in the gallery hold the output of each run.
+failed on a side at a size, the page names the step that failed and gives
+the error, and a step at the end shows the page when it failed. When a side
+has no proof for a feature at a size, such as a base without the journey, the
+page says so. `head/<size>/playwright.log` and `base/<size>/playwright.log`
+in the gallery hold the output of each run, and the page links them.
 
 Two runs of the same commit can still differ in a few pixels, such as the
 anti-aliasing of a rounded border or the text next to the logo in the
@@ -333,7 +350,7 @@ folder of the system, then run `git worktree prune`.
 - `scripts/verify/playwright.config.mts` builds, serves, and checks the app,
   and runs the journeys. Run it through `pnpm verify`, which keeps the proof of
   a journey that could not run.
-- `scripts/verify/proof.mts` defines `result.json`.
+- `scripts/verify/proof.mts` defines `result.json` and the sizes.
 - `scripts/verify/gallery.mts` pairs the screenshots of two runs and writes
   the gallery page.
 - `e2e/journeys/journey.ts` is the `journey` fixture.

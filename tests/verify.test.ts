@@ -13,7 +13,11 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { JourneyResult } from '../scripts/verify/proof.mts';
+import {
+  proofPath,
+  type JourneyResult,
+  type Size,
+} from '../scripts/verify/proof.mts';
 import {
   type Context,
   main,
@@ -42,9 +46,19 @@ const commitAll = (root: string, message: string) => {
 const addJourney = (root: string, feature: string) =>
   writeFileSync(join(root, 'e2e', 'journeys', `${feature}.journey.ts`), '');
 
+/** A Playwright configuration that runs the size that VERIFY_SIZE names. */
+const writeConfigWithSizes = (root: string) => {
+  mkdirSync(join(root, 'scripts', 'verify'), { recursive: true });
+  writeFileSync(
+    join(root, 'scripts', 'verify', 'playwright.config.mts'),
+    'export const size = process.env.VERIFY_SIZE;\n'
+  );
+};
+
 /**
  * A repository on the branch main with one commit, a journey file for each
- * feature, and a package in node_modules.
+ * feature, a Playwright configuration that runs each size, and a package in
+ * node_modules.
  */
 function fakeRepository(features: string[]) {
   const root = mkdtempSync(join(tmpdir(), 'verify-test-'));
@@ -56,11 +70,12 @@ function fakeRepository(features: string[]) {
   mkdirSync(join(root, 'e2e', 'journeys'), { recursive: true });
   writeFileSync(join(root, 'e2e', 'journeys', 'journey.ts'), '');
   for (const feature of features) addJourney(root, feature);
+  writeConfigWithSizes(root);
   return { root, commit: commitAll(root, 'journeys') };
 }
 
-const proofFolder = (root: string, feature: string) =>
-  join(root, 'reports', 'verify', feature);
+const proofFolder = (root: string, feature: string, size: Size = 'desktop') =>
+  join(root, proofPath(size), feature);
 
 const readProof = (root: string, feature: string): JourneyResult =>
   JSON.parse(
@@ -92,12 +107,13 @@ function writeStepProof(folder: string, picture: string) {
 function writeJourneyResult(
   root: string,
   feature: string,
-  status: 'passed' | 'failed'
+  status: 'passed' | 'failed',
+  size: Size = 'desktop'
 ) {
-  mkdirSync(proofFolder(root, feature), { recursive: true });
+  mkdirSync(proofFolder(root, feature, size), { recursive: true });
   writeFileSync(
-    join(proofFolder(root, feature), 'result.json'),
-    JSON.stringify({ feature, status })
+    join(proofFolder(root, feature, size), 'result.json'),
+    JSON.stringify({ feature, status, steps: [] })
   );
 }
 
@@ -124,16 +140,23 @@ describe('pnpm verify', () => {
     },
   });
 
-  // Journeys that keep a screenshot that differs between this checkout and
-  // any other checkout.
+  // Journeys that keep, at the size of the run, a screenshot that differs
+  // between this checkout and any other checkout.
   const picturesByCheckout = (env: Record<string, string>, runRoot: string) => {
     for (const feature of env.VERIFY_FEATURES.split(',')) {
       writeStepProof(
-        proofFolder(runRoot, feature),
+        proofFolder(runRoot, feature, env.VERIFY_SIZE as Size),
         runRoot === root ? 'this checkout' : 'base'
       );
     }
   };
+
+  // Where each run ran, and at which size.
+  const runSizes = () =>
+    runs.map((run) => [
+      run.root === root ? 'this checkout' : 'base',
+      run.env.VERIFY_SIZE,
+    ]);
 
   const galleryPage = () => join(root, 'reports', 'gallery', 'index.html');
 
@@ -192,8 +215,10 @@ describe('pnpm verify', () => {
     // Assert
     expect(status).toBe(0);
     expect(oldProofDuringRun).toBe(false);
+    expect(runs).toHaveLength(1);
     const [{ env, log }] = runs;
     expect(env.VERIFY_FEATURES).toBe('generate');
+    expect(env.VERIFY_SIZE).toBe('desktop');
     expect(env.VERIFY_URL).toBeUndefined();
     expect(env.VERIFY_BUILD_DIR).toContain(env.VERIFY_BUILD_ID);
     expect(existsSync(env.VERIFY_BUILD_DIR)).toBe(false);
@@ -346,10 +371,13 @@ describe('pnpm verify', () => {
   });
 
   it('writes the gallery against the proof in a base folder, and exits with the status of this checkout', async () => {
-    // Arrange
+    // Arrange: the proof of the base at both sizes, as a copy of
+    // reports/verify/ holds it
     const baseFolder = join(root, 'base-proof');
     writeStepProof(join(baseFolder, 'generate'), 'base');
+    writeStepProof(join(baseFolder, 'phone', 'generate'), 'this checkout');
     writeStepProof(join(baseFolder, 'share'), 'this checkout');
+    writeStepProof(join(baseFolder, 'phone', 'share'), 'base');
 
     // Act
     const status = await main(
@@ -359,12 +387,81 @@ describe('pnpm verify', () => {
 
     // Assert
     expect(status).toBe(1);
-    expect(runs.map((run) => run.root)).toEqual([root]);
-    expect(existsSync(galleryPage())).toBe(true);
-    expect(printed.slice(-2)).toEqual([
-      'generate: 1 of 1 steps marked.',
-      'Gallery in reports/gallery/index.html: 1 of 2 steps marked.',
+    expect(runSizes()).toEqual([
+      ['this checkout', 'desktop'],
+      ['this checkout', 'phone'],
     ]);
+    expect(existsSync(galleryPage())).toBe(true);
+    expect(printed.slice(-5)).toEqual([
+      'generate, Desktop, 1280 × 720: 1 of 1 steps marked.',
+      'share, Pixel 10, 360 × 732: 1 of 1 steps marked.',
+      'Desktop, 1280 × 720: 1 of 2 steps marked.',
+      'Pixel 10, 360 × 732: 1 of 2 steps marked.',
+      'Gallery in reports/gallery/index.html.',
+    ]);
+  });
+
+  it('runs the phone size after a journey failed at the desktop size, and exits with 1', async () => {
+    // Act
+    const status = await main(
+      ['--gallery', '--base-proof', join(root, 'e2e')],
+      context(0, (env) => {
+        const size = env.VERIFY_SIZE as Size;
+        writeJourneyResult(root, 'generate', 'passed', size);
+        writeJourneyResult(
+          root,
+          'share',
+          size === 'desktop' ? 'failed' : 'passed',
+          size
+        );
+      })
+    );
+
+    // Assert
+    expect(status).toBe(1);
+    expect(runSizes()).toEqual([
+      ['this checkout', 'desktop'],
+      ['this checkout', 'phone'],
+    ]);
+    expect(printed).toContain('share: failed. Proof in reports/verify/share/.');
+    expect(printed).toContain(
+      'share: passed. Proof in reports/verify/phone/share/.'
+    );
+  });
+
+  it('keeps the desktop proof of a journey that failed only at the phone size, and exits with 1', async () => {
+    // Arrange
+    writeStepProof(join(root, 'base-proof', 'share'), 'base');
+
+    // Act
+    const status = await main(
+      ['--gallery', '--base-proof', join(root, 'base-proof'), 'share'],
+      context(0, (env) => {
+        const size = env.VERIFY_SIZE as Size;
+        if (size === 'desktop') {
+          writeStepProof(proofFolder(root, 'share'), 'this checkout');
+        } else {
+          writeJourneyResult(root, 'share', 'failed', size);
+        }
+      })
+    );
+
+    // Assert
+    expect(status).toBe(1);
+    expect(printed.slice(0, 2)).toEqual([
+      'share: passed. Proof in reports/verify/share/.',
+      'share: failed. Proof in reports/verify/phone/share/.',
+    ]);
+    expect(readProof(root, 'share').status).toBe('passed');
+    expect(
+      existsSync(join(proofFolder(root, 'share'), '01-open-the-app.png'))
+    ).toBe(true);
+    expect(
+      readFileSync(
+        join(root, proofPath('phone'), 'share', 'result.json'),
+        'utf8'
+      )
+    ).toContain('"failed"');
   });
 
   it('runs the journeys of main in a worktree with the dependencies of this checkout, and removes the worktree', async () => {
@@ -386,8 +483,14 @@ describe('pnpm verify', () => {
 
     // Assert
     expect(status).toBe(0);
-    expect(runs).toHaveLength(2);
-    const baseRoot = runs[1].root;
+    expect(runSizes()).toEqual([
+      ['this checkout', 'desktop'],
+      ['this checkout', 'phone'],
+      ['base', 'desktop'],
+      ['base', 'phone'],
+    ]);
+    const baseRoot = runs[2].root;
+    expect(runs[3].root).toBe(baseRoot);
     expect(baseRoot).toContain('ergogen-gui-gallery-');
     expect(baseHadDependencies).toBe(true);
     expect(existsSync(dirname(baseRoot))).toBe(false);
@@ -398,8 +501,34 @@ describe('pnpm verify', () => {
       existsSync(join(root, 'node_modules', 'some-package', 'index.js'))
     ).toBe(true);
     expect(existsSync(galleryPage())).toBe(true);
-    expect(printed.at(-1)).toBe(
-      'Gallery in reports/gallery/index.html: 2 of 2 steps marked.'
+    expect(printed.slice(-3)).toEqual([
+      'Desktop, 1280 × 720: 2 of 2 steps marked.',
+      'Pixel 10, 360 × 732: 2 of 2 steps marked.',
+      'Gallery in reports/gallery/index.html.',
+    ]);
+  });
+
+  it('runs a base from before the phone size only at the desktop size', async () => {
+    // Arrange: a base whose Playwright configuration does not read
+    // VERIFY_SIZE, and so would run the desktop size again
+    writeFileSync(
+      join(root, 'scripts', 'verify', 'playwright.config.mts'),
+      'export default {};\n'
+    );
+    commitAll(root, 'configuration from before the phone size');
+
+    // Act
+    const status = await main(['--gallery'], context(0, picturesByCheckout));
+
+    // Assert
+    expect(status).toBe(0);
+    expect(runSizes()).toEqual([
+      ['this checkout', 'desktop'],
+      ['this checkout', 'phone'],
+      ['base', 'desktop'],
+    ]);
+    expect(readFileSync(galleryPage(), 'utf8')).toContain(
+      'The base has no proof for this feature at this size.'
     );
   });
 
@@ -411,7 +540,7 @@ describe('pnpm verify', () => {
     expect(status).toBe(0);
     expect(
       runs.map((run) => run.env.pnpm_config_verify_deps_before_run)
-    ).toEqual(['false', 'false']);
+    ).toEqual(['false', 'false', 'false', 'false']);
   });
 
   it('gives the base the packages, shims, and engine of this checkout, but not its pnpm state or caches', async () => {
@@ -424,12 +553,13 @@ describe('pnpm verify', () => {
     writeFileSync(join(nodeModules, '.modules.yaml'), '');
     let baseEntries: string[] = [];
 
-    // Act: the base lists its node_modules, then writes a cache as a build does
+    // Act: the first run of the base lists its node_modules, then writes a
+    // cache as a build does
     const status = await main(
       ['--gallery', 'generate'],
       context(0, (env, runRoot) => {
         picturesByCheckout(env, runRoot);
-        if (runRoot === root) return;
+        if (runRoot === root || env.VERIFY_SIZE !== 'desktop') return;
         const baseModules = join(runRoot, 'node_modules');
         baseEntries = readdirSync(baseModules).sort();
         mkdirSync(join(baseModules, '.vite', 'deps'), { recursive: true });
@@ -463,10 +593,12 @@ describe('pnpm verify', () => {
     expect(status).toBe(0);
     expect(runs.map((run) => run.env.VERIFY_FEATURES)).toEqual([
       'export,generate,share',
+      'export,generate,share',
+      'generate,share',
       'generate,share',
     ]);
     expect(readFileSync(galleryPage(), 'utf8')).toContain(
-      'The base has no proof for this feature.'
+      'The base has no proof for this feature at this size.'
     );
   });
 
@@ -482,10 +614,14 @@ describe('pnpm verify', () => {
 
     // Assert
     expect(status).toBe(1);
-    expect(runs).toHaveLength(2);
-    expect(existsSync(dirname(runs[1].root))).toBe(false);
+    expect(runSizes()).toEqual([
+      ['this checkout', 'desktop'],
+      ['this checkout', 'phone'],
+      ['base', 'desktop'],
+    ]);
+    expect(existsSync(dirname(runs[2].root))).toBe(false);
     expect(git(root, 'worktree', 'list', '--porcelain')).not.toContain(
-      runs[1].root
+      runs[2].root
     );
     expect(existsSync(galleryPage())).toBe(false);
     expect(printed.at(-1)).toBe('The run stopped before the gallery.');
@@ -627,6 +763,55 @@ describe('pnpm verify configuration modes', () => {
     Object.assign(process.env, { VERIFY_FEATURES: 'generate', ...variables });
     return (await import('../scripts/verify/playwright.config.mts')).default;
   };
+
+  it('emulates a desktop window of 1280 × 720 and keeps the proof in reports/verify without VERIFY_SIZE', async () => {
+    // Act
+    const config = await loadConfig({ VERIFY_FEATURES: 'generate,offline' });
+
+    // Assert
+    expect(config.outputDir).toMatch(/reports\/verify\/traces$/);
+    for (const project of config.projects!) {
+      expect(project.use).toMatchObject({
+        viewport: { width: 1280, height: 720 },
+        deviceScaleFactor: 1,
+        isMobile: false,
+        hasTouch: false,
+      });
+      expect(project.use?.actionTimeout).toBeUndefined();
+      expect(project.metadata?.proofDir).toMatch(/reports\/verify$/);
+    }
+  });
+
+  it('emulates the Pixel 10 and keeps the proof in reports/verify/phone with VERIFY_SIZE=phone', async () => {
+    // Act
+    const config = await loadConfig({
+      VERIFY_FEATURES: 'generate,offline',
+      VERIFY_SIZE: 'phone',
+    });
+
+    // Assert
+    expect(config.outputDir).toMatch(/reports\/verify\/phone\/traces$/);
+    expect(config.projects).toHaveLength(2);
+    for (const project of config.projects!) {
+      expect(project.use).toMatchObject({
+        viewport: { width: 360, height: 732 },
+        deviceScaleFactor: 3,
+        isMobile: true,
+        hasTouch: true,
+        actionTimeout: 15_000,
+      });
+      expect(project.use?.userAgent).toContain('Pixel 10');
+      expect(project.metadata?.proofDir).toMatch(/reports\/verify\/phone$/);
+    }
+  });
+
+  it('stops for a size that SIZES does not name', async () => {
+    // Act
+    const config = loadConfig({ VERIFY_SIZE: 'tablet' });
+
+    // Assert
+    await expect(config).rejects.toThrow('No size tablet');
+  });
 
   it('builds and serves the app, and checks its build ID, without a URL', async () => {
     // Act

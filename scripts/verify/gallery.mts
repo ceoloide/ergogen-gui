@@ -1,8 +1,8 @@
 // The screenshot gallery of `pnpm verify --gallery`. It pairs each screenshot
 // that a journey kept in this checkout with the screenshot of the same step
-// from a base, copies both into one folder, and writes index.html there: one
-// static page that opens from the disk, with no server and no request to
-// another host.
+// at the same size from a base, copies both into one folder, and writes
+// index.html there: one static page that opens from the disk, with no server
+// and no request to another host.
 import {
   copyFileSync,
   existsSync,
@@ -11,7 +11,13 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { basename, join } from 'node:path';
-import { readResult, type JourneyResult } from './proof.mts';
+import {
+  readResult,
+  SIZE_NAMES,
+  SIZES,
+  type JourneyResult,
+  type Size,
+} from './proof.mts';
 
 /** The folder of the gallery, from the root of the repository. */
 export const GALLERY_PATH = join('reports', 'gallery');
@@ -36,12 +42,22 @@ export interface Row {
   base?: string;
 }
 
-export interface FeatureRows {
-  feature: string;
+/** The steps of a feature at one size. */
+export interface SizeRows {
+  size: Size;
   head: JourneyResult | null;
   base: JourneyResult | null;
   rows: Row[];
 }
+
+export interface FeatureRows {
+  feature: string;
+  /** One entry for each size, in the order of SIZES. */
+  sizes: SizeRows[];
+}
+
+/** The playwright.log of each size, by side. */
+type Logs = Record<'head' | 'base', { size: Size; path: string }[]>;
 
 interface Shot {
   step: string;
@@ -49,6 +65,17 @@ interface Shot {
 }
 
 const FAILURE_STEP = 'The page when the journey failed';
+
+/** How the page names a size, such as `Pixel 10, 360 × 732`. */
+export function sizeLabel(size: Size) {
+  const { name, use } = SIZES[size];
+  return `${name}, ${use.viewport.width} × ${use.viewport.height}`;
+}
+
+/** The name of the step that failed, when the journey failed in a step. */
+function failedStep(result: JourneyResult) {
+  return result.steps.find((step) => step.status === 'failed')?.name;
+}
 
 const LABELS: Record<Change, string> = {
   same: 'Same as the base',
@@ -130,10 +157,10 @@ function compare(headFile?: string, baseFile?: string): Change {
 
 /**
  * Writes the gallery of the features to `outDir`: index.html, the pictures of
- * this checkout in head/, the pictures of the base that differ in base/, and
- * the playwright.log of each side that has one. `headDir` and `baseDir` each
- * hold the proof of one side, as reports/verify/ does. Returns what the page
- * shows.
+ * this checkout in head/<size>/, the pictures of the base that differ in
+ * base/<size>/, and each playwright.log. `headDir` and `baseDir` each hold the
+ * proof of one side at every size, as reports/verify/ does. Returns what the
+ * page shows.
  */
 export function writeGallery(options: {
   headDir: string;
@@ -153,9 +180,12 @@ export function writeGallery(options: {
     return to;
   };
 
-  const galleries = features.map((feature) => {
-    const headDir = join(options.headDir, feature);
-    const baseDir = join(options.baseDir, feature);
+  // A step pairs only with the same step at the same size: each side reads
+  // a size from the folder of that size.
+  const sizeRows = (feature: string, size: Size): SizeRows => {
+    const { folder } = SIZES[size];
+    const headDir = join(options.headDir, folder, feature);
+    const baseDir = join(options.baseDir, folder, feature);
     const headResult = readResult(headDir);
     const baseResult = readResult(baseDir);
     const pairs = pairShots(
@@ -169,21 +199,29 @@ export function writeGallery(options: {
         baseShot?.screenshot && join(baseDir, baseShot.screenshot);
       const change = compare(headFile, baseFile);
       const row: Row = { step, change };
-      if (headFile) row.head = copy(headFile, `head/${feature}`);
+      if (headFile) row.head = copy(headFile, `head/${size}/${feature}`);
       if (change === 'same') row.base = row.head;
-      else if (baseFile) row.base = copy(baseFile, `base/${feature}`);
+      else if (baseFile) row.base = copy(baseFile, `base/${size}/${feature}`);
       return row;
     });
-    return { feature, head: headResult, base: baseResult, rows };
-  });
+    return { size, head: headResult, base: baseResult, rows };
+  };
+  const galleries = features.map((feature) => ({
+    feature,
+    sizes: SIZE_NAMES.map((size) => sizeRows(feature, size)),
+  }));
 
-  const logs = { head: '', base: '' };
+  const logs: Logs = { head: [], base: [] };
   for (const [side, dir] of [
     ['head', options.headDir],
     ['base', options.baseDir],
   ] as const) {
-    const log = join(dir, 'playwright.log');
-    if (existsSync(log)) logs[side] = copy(log, side);
+    for (const size of SIZE_NAMES) {
+      const log = join(dir, SIZES[size].folder, 'playwright.log');
+      if (existsSync(log)) {
+        logs[side].push({ size, path: copy(log, `${side}/${size}`) });
+      }
+    }
   }
   mkdirSync(outDir, { recursive: true });
   writeFileSync(
@@ -194,6 +232,21 @@ export function writeGallery(options: {
 }
 
 export const isMarked = (row: Row) => row.change !== 'same';
+
+/**
+ * How many steps the gallery marks at each size, such as `Pixel 10, 360 ×
+ * 732: 3 of 90 steps marked.`, one line for each size.
+ */
+export function markedBySize(galleries: FeatureRows[]) {
+  return SIZE_NAMES.map((size) => {
+    const rows = galleries.flatMap((gallery) =>
+      gallery.sizes
+        .filter((entry) => entry.size === size)
+        .flatMap((entry) => entry.rows)
+    );
+    return `${sizeLabel(size)}: ${rows.filter(isMarked).length} of ${rows.length} steps marked.`;
+  });
+}
 
 const escape = (text: string) =>
   text
@@ -221,11 +274,22 @@ function commits(results: (JourneyResult | null)[]) {
   return `${found.length === 1 ? 'commit' : 'commits'} ${found.join(', ')}`;
 }
 
+// How the summary names the result of a side, such as `failed at “Open the
+// app”`.
+function outcome(result: JourneyResult | null) {
+  if (!result) return 'no proof';
+  const step = result.status === 'failed' && failedStep(result);
+  return step ? `failed at “${escape(step)}”` : result.status;
+}
+
 function status(side: string, result: JourneyResult | null) {
-  if (!result) return `<p>${side} has no proof for this feature.</p>`;
+  if (!result) {
+    return `<p>${side} has no proof for this feature at this size.</p>`;
+  }
   if (result.status === 'passed') return `<p>${side}: the journey passed.</p>`;
+  const step = failedStep(result);
   return (
-    `<p class="failed">${side}: the journey failed.</p>` +
+    `<p class="failed">${side}: the journey failed${step ? ` at the step “${escape(step)}”` : ''}.</p>` +
     `<pre>${escape(result.error ?? '')}</pre>`
   );
 }
@@ -237,11 +301,10 @@ function picture(src: string, caption: string, alt: string) {
   );
 }
 
-function renderRow(feature: string, row: Row, index: number) {
-  const id = `${feature}-${index + 1}`;
+function renderRow(id: string, row: Row, index: number) {
   const heading =
-    `<h3 id="${id}-title">${index + 1}. ${escape(row.step)} ` +
-    `<span class="badge ${row.change}">${LABELS[row.change]}</span></h3>`;
+    `<h4 id="${id}-title">${index + 1}. ${escape(row.step)} ` +
+    `<span class="badge ${row.change}">${LABELS[row.change]}</span></h4>`;
   const article = (body: string) =>
     `<article class="row ${row.change}" id="${id}" aria-labelledby="${id}-title">${heading}${body}</article>`;
   if (row.change === 'same' && row.head) {
@@ -273,37 +336,49 @@ function renderRow(feature: string, row: Row, index: number) {
   return article(`<div class="pictures">${figures.join('')}</div>`);
 }
 
-function renderPage(
-  galleries: FeatureRows[],
-  baseName: string,
-  logs: { head: string; base: string }
-) {
-  const marked = galleries.flatMap((gallery) => gallery.rows.filter(isMarked));
-  const total = galleries.reduce(
-    (sum, gallery) => sum + gallery.rows.length,
-    0
+function renderSize(feature: string, { size, head, base, rows }: SizeRows) {
+  const id = `${feature}-${size}`;
+  return (
+    `<section class="size ${size}" id="${id}" aria-labelledby="${feature}-title ${id}-title">` +
+    `<h3 id="${id}-title">${escape(sizeLabel(size))}</h3>` +
+    status('This checkout', head) +
+    status('The base', base) +
+    `<p>${rows.filter(isMarked).length} of ${rows.length} steps marked.</p>` +
+    rows
+      .map((row, index) => renderRow(`${id}-${index + 1}`, row, index))
+      .join('') +
+    `</section>`
   );
-  const logLink = (path: string) =>
-    path ? ` <a href="${href(path)}">Playwright log</a>.` : '';
+}
+
+function renderPage(galleries: FeatureRows[], baseName: string, logs: Logs) {
+  const all = galleries.flatMap((gallery) => gallery.sizes);
+  const logLinks = (side: keyof Logs) =>
+    logs[side]
+      .map(
+        ({ size, path }) =>
+          ` <a href="${href(path)}">Playwright log, ${escape(SIZES[size].name)}</a>.`
+      )
+      .join('');
   const summary = galleries
-    .map(({ feature, head, base, rows }) => {
-      const count = rows.filter(isMarked).length;
-      return (
-        `<tr><td><a href="#${feature}">${feature}</a></td>` +
-        `<td>${head?.status ?? 'no proof'}</td><td>${base?.status ?? 'no proof'}</td>` +
-        `<td${count > 0 ? ' class="marked"' : ''}>${count} of ${rows.length}</td></tr>`
-      );
-    })
+    .flatMap(({ feature, sizes }) =>
+      sizes.map(({ size, head, base, rows }) => {
+        const count = rows.filter(isMarked).length;
+        return (
+          `<tr><td><a href="#${feature}-${size}">${feature}</a></td>` +
+          `<td>${escape(SIZES[size].name)}</td>` +
+          `<td>${outcome(head)}</td><td>${outcome(base)}</td>` +
+          `<td${count > 0 ? ' class="marked"' : ''}>${count} of ${rows.length}</td></tr>`
+        );
+      })
+    )
     .join('');
   const sections = galleries
     .map(
-      ({ feature, head, base, rows }) =>
+      ({ feature, sizes }) =>
         `<section id="${feature}" aria-labelledby="${feature}-title">` +
         `<h2 id="${feature}-title">${feature}</h2>` +
-        status('This checkout', head) +
-        status('The base', base) +
-        `<p>${rows.filter(isMarked).length} of ${rows.length} steps marked.</p>` +
-        rows.map((row, index) => renderRow(feature, row, index)).join('') +
+        sizes.map((entry) => renderSize(feature, entry)).join('') +
         `</section>`
     )
     .join('');
@@ -321,11 +396,12 @@ table { border-collapse: collapse; }
 th, td { padding: 4px 8px; border-bottom: 1px solid GrayText; text-align: left; }
 td.marked { font-weight: bold; }
 section { margin-top: 32px; padding-top: 8px; border-top: 2px solid GrayText; }
+section.size { margin-top: 16px; border-top-width: 1px; }
 pre { white-space: pre-wrap; max-height: 240px; overflow: auto; padding: 8px; border: 1px solid GrayText; }
 .failed { font-weight: bold; }
 .row { margin: 16px 0; padding: 8px 12px; border: 1px solid GrayText; border-radius: 6px; }
 .row.same { border-style: dashed; }
-.row h3 { margin: 0 0 8px; font-size: 1rem; }
+.row h4 { margin: 0 0 8px; font-size: 1rem; }
 .badge { margin-left: 8px; padding: 2px 8px; border-radius: 4px; font-size: 0.8rem; font-weight: normal; background: Highlight; color: HighlightText; }
 .badge.changed { background: Mark; color: MarkText; }
 .badge.same { background: none; color: GrayText; border: 1px solid GrayText; }
@@ -335,6 +411,8 @@ figure img { display: block; width: 100%; height: auto; border: 1px solid GrayTe
 figcaption { font-size: 0.8rem; color: GrayText; }
 figure.empty p { margin: 0; padding: 24px; border: 1px dashed GrayText; color: GrayText; }
 details figure { max-width: 640px; margin-top: 8px; }
+.phone .pictures { grid-template-columns: repeat(auto-fill, minmax(200px, 320px)); }
+.phone details figure { max-width: 320px; }
 .difference { position: relative; filter: brightness(40); }
 .difference img + img { position: absolute; inset: 0; mix-blend-mode: difference; }
 </style>
@@ -342,10 +420,11 @@ details figure { max-width: 640px; margin-top: 8px; }
 <body>
 <main>
 <h1>Screenshot gallery</h1>
-<p>Base: ${escape(baseName)}, ${escape(commits(galleries.map((gallery) => gallery.base)))}.${logLink(logs.base)}</p>
-<p>This checkout: ${escape(commits(galleries.map((gallery) => gallery.head)))}.${logLink(logs.head)}</p>
-<p>${marked.length} of ${total} steps are marked. A step is marked unless its screenshot in this checkout has the same bytes as the screenshot of the same step in the base.</p>
-<table><thead><tr><th>Feature</th><th>This checkout</th><th>Base</th><th>Marked steps</th></tr></thead><tbody>${summary}</tbody></table>
+<p>Base: ${escape(baseName)}, ${escape(commits(all.map((entry) => entry.base)))}.${logLinks('base')}</p>
+<p>This checkout: ${escape(commits(all.map((entry) => entry.head)))}.${logLinks('head')}</p>
+<p>${escape(markedBySize(galleries).join(' '))}</p>
+<p>The journeys run once at each size. A step is marked unless its screenshot in this checkout has the same bytes as the screenshot of the same step at the same size in the base.</p>
+<table><thead><tr><th>Feature</th><th>Size</th><th>This checkout</th><th>Base</th><th>Marked steps</th></tr></thead><tbody>${summary}</tbody></table>
 ${sections}
 </main>
 </body>
