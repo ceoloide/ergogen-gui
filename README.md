@@ -191,7 +191,8 @@ You can also override settings on a running page with URL query parameters:
 - `?ff_templates=true|false` and `?ff_outlines=true|false` override the custom
   templates and custom outlines feature settings.
 - `?github=`, `?codeberg=`, `?forgejo=`, and `?gitea=` load a public repository
-  from that host.
+  from that host. A `forgejo` or `gitea` value starts with the host, such as
+  `?forgejo=git.example/owner/repo`.
 - `?debug` logs decoded share links and shows 3D preview diagnostics.
 
 To install a different engine locally for development, follow

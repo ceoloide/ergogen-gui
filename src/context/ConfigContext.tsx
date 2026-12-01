@@ -30,6 +30,7 @@ import {
 } from '../utils/configAnalyzer';
 import { useInjectionConflictResolution } from '../hooks/useInjectionConflictResolution';
 import { useConfigLoader } from '../hooks/useConfigLoader';
+import { repositoryParameter } from '../utils/repositoryUrl';
 import type { WorkerResponse as ErgogenWorkerResponse } from '../workers/ergogen.worker.types';
 import {
   beginGeneration,
@@ -754,7 +755,18 @@ const ConfigContextProvider = ({
     }
   }, [hashError]); // setError is stable from useState, doesn't need to be in deps
 
-  const clearError = useCallback(() => setError(null), []);
+  // The message about a repository in the page address that the app cannot
+  // load. A generation cannot fix the address, so it leaves this message on
+  // screen until the user closes it.
+  const addressErrorRef = useRef<string | null>(null);
+  const showAddressError = useCallback((message: string) => {
+    addressErrorRef.current = message;
+    setError(message);
+  }, []);
+  const clearError = useCallback(() => {
+    addressErrorRef.current = null;
+    setError(null);
+  }, []);
   const clearWarning = useCallback(() => setDeprecationWarning(null), []);
   const clearSkippedWarning = useCallback(() => setSkippedWarning(null), []);
   const clearInfo = useCallback(() => setInfo(null), []);
@@ -1208,7 +1220,9 @@ const ConfigContextProvider = ({
       }
       const [, parsedConfig] = parseConfig(targetInput);
 
-      setError(null);
+      setError((current) =>
+        current === addressErrorRef.current ? current : null
+      );
       setDeprecationWarning(null);
       setSkippedWarning(null);
       setIsGenerating(true);
@@ -1657,6 +1671,7 @@ const ConfigContextProvider = ({
   const { isLoading: isConfigLoading } = useConfigLoader({
     processInjectionsWithConflictResolution,
     setError,
+    showAddressError,
   });
 
   // The configuration the load-time generation below is for. Its results set
@@ -1675,10 +1690,10 @@ const ConfigContextProvider = ({
       return;
     }
 
+    // With a repository in the address, the loaded config generates when it
+    // arrives. A generation here would clear the error of a failed load.
     const queryParameters = new URLSearchParams(window.location.search);
-    const githubUrl = queryParameters.get('github');
-
-    if (!githubUrl && configInputState) {
+    if (!repositoryParameter(queryParameters) && configInputState) {
       loadGenerationConfigIdRef.current = activeConfigIdRef.current;
       generateNow(configInputState, injectionInput, { pointsonly: false });
     }
