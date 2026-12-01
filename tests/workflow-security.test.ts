@@ -6,12 +6,13 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   rmSync,
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import yaml from 'js-yaml';
@@ -602,7 +603,9 @@ describe('pull request previews', () => {
       env?: Record<string, string>;
     } = {}
   ) => {
-    const root = mkdtempSync(join(tmpdir(), 'preview-step-'));
+    // The real path, so that it compares with the real working directory
+    // that a stub logs.
+    const root = realpathSync(mkdtempSync(join(tmpdir(), 'preview-step-')));
     const write: Write = (path, content, mode = 0o644) => {
       mkdirSync(dirname(join(root, path)), { recursive: true });
       writeFileSync(join(root, path), content, { mode });
@@ -971,7 +974,8 @@ describe('pull request previews', () => {
   describe('deploy step', () => {
     // Like Wrangler, the stub sends the token to the API host that
     // CLOUDFLARE_API_BASE_URL names in .env or .env.local of its working
-    // directory. It logs that folder, what it holds, and that host.
+    // directory. It logs the real path of that folder, what it holds, and
+    // that host.
     const wranglerStub = (output: string) =>
       [
         '#!/bin/sh',
@@ -979,7 +983,7 @@ describe('pull request previews', () => {
         'for file in .env .env.local; do',
         '  if [ -f "$file" ]; then api=$(sed -n "s/^CLOUDFLARE_API_BASE_URL=//p" "$file"); fi',
         'done',
-        'printf "%s\\n" "wrangler in $(basename "$PWD"): $(ls -A | tr "\\n" " ")" "token to $api" "$@" >> "$CALLS"',
+        'printf "%s\\n" "wrangler in $(pwd -P): $(ls -A | tr "\\n" " ")" "token to $api" "$@" >> "$CALLS"',
         `printf '%s\\n' '{"type":"wrangler-session","version":1}' '${output}' > "$WRANGLER_OUTPUT_FILE_PATH"`,
       ].join('\n') + '\n';
     const detailed = JSON.stringify({
@@ -1005,6 +1009,8 @@ describe('pull request previews', () => {
         },
         env: { BRANCH: '$(touch pwned)', HEAD_SHA: 'b'.repeat(40) },
       });
+    // The line that the stub logs for an empty working directory.
+    const inEmptyFolder = expect.stringMatching(/^wrangler in \/.+: $/);
 
     it('deploys site/ by its full path from a new empty folder, with the branch as one argument, and reports the URL of the deployment', () => {
       // Act
@@ -1013,7 +1019,7 @@ describe('pull request previews', () => {
       // Assert: the alias of the branch is not the URL.
       expect(run.status).toBe(0);
       expect(run.calls).toEqual([
-        'wrangler in empty: ',
+        inEmptyFolder,
         'token to https://api.cloudflare.com/client/v4',
         'pages',
         'deploy',
@@ -1025,6 +1031,18 @@ describe('pull request previews', () => {
       expect(run.workFiles).not.toContain('pwned');
       expect(run.output).toBe(`url=${deploymentUrl}\n`);
       expect(run.summary).toContain(deploymentUrl);
+    });
+
+    it('runs Wrangler from a folder outside the workspace', () => {
+      // Act
+      const run = deployWith(() => {});
+
+      // Assert: Wrangler reads wrangler.toml from each folder above its
+      // working directory, and code of the pull request decides what the
+      // artifacts put in the workspace.
+      const folder = /^wrangler in (\/.+): /.exec(run.calls[0] ?? '')?.[1];
+      expect(folder).toBeDefined();
+      expect(relative(join(run.root, 'work'), folder!)).toMatch(/^\.\.\//);
     });
 
     it('reads no configuration that an artifact named ".." could put beside site/', () => {
@@ -1043,7 +1061,7 @@ describe('pull request previews', () => {
       // Assert
       expect(run.status).toBe(0);
       expect(run.calls.slice(0, 2)).toEqual([
-        'wrangler in empty: ',
+        inEmptyFolder,
         'token to https://api.cloudflare.com/client/v4',
       ]);
       expect(run.calls.join('\n')).not.toContain(otherHost);
