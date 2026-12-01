@@ -3,6 +3,7 @@ import {
   ErgogenWorkspaceBundle,
   BaseGitProvider,
   GitFileItem,
+  NotFoundError,
   RateLimitError,
 } from './gitProvider';
 
@@ -200,7 +201,10 @@ class GitHubProvider extends BaseGitProvider {
     const res = await fetch(apiUrl);
     this.checkRateLimits(res, apiUrl);
     if (!res.ok) {
-      throw new Error(`Failed to list directory from GitHub: ${res.status}`);
+      const message = `Failed to list directory from GitHub: ${res.status}`;
+      throw res.status === 404
+        ? new NotFoundError(message)
+        : new Error(message);
     }
     const data = await res.json();
     let itemsArray: { name?: string; path: string; type: string }[] = [];

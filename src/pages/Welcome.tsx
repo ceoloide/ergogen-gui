@@ -8,6 +8,7 @@ import { supportedExampleOptions } from '../examples/supported';
 import { installedEngineVersion } from '../utils/engineRequirements';
 import EmptyYAML from '../examples/empty_yaml';
 import { fetchConfigFromUrl, GitInjection } from '../utils/github';
+import { RepositoryProvider, repositoryUrl } from '../utils/repositoryUrl';
 import { ConflictResolutionStrategy } from '../utils/injections';
 import { loadLocalFile } from '../utils/localFiles';
 import { mapSeparateToInjectionsArray } from '../utils/ergogenBundleLoader';
@@ -407,9 +408,7 @@ const Welcome = () => {
   const navigate = useNavigate();
   const configContext = useConfigContext();
   const [repoInput, setRepoInput] = useState('');
-  const [provider, setProvider] = useState<'github' | 'codeberg' | 'forgejo'>(
-    'github'
-  );
+  const [provider, setProvider] = useState<RepositoryProvider>('github');
   const [isLocalLoading, setIsLocalLoading] = useState(false);
   const [isRepoLoading, setIsRepoLoading] = useState(false);
   const isLoading = isLocalLoading || isRepoLoading;
@@ -615,32 +614,15 @@ const Welcome = () => {
       provider,
     });
 
-    let fetchUrl = repoInput.trim();
-    if (
-      !fetchUrl.includes('://') &&
-      !fetchUrl.includes('github.com') &&
-      !fetchUrl.includes('codeberg.org')
-    ) {
-      if (provider === 'codeberg') {
-        fetchUrl = `https://codeberg.org/${fetchUrl}`;
-      } else if (provider === 'forgejo') {
-        const segments = fetchUrl.split('/');
-        if (segments.length >= 2 && segments[0].includes('.')) {
-          fetchUrl = `https://${fetchUrl}`;
-        } else {
-          setError(
-            'Forgejo/Gitea requires a URL including the host (e.g., host/owner/repo)'
-          );
-          setIsRepoLoading(false);
-          setIsGenerating(false);
-          return;
-        }
-      } else {
-        fetchUrl = `https://github.com/${fetchUrl}`;
-      }
+    const target = repositoryUrl(provider, repoInput);
+    if ('error' in target) {
+      setError(target.error);
+      setIsRepoLoading(false);
+      setIsGenerating(false);
+      return;
     }
 
-    fetchConfigFromUrl(fetchUrl)
+    fetchConfigFromUrl(target.url)
       .then(async (result) => {
         if (configContext) {
           // Show rate limit warning if present

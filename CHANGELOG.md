@@ -1,5 +1,85 @@
 # Changelog
 
+## Submodules with Relative URLs Load Their Footprints
+
+November 30, 2026
+
+Git lets a repository name a submodule by a URL relative to its own, such as
+`../shared.git` for a footprint library beside it on the same host. The app
+did not read these URLs. It loaded the footprints of the repository but none
+from the submodule, and gave no message, so your board lacked the parts of the
+library.
+
+Now the app resolves a submodule URL that starts with `./` or `../` against
+the repository that holds it, as Git does, and loads the submodule from the
+same host. A relative URL never sends a request to another host.
+
+**What changed:**
+
+- **Relative URLs**: `../shared.git` beside `owner/keyboard` loads
+  `owner/shared`, and `../../other/shared.git` loads `other/shared`, from
+  GitHub, Codeberg, or your Forgejo or Gitea host.
+- **Same host only**: A repository on a Forgejo or Gitea host reads its
+  relative submodules from that host, never from GitHub or Codeberg.
+- **A message for skipped submodules**: When the app cannot find the
+  repository of a submodule, the browser console shows a warning with the path
+  of the submodule.
+
+## Forgejo and Gitea Links in the Address Need a Host
+
+November 30, 2026
+
+When you opened the app with `?forgejo=owner/repository` or
+`?gitea=owner/repository`, with no host, the app loaded a repository of that
+name from GitHub without telling you, and sent its owner and name to GitHub. A
+value with the host but no `https://`, such as
+`?forgejo=git.example/owner/repository`, failed with **Unsupported repository
+provider URL**.
+
+Now the app reads a `forgejo` or `gitea` value by the rule of the **From
+Repo** field on the Welcome page for Forgejo/Gitea. A value that starts with a
+host loads from that host, with or without `https://` or `http://`. A value
+without a host sends no request and shows the error of the Welcome page.
+
+**What changed:**
+
+- **No host**: The app shows **Forgejo/Gitea requires a URL including the
+  host** and loads nothing. With a saved configuration, the app opens that
+  configuration, and the message stays until you close it.
+- **Errors for returning users**: With a saved configuration, the error of a
+  failed `?github=`, `?codeberg=`, `?forgejo=`, or `?gitea=` load could show
+  for a moment and then disappear when the saved configuration generated. It
+  now stays until you close it.
+- **Host without a scheme**: `?forgejo=git.example/owner/repository` loads from
+  `git.example`.
+- **Other links**: `?github=`, `?codeberg=`, and a `forgejo` or `gitea` value
+  with `https://` or `http://` load as before.
+
+## Submodules on the Master Branch Load Their Footprints
+
+November 30, 2026
+
+When a repository included a footprint library as a Git submodule, and that
+library kept its files on the branch `master` with no branch `main`, the app
+loaded the footprints of the repository but none from the submodule. Your
+board then lacked the parts that the library provides.
+
+Now the app reads each submodule from `main`, and from `master` only when the
+submodule has no branch `main`. A submodule that has `main` loads the same
+files as before, even when its `master` holds others, so an old `master` never
+replaces a current `main`. This works for submodules on GitHub, Codeberg, and
+Forgejo or Gitea hosts, and each one is still read from the host that its URL
+names.
+
+**What changed:**
+
+- **Submodules on `master`**: Their footprints load, and so do outlines and
+  templates in submodules below those folders while their feature flags are
+  on.
+- **Submodules on `main`**: They load the same files with the same requests.
+- **GitHub limits**: A submodule on `master` costs one more request than one
+  on `main`, and a GitHub rate limit still stops the load.
+
 ## Forgejo Repositories Load From Their Own Host
 
 November 30, 2026
