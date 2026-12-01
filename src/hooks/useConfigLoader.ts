@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { fetchConfigFromUrl } from '../utils/github';
 import { mapSeparateToInjectionsArray } from '../utils/ergogenBundleLoader';
+import { repositoryParameter, repositoryUrl } from '../utils/repositoryUrl';
 import '../utils/codeberg';
 import '../utils/forgejo';
 
@@ -10,11 +11,14 @@ interface UseConfigLoaderProps {
     config: string
   ) => Promise<void>;
   setError: (error: string) => void;
+  /** Shows an error about the address that a generation does not clear. */
+  showAddressError: (error: string) => void;
 }
 
 export const useConfigLoader = ({
   processInjectionsWithConflictResolution,
   setError,
+  showAddressError,
 }: UseConfigLoaderProps) => {
   const [isLoading, setIsLoading] = useState(false);
   const hasLoadedRef = useRef(false);
@@ -25,16 +29,21 @@ export const useConfigLoader = ({
       const queryParameters = new URLSearchParams(window.location.search);
       const githubUrl = queryParameters.get('github');
       const codebergUrl = queryParameters.get('codeberg');
-      const forgejoUrl = queryParameters.get('forgejo');
-      const giteaUrl = queryParameters.get('gitea');
 
-      let remoteUrl = githubUrl || codebergUrl || forgejoUrl || giteaUrl;
+      let remoteUrl = repositoryParameter(queryParameters);
 
       if (remoteUrl) {
         if (codebergUrl && !codebergUrl.includes('codeberg.org')) {
           remoteUrl = `https://codeberg.org/${codebergUrl}`;
         } else if (githubUrl && !githubUrl.includes('github.com')) {
           remoteUrl = `https://github.com/${githubUrl}`;
+        } else if (!githubUrl && !codebergUrl) {
+          const target = repositoryUrl('forgejo', remoteUrl);
+          if ('error' in target) {
+            showAddressError(target.error);
+            return;
+          }
+          remoteUrl = target.url;
         }
 
         setIsLoading(true);
@@ -72,7 +81,7 @@ export const useConfigLoader = ({
             '[useConfigLoader] Failed to load from remote repository:',
             e
           );
-          setError(
+          showAddressError(
             `Failed to load from remote repository: ${e instanceof Error ? e.message : String(e)}`
           );
         } finally {
@@ -85,7 +94,7 @@ export const useConfigLoader = ({
       hasLoadedRef.current = true;
       loadInitialConfig();
     }
-  }, [processInjectionsWithConflictResolution, setError]); // Run once on mount
+  }, [processInjectionsWithConflictResolution, setError, showAddressError]); // Run once on mount
 
   return { isLoading };
 };

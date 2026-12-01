@@ -26,7 +26,11 @@ adds the injections to Custom Libraries, and generates.
   only when the submodule has no branch `main`. It skips a submodule with a
   relative URL.
 - `repo-address` loads the repository that `?github=`, `?codeberg=`,
-  `?forgejo=`, or `?gitea=` in the address names, when the app opens.
+  `?forgejo=`, or `?gitea=` in the address names, when the app opens. A
+  `forgejo` or `gitea` value without a host, such as `owner/repo`, sends no
+  request and shows the error of the Welcome page. With a saved configuration,
+  the app opens it, and the error of a failed load from the address stays
+  until the user closes it.
 - `repo-conflict` asks the user to skip, overwrite, or keep both when an
   injection has the name of a stored one.
 - `repo-error` shows an error banner that starts with
@@ -41,7 +45,8 @@ adds the injections to Custom Libraries, and generates.
 - Choose another provider in `Repository provider source` first.
 - Type or paste a link to a repository on Codeberg or a Forgejo host, which
   chooses that provider.
-- Open the address of the app with `?github=user/repo`.
+- Open the address of the app with `?github=user/repo`, or with
+  `?forgejo=host/user/repo`.
 
 ## Driving it with pnpm verify
 
@@ -111,7 +116,12 @@ fallbacks of `repo-config-search`, outlines and templates of
 `pnpm test:e2e` covers part of the feature too. `e2e/github-loading.spec.ts`
 loads mocked repositories from the field and from `?github=`, with a
 submodule and with a link to a file, and checks the conflict dialog of a
-second load. `src/utils/github.test.ts` and `src/utils/gitProvider.test.ts`
+second load. `e2e/repository-address.spec.ts` opens the app with
+`?forgejo=` and `?gitea=`, for a new user and for one with a saved
+configuration. A value with the host loads from that host. A value without a
+host sends no request and shows the error of the Welcome page. A value with a
+host but no repository keeps its load error after the saved configuration
+generates. `src/utils/github.test.ts` and `src/utils/gitProvider.test.ts`
 check the parsing of the address and the order of the searches without a
 browser.
 

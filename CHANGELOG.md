@@ -1,5 +1,35 @@
 # Changelog
 
+## Forgejo and Gitea Links in the Address Need a Host
+
+November 30, 2026
+
+When you opened the app with `?forgejo=owner/repository` or
+`?gitea=owner/repository`, with no host, the app loaded a repository of that
+name from GitHub without telling you, and sent its owner and name to GitHub. A
+value with the host but no `https://`, such as
+`?forgejo=git.example/owner/repository`, failed with **Unsupported repository
+provider URL**.
+
+Now the app reads a `forgejo` or `gitea` value by the rule of the **From
+Repo** field on the Welcome page for Forgejo/Gitea. A value that starts with a
+host loads from that host, with or without `https://` or `http://`. A value
+without a host sends no request and shows the error of the Welcome page.
+
+**What changed:**
+
+- **No host**: The app shows **Forgejo/Gitea requires a URL including the
+  host** and loads nothing. With a saved configuration, the app opens that
+  configuration, and the message stays until you close it.
+- **Errors for returning users**: With a saved configuration, the error of a
+  failed `?github=`, `?codeberg=`, `?forgejo=`, or `?gitea=` load could show
+  for a moment and then disappear when the saved configuration generated. It
+  now stays until you close it.
+- **Host without a scheme**: `?forgejo=git.example/owner/repository` loads from
+  `git.example`.
+- **Other links**: `?github=`, `?codeberg=`, and a `forgejo` or `gitea` value
+  with `https://` or `http://` load as before.
+
 ## Submodules on the Master Branch Load Their Footprints
 
 November 30, 2026
