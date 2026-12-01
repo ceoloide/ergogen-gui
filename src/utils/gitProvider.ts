@@ -309,17 +309,14 @@ export abstract class BaseGitProvider implements GitProvider {
               }
             }
 
+            let readFrom = '';
             if (submoduleFootprints.length) {
-              console.log(
-                `[GitHub] Read submodule ${submodule.path} at its pinned commit ${pinnedCommit}`
-              );
+              readFrom = `at its pinned commit ${pinnedCommit}`;
             } else {
               for (const branch of ['main', 'master']) {
                 try {
                   submoduleFootprints = await readAt(branch);
-                  console.log(
-                    `[GitHub] Read submodule ${submodule.path} from its branch ${branch}, because ${branchReason}`
-                  );
+                  readFrom = `from its branch ${branch}, because ${branchReason}`;
                   break;
                 } catch (_e) {
                   if (_e instanceof RateLimitError) throw _e;
@@ -334,6 +331,11 @@ export abstract class BaseGitProvider implements GitProvider {
                   }
                 }
               }
+            }
+            if (readFrom) {
+              console.log(
+                `[GitHub] Read submodule ${submodule.path} ${readFrom}`
+              );
             }
 
             const prefixedFootprints = submoduleFootprints.map((fp) => ({
