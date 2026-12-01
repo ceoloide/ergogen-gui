@@ -278,42 +278,60 @@ export abstract class BaseGitProvider implements GitProvider {
               );
               continue;
             }
+            const readAt = (ref: string) =>
+              source.provider.fetchFootprintsFromDirectory(
+                source.owner,
+                source.repo,
+                '',
+                ref,
+                ['.js'],
+                source.host
+              );
             const pinnedCommit = pinnedCommits.get(submodule.path);
-            const refs = pinnedCommit
-              ? [pinnedCommit, 'main', 'master']
-              : ['main', 'master'];
             let submoduleFootprints: GitInjection[] = [];
+            let branchReason =
+              'the listing of its folder gives no pinned commit';
 
-            for (const ref of refs) {
+            // Every failure at the pinned commit except a rate limit falls
+            // back to the branches, so that a host that cannot read a commit
+            // still loads the branch. Files of the commit and files of a
+            // branch are never mixed.
+            if (pinnedCommit) {
               try {
-                submoduleFootprints =
-                  await source.provider.fetchFootprintsFromDirectory(
-                    source.owner,
-                    source.repo,
-                    '',
-                    ref,
-                    ['.js'],
-                    source.host
-                  );
-                const why = pinnedCommit
-                  ? `${submodule.url} has no commit ${pinnedCommit}`
-                  : 'the listing of its folder gives no pinned commit';
-                console.log(
-                  ref === pinnedCommit
-                    ? `[GitHub] Read submodule ${submodule.path} at its pinned commit ${ref}`
-                    : `[GitHub] Read submodule ${submodule.path} from its branch ${ref}, because ${why}`
-                );
-                break;
+                submoduleFootprints = await readAt(pinnedCommit);
+                branchReason = `no file loaded at its pinned commit ${pinnedCommit}`;
               } catch (_e) {
                 if (_e instanceof RateLimitError) throw _e;
-                // The read lists the root of the submodule, which every
-                // commit has, so only a 404 means that the commit or the
-                // branch is missing.
-                if (!(_e instanceof NotFoundError) || ref === 'master') {
-                  console.warn(
-                    `Failed to fetch submodule footprints from ${submodule.url}`
+                branchReason =
+                  _e instanceof NotFoundError
+                    ? `${submodule.url} has no commit ${pinnedCommit}`
+                    : `the read at its pinned commit ${pinnedCommit} failed with ${_e}`;
+              }
+            }
+
+            if (submoduleFootprints.length) {
+              console.log(
+                `[GitHub] Read submodule ${submodule.path} at its pinned commit ${pinnedCommit}`
+              );
+            } else {
+              for (const branch of ['main', 'master']) {
+                try {
+                  submoduleFootprints = await readAt(branch);
+                  console.log(
+                    `[GitHub] Read submodule ${submodule.path} from its branch ${branch}, because ${branchReason}`
                   );
                   break;
+                } catch (_e) {
+                  if (_e instanceof RateLimitError) throw _e;
+                  // The read lists the root of the submodule, which every
+                  // branch has, so only a 404 means that the branch is
+                  // missing.
+                  if (!(_e instanceof NotFoundError) || branch === 'master') {
+                    console.warn(
+                      `Failed to fetch submodule footprints from ${submodule.url}`
+                    );
+                    break;
+                  }
                 }
               }
             }

@@ -12,16 +12,16 @@ or fail to generate.
 
 Now the app reads the pinned commit from the listing of the folder that holds
 the submodule, and loads the files of the submodule at that commit. This
-works on GitHub, Codeberg, and your Forgejo or Gitea host, and a load sends no
-more requests than before.
+works on GitHub, Codeberg, and your Forgejo or Gitea host, and a load that
+reads the pinned commit sends no more requests than before.
 
 **What changed:**
 
 - **Pinned commit**: A footprint, outline, or template submodule loads the
   files of the commit that the repository pins, as
   `git clone --recurse-submodules` does.
-- **Branch as a fallback**: When the host gives no pinned commit, or the
-  submodule no longer has that commit, the app loads the submodule from `main`,
+- **Branch as a fallback**: When the host gives no pinned commit, or cannot
+  read the submodule at that commit, the app loads the submodule from `main`,
   or `master`, as before, and the browser console says so.
 
 ## Submodules with Relative URLs Load Their Footprints
