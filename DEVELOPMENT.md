@@ -581,9 +581,10 @@ GitHub Actions runs validation and deployment under these rules:
   secret. Its `gallery` job is not a required check. It builds the screenshot
   gallery as [Screenshot gallery in CI](#screenshot-gallery-in-ci) describes.
 - `preview.yaml` runs on every pull request. Its `build` job has a read-only
-  token and no secret, and its `deploy` job deploys a preview as
-  [Pull request previews](#pull-request-previews) describes. Neither job is a
-  required check.
+  token and no secret, its `deploy` job deploys a preview, and its `journey`
+  job, with a read-only token and no secret, runs a journey against the
+  preview, as [Pull request previews](#pull-request-previews) describes. None
+  of its jobs is a required check.
 - `mutation.yaml` runs each night and on manual dispatch with a read-only
   token, as [Mutation testing](#mutation-testing) describes.
 - Build variables come from repository variables as listed in
@@ -756,7 +757,7 @@ re-apply or roll back the settings.
 
 `preview.yaml` deploys each pull request from a branch of this repository to
 the Cloudflare Pages project `ergogen-gui-preview`. The QA and production sites
-stay on GitHub Pages. The workflow has two jobs:
+stay on GitHub Pages. The workflow has three jobs:
 
 1. **Build (`build`, read-only token, no secret).** This job builds the merge
    commit that GitHub makes of the pull request with `pnpm build`, at the base
@@ -772,6 +773,16 @@ stay on GitHub Pages. The workflow has two jobs:
    configuration file that the build job wrote. The repository secrets
    `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` are in the environment
    of that one step. The job then writes the address in a comment.
+3. **Journey (`journey`, read-only token, no secret).** This job runs after
+   `deploy` and reads the address from an output of that job. It refuses any
+   value that is not `https://<8 hex digits>.ergogen-gui-preview.pages.dev`,
+   and waits until the address answers with HTTP 200, for at most 7 tries in
+   about a minute. It checks out the commit that `build` built and runs
+   `pnpm verify --url <address> generate`, the editor and generation journey,
+   which also fails when the browser sends a request to Google Analytics or
+   Google Tag Manager (see [Verification](#verification)). It uploads
+   `reports/verify/` as the artifact `preview-journey-<PR head>-attempt-<n>`,
+   also when the journey fails. The artifact expires after seven days.
 
 Each push gets a deployment on a hostname of its own,
 `https://<deployment ID>.ergogen-gui-preview.pages.dev`. Saved configurations
@@ -781,9 +792,10 @@ and each push edits it to show the newest address. Cloudflare deletes a
 deployment after 30 days and keeps the 100 newest.
 
 A pull request from a fork, a run that Dependabot starts, and a pull request in
-another repository get no preview and no comment, because GitHub gives them no
-secret of this repository. The `build` job decides this from the event, passes,
-and says why in its summary.
+another repository get no preview, no comment, and no journey, because GitHub
+gives them no secret of this repository. The `build` job decides this from the
+event, passes, and says why in its summary. GitHub then skips `deploy` and
+`journey`.
 
 Dependabot does not update Wrangler. To update it, set the version in
 `.github/preview/package.json`, then run:
@@ -976,6 +988,15 @@ disk; it needs no server. `--base <ref>` compares with another commit, and
 `reports/gallery` of this checkout. The
 [gallery section of the verify skill](.agents/skills/verify-ergogen-gui/SKILL.md#gallery)
 says how to make and read the gallery.
+
+`pnpm verify --url <url> <feature>...` runs the journeys against the app at
+the URL, such as the [preview of a pull request](#pull-request-previews), and
+builds and serves nothing. It checks no build ID, so the URL must name the
+build that you want to prove. That app has no analytics tag, so a journey
+there also fails when the browser sends a request to Google Analytics or
+Google Tag Manager. `result.json` lists those hosts in
+`observed.analyticsHosts`. The `offline` journey serves builds of its own, so
+it cannot run with `--url`.
 
 The required `lint-and-test` job runs one journey. It runs
 `pnpm verify analytics` after the browser tests and fails when the journey

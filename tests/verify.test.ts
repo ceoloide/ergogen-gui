@@ -194,6 +194,7 @@ describe('pnpm verify', () => {
     expect(oldProofDuringRun).toBe(false);
     const [{ env, log }] = runs;
     expect(env.VERIFY_FEATURES).toBe('generate');
+    expect(env.VERIFY_URL).toBeUndefined();
     expect(env.VERIFY_BUILD_DIR).toContain(env.VERIFY_BUILD_ID);
     expect(existsSync(env.VERIFY_BUILD_DIR)).toBe(false);
     expect(log).toBe(join(root, 'reports', 'verify', 'playwright.log'));
@@ -216,6 +217,47 @@ describe('pnpm verify', () => {
     // Assert
     expect(status).toBe(0);
     expect(runs[0].env.VERIFY_FEATURES).toBe('generate,share');
+  });
+
+  it('runs the chosen journey against the URL of --url', async () => {
+    // Arrange
+    const url = 'https://0a1b2c3d.ergogen-gui-preview.pages.dev';
+
+    // Act
+    const status = await main(
+      ['--url', url, 'generate'],
+      context(0, () => writeJourneyResult(root, 'generate', 'passed'))
+    );
+
+    // Assert
+    expect(status).toBe(0);
+    expect(runs[0].env).toMatchObject({
+      VERIFY_URL: url,
+      VERIFY_FEATURES: 'generate',
+    });
+    expect(printed).toEqual([
+      'generate: passed. Proof in reports/verify/generate/.',
+    ]);
+  });
+
+  it.each([
+    [['--url', 'https://example.com'], 'needs the features'],
+    [['--url', 'example.com', 'generate'], 'needs an http or https URL'],
+    [['--url', 'file:///tmp/app', 'generate'], 'needs an http or https URL'],
+    [['--url', 'https://example.com', 'offline'], 'serves builds of its own'],
+    [['--url', 'https://example.com', '--gallery'], 'not both'],
+    [['--list', '--url', 'https://example.com'], 'take no feature'],
+  ])('exits with 2 and runs nothing for %j', async (args, reason) => {
+    // Arrange
+    addJourney(root, 'offline');
+
+    // Act
+    const status = await main(args, context(0));
+
+    // Assert
+    expect(status).toBe(2);
+    expect(errors.join('\n')).toContain(reason);
+    expect(runs).toHaveLength(0);
   });
 
   it('exits with 1 when a journey failed', async () => {
@@ -562,5 +604,61 @@ describe('pnpm verify', () => {
     // Assert
     expect(status).toBe(2);
     expect(runs).toHaveLength(0);
+  });
+});
+
+describe('pnpm verify configuration modes', () => {
+  const savedEnv = { ...process.env };
+
+  afterEach(() => {
+    vi.resetModules();
+    for (const key of Object.keys(process.env)) {
+      if (!(key in savedEnv)) delete process.env[key];
+    }
+    Object.assign(process.env, savedEnv);
+  });
+
+  // The configuration that `pnpm verify generate` loads, with the variables.
+  const loadConfig = async (variables: Record<string, string>) => {
+    vi.resetModules();
+    for (const key of Object.keys(process.env)) {
+      if (key.startsWith('VERIFY_')) delete process.env[key];
+    }
+    Object.assign(process.env, { VERIFY_FEATURES: 'generate', ...variables });
+    return (await import('../scripts/verify/playwright.config.mts')).default;
+  };
+
+  it('builds and serves the app, and checks its build ID, without a URL', async () => {
+    // Act
+    const config = await loadConfig({});
+
+    // Assert
+    const [project] = config.projects!;
+    expect(config.globalSetup).toMatch(/global-setup\.ts$/);
+    expect(config.webServer).toHaveLength(1);
+    expect(project.use?.baseURL).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/);
+    expect(project.metadata).toMatchObject({
+      buildId: process.env.VERIFY_BUILD_ID,
+      deployed: false,
+    });
+  });
+
+  it('runs against VERIFY_URL with no server, no build, and no build ID check', async () => {
+    // Arrange
+    const url = 'https://0a1b2c3d.ergogen-gui-preview.pages.dev';
+
+    // Act
+    const config = await loadConfig({ VERIFY_URL: url });
+
+    // Assert
+    expect(config.globalSetup).toBeUndefined();
+    expect(config.webServer).toEqual([]);
+    expect(config.projects?.map((project) => project.name)).toEqual(['verify']);
+    expect(config.projects![0].use?.baseURL).toBe(url);
+    expect(config.projects![0].metadata).toMatchObject({
+      baseURL: url,
+      buildId: '',
+      deployed: true,
+    });
   });
 });

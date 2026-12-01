@@ -1,10 +1,6 @@
 import type { Page } from '@playwright/test';
-import { newContextPage } from './app';
+import { isAnalyticsHost, newContextPage } from './app';
 import { test, expect } from './journey';
-
-// Each request to Google Analytics or Google Tag Manager, from any subdomain.
-const analyticsHost =
-  /^https:\/\/([\w-]+\.)*(googletagmanager|google-analytics)\.com\//;
 
 // A stand-in for gtag.js, which the journey serves in place of the script of
 // Google. Like that script, it sets the cookies _ga and _ga_<container>, and
@@ -34,17 +30,20 @@ const gtagScript = (tagId: string) => `(() => {
 // Manager, so that none leaves the machine, and returns their URLs in order.
 async function serveAnalytics(page: Page) {
   const requests: string[] = [];
-  await page.route(analyticsHost, (route) => {
-    const url = new URL(route.request().url());
-    requests.push(url.href);
-    if (url.pathname === '/gtag/js') {
-      return route.fulfill({
-        contentType: 'text/javascript',
-        body: gtagScript(url.searchParams.get('id') ?? ''),
-      });
+  await page.route(
+    ({ hostname }) => isAnalyticsHost(hostname),
+    (route) => {
+      const url = new URL(route.request().url());
+      requests.push(url.href);
+      if (url.pathname === '/gtag/js') {
+        return route.fulfill({
+          contentType: 'text/javascript',
+          body: gtagScript(url.searchParams.get('id') ?? ''),
+        });
+      }
+      return route.fulfill({ status: 204 });
     }
-    return route.fulfill({ status: 204 });
-  });
+  );
   return requests;
 }
 
