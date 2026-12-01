@@ -1,5 +1,30 @@
 # Changelog
 
+## Submodules with Relative URLs Load Their Footprints
+
+November 30, 2026
+
+Git lets a repository name a submodule by a URL relative to its own, such as
+`../shared.git` for a footprint library beside it on the same host. The app
+did not read these URLs. It loaded the footprints of the repository but none
+from the submodule, and gave no message, so your board lacked the parts of the
+library.
+
+Now the app resolves a submodule URL that starts with `./` or `../` against
+the repository that holds it, as Git does, and loads the submodule from the
+same host. A relative URL never sends a request to another host.
+
+**What changed:**
+
+- **Relative URLs**: `../shared.git` beside `owner/keyboard` loads
+  `owner/shared`, and `../../other/shared.git` loads `other/shared`, from
+  GitHub, Codeberg, or your Forgejo or Gitea host.
+- **Same host only**: A repository on a Forgejo or Gitea host reads its
+  relative submodules from that host, never from GitHub or Codeberg.
+- **A message for skipped submodules**: When the app cannot find the
+  repository of a submodule, the browser console shows a warning with the path
+  of the submodule.
+
 ## Forgejo and Gitea Links in the Address Need a Host
 
 November 30, 2026
