@@ -834,10 +834,10 @@ describe('the branch of a submodule', () => {
 });
 
 describe('the commit that a repository pins for a submodule', () => {
-  let info: MockInstance<typeof console.info>;
+  let log: MockInstance<typeof console.log>;
   let warn: MockInstance<typeof console.warn>;
   beforeEach(() => {
-    info = vi.spyOn(console, 'info').mockImplementation(() => {});
+    log = vi.spyOn(console, 'log').mockImplementation(() => {});
     warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
   });
   afterEach(() => {
@@ -907,7 +907,6 @@ describe('the commit that a repository pins for a submodule', () => {
         sharedReads(submoduleHost, pinned)
       );
       expect(bundle.footprints).toEqual([switchFootprint, sharedFootprint]);
-      expect(info).not.toHaveBeenCalled();
       expect(warn).not.toHaveBeenCalled();
     }
   );
@@ -994,8 +993,8 @@ describe('the commit that a repository pins for a submodule', () => {
         switchFootprint,
         { name: 'shared/diode', content: 'newer diode footprint' },
       ]);
-      expect(info).toHaveBeenCalledWith(
-        expect.stringContaining('footprints/shared')
+      expect(log).toHaveBeenCalledWith(
+        expect.stringContaining('gives no pinned commit')
       );
     }
   );
@@ -1026,7 +1025,9 @@ describe('the commit that a repository pins for a submodule', () => {
         switchFootprint,
         { name: 'shared/diode', content: 'newer diode footprint' },
       ]);
-      expect(info).toHaveBeenCalledWith(expect.stringContaining(pinned));
+      expect(log).toHaveBeenCalledWith(
+        expect.stringContaining(`has no commit ${pinned}`)
+      );
     }
   );
 });

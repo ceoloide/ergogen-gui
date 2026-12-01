@@ -295,13 +295,14 @@ export abstract class BaseGitProvider implements GitProvider {
                     ['.js'],
                     source.host
                   );
-                if (ref !== pinnedCommit) {
-                  console.info(
-                    pinnedCommit
-                      ? `Read submodule ${submodule.path} from its branch ${ref}, because ${submodule.url} has no commit ${pinnedCommit}.`
-                      : `Read submodule ${submodule.path} from its branch ${ref}, because the listing of its folder gives no pinned commit.`
-                  );
-                }
+                const why = pinnedCommit
+                  ? `${submodule.url} has no commit ${pinnedCommit}`
+                  : 'the listing of its folder gives no pinned commit';
+                console.log(
+                  ref === pinnedCommit
+                    ? `[GitHub] Read submodule ${submodule.path} at its pinned commit ${ref}`
+                    : `[GitHub] Read submodule ${submodule.path} from its branch ${ref}, because ${why}`
+                );
                 break;
               } catch (_e) {
                 if (_e instanceof RateLimitError) throw _e;
