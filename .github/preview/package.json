@@ -1,0 +1,7 @@
+{
+  "private": true,
+  "description": "Wrangler for the deploy job of .github/workflows/preview.yaml, installed there with npm ci.",
+  "dependencies": {
+    "wrangler": "4.163.0"
+  }
+}

@@ -13,13 +13,18 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { writeGallery } from '../scripts/verify/gallery.mts';
 import type { JourneyResult, StepProof } from '../scripts/verify/proof.mts';
 
-// Real PNG pictures of 2 × 2 pixels, one green and one blue.
+// Real PNG pictures of 2 × 2 pixels: green, blue, and cyan. BLUE and CYAN
+// have the same length, 72 bytes.
 const GREEN = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEElEQVR4nGPQWO4KRAwQCgAdygRRvMGMdAAAAABJRU5ErkJggg==',
   'base64'
 );
 const BLUE = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAD0lEQVR4nGNgqP4PQhAKACVqBeniFlYVAAAAAElFTkSuQmCC',
+  'base64'
+);
+const CYAN = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAD0lEQVR4nGNg+P8fhCAUADPaB/lrca7CAAAAAElFTkSuQmCC',
   'base64'
 );
 const HEAD_COMMIT = '1'.repeat(40);
@@ -151,6 +156,22 @@ describe('the screenshot gallery', () => {
     for (const reference of references) {
       expect(reference).not.toMatch(/^(\/|[a-z][a-z0-9+.-]*:)/i);
     }
+  });
+
+  it('marks a step whose two pictures have the same length and other bytes', () => {
+    // Arrange
+    expect(CYAN.length).toBe(BLUE.length);
+    writeProof(headDir, 'generate', HEAD_COMMIT, [['Open the app', BLUE]]);
+    writeProof(baseDir, 'generate', BASE_COMMIT, [['Open the app', CYAN]]);
+
+    // Act
+    write(['generate']);
+
+    // Assert
+    const { pictureOf, rows } = openPage();
+    expect(rows()).toEqual(['1. Open the app Changed']);
+    expect(pictureOf('Base: Open the app')).toEqual(CYAN);
+    expect(pictureOf('This checkout: Open the app')).toEqual(BLUE);
   });
 
   it('says when the base has no proof for a feature, and marks each step', () => {

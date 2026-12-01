@@ -583,6 +583,13 @@ GitHub Actions runs validation and deployment under these rules:
   `repository_dispatch`, and never on pull requests. Its `build`, `deploy`, and
   `smoke` jobs build once and publish that exact build, as
   [Releases and rollback](#releases-and-rollback) describes.
+- `gallery.yaml` runs on every pull request with a read-only token and no
+  secret. Its `gallery` job is not a required check. It builds the screenshot
+  gallery as [Screenshot gallery in CI](#screenshot-gallery-in-ci) describes.
+- `preview.yaml` runs on every pull request. Its `build` job has a read-only
+  token and no secret, and its `deploy` job deploys a preview as
+  [Pull request previews](#pull-request-previews) describes. Neither job is a
+  required check.
 - `mutation.yaml` runs each night and on manual dispatch with a read-only
   token, as [Mutation testing](#mutation-testing) describes.
 - Build variables come from repository variables as listed in
@@ -750,6 +757,50 @@ to confirm that GitHub still enforces both settings.
 [Branch rules in docs/records](docs/records/branch-rules.md) holds their limits,
 the cutover record, and the procedures to change the required check and to
 re-apply or roll back the settings.
+
+### Pull request previews
+
+`preview.yaml` deploys each pull request from a branch of this repository to
+the Cloudflare Pages project `ergogen-gui-preview`. The QA and production sites
+stay on GitHub Pages. The workflow has two jobs:
+
+1. **Build (`build`, read-only token, no secret).** This job builds the merge
+   commit that GitHub makes of the pull request with `pnpm build`, at the base
+   path `/` and without `VITE_GTAG_ID`, and fails when a file of the build holds
+   an analytics tag ID. It uploads the build and the two files of
+   `.github/preview` as artifacts.
+2. **Deploy (`deploy`, `pull-requests: write`).** This job checks out nothing.
+   It refuses an artifact ID that is not one decimal number, so each artifact
+   lands only in its own folder. It installs Wrangler with
+   `npm ci --ignore-scripts` from the two files of `.github/preview`, only
+   when their hashes match the **Install Wrangler** step. It runs
+   `wrangler pages deploy` from a new empty folder, so Wrangler reads no
+   configuration file that the build job wrote. The repository secrets
+   `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` are in the environment
+   of that one step. The job then writes the address in a comment.
+
+Each push gets a deployment on a hostname of its own,
+`https://<deployment ID>.ergogen-gui-preview.pages.dev`. Saved configurations
+and the service worker belong to one hostname, so previews never share them.
+The pull request has one comment that starts with `<!-- ergogen-gui-preview -->`,
+and each push edits it to show the newest address. Cloudflare deletes a
+deployment after 30 days and keeps the 100 newest.
+
+A pull request from a fork, a run that Dependabot starts, and a pull request in
+another repository get no preview and no comment, because GitHub gives them no
+secret of this repository. The `build` job decides this from the event, passes,
+and says why in its summary.
+
+Dependabot does not update Wrangler. To update it, set the version in
+`.github/preview/package.json`, then run:
+
+```shell
+npm install --package-lock-only --ignore-scripts --prefix .github/preview
+sha256sum .github/preview/package.json .github/preview/package-lock.json
+```
+
+Replace the two hashes in the **Install Wrangler** step of `preview.yaml` with
+the output. `tests/workflow-security.test.ts` fails until they match.
 
 ## Service worker
 
@@ -932,8 +983,47 @@ disk; it needs no server. `--base <ref>` compares with another commit, and
 [gallery section of the verify skill](.agents/skills/verify-ergogen-gui/SKILL.md#gallery)
 says how to make and read the gallery.
 
-CI runs one journey. The `lint-and-test` job runs `pnpm verify analytics` after
-the browser tests and fails when the journey fails or does not run. The build
-of the journey uses the tag ID `G-TESTJOURNEY`, and the journey answers each
-request to Google itself, so the step reaches no analytics property. The other
-journeys run only when you run them.
+The required `lint-and-test` job runs one journey. It runs
+`pnpm verify analytics` after the browser tests and fails when the journey
+fails or does not run. The build of the journey uses the tag ID
+`G-TESTJOURNEY`, and the journey answers each request to Google itself, so the
+step reaches no analytics property. The `gallery` job runs every journey, as
+the next section describes.
+
+### Screenshot gallery in CI
+
+`gallery.yaml` builds the gallery of each pull request in one job. The job
+checks out the merge commit that GitHub makes of the pull request and runs
+`pnpm verify --gallery --base HEAD^1`. `HEAD^1` is the tip of the base branch,
+so the page names the merge commit as this checkout and that tip as the base.
+The job then uploads `reports/gallery/` as the artifact
+`gallery-<PR head>-attempt-<n>`, also when a journey fails. A failed journey
+fails the job, but the job is not a required check. A newer push to the pull
+request cancels the job of the older push. The artifact expires after seven
+days.
+
+To open the gallery of a pull request:
+
+1. Find the run of the **Gallery** workflow for the head of the pull request:
+
+   ```shell
+   gh run list -R ceoloide/ergogen-gui --workflow gallery.yaml --branch <PR branch>
+   ```
+
+2. Download the artifact into a new folder:
+
+   ```shell
+   gh run download <run ID> -R ceoloide/ergogen-gui --dir <folder>
+   ```
+
+3. Open `<folder>/gallery-<PR head>-attempt-<n>/index.html` in a browser.
+
+The [gallery section of the verify skill](.agents/skills/verify-ergogen-gui/SKILL.md#gallery)
+says how to read the page.
+
+A pull request that changes `pnpm-lock.yaml`, `pnpm-workspace.yaml`, or
+`patch/` gets no gallery, because the base would run with the dependencies of
+the pull request. The job passes, and its summary says why. To compare such a
+pull request, run `pnpm verify` in a checkout of the base, then run
+`pnpm verify --gallery --base-proof <folder>` in a checkout of the pull request
+with a copy of the `reports/verify` folder of the base.

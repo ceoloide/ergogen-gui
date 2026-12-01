@@ -152,6 +152,10 @@ creates a commit on `gh-pages`, and the site serves its build ID at
 `build-id.txt`. To serve an earlier release again, see
 [Releases and rollback](DEVELOPMENT.md#releases-and-rollback).
 
+In a fork, the **Preview** workflow builds each pull request and passes without
+a preview, as [Pull request previews](DEVELOPMENT.md#pull-request-previews)
+describes.
+
 ## Configuration
 
 Vite reads build-time settings from your shell environment or `.env*` files and

@@ -262,15 +262,20 @@ such a base, run `pnpm verify` in a checkout of the base and pass its
 runs no base and takes the proof of the base from the folder, which holds
 `<feature>/result.json` and the screenshots, as `reports/verify/` does. The
 run replaces `reports/verify/` and `reports/gallery/` of this checkout, so the
-command exits with status 2 when the folder is one of them, lies in one, or
-holds one. To compare with proof that an earlier run left in this checkout,
-copy `reports/verify` to another folder first.
+command exits with status 2 when the folder is one of them, lies in one, holds
+one, or holds a link at any depth into one. To compare with proof that an
+earlier run left in this checkout, copy `reports/verify` to another folder
+first, without links.
 
 The exit status is the one of `pnpm verify` for the journeys of this
 checkout, and 1 when you stop the run before it writes the gallery. A changed
 screenshot or a failed journey of the base does not change it. On a machine
 with 4 CPUs, a run of every journey takes about 7 minutes: about 3.5 for this
 checkout and as long again for the base.
+
+CI builds the gallery of each pull request and uploads it as an artifact.
+[Screenshot gallery in CI](../../../DEVELOPMENT.md#screenshot-gallery-in-ci)
+says how to download it.
 
 Open `reports/gallery/index.html` in a browser. The page needs no server and
 makes no request. It names the commit of each side, and a table lists each
