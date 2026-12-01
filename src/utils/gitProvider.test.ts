@@ -1,3 +1,4 @@
+import type { MockInstance } from 'vitest';
 import {
   gitProviderRegistry,
   RateLimitError,
@@ -382,21 +383,128 @@ describe('a load from a Forgejo host', () => {
     ]);
     expect(bundle.footprints).toEqual([switchFootprint, sharedFootprint]);
   });
+});
 
-  it('skips a submodule whose URL is relative', async () => {
-    // Arrange
-    const requests = serveRepositories({
-      [`${forgejoHost}/owner/keyboard`]: keyboard('../shared.git'),
-      [`${forgejoHost}/owner/shared`]: shared,
-    });
-
-    // Act
-    const bundle = await fetchConfigFromUrl(`${forgejoHost}/owner/keyboard`);
-
-    // Assert
-    expect(requestsOffHost(requests)).toEqual([]);
-    expect(bundle.footprints).toEqual([switchFootprint]);
+describe('a submodule with a relative or unknown URL', () => {
+  let warn: MockInstance<typeof console.warn>;
+  beforeEach(() => {
+    warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
   });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  // The address of the user `owner` on each host, and the origins that serve
+  // the files of their repositories.
+  const parents = {
+    GitHub: {
+      owner: 'https://github.com/owner',
+      origins: ['https://api.github.com', 'https://raw.githubusercontent.com'],
+    },
+    Codeberg: {
+      owner: 'https://codeberg.org/owner',
+      origins: ['https://codeberg.org'],
+    },
+    Forgejo: { owner: `${forgejoHost}/owner`, origins: [forgejoHost] },
+  };
+  type Parent = keyof typeof parents;
+  const requestsToOtherHosts = (requests: string[], parent: Parent) =>
+    requests.filter(
+      (address) => !parents[parent].origins.includes(new URL(address).origin)
+    );
+
+  it.each<Parent>(['GitHub', 'Forgejo', 'Codeberg'])(
+    'reads ../shared.git beside a repository on %s from that host',
+    async (parent) => {
+      // Arrange
+      const owner = parents[parent].owner;
+      const requests = serveRepositories({
+        [`${owner}/keyboard`]: keyboard('../shared.git'),
+        [`${owner}/shared`]: shared,
+      });
+
+      // Act
+      const bundle = await fetchConfigFromUrl(`${owner}/keyboard`);
+
+      // Assert
+      expect(requestsToOtherHosts(requests, parent)).toEqual([]);
+      expect(bundle.footprints).toEqual([switchFootprint, sharedFootprint]);
+      expect(warn).not.toHaveBeenCalled();
+    }
+  );
+
+  it.each([
+    ['../shared.git', 'keyboard', 'owner/shared'],
+    ['../shared', 'keyboard', 'owner/shared'],
+    ['../shared/', 'keyboard', 'owner/shared'],
+    ['../shared.git/', 'keyboard', 'owner/shared'],
+    ['./../shared.git', 'keyboard', 'owner/shared'],
+    ['../../other/shared', 'keyboard', 'other/shared'],
+    ['../../other/shared.git', 'keyboard', 'other/shared'],
+    ['../shared.git', 'keyboard.git', 'owner/shared'],
+    ['../shared.git', 'keyboard/', 'owner/shared'],
+    ['../shared.git', 'keyboard.git/', 'owner/shared'],
+    ['../shared.git', 'keyboard/src/branch/main/config.yaml', 'owner/shared'],
+  ])(
+    'reads %s beside the link %s from %s on the same host',
+    async (url, link, sibling) => {
+      // Arrange
+      const requests = serveRepositories({
+        [`${forgejoHost}/owner/keyboard`]: keyboard(url),
+        [`${forgejoHost}/${sibling}`]: shared,
+      });
+
+      // Act
+      const bundle = await fetchConfigFromUrl(`${forgejoHost}/owner/${link}`);
+
+      // Assert
+      expect(requestsToOtherHosts(requests, 'Forgejo')).toEqual([]);
+      expect(bundle.footprints).toEqual([switchFootprint, sharedFootprint]);
+    }
+  );
+
+  it.each<[string, Parent]>(
+    [
+      './footprints.git',
+      '../../x',
+      '../../../../x',
+      '..//evil.example/x',
+      '../@evil.example/x',
+      '../../@evil.example/x',
+      '../shared.git?ref=x',
+      '../sha%2Fred',
+      '../sha\\red',
+      '..\\shared.git',
+      '../',
+      'git@example.com:owner/shared.git',
+    ].flatMap((url) => [
+      [url, 'GitHub'],
+      [url, 'Forgejo'],
+    ])
+  )(
+    'warns about %s beside a repository on %s and reads only that repository',
+    async (url, parent) => {
+      // Arrange
+      const owner = parents[parent].owner;
+      const requests = serveRepositories({
+        [`${owner}/keyboard`]: keyboard(url),
+      });
+
+      // Act
+      const bundle = await fetchConfigFromUrl(`${owner}/keyboard`);
+
+      // Assert
+      expect(
+        requests.filter((address) => !address.includes('/owner/keyboard/'))
+      ).toEqual([]);
+      expect(requestsToOtherHosts(requests, parent)).toEqual([]);
+      expect(bundle.footprints).toEqual([switchFootprint]);
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringContaining('footprints/shared')
+      );
+    }
+  );
 });
 
 describe('a load from GitHub or Codeberg', () => {
@@ -532,6 +640,24 @@ describe('the branch of a submodule', () => {
 
       // Assert
       expect(sharedRequests(requests)).toEqual(masterReads[submoduleHost]);
+      expect(bundle.footprints).toEqual([switchFootprint, sharedFootprint]);
+    }
+  );
+
+  it.each<Host>(['GitHub', 'Codeberg', 'Forgejo'])(
+    'is master for a submodule with a relative URL on %s without main',
+    async (host) => {
+      // Arrange
+      const requests = serveRepositories(
+        { [`${hosts[host]}/owner/keyboard`]: keyboard('../shared.git') },
+        { master: { [`${hosts[host]}/owner/shared`]: shared } }
+      );
+
+      // Act
+      const bundle = await fetchConfigFromUrl(`${hosts[host]}/owner/keyboard`);
+
+      // Assert
+      expect(sharedRequests(requests)).toEqual(masterReads[host]);
       expect(bundle.footprints).toEqual([switchFootprint, sharedFootprint]);
     }
   );
