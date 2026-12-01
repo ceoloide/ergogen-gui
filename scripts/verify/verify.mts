@@ -1,6 +1,7 @@
 // Proves that features of Ergogen Web UI work, the way a user reaches them:
 //
 //   pnpm verify [<feature>...]
+//   pnpm verify --gallery [--base <ref> | --base-proof <folder>] [<feature>...]
 //   pnpm verify --list
 //   pnpm verify --doctor
 //   pnpm verify --help
@@ -24,28 +25,55 @@
 // output of Playwright, and reports/verify/traces/ the trace of each failed
 // journey. The script keeps all proof after it stops.
 //
+// --gallery also writes reports/gallery/index.html, which shows each
+// screenshot of this checkout beside the screenshot of the same step from a
+// base (see gallery.mts). After the run of this checkout, it checks out the
+// base, `main` or the commit that --base names, as a Git worktree in the
+// temporary folder of the system, runs the same journeys there with the
+// dependencies of this checkout, and removes the worktree, also when the run
+// fails or stops. It stops with exit status 2 before any run when the base has
+// other dependencies than this checkout. --base-proof takes the proof of the
+// base from a folder instead, such as a copy of reports/verify/ from a run of
+// the base, and runs no base. It stops with exit status 2 when that folder
+// overlaps reports/verify/ or reports/gallery/, which the run replaces.
+//
 // --list prints the features. --doctor checks, without a change, that this
 // checkout can run the journeys: the Node.js version, the Chromium of
 // Playwright, and the journeys.
 //
-// Exit status: 0 when every journey passed, 1 when a journey failed or did
-// not run, or with --doctor when a check failed, 2 when the arguments are
-// wrong.
-import { spawn } from 'node:child_process';
+// Exit status: 0 when every journey of this checkout passed, 1 when one
+// failed or did not run, with --gallery also when the run stopped before the
+// gallery, or with --doctor when a check failed, 2 when the arguments are
+// wrong. A changed screenshot and a failed journey of the base do not change
+// the exit status.
+import { execFileSync, spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import {
   createWriteStream,
   existsSync,
   mkdirSync,
+  mkdtempSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   rmSync,
+  statSync,
+  symlinkSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, relative } from 'node:path';
+import {
+  basename,
+  dirname,
+  isAbsolute,
+  join,
+  relative,
+  resolve,
+  sep,
+} from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { chromium } from '@playwright/test';
+import { GALLERY_PATH, isMarked, writeGallery } from './gallery.mts';
 import {
   gitState,
   JOURNEY_SUFFIX,
@@ -56,11 +84,21 @@ import {
 } from './proof.mts';
 
 const USAGE = `Usage: pnpm verify [<feature>...]
+       pnpm verify --gallery [--base <ref> | --base-proof <folder>] [<feature>...]
        pnpm verify --list
        pnpm verify --doctor`;
 
 /** The folder of the journeys, from the root of the repository. */
 const JOURNEYS_PATH = join('e2e', 'journeys');
+
+/**
+ * The files that decide what node_modules holds. The base runs with the
+ * node_modules of this checkout, which fits the base only when these match.
+ */
+const DEPENDENCY_INPUTS = ['pnpm-lock.yaml', 'pnpm-workspace.yaml', 'patch'];
+
+/** Where the gallery takes the proof of the base from. */
+type Base = { ref: string; commit: string } | { proofDir: string };
 
 /** Runs Playwright with the variables and returns its exit status. */
 export type RunPlaywright = (options: {
@@ -166,6 +204,12 @@ async function verify(chosen: string[], context: Context): Promise<number> {
     status = await context.runPlaywright({
       root,
       env: {
+        // A pnpm command checks the dependencies first and installs them when
+        // they look out of date, unless `pnpm run` started it. In the worktree
+        // of the base, which links to the node_modules of this checkout, such
+        // an install rewrites this checkout's shims. Turn the check off, as
+        // `pnpm verify` does, also when node starts this script.
+        pnpm_config_verify_deps_before_run: 'false',
         VERIFY_BUILD_ID: buildId,
         VERIFY_BUILD_DIR: buildDir,
         VERIFY_FEATURES: chosen.join(','),
@@ -195,6 +239,183 @@ async function verify(chosen: string[], context: Context): Promise<number> {
     return 1;
   }
   return 0;
+}
+
+const git = (root: string, ...args: string[]) =>
+  execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: 'pipe' });
+
+/**
+ * The entries of node_modules, other than the packages, that a run of the base
+ * reads: the shims, the virtual store of pnpm, and the engine that `pnpm build`
+ * prepares. Each other entry that starts with a dot holds the state of pnpm or
+ * a cache of this checkout, such as .pnpm-workspace-state-v1.json and .vite.
+ */
+const SHARED_DOT_ENTRIES = new Set(['.bin', '.pnpm', '.ergogen-engine']);
+
+// Gives the base worktree the dependencies of this checkout. Each entry of
+// node_modules is a link of its own, so a file that the base writes there,
+// such as a cache of Vite, stays in the worktree.
+function linkDependencies(root: string, checkout: string) {
+  const from = join(root, 'node_modules');
+  const to = join(checkout, 'node_modules');
+  mkdirSync(to);
+  for (const entry of readdirSync(from)) {
+    if (entry.startsWith('.') && !SHARED_DOT_ENTRIES.has(entry)) continue;
+    symlinkSync(join(from, entry), join(to, entry));
+  }
+}
+
+// Checks out the commit as a worktree in the temporary folder of the system,
+// passes it to `use`, and then removes it, also when `use` throws. rmSync
+// removes the links of linkDependencies, not what they point to.
+async function withCheckout<T>(
+  root: string,
+  commit: string,
+  use: (checkout: string) => Promise<T>
+): Promise<T> {
+  const folder = mkdtempSync(join(tmpdir(), 'ergogen-gui-gallery-'));
+  const checkout = join(folder, 'base');
+  try {
+    git(root, 'worktree', 'add', '--detach', '--quiet', checkout, commit);
+    linkDependencies(root, checkout);
+    return await use(checkout);
+  } finally {
+    try {
+      rmSync(join(checkout, 'node_modules'), { recursive: true, force: true });
+      if (existsSync(checkout)) {
+        git(root, 'worktree', 'remove', '--force', checkout);
+      }
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
+    }
+  }
+}
+
+async function gallery(
+  chosen: string[],
+  base: Base,
+  context: Context
+): Promise<number> {
+  const { root, print } = context;
+  const outDir = join(root, GALLERY_PATH);
+  rmSync(outDir, { recursive: true, force: true });
+  // A Ctrl+C or a termination ends the run that is running, and no step
+  // after it starts.
+  let stopped = false;
+  const stop = () => {
+    stopped = true;
+  };
+  process.on('SIGINT', stop);
+  process.on('SIGTERM', stop);
+  try {
+    const status = await verify(chosen, context);
+    const write = (baseDir: string, baseName: string) =>
+      writeGallery({
+        headDir: join(root, PROOF_PATH),
+        baseDir,
+        baseName,
+        features: chosen,
+        outDir,
+      });
+    const runBase = (ref: string, commit: string) =>
+      withCheckout(root, commit, async (checkout) => {
+        const shared = features(checkout).filter((feature) =>
+          chosen.includes(feature)
+        );
+        if (shared.length > 0) {
+          await verify(shared, { ...context, root: checkout, print: () => {} });
+        }
+        return stopped ? null : write(join(checkout, PROOF_PATH), ref);
+      });
+    let galleries = null;
+    if (!stopped) {
+      galleries =
+        'proofDir' in base
+          ? write(base.proofDir, relative(root, base.proofDir))
+          : await runBase(base.ref, base.commit);
+    }
+    if (!galleries) {
+      print('The run stopped before the gallery.');
+      return 1;
+    }
+    for (const { feature, rows } of galleries) {
+      const marked = rows.filter(isMarked).length;
+      if (marked > 0) {
+        print(`${feature}: ${marked} of ${rows.length} steps marked.`);
+      }
+    }
+    const rows = galleries.flatMap((entry) => entry.rows);
+    print(
+      `Gallery in ${relative(root, join(outDir, 'index.html'))}: ${rows.filter(isMarked).length} of ${rows.length} steps marked.`
+    );
+    return status;
+  } finally {
+    process.off('SIGINT', stop);
+    process.off('SIGTERM', stop);
+  }
+}
+
+// The real path of a folder that need not exist yet: the real path of its
+// nearest folder that exists, followed by the rest.
+function realFolder(path: string): string {
+  return existsSync(path)
+    ? realpathSync(path)
+    : join(realFolder(dirname(path)), basename(path));
+}
+
+// Whether the folder is the parent or inside it.
+function holds(parent: string, folder: string): boolean {
+  const path = relative(parent, folder);
+  return path !== '..' && !path.startsWith(`..${sep}`) && !isAbsolute(path);
+}
+
+// The base that the options name, or an error message.
+function chooseBase(
+  root: string,
+  ref: string | undefined,
+  proof: string | undefined
+): Base | string {
+  if (proof !== undefined) {
+    const proofDir = resolve(proof);
+    if (!existsSync(proofDir) || !statSync(proofDir).isDirectory()) {
+      return `No folder ${proof} for --base-proof.`;
+    }
+    // The run replaces the proof of this checkout and the gallery before it
+    // reads the proof of the base, so that proof must be in neither folder.
+    const baseDir = realpathSync(proofDir);
+    const overlaps = [PROOF_PATH, GALLERY_PATH]
+      .map((path) => realFolder(join(root, path)))
+      .some((folder) => holds(folder, baseDir) || holds(baseDir, folder));
+    if (overlaps) {
+      return (
+        `The folder ${proof} of --base-proof overlaps ${PROOF_PATH}/ or ${GALLERY_PATH}/, which the run replaces.` +
+        ` Copy the proof of the base to another folder, and pass that folder.`
+      );
+    }
+    return { proofDir };
+  }
+  const name = ref ?? 'main';
+  let commit;
+  try {
+    commit = git(
+      root,
+      'rev-parse',
+      '--verify',
+      '--quiet',
+      `${name}^{commit}`
+    ).trim();
+  } catch {
+    return `No commit ${name} for the base. Name another with --base <ref>.`;
+  }
+  try {
+    git(root, 'diff', '--quiet', commit, '--', ...DEPENDENCY_INPUTS);
+  } catch {
+    return (
+      `The base ${name} has other dependencies than this checkout: ${DEPENDENCY_INPUTS.join(', ')} differ.` +
+      ` Run pnpm verify in a checkout of the base, and pass its reports/verify folder with --base-proof.`
+    );
+  }
+  return { ref: name, commit };
 }
 
 function doctor(context: Context): number {
@@ -249,6 +470,9 @@ export async function main(
         list: { type: 'boolean' },
         doctor: { type: 'boolean' },
         help: { type: 'boolean', short: 'h' },
+        gallery: { type: 'boolean' },
+        base: { type: 'string' },
+        'base-proof': { type: 'string' },
       },
     });
   } catch (error) {
@@ -257,10 +481,27 @@ export async function main(
   }
   const { values, positionals } = parsed;
   const modes = [values.list, values.doctor, values.help].filter(Boolean);
-  if (modes.length > 1 || (modes.length === 1 && positionals.length > 0)) {
+  const galleryOptions = [
+    values.gallery,
+    values.base !== undefined,
+    values['base-proof'] !== undefined,
+  ];
+  if (
+    modes.length > 1 ||
+    (modes.length === 1 &&
+      (positionals.length > 0 || galleryOptions.some(Boolean)))
+  ) {
     console.error(
       `--list, --doctor, and --help take no feature and no other option.\n${USAGE}`
     );
+    return 2;
+  }
+  if (!values.gallery && galleryOptions.some(Boolean)) {
+    console.error(`--base and --base-proof need --gallery.\n${USAGE}`);
+    return 2;
+  }
+  if (values.base !== undefined && values['base-proof'] !== undefined) {
+    console.error(`Choose --base or --base-proof, not both.\n${USAGE}`);
     return 2;
   }
   if (values.help) {
@@ -286,7 +527,13 @@ export async function main(
     return 2;
   }
   const chosen = positionals.length > 0 ? [...new Set(positionals)] : available;
-  return verify(chosen, context);
+  if (!values.gallery) return verify(chosen, context);
+  const base = chooseBase(context.root, values.base, values['base-proof']);
+  if (typeof base === 'string') {
+    console.error(`${base}\n${USAGE}`);
+    return 2;
+  }
+  return gallery(chosen, base, context);
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
