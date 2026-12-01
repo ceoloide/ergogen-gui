@@ -1,5 +1,30 @@
 # Changelog
 
+## Submodules on the Master Branch Load Their Footprints
+
+November 30, 2026
+
+When a repository included a footprint library as a Git submodule, and that
+library kept its files on the branch `master` with no branch `main`, the app
+loaded the footprints of the repository but none from the submodule. Your
+board then lacked the parts that the library provides.
+
+Now the app reads each submodule from `main`, and from `master` only when the
+submodule has no branch `main`. A submodule that has `main` loads the same
+files as before, even when its `master` holds others, so an old `master` never
+replaces a current `main`. This works for submodules on GitHub, Codeberg, and
+Forgejo or Gitea hosts, and each one is still read from the host that its URL
+names.
+
+**What changed:**
+
+- **Submodules on `master`**: Their footprints load, and so do outlines and
+  templates in submodules below those folders while their feature flags are
+  on.
+- **Submodules on `main`**: They load the same files with the same requests.
+- **GitHub limits**: A submodule on `master` costs one more request than one
+  on `main`, and a GitHub rate limit still stops the load.
+
 ## Forgejo Repositories Load From Their Own Host
 
 November 30, 2026

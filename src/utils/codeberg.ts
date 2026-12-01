@@ -2,6 +2,7 @@ import {
   gitProviderRegistry,
   BaseGitProvider,
   GitFileItem,
+  NotFoundError,
 } from './gitProvider';
 
 class CodebergProvider extends BaseGitProvider {
@@ -131,9 +132,10 @@ class CodebergProvider extends BaseGitProvider {
     const apiUrl = `https://codeberg.org/api/v1/repos/${owner}/${repo}/contents${pathPart}?ref=${ref}`;
     const res = await fetch(apiUrl);
     if (!res.ok) {
-      throw new Error(
-        `Failed to list directory from Codeberg API: ${res.status}`
-      );
+      const message = `Failed to list directory from Codeberg API: ${res.status}`;
+      throw res.status === 404
+        ? new NotFoundError(message)
+        : new Error(message);
     }
     const data = await res.json();
     if (!Array.isArray(data)) {
