@@ -45,6 +45,7 @@ interface Job {
   if?: string;
   concurrency?: unknown;
   'continue-on-error'?: boolean;
+  env?: Record<string, string>;
   steps: Step[];
 }
 
@@ -162,6 +163,18 @@ describe('HC-013a deployment policy', () => {
           if (step.uses?.startsWith('actions/checkout@')) {
             expect(step.with?.['persist-credentials']).toBe(false);
           }
+        }
+      }
+    }
+  });
+
+  it('passes no expression into a script, only through the environment', () => {
+    // Assert: GitHub writes the value of an expression into the script
+    // before the shell reads it, so a value with a quote or a $( runs.
+    for (const workflow of workflows) {
+      for (const job of Object.values(workflow.jobs)) {
+        for (const step of job.steps) {
+          expect(step.run ?? '').not.toContain('${{');
         }
       }
     }
@@ -682,7 +695,7 @@ describe('pull request previews', () => {
   it('runs for each pull request in jobs of its own, which are not the required job', () => {
     // Assert: pull_request_target would run with the secrets for a fork.
     expect(preview.on).toEqual({ pull_request: null });
-    expect(Object.keys(preview.jobs)).toEqual(['build', 'deploy']);
+    expect(Object.keys(preview.jobs)).toEqual(['build', 'deploy', 'journey']);
     expect(Object.keys(ci.jobs)).toEqual([requiredJob]);
   });
 
@@ -883,14 +896,21 @@ describe('pull request previews', () => {
   });
 
   it('passes each secret only to the step that uses it', () => {
-    // Arrange
-    const withSecrets = Object.entries(preview.jobs).flatMap(([name, job]) =>
-      job.steps
-        .filter((step) => JSON.stringify(step).includes('secrets.'))
-        .map((step) => `${name}: ${step.name}`)
+    // Arrange: a secret in the environment of the workflow or of a job
+    // reaches each of its steps.
+    const hasSecret = (value: unknown) =>
+      JSON.stringify(value).includes('secrets.');
+    const withSecrets = Object.entries(preview.jobs).flatMap(
+      ([name, { steps, ...job }]) => [
+        ...(hasSecret(job) ? [name] : []),
+        ...steps
+          .filter((step) => hasSecret(step))
+          .map((step) => `${name}: ${step.name}`),
+      ]
     );
 
     // Assert
+    expect(hasSecret({ ...preview, jobs: {} })).toBe(false);
     expect(withSecrets).toEqual([
       'deploy: Deploy the preview',
       'deploy: Comment with the address',
@@ -1159,6 +1179,133 @@ describe('pull request previews', () => {
         `gh api --method PATCH repos/${repository}/issues/comments/2`,
       ]);
       expect(run.body).toContain(deploymentUrl);
+    });
+  });
+
+  describe('journey job', () => {
+    const journey = preview.jobs.journey;
+    const checkUrl = stepOf(journey, 'Check the preview URL');
+    const wait = stepOf(journey, 'Wait for the preview');
+    const runJourney = stepOf(journey, 'Run the journey against the preview');
+
+    it('runs after each deployment, on the URL that the deploy step reported', () => {
+      // Assert: GitHub skips a job when a job that it needs was skipped, so a
+      // pull request without a preview runs no journey and passes.
+      expect(journey.needs).toBe('deploy');
+      expect(journey.if).toBeUndefined();
+      expect(journey['continue-on-error']).not.toBe(true);
+      expect(previewDeploy.outputs).toEqual({
+        url: '${{ steps.deploy.outputs.url }}',
+      });
+      expect(journey.env).toEqual({
+        PREVIEW_URL: '${{ needs.deploy.outputs.url }}',
+      });
+      expect(journey.steps[0]).toBe(checkUrl);
+    });
+
+    it('accepts the URL of a deployment', () => {
+      // Act
+      const run = runStep(checkUrl.run!, {
+        env: { PREVIEW_URL: deploymentUrl },
+      });
+
+      // Assert
+      expect(run.status).toBe(0);
+    });
+
+    it.each([
+      ['another host', 'https://example.com'],
+      [
+        'the alias of a branch',
+        'https://feature.ergogen-gui-preview.pages.dev',
+      ],
+      ['plain HTTP', 'http://0a1b2c3d.ergogen-gui-preview.pages.dev'],
+      ['a path', `${deploymentUrl}/`],
+      ['a second line', `${deploymentUrl}\nhttps://example.com`],
+      ['a command after ;', `${deploymentUrl}; touch pwned`],
+      [
+        'a command substitution',
+        'https://$(touch pwned).ergogen-gui-preview.pages.dev',
+      ],
+      ['no URL', ''],
+    ])('fails before any other step for %s', (_, url) => {
+      // Act
+      const run = runStep(checkUrl.run!, { env: { PREVIEW_URL: url } });
+
+      // Assert
+      expect(run.status).toBe(1);
+      expect(run.stdout).toBe(
+        '::error::The preview URL must be https://<8 hex digits>.ergogen-gui-preview.pages.dev.\n'
+      );
+      expect(run.workFiles).not.toContain('pwned');
+    });
+
+    describe('wait for the preview', () => {
+      // The stub prints the status and exits as curl does with --fail.
+      const waitFor = (status: string, exitCode: number) =>
+        runStep(wait.run!, {
+          arrange: (write) =>
+            write(
+              'bin/curl',
+              `#!/bin/sh\nprintf '%s\\n' "$@" >> "$CALLS"\nprintf %s ${status}\nexit ${exitCode}\n`,
+              0o755
+            ),
+          env: { PREVIEW_URL: deploymentUrl },
+        });
+
+      it('passes when the preview answers with HTTP 200', () => {
+        // Act
+        const run = waitFor('200', 0);
+
+        // Assert: curl retries each failure, 404 included, a bounded number
+        // of times.
+        expect(run.status).toBe(0);
+        expect(run.calls).toContain(`${deploymentUrl}/`);
+        expect(run.calls).toContain('--retry-all-errors');
+        expect(run.calls).toContain('--retry');
+      });
+
+      it.each([
+        ['404', 22],
+        ['301', 0],
+        ['000', 6],
+      ])(
+        'fails with the status when the last try answers %s',
+        (status, exitCode) => {
+          // Act
+          const run = waitFor(status, exitCode);
+
+          // Assert
+          expect(run.status).toBe(1);
+          expect(run.stdout).toBe(
+            `::error::${deploymentUrl} answered ${status}, not HTTP 200, after 7 tries in about a minute.\n`
+          );
+        }
+      );
+    });
+
+    it('checks out the commit that the build job built', () => {
+      // Assert
+      expect(action(journey, 'actions/checkout')?.with).toEqual(
+        action(previewBuild, 'actions/checkout')?.with
+      );
+    });
+
+    it('runs the editor and generation journey against the preview, and uploads its proof also when it fails', () => {
+      // Arrange
+      const upload = action(journey, 'actions/upload-artifact');
+
+      // Assert: VERIFY_COMMIT and VERIFY_DIRTY would replace what result.json
+      // says of the checkout.
+      expect(runJourney.run).toBe('pnpm verify --url "$PREVIEW_URL" generate');
+      expect(runJourney.if).toBeUndefined();
+      expect(runJourney['continue-on-error']).not.toBe(true);
+      expect(JSON.stringify(journey)).not.toContain('VERIFY_');
+      expect(upload?.if).toBe('${{ !cancelled() }}');
+      expect(upload?.with).toMatchObject({
+        name: 'preview-journey-${{ github.event.pull_request.head.sha }}-attempt-${{ github.run_attempt }}',
+        path: 'reports/verify/',
+      });
     });
   });
 });

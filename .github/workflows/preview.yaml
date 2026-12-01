@@ -1,9 +1,10 @@
 name: Preview
 
 # Each pull request from a branch of this repository gets a preview on the
-# Cloudflare Pages project ergogen-gui-preview, on a hostname of its own, and a
-# comment with its address. The jobs are not required checks. DEVELOPMENT.md
-# ("Pull request previews") says who gets a preview and how long it lives.
+# Cloudflare Pages project ergogen-gui-preview, on a hostname of its own, a
+# comment with its address, and a run of the editor and generation journey
+# against it. The jobs are not required checks. DEVELOPMENT.md ("Pull request
+# previews") says who gets a preview and how long it lives.
 on:
   pull_request:
 
@@ -106,6 +107,8 @@ jobs:
     if: needs.build.outputs.deploy == 'true'
     runs-on: ubuntu-26.04
     timeout-minutes: 10
+    outputs:
+      url: ${{ steps.deploy.outputs.url }}
     permissions:
       pull-requests: write # to write the comment with the address
     steps:
@@ -210,3 +213,65 @@ jobs:
           else
             gh api --method POST "repos/$REPOSITORY/issues/$PR_NUMBER/comments" -f body="$body" > /dev/null
           fi
+
+  # Runs the editor and generation journey against the preview, and fails when
+  # the browser sends a request to an analytics host. This job checks out the
+  # pull request and runs its code, so it gets a read-only token and no
+  # secret. GitHub skips it when the deploy job did not run, as for a fork.
+  journey:
+    needs: deploy
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    env:
+      PREVIEW_URL: ${{ needs.deploy.outputs.url }}
+    steps:
+      # The deploy step reads the address from the output of Wrangler. Each
+      # later step reads PREVIEW_URL only after this step has checked it.
+      - name: Check the preview URL
+        shell: bash
+        run: |
+          if [[ ! $PREVIEW_URL =~ ^https://[0-9a-f]{8}\.ergogen-gui-preview\.pages\.dev$ ]]; then
+            echo "::error::The preview URL must be https://<8 hex digits>.ergogen-gui-preview.pages.dev."
+            exit 1
+          fi
+      # A new deployment can answer 404 for a moment after Wrangler returns.
+      # curl tries 7 times and retries each failure, 404 included, after 1, 2,
+      # 4, 8, 16 and 32 seconds.
+      - name: Wait for the preview
+        shell: bash
+        run: |
+          if ! status=$(curl --fail --silent --show-error --output /dev/null --write-out '%{http_code}' \
+            --max-time 10 --retry 6 --retry-all-errors "$PREVIEW_URL/") || [ "$status" != 200 ]; then
+            echo "::error::$PREVIEW_URL answered ${status:-nothing}, not HTTP 200, after 7 tries in about a minute."
+            exit 1
+          fi
+      # The merge commit that GitHub makes of the pull request, which the build
+      # job built.
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Install pnpm
+        uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5.0.0
+      - name: Setup Node
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - name: Install locked dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Install browser
+        run: pnpm exec playwright install --with-deps chromium
+      # pnpm verify --url builds nothing. It fails when the journey fails or
+      # when the browser sends a request to an analytics host.
+      - name: Run the journey against the preview
+        run: pnpm verify --url "$PREVIEW_URL" generate
+      # Uploads the screenshots and result.json also when the journey failed.
+      - name: Upload the proof
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: preview-journey-${{ github.event.pull_request.head.sha }}-attempt-${{ github.run_attempt }}
+          path: reports/verify/
+          if-no-files-found: ignore
+          retention-days: 7
