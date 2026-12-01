@@ -29,16 +29,36 @@ const listFolder = (files: Record<string, string>, folder: string) => {
   return [...items.values()];
 };
 
-// Replaces fetch with a server of the repositories on their branch main, and
-// of `master` on their branch master, that answers as GitHub does, and as the
-// API of Forgejo does on any other host. `answers` replaces the answer to the
-// request for an address. Returns the address of each request, in order.
+// The entry of a submodule in the listing of its folder, as the host of
+// `repository` gives it. Its sha is the commit that `repository` pins.
+const submoduleEntry = (repository: string, path: string, commit: string) => ({
+  name: path.split('/').pop(),
+  path,
+  sha: commit,
+  ...(repository.startsWith('https://github.com/')
+    ? { type: 'file', download_url: null }
+    : { type: 'submodule' }),
+});
+
+// Replaces fetch with a server of the repositories on their branch main, of
+// `master` on their branch master, and of `commits` at the commit that names
+// them, that answers as GitHub does, and as the API of Forgejo does on any
+// other host. `pins` lists, by the address of a repository, the commit that it
+// pins for each submodule path. `answers` replaces the answer to the request
+// for an address. Returns the address of each request, in order.
 const serveRepositories = (
   main: Repositories,
   {
     master = {},
+    commits = {},
+    pins = {},
     answers = {},
-  }: { master?: Repositories; answers?: Record<string, () => Response> } = {}
+  }: {
+    master?: Repositories;
+    commits?: Record<string, Repositories>;
+    pins?: Record<string, Record<string, string>>;
+    answers?: Record<string, () => Response>;
+  } = {}
 ) => {
   const requests: string[] = [];
   const answer = (
@@ -47,13 +67,28 @@ const serveRepositories = (
     path: string,
     ref: string | null
   ) => {
-    const branch = ref === 'main' ? main : ref === 'master' ? master : {};
+    const branch =
+      ref === 'main'
+        ? main
+        : ref === 'master'
+          ? master
+          : (commits[ref ?? ''] ?? {});
     const files = branch[repository];
     if (!files) return notFound();
     if (kind === 'raw') {
       return path in files ? new Response(files[path]) : notFound();
     }
-    const items = listFolder(files, path);
+    const submodules = Object.entries(pins[repository] ?? {})
+      .filter(([submodulePath]) => {
+        const folder = submodulePath.includes('/')
+          ? submodulePath.slice(0, submodulePath.lastIndexOf('/'))
+          : '';
+        return folder === path;
+      })
+      .map(([submodulePath, commit]) =>
+        submoduleEntry(repository, submodulePath, commit)
+      );
+    const items = [...listFolder(files, path), ...submodules];
     return items.length ? new Response(JSON.stringify(items)) : notFound();
   };
   vi.stubGlobal('fetch', async (address: string) => {
@@ -796,4 +831,420 @@ describe('the branch of a submodule', () => {
     expect(sharedRequests(requests)).toEqual([mainListing.GitHub]);
     expect(bundle.footprints).toEqual([switchFootprint]);
   });
+});
+
+describe('the commit that a repository pins for a submodule', () => {
+  let log: MockInstance<typeof console.log>;
+  let warn: MockInstance<typeof console.warn>;
+  beforeEach(() => {
+    log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  const hosts = {
+    GitHub: 'https://github.com',
+    Codeberg: 'https://codeberg.org',
+    Forgejo: forgejoHost,
+  };
+  type Host = keyof typeof hosts;
+
+  const pinned = '9217fe6fda18e09b70784f53fece9e0cdea5573d';
+  // The submodule `shared` on main, newer than the commit that is pinned.
+  const sharedOnMain = { 'diode.js': 'newer diode footprint' };
+
+  // The requests that list the root of the submodule `shared` at `ref` and
+  // read its footprint.
+  const sharedReads = (host: Host, ref: string) =>
+    ({
+      GitHub: [
+        `https://api.github.com/repos/owner/shared/contents/?ref=${ref}`,
+        `https://raw.githubusercontent.com/owner/shared/${ref}/diode.js`,
+      ],
+      Codeberg: [
+        `https://codeberg.org/api/v1/repos/owner/shared/contents?ref=${ref}`,
+        `https://codeberg.org/api/v1/repos/owner/shared/raw/diode.js?ref=${ref}`,
+      ],
+      Forgejo: [
+        `${forgejoHost}/api/v1/repos/owner/shared/contents?ref=${ref}`,
+        `${forgejoHost}/api/v1/repos/owner/shared/raw/diode.js?ref=${ref}`,
+      ],
+    })[host];
+  const sharedRequests = (requests: string[]) =>
+    requests.filter((address) => address.includes('/owner/shared/'));
+
+  it.each<[Host, Host]>([
+    ['GitHub', 'GitHub'],
+    ['Codeberg', 'Codeberg'],
+    ['Forgejo', 'Forgejo'],
+    ['GitHub', 'Forgejo'],
+    ['Forgejo', 'GitHub'],
+  ])(
+    'reads a submodule on %s, under a parent on %s, at that commit',
+    async (submoduleHost, parentHost) => {
+      // Arrange
+      const parent = `${hosts[parentHost]}/owner/keyboard`;
+      const submodule = `${hosts[submoduleHost]}/owner/shared`;
+      const requests = serveRepositories(
+        {
+          [parent]: keyboard(`${submodule}.git`),
+          [submodule]: sharedOnMain,
+        },
+        {
+          commits: { [pinned]: { [submodule]: shared } },
+          pins: { [parent]: { 'footprints/shared': pinned } },
+        }
+      );
+
+      // Act
+      const bundle = await fetchConfigFromUrl(parent);
+
+      // Assert
+      expect(sharedRequests(requests)).toEqual(
+        sharedReads(submoduleHost, pinned)
+      );
+      expect(bundle.footprints).toEqual([switchFootprint, sharedFootprint]);
+      expect(warn).not.toHaveBeenCalled();
+      expect(log).toHaveBeenCalledWith(
+        `[GitHub] Read submodule footprints/shared at its pinned commit ${pinned}`
+      );
+    }
+  );
+
+  it.each([
+    ['outlines', plateOutline],
+    ['templates', caseTemplate],
+  ] as const)(
+    'reads a submodule below %s at that commit',
+    async (folder, ownInjection) => {
+      // Arrange
+      const submodule = 'https://github.com/owner/shared';
+      serveRepositories(
+        {
+          'https://github.com/owner/keyboard': keyboard(
+            `${submodule}.git`,
+            folder
+          ),
+          [submodule]: sharedOnMain,
+        },
+        {
+          commits: { [pinned]: { [submodule]: shared } },
+          pins: {
+            'https://github.com/owner/keyboard': {
+              [`${folder}/shared`]: pinned,
+            },
+          },
+        }
+      );
+
+      // Act
+      const bundle = await fetchConfigFromUrl(
+        'https://github.com/owner/keyboard'
+      );
+
+      // Assert
+      expect(bundle[folder]).toEqual([ownInjection, sharedFootprint]);
+    }
+  );
+
+  it('reads a submodule at that commit for a link to config.yaml', async () => {
+    // Arrange
+    const submodule = `${forgejoHost}/owner/shared`;
+    const requests = serveRepositories(
+      {
+        [`${forgejoHost}/owner/keyboard`]: keyboard(`${submodule}.git`),
+        [submodule]: sharedOnMain,
+      },
+      {
+        commits: { [pinned]: { [submodule]: shared } },
+        pins: {
+          [`${forgejoHost}/owner/keyboard`]: { 'footprints/shared': pinned },
+        },
+      }
+    );
+
+    // Act
+    const bundle = await fetchConfigFromUrl(
+      `${forgejoHost}/owner/keyboard/src/branch/main/config.yaml`
+    );
+
+    // Assert
+    expect(sharedRequests(requests)).toEqual(sharedReads('Forgejo', pinned));
+    expect(bundle.footprints).toEqual([switchFootprint, sharedFootprint]);
+  });
+
+  it.each<Host>(['GitHub', 'Forgejo'])(
+    'reads main, and says so, when the listing on %s gives no commit',
+    async (host) => {
+      // Arrange
+      const parent = `${hosts[host]}/owner/keyboard`;
+      const submodule = `${hosts[host]}/owner/shared`;
+      const requests = serveRepositories({
+        [parent]: keyboard(`${submodule}.git`),
+        [submodule]: sharedOnMain,
+      });
+
+      // Act
+      const bundle = await fetchConfigFromUrl(parent);
+
+      // Assert
+      expect(sharedRequests(requests)).toEqual(sharedReads(host, 'main'));
+      expect(bundle.footprints).toEqual([
+        switchFootprint,
+        { name: 'shared/diode', content: 'newer diode footprint' },
+      ]);
+      expect(log).toHaveBeenCalledWith(
+        expect.stringContaining('gives no pinned commit')
+      );
+    }
+  );
+
+  it.each<Host>(['GitHub', 'Forgejo'])(
+    'reads main, and says so, when the submodule on %s lacks that commit',
+    async (host) => {
+      // Arrange
+      const parent = `${hosts[host]}/owner/keyboard`;
+      const submodule = `${hosts[host]}/owner/shared`;
+      const requests = serveRepositories(
+        {
+          [parent]: keyboard(`${submodule}.git`),
+          [submodule]: sharedOnMain,
+        },
+        { pins: { [parent]: { 'footprints/shared': pinned } } }
+      );
+
+      // Act
+      const bundle = await fetchConfigFromUrl(parent);
+
+      // Assert
+      expect(sharedRequests(requests)).toEqual([
+        sharedReads(host, pinned)[0],
+        ...sharedReads(host, 'main'),
+      ]);
+      expect(bundle.footprints).toEqual([
+        switchFootprint,
+        { name: 'shared/diode', content: 'newer diode footprint' },
+      ]);
+      expect(log).toHaveBeenCalledWith(
+        expect.stringContaining(`has no commit ${pinned}`)
+      );
+    }
+  );
+
+  // Answers of a host whose read at a commit fails for another reason than a
+  // missing commit.
+  const failures: Record<string, () => Response> = {
+    '400': () => new Response('Bad Request', { status: 400 }),
+    '422': () => new Response('Unprocessable Entity', { status: 422 }),
+    '500': () => new Response('Internal Server Error', { status: 500 }),
+    'a network error': () => {
+      throw new TypeError('Failed to fetch');
+    },
+  };
+  const newerSharedFootprint = {
+    name: 'shared/diode',
+    content: 'newer diode footprint',
+  };
+
+  it.each(
+    (['GitHub', 'Codeberg', 'Forgejo'] as const).flatMap((host) =>
+      Object.keys(failures).map((failure) => [host, failure] as const)
+    )
+  )(
+    'reads main, and says so, when the listing on %s at that commit fails with %s',
+    async (host, failure) => {
+      // Arrange
+      const parent = `${hosts[host]}/owner/keyboard`;
+      const submodule = `${hosts[host]}/owner/shared`;
+      const [pinnedListing] = sharedReads(host, pinned);
+      const requests = serveRepositories(
+        {
+          [parent]: keyboard(`${submodule}.git`),
+          [submodule]: sharedOnMain,
+        },
+        {
+          commits: { [pinned]: { [submodule]: shared } },
+          pins: { [parent]: { 'footprints/shared': pinned } },
+          answers: { [pinnedListing]: failures[failure] },
+        }
+      );
+
+      // Act
+      const bundle = await fetchConfigFromUrl(parent);
+
+      // Assert
+      expect(sharedRequests(requests)).toEqual([
+        pinnedListing,
+        ...sharedReads(host, 'main'),
+      ]);
+      expect(bundle.footprints).toEqual([
+        switchFootprint,
+        newerSharedFootprint,
+      ]);
+      expect(log).toHaveBeenCalledWith(
+        expect.stringContaining(
+          'Read submodule footprints/shared from its branch main'
+        )
+      );
+    }
+  );
+
+  it.each<Host>(['GitHub', 'Forgejo'])(
+    'reads master when the listing on %s at that commit fails and main is missing',
+    async (host) => {
+      // Arrange
+      const parent = `${hosts[host]}/owner/keyboard`;
+      const submodule = `${hosts[host]}/owner/shared`;
+      const [pinnedListing] = sharedReads(host, pinned);
+      const requests = serveRepositories(
+        { [parent]: keyboard(`${submodule}.git`) },
+        {
+          master: { [submodule]: sharedOnMain },
+          commits: { [pinned]: { [submodule]: shared } },
+          pins: { [parent]: { 'footprints/shared': pinned } },
+          answers: { [pinnedListing]: failures['500'] },
+        }
+      );
+
+      // Act
+      const bundle = await fetchConfigFromUrl(parent);
+
+      // Assert
+      expect(sharedRequests(requests)).toEqual([
+        pinnedListing,
+        sharedReads(host, 'main')[0],
+        ...sharedReads(host, 'master'),
+      ]);
+      expect(bundle.footprints).toEqual([
+        switchFootprint,
+        newerSharedFootprint,
+      ]);
+      expect(log).toHaveBeenCalledWith(
+        expect.stringContaining(
+          'Read submodule footprints/shared from its branch master'
+        )
+      );
+    }
+  );
+
+  it.each<Host>(['GitHub', 'Codeberg', 'Forgejo'])(
+    'reads main, and says so, when no file on %s loads at that commit',
+    async (host) => {
+      // Arrange
+      const parent = `${hosts[host]}/owner/keyboard`;
+      const submodule = `${hosts[host]}/owner/shared`;
+      const [pinnedListing, pinnedFile] = sharedReads(host, pinned);
+      const requests = serveRepositories(
+        {
+          [parent]: keyboard(`${submodule}.git`),
+          [submodule]: sharedOnMain,
+        },
+        {
+          commits: { [pinned]: { [submodule]: shared } },
+          pins: { [parent]: { 'footprints/shared': pinned } },
+          answers: { [pinnedFile]: failures['500'] },
+        }
+      );
+
+      // Act
+      const bundle = await fetchConfigFromUrl(parent);
+
+      // Assert
+      expect(sharedRequests(requests)).toEqual([
+        pinnedListing,
+        pinnedFile,
+        ...sharedReads(host, 'main'),
+      ]);
+      expect(bundle.footprints).toEqual([
+        switchFootprint,
+        newerSharedFootprint,
+      ]);
+      expect(log).toHaveBeenCalledWith(
+        expect.stringContaining(
+          'Read submodule footprints/shared from its branch main'
+        )
+      );
+    }
+  );
+
+  it.each<Host>(['GitHub', 'Forgejo'])(
+    'keeps the files on %s that load at that commit, and reads no branch',
+    async (host) => {
+      // Arrange
+      const parent = `${hosts[host]}/owner/keyboard`;
+      const submodule = `${hosts[host]}/owner/shared`;
+      const [pinnedListing, pinnedDiode] = sharedReads(host, pinned);
+      const pinnedLed = pinnedDiode.replace('diode.js', 'led.js');
+      const requests = serveRepositories(
+        {
+          [parent]: keyboard(`${submodule}.git`),
+          [submodule]: { ...sharedOnMain, 'led.js': 'newer led footprint' },
+        },
+        {
+          commits: {
+            [pinned]: { [submodule]: { ...shared, 'led.js': 'led footprint' } },
+          },
+          pins: { [parent]: { 'footprints/shared': pinned } },
+          answers: { [pinnedLed]: failures['500'] },
+        }
+      );
+
+      // Act
+      const bundle = await fetchConfigFromUrl(parent);
+
+      // Assert
+      expect(sharedRequests(requests)).toEqual([
+        pinnedListing,
+        pinnedDiode,
+        pinnedLed,
+      ]);
+      expect(bundle.footprints).toEqual([switchFootprint, sharedFootprint]);
+      expect(log).toHaveBeenCalledWith(
+        `[GitHub] Read submodule footprints/shared at its pinned commit ${pinned}`
+      );
+    }
+  );
+
+  it.each([
+    [
+      'listing',
+      0,
+      () =>
+        new Response('API rate limit exceeded', {
+          status: 403,
+          headers: { 'X-RateLimit-Limit': '60', 'X-RateLimit-Remaining': '0' },
+        }),
+    ],
+    ['file', 1, () => new Response('Too Many Requests', { status: 429 })],
+  ] as const)(
+    'stops the load at a rate limit on the %s at that commit, with no request after it',
+    async (_read, index, answer) => {
+      // Arrange
+      const parent = 'https://github.com/owner/keyboard';
+      const submodule = 'https://github.com/owner/shared';
+      const pinnedReads = sharedReads('GitHub', pinned);
+      const requests = serveRepositories(
+        {
+          [parent]: keyboard(`${submodule}.git`),
+          [submodule]: sharedOnMain,
+        },
+        {
+          commits: { [pinned]: { [submodule]: shared } },
+          pins: { [parent]: { 'footprints/shared': pinned } },
+          answers: { [pinnedReads[index]]: answer },
+        }
+      );
+
+      // Act
+      const load = fetchConfigFromUrl(parent);
+
+      // Assert
+      await expect(load).rejects.toBeInstanceOf(RateLimitError);
+      expect(requests.at(-1)).toBe(pinnedReads[index]);
+      expect(sharedRequests(requests)).toEqual(pinnedReads.slice(0, index + 1));
+    }
+  );
 });
