@@ -120,6 +120,61 @@ export const parseGitmodules = (
 };
 
 /**
+ * A repository and the provider and host that serve its files.
+ */
+interface RepositoryLocation {
+  provider: BaseGitProvider;
+  owner: string;
+  repo: string;
+  host: string | undefined;
+}
+
+// The characters that GitHub, Codeberg, and Forgejo allow in the name of an
+// owner or a repository. Any other, such as `?`, `%`, `@`, or `\`, would change
+// the address of a request.
+const isRepositoryName = (name: string) =>
+  /^[A-Za-z0-9_.-]+$/.test(name) && name !== '.' && name !== '..';
+
+/**
+ * Finds the repository of a submodule from its URL in `.gitmodules`. A URL
+ * that starts with `./` or `../` is resolved as Git does, against the
+ * repository that holds the submodule as a folder, and is read from the host
+ * of that repository. It never goes through the registry, which reads two
+ * plain segments as GitHub. Returns null when the URL names no repository
+ * that the app can read.
+ */
+const locateSubmodule = (
+  holder: RepositoryLocation,
+  url: string
+): RepositoryLocation | null => {
+  if (!url.startsWith('./') && !url.startsWith('../')) {
+    const provider = gitProviderRegistry.resolve(url);
+    if (!(provider instanceof BaseGitProvider)) return null;
+    const { owner, repo, host } = provider.parseUrl(url);
+    return { provider, owner, repo, host };
+  }
+
+  const segments = [holder.owner, holder.repo];
+  let rest = url.endsWith('/') ? url.slice(0, -1) : url;
+  while (rest.startsWith('./') || rest.startsWith('../')) {
+    if (rest.startsWith('./')) {
+      rest = rest.slice('./'.length);
+    } else {
+      // A `..` beyond the owner would climb to the root of the host.
+      if (segments.pop() === undefined) return null;
+      rest = rest.slice('../'.length);
+    }
+  }
+  segments.push(...rest.split('/'));
+  if (segments.length !== 2) return null;
+
+  const [owner, repoWithSuffix] = segments;
+  const repo = repoWithSuffix.replace(/\.git$/, '');
+  if (!isRepositoryName(owner) || !isRepositoryName(repo)) return null;
+  return { ...holder, owner, repo };
+};
+
+/**
  * Abstract Base Class for Git Providers that centralizes all orchestration logic.
  */
 export abstract class BaseGitProvider implements GitProvider {
@@ -185,7 +240,6 @@ export abstract class BaseGitProvider implements GitProvider {
           targetBranch,
           host
         );
-        console.log('[GitHub] .gitmodules found, parsing submodules');
         const submodules = parseGitmodules(gitmodulesContent);
 
         for (const submodule of submodules) {
@@ -213,52 +267,56 @@ export abstract class BaseGitProvider implements GitProvider {
               submodule.path.indexOf(currentPath) + currentPath.length + 1
             );
 
-            // Resolve provider for the submodule URL
-            const subProvider = gitProviderRegistry.resolve(submodule.url);
-            if (subProvider instanceof BaseGitProvider) {
-              const subParsed = subProvider.parseUrl(submodule.url);
-              const subHost = subParsed.host;
-              let submoduleFootprints: GitInjection[] = [];
-
-              try {
-                submoduleFootprints =
-                  await subProvider.fetchFootprintsFromDirectory(
-                    subParsed.owner,
-                    subParsed.repo,
-                    '',
-                    'main',
-                    ['.js'],
-                    subHost
-                  );
-              } catch (_e) {
-                if (_e instanceof RateLimitError) throw _e;
-                try {
-                  // The read lists the root of the submodule, which every
-                  // branch has, so only a 404 means there is no branch main.
-                  if (!(_e instanceof NotFoundError)) throw _e;
-                  submoduleFootprints =
-                    await subProvider.fetchFootprintsFromDirectory(
-                      subParsed.owner,
-                      subParsed.repo,
-                      '',
-                      'master',
-                      ['.js'],
-                      subHost
-                    );
-                } catch (_e2) {
-                  if (_e2 instanceof RateLimitError) throw _e2;
-                  console.warn(
-                    `Failed to fetch submodule footprints from ${submodule.url}`
-                  );
-                }
-              }
-
-              const prefixedFootprints = submoduleFootprints.map((fp) => ({
-                name: relativePath ? `${relativePath}/${fp.name}` : fp.name,
-                content: fp.content,
-              }));
-              currentCollection.push(...prefixedFootprints);
+            const source = locateSubmodule(
+              { provider: this, owner, repo, host },
+              submodule.url
+            );
+            if (!source) {
+              console.warn(
+                `Skipped submodule ${submodule.path}: cannot resolve its URL ${submodule.url}`
+              );
+              continue;
             }
+            let submoduleFootprints: GitInjection[] = [];
+
+            try {
+              submoduleFootprints =
+                await source.provider.fetchFootprintsFromDirectory(
+                  source.owner,
+                  source.repo,
+                  '',
+                  'main',
+                  ['.js'],
+                  source.host
+                );
+            } catch (_e) {
+              if (_e instanceof RateLimitError) throw _e;
+              try {
+                // The read lists the root of the submodule, which every
+                // branch has, so only a 404 means there is no branch main.
+                if (!(_e instanceof NotFoundError)) throw _e;
+                submoduleFootprints =
+                  await source.provider.fetchFootprintsFromDirectory(
+                    source.owner,
+                    source.repo,
+                    '',
+                    'master',
+                    ['.js'],
+                    source.host
+                  );
+              } catch (_e2) {
+                if (_e2 instanceof RateLimitError) throw _e2;
+                console.warn(
+                  `Failed to fetch submodule footprints from ${submodule.url}`
+                );
+              }
+            }
+
+            const prefixedFootprints = submoduleFootprints.map((fp) => ({
+              name: relativePath ? `${relativePath}/${fp.name}` : fp.name,
+              content: fp.content,
+            }));
+            currentCollection.push(...prefixedFootprints);
           }
         }
       } catch (_error) {

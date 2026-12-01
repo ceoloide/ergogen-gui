@@ -373,7 +373,10 @@ share links with these rules:
   Forgejo provider reads every file of a load from the host that the link
   names. A submodule is read from the host that its URL in `.gitmodules`
   names, from its branch `main`, or from `master` when listing its root on
-  `main` answers 404. A submodule with a relative URL is skipped. All
+  `main` answers 404. A submodule URL that starts with `./` or `../` resolves
+  as in Git, against the repository that holds the submodule, and is read
+  from the host of that repository. A submodule that names no repository the
+  app can read is skipped with a console warning that names its path. All
   requests are unauthenticated and bounded by the private constants
   `GIT_BFS_MAX_REQUESTS` and `GIT_BFS_MAX_DEPTH` in `src/utils/gitProvider.ts`.
   GitHub rate-limit responses appear as user-facing messages.
