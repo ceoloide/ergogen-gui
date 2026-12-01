@@ -182,6 +182,51 @@ test.describe('Repository in the address', () => {
     ).toEqual([]);
   });
 
+  // A page reads Retry-After only when the host lists it in
+  // Access-Control-Expose-Headers.
+  for (const { exposed, wait } of [
+    { exposed: true, wait: 'Please wait 2 minutes' },
+    { exposed: false, wait: 'Please wait' },
+  ]) {
+    test(`a 429 of git.example${exposed ? ' that exposes Retry-After' : ''} stops the load and names the host`, async ({
+      page,
+      baseURL,
+    }) => {
+      await page.route(
+        (url) => url.origin === forgejoOrigin,
+        (route) =>
+          route.fulfill({
+            status: 429,
+            headers: {
+              'Access-Control-Allow-Origin': '*',
+              ...(exposed
+                ? { 'Access-Control-Expose-Headers': 'Retry-After' }
+                : {}),
+              'Retry-After': '120',
+            },
+            body: 'Too Many Requests',
+          })
+      );
+      const requests = recordRequestsToOtherHosts(page, baseURL!);
+
+      await page.goto(`/?forgejo=git.example/${repository}`);
+
+      await expect(
+        page.getByText(
+          `Failed to load from remote repository: Too many requests to git.example. ${wait} and try again.`,
+          { exact: true }
+        )
+      ).toBeVisible({ timeout: 30_000 });
+      await page.waitForLoadState('networkidle');
+      expect(
+        withoutFonts(requests),
+        'the requests to another host than the app and its fonts'
+      ).toEqual([
+        `${forgejoOrigin}/api/v1/repos/${repository}/raw/config.yaml?ref=main`,
+      ]);
+    });
+  }
+
   for (const { value, returningUser } of [
     { value: `git.example/${repository}`, returningUser: false },
     { value: `https://git.example/${repository}`, returningUser: false },

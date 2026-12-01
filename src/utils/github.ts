@@ -5,6 +5,7 @@ import {
   GitFileItem,
   NotFoundError,
   RateLimitError,
+  tooManyRequestsMessage,
 } from './gitProvider';
 
 export type { GitInjection } from './gitProvider';
@@ -12,7 +13,8 @@ export type { GitInjection } from './gitProvider';
 /**
  * Checks GitHub API rate limit headers and logs usage information.
  * Returns an error object if rate limit is exceeded or threshold is crossed.
- * Also handles raw.githubusercontent.com rate limits (HTTP 429).
+ * Also handles rate limits of HTTP 429, from the API and from
+ * raw.githubusercontent.com.
  * @param {Response} response - The fetch response object.
  * @param {string} url - The URL being fetched (to determine if it's API or raw content).
  * @returns {{isLimitExceeded: boolean, error: string | null}} Rate limit status.
@@ -49,6 +51,13 @@ export const checkRateLimit = (
   console.log(
     `[GitHub Rate Limit] Limit: ${limit}, Remaining: ${remaining}, Used: ${used}, Reset: ${reset}`
   );
+
+  if (response.status === 429) {
+    return {
+      isLimitExceeded: true,
+      error: tooManyRequestsMessage('api.github.com', response),
+    };
+  }
 
   if (response.status === 403 && remaining === '0') {
     console.warn(

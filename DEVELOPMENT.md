@@ -385,7 +385,11 @@ share links with these rules:
   app can read is skipped with a console warning that names its path. All
   requests are unauthenticated and bounded by the private constants
   `GIT_BFS_MAX_REQUESTS` and `GIT_BFS_MAX_DEPTH` in `src/utils/gitProvider.ts`.
-  GitHub rate-limit responses appear as user-facing messages.
+  A rate limit stops the load at its first answer, with a message that names
+  the host. That answer is HTTP 429 from any host, or a GitHub API 403 with
+  `X-RateLimit-Remaining: 0`. Forgejo documents no other status for a rate
+  limit. The message gives the wait from `Retry-After` when the host exposes
+  that header to the page.
   [#164](https://github.com/ceoloide/ergogen-gui/issues/164) tracks
   authenticated requests.
 - **Repository and archive layout.** Expect `config.yaml` at the root and
