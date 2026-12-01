@@ -10,6 +10,11 @@
 // e2e/global-setup.ts stops the run unless each server answers with the build
 // ID of the first build. Chromium then runs the journeys of e2e/journeys/ one
 // at a time, without retries.
+//
+// With VERIFY_URL, which `pnpm verify --url` sets, the journeys run against
+// the app at that URL, such as the preview of a pull request. The
+// configuration then builds and serves nothing and checks no build ID, and
+// the offline journey does not run.
 import { randomUUID } from 'node:crypto';
 import { createServer, type Server } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -70,11 +75,13 @@ if (env.VERIFY_COMMIT === undefined) {
   env.VERIFY_DIRTY = String(dirty);
 }
 const proofDir = join(root, PROOF_PATH);
-const baseURL = `http://127.0.0.1:${env.VERIFY_PORT}`;
+const deployed = env.VERIFY_URL !== undefined;
+const baseURL = env.VERIFY_URL ?? `http://127.0.0.1:${env.VERIFY_PORT}`;
 const offlineURL = `http://127.0.0.1:${env.VERIFY_OFFLINE_PORT}`;
 const features = env.VERIFY_FEATURES?.split(',').filter(Boolean);
 const offlineJourney = `**/offline${JOURNEY_SUFFIX}`;
-const runsOffline = !features?.length || features.includes('offline');
+const runsOffline =
+  !deployed && (!features?.length || features.includes('offline'));
 
 // The tag ID starts with G-TEST, so the app sends usage metrics from this
 // loopback host, as it does from a public host with a real tag ID. The fixture
@@ -106,13 +113,18 @@ export default defineConfig({
   retries: 0,
   timeout: 120_000,
   reporter: [['list']],
-  globalSetup: join(root, 'e2e', 'global-setup.ts'),
+  globalSetup: deployed ? undefined : join(root, 'e2e', 'global-setup.ts'),
   use: { trace: 'retain-on-failure', screenshot: 'off' },
   projects: [
     {
       name: 'verify',
       testIgnore: offlineJourney,
-      metadata: { ...runMetadata, buildId, baseURL },
+      metadata: {
+        ...runMetadata,
+        buildId: deployed ? '' : buildId,
+        baseURL,
+        deployed,
+      },
       use: { ...devices['Desktop Chrome'], baseURL },
     },
     ...(runsOffline
@@ -139,9 +151,13 @@ export default defineConfig({
         ]
       : []),
   ],
-  // Playwright starts these servers one after another, so the second one can
-  // copy the build of the first, which also prepared the engine.
-  webServer: [
+  webServer: deployed ? [] : localServers(),
+});
+
+// Playwright starts these servers one after another, so the second one can
+// copy the build of the first, which also prepared the engine.
+function localServers() {
+  return [
     {
       command:
         `pnpm build --outDir ${JSON.stringify(appDir)} --emptyOutDir` +
@@ -167,5 +183,5 @@ export default defineConfig({
           },
         ]
       : []),
-  ],
-});
+  ];
+}
