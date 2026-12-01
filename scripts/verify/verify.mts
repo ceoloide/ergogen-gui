@@ -1,6 +1,7 @@
 // Proves that features of Ergogen Web UI work, the way a user reaches them:
 //
 //   pnpm verify [<feature>...]
+//   pnpm verify --url <url> <feature>...
 //   pnpm verify --gallery [--base <ref> | --base-proof <folder>] [<feature>...]
 //   pnpm verify --list
 //   pnpm verify --doctor
@@ -24,6 +25,12 @@
 // writes a failed result.json for it. reports/verify/playwright.log holds the
 // output of Playwright, and reports/verify/traces/ the trace of each failed
 // journey. The script keeps all proof after it stops.
+//
+// --url runs the journeys of the features against the app at the URL, such
+// as the preview of a pull request, and builds and serves nothing. That app
+// has no analytics tag, so a journey there also fails when the browser sends
+// a request to Google Analytics or Google Tag Manager. The offline journey
+// serves builds of its own, so it cannot run with --url.
 //
 // --gallery also writes reports/gallery/index.html, which shows each
 // screenshot of this checkout beside the screenshot of the same step from a
@@ -87,6 +94,7 @@ import {
 } from './proof.mts';
 
 const USAGE = `Usage: pnpm verify [<feature>...]
+       pnpm verify --url <url> <feature>...
        pnpm verify --gallery [--base <ref> | --base-proof <folder>] [<feature>...]
        pnpm verify --list
        pnpm verify --doctor`;
@@ -195,7 +203,11 @@ function missingResult(
   };
 }
 
-async function verify(chosen: string[], context: Context): Promise<number> {
+async function verify(
+  chosen: string[],
+  context: Context,
+  url?: string
+): Promise<number> {
   const { root, print } = context;
   const proofDir = join(root, PROOF_PATH);
   for (const feature of chosen) {
@@ -220,6 +232,7 @@ async function verify(chosen: string[], context: Context): Promise<number> {
         VERIFY_BUILD_ID: buildId,
         VERIFY_BUILD_DIR: buildDir,
         VERIFY_FEATURES: chosen.join(','),
+        ...(url === undefined ? {} : { VERIFY_URL: url }),
       },
       log,
     });
@@ -456,6 +469,19 @@ function chooseBase(
   return { ref: name, commit };
 }
 
+// Why the features cannot run against the URL of --url, or null.
+function urlProblem(url: string, chosen: string[]): string | null {
+  const protocol = URL.parse(url)?.protocol;
+  if (protocol !== 'https:' && protocol !== 'http:') {
+    return `--url needs an http or https URL, not ${url}.`;
+  }
+  if (chosen.length === 0) return '--url needs the features to run.';
+  if (chosen.includes('offline')) {
+    return 'The offline journey serves builds of its own, so it cannot run with --url.';
+  }
+  return null;
+}
+
 function doctor(context: Context): number {
   const { root, print } = context;
   const checks: [boolean, string][] = [];
@@ -511,6 +537,7 @@ export async function main(
         gallery: { type: 'boolean' },
         base: { type: 'string' },
         'base-proof': { type: 'string' },
+        url: { type: 'string' },
       },
     });
   } catch (error) {
@@ -527,7 +554,9 @@ export async function main(
   if (
     modes.length > 1 ||
     (modes.length === 1 &&
-      (positionals.length > 0 || galleryOptions.some(Boolean)))
+      (positionals.length > 0 ||
+        galleryOptions.some(Boolean) ||
+        values.url !== undefined))
   ) {
     console.error(
       `--list, --doctor, and --help take no feature and no other option.\n${USAGE}`
@@ -540,6 +569,10 @@ export async function main(
   }
   if (values.base !== undefined && values['base-proof'] !== undefined) {
     console.error(`Choose --base or --base-proof, not both.\n${USAGE}`);
+    return 2;
+  }
+  if (values.url !== undefined && values.gallery) {
+    console.error(`Choose --url or --gallery, not both.\n${USAGE}`);
     return 2;
   }
   if (values.help) {
@@ -564,8 +597,15 @@ export async function main(
     console.error(`No journey in ${JOURNEYS_PATH}.`);
     return 2;
   }
+  if (values.url !== undefined) {
+    const problem = urlProblem(values.url, positionals);
+    if (problem) {
+      console.error(`${problem}\n${USAGE}`);
+      return 2;
+    }
+  }
   const chosen = positionals.length > 0 ? [...new Set(positionals)] : available;
-  if (!values.gallery) return verify(chosen, context);
+  if (!values.gallery) return verify(chosen, context, values.url);
   const base = chooseBase(context.root, values.base, values['base-proof']);
   if (typeof base === 'string') {
     console.error(`${base}\n${USAGE}`);

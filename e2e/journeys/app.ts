@@ -1,6 +1,10 @@
 import { readFile } from 'node:fs/promises';
 import type { Browser, Locator, Page } from '@playwright/test';
 
+// Google Analytics and Google Tag Manager, on any subdomain.
+export const isAnalyticsHost = (hostname: string) =>
+  /(^|\.)(googletagmanager|google-analytics)\.com$/.test(hostname);
+
 // Replaces the text of the editor with a paste, as a user does. Typed text
 // gets the automatic indentation of the editor on each new line.
 export async function pasteIntoEditor(page: Page, text: string) {

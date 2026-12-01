@@ -973,6 +973,15 @@ disk; it needs no server. `--base <ref>` compares with another commit, and
 [gallery section of the verify skill](.agents/skills/verify-ergogen-gui/SKILL.md#gallery)
 says how to make and read the gallery.
 
+`pnpm verify --url <url> <feature>...` runs the journeys against the app at
+the URL, such as the [preview of a pull request](#pull-request-previews), and
+builds and serves nothing. It checks no build ID, so the URL must name the
+build that you want to prove. That app has no analytics tag, so a journey
+there also fails when the browser sends a request to Google Analytics or
+Google Tag Manager. `result.json` lists those hosts in
+`observed.analyticsHosts`. The `offline` journey serves builds of its own, so
+it cannot run with `--url`.
+
 The required `lint-and-test` job runs one journey. It runs
 `pnpm verify analytics` after the browser tests and fails when the journey
 fails or does not run. The build of the journey uses the tag ID

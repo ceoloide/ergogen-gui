@@ -337,10 +337,11 @@ folder of the system, then run `git worktree prune`.
 - `scripts/verify/gallery.mts` pairs the screenshots of two runs and writes
   the gallery page.
 - `e2e/journeys/journey.ts` is the `journey` fixture.
-- `e2e/journeys/app.ts` holds what more than one journey needs: the paste
-  into the editor, the size of the SVG preview, a download, a custom
-  footprint and the PCB that places it, the files of that PCB as a repository
-  or an archive holds them, and a page in a new browser context.
+- `e2e/journeys/app.ts` holds what more than one journey needs: the hosts
+  of analytics, the paste into the editor, the size of the SVG preview, a
+  download, a custom footprint and the PCB that places it, the files of that
+  PCB as a repository or an archive holds them, and a page in a new browser
+  context.
 - `tests/verify.test.ts` tests `pnpm verify` without a browser, and
   `tests/gallery.test.ts` tests the gallery with small fixture pictures.
 
