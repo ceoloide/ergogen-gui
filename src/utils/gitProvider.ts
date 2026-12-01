@@ -44,11 +44,10 @@ interface GitProvider {
   fetchConfig(url: string): Promise<ErgogenWorkspaceBundle>;
 }
 
-export interface GitFileItem {
-  name: string;
-  path: string;
-  type: 'file' | 'dir';
-}
+export type GitFileItem =
+  | { name: string; path: string; type: 'file' | 'dir' }
+  // `commit` is the commit that the listed repository pins for the submodule.
+  | { name: string; path: string; type: 'submodule'; commit: string };
 
 // Global registry of providers
 class GitProviderRegistry {
@@ -222,6 +221,9 @@ export abstract class BaseGitProvider implements GitProvider {
     const footprints: GitInjection[] = [];
     const outlines: GitInjection[] = [];
     const templates: GitInjection[] = [];
+    // The commit that the repository pins for each submodule path, as the
+    // listings of its footprints, outlines, and templates folders give it.
+    const pinnedCommits = new Map<string, string>();
 
     // Helper to process submodules recursively
     const processSubmodules = async (
@@ -231,7 +233,6 @@ export abstract class BaseGitProvider implements GitProvider {
       outlinesPath: string,
       templatesPath: string
     ) => {
-      console.log('[GitHub] Checking for .gitmodules file');
       try {
         const gitmodulesContent = await this.fetchFileContent(
           owner,
@@ -277,39 +278,64 @@ export abstract class BaseGitProvider implements GitProvider {
               );
               continue;
             }
+            const readAt = (ref: string) =>
+              source.provider.fetchFootprintsFromDirectory(
+                source.owner,
+                source.repo,
+                '',
+                ref,
+                ['.js'],
+                source.host
+              );
+            const pinnedCommit = pinnedCommits.get(submodule.path);
             let submoduleFootprints: GitInjection[] = [];
+            let branchReason =
+              'the listing of its folder gives no pinned commit';
 
-            try {
-              submoduleFootprints =
-                await source.provider.fetchFootprintsFromDirectory(
-                  source.owner,
-                  source.repo,
-                  '',
-                  'main',
-                  ['.js'],
-                  source.host
-                );
-            } catch (_e) {
-              if (_e instanceof RateLimitError) throw _e;
+            // Every failure at the pinned commit except a rate limit falls
+            // back to the branches, so that a host that cannot read a commit
+            // still loads the branch. Files of the commit and files of a
+            // branch are never mixed.
+            if (pinnedCommit) {
               try {
-                // The read lists the root of the submodule, which every
-                // branch has, so only a 404 means there is no branch main.
-                if (!(_e instanceof NotFoundError)) throw _e;
-                submoduleFootprints =
-                  await source.provider.fetchFootprintsFromDirectory(
-                    source.owner,
-                    source.repo,
-                    '',
-                    'master',
-                    ['.js'],
-                    source.host
-                  );
-              } catch (_e2) {
-                if (_e2 instanceof RateLimitError) throw _e2;
-                console.warn(
-                  `Failed to fetch submodule footprints from ${submodule.url}`
-                );
+                submoduleFootprints = await readAt(pinnedCommit);
+                branchReason = `no file loaded at its pinned commit ${pinnedCommit}`;
+              } catch (_e) {
+                if (_e instanceof RateLimitError) throw _e;
+                branchReason =
+                  _e instanceof NotFoundError
+                    ? `${submodule.url} has no commit ${pinnedCommit}`
+                    : `the read at its pinned commit ${pinnedCommit} failed with ${_e}`;
               }
+            }
+
+            let readFrom = '';
+            if (submoduleFootprints.length) {
+              readFrom = `at its pinned commit ${pinnedCommit}`;
+            } else {
+              for (const branch of ['main', 'master']) {
+                try {
+                  submoduleFootprints = await readAt(branch);
+                  readFrom = `from its branch ${branch}, because ${branchReason}`;
+                  break;
+                } catch (_e) {
+                  if (_e instanceof RateLimitError) throw _e;
+                  // The read lists the root of the submodule, which every
+                  // branch has, so only a 404 means that the branch is
+                  // missing.
+                  if (!(_e instanceof NotFoundError) || branch === 'master') {
+                    console.warn(
+                      `Failed to fetch submodule footprints from ${submodule.url}`
+                    );
+                    break;
+                  }
+                }
+              }
+            }
+            if (readFrom) {
+              console.log(
+                `[GitHub] Read submodule ${submodule.path} ${readFrom}`
+              );
             }
 
             const prefixedFootprints = submoduleFootprints.map((fp) => ({
@@ -367,7 +393,8 @@ export abstract class BaseGitProvider implements GitProvider {
           footprintsPath,
           branch,
           ['.js'],
-          host
+          host,
+          pinnedCommits
         );
         footprints.push(...resolvedFootprints);
       } catch (_e) {
@@ -383,7 +410,8 @@ export abstract class BaseGitProvider implements GitProvider {
             outlinesPath,
             branch,
             ['.js', '.svg'],
-            host
+            host,
+            pinnedCommits
           );
           outlines.push(...resolvedOutlines);
         } catch (_e) {
@@ -399,7 +427,8 @@ export abstract class BaseGitProvider implements GitProvider {
             templatesPath,
             branch,
             ['.js'],
-            host
+            host,
+            pinnedCommits
           );
           templates.push(...resolvedTemplates);
         } catch (_e) {
@@ -580,7 +609,8 @@ export abstract class BaseGitProvider implements GitProvider {
           footprintsPath,
           targetBranch,
           ['.js'],
-          host
+          host,
+          pinnedCommits
         );
         footprints.push(...resolvedFootprints);
       } catch (_e) {
@@ -596,7 +626,8 @@ export abstract class BaseGitProvider implements GitProvider {
             outlinesPath,
             targetBranch,
             ['.js', '.svg'],
-            host
+            host,
+            pinnedCommits
           );
           outlines.push(...resolvedOutlines);
         } catch (_e) {
@@ -612,7 +643,8 @@ export abstract class BaseGitProvider implements GitProvider {
             templatesPath,
             targetBranch,
             ['.js'],
-            host
+            host,
+            pinnedCommits
           );
           templates.push(...resolvedTemplates);
         } catch (_e) {
@@ -654,7 +686,8 @@ export abstract class BaseGitProvider implements GitProvider {
   /**
    * Recursively fetches footprint/outline/template files from a directory.
    * Throws when `dirPath` itself cannot be listed, such as when it or the
-   * branch is missing. A subfolder that cannot be listed is skipped.
+   * branch is missing. A subfolder that cannot be listed is skipped. Adds the
+   * commit of each submodule that a listing names to `pinnedCommits`.
    */
   async fetchFootprintsFromDirectory(
     owner: string,
@@ -662,7 +695,8 @@ export abstract class BaseGitProvider implements GitProvider {
     dirPath: string,
     branch: string,
     allowedExtensions: string[],
-    host: string | undefined
+    host: string | undefined,
+    pinnedCommits?: Map<string, string>
   ): Promise<GitInjection[]> {
     const result: GitInjection[] = [];
     const fetchRec = async (p: string) => {
@@ -704,6 +738,8 @@ export abstract class BaseGitProvider implements GitProvider {
             }
           } else if (item.type === 'dir') {
             await fetchRec(itemPath);
+          } else if (item.type === 'submodule') {
+            pinnedCommits?.set(itemPath, item.commit);
           }
         }
       } catch (_e) {

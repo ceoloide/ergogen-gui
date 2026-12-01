@@ -117,11 +117,20 @@ class ForgejoProvider extends BaseGitProvider {
     if (!Array.isArray(data)) {
       throw new Error('Target path is not a directory');
     }
-    return data.map((item: { name: string; path?: string; type: string }) => ({
-      name: item.name,
-      path: item.path || item.name,
-      type: item.type as 'file' | 'dir',
-    }));
+    return data.map(
+      (item: {
+        name: string;
+        path?: string;
+        type: string;
+        sha: string;
+      }): GitFileItem => {
+        const path = item.path || item.name;
+        // The sha of a submodule is the commit that the repository pins.
+        return item.type === 'submodule'
+          ? { name: item.name, path, type: 'submodule', commit: item.sha }
+          : { name: item.name, path, type: item.type as 'file' | 'dir' };
+      }
+    );
   }
 }
 
