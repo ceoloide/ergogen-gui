@@ -3,6 +3,8 @@ import {
   BaseGitProvider,
   GitFileItem,
   NotFoundError,
+  RateLimitError,
+  tooManyRequestsMessage,
 } from './gitProvider';
 
 class CodebergProvider extends BaseGitProvider {
@@ -114,6 +116,9 @@ class CodebergProvider extends BaseGitProvider {
   ): Promise<string> {
     const rawUrl = `https://codeberg.org/api/v1/repos/${owner}/${repo}/raw/${path}?ref=${ref}`;
     const res = await fetch(rawUrl);
+    if (res.status === 429) {
+      throw new RateLimitError(tooManyRequestsMessage('codeberg.org', res));
+    }
     if (!res.ok) {
       throw new Error(
         `Failed to fetch file content from Codeberg API: ${res.status}`
@@ -131,6 +136,9 @@ class CodebergProvider extends BaseGitProvider {
     const pathPart = path ? `/${path}` : '';
     const apiUrl = `https://codeberg.org/api/v1/repos/${owner}/${repo}/contents${pathPart}?ref=${ref}`;
     const res = await fetch(apiUrl);
+    if (res.status === 429) {
+      throw new RateLimitError(tooManyRequestsMessage('codeberg.org', res));
+    }
     if (!res.ok) {
       const message = `Failed to list directory from Codeberg API: ${res.status}`;
       throw res.status === 404

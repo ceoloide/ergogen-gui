@@ -183,6 +183,7 @@ describe('analytics events', { timeout: 60000 }, () => {
     vi.useRealTimers();
     vi.restoreAllMocks();
     vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
     analytics.removeGlobalErrorTracking();
     document.getElementById('gtag-script')?.remove();
     delete window.gtag;
@@ -305,5 +306,51 @@ describe('analytics events', { timeout: 60000 }, () => {
     );
     expect(eventCalls('bulk_download_failed')).toHaveLength(1);
     expect(callsWithMarker()).toEqual([]);
+  });
+
+  it('carry no host or message of a load that the host limits', async () => {
+    // Arrange: the host of the repository holds the marker, and it answers
+    // every request with 429.
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          new Response('Too Many Requests', {
+            status: 429,
+            headers: { 'Retry-After': '120' },
+          })
+      )
+    );
+    const message =
+      'Too many requests to marker.example. Please wait 2 minutes and try again.';
+
+    // Act: open a link to the repository, then load it on the Welcome page.
+    openApp('/new?forgejo=marker.example/owner/keyboard');
+    await advanceUntilShown(
+      `Failed to load from remote repository: ${message}`
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Repository provider source' })
+    );
+    fireEvent.click(screen.getByText('Forgejo'));
+    fireEvent.change(
+      screen.getByRole('textbox', { name: 'Repository URL or path' }),
+      { target: { value: 'marker.example/owner/keyboard' } }
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Load configuration from repository' })
+    );
+    await advanceUntilShown(
+      `Failed to load from Forgejo/Gitea repository: ${message}`
+    );
+    await flushDebouncedEvents();
+
+    // Assert
+    expect(eventCalls('repo_loaded')).toHaveLength(1);
+    const callsWithMessage = gtagCalls()
+      .map((call) => JSON.stringify(call))
+      .filter((text) => text.includes('Too many requests'));
+    expect(callsWithMarker()).toEqual([]);
+    expect(callsWithMessage).toEqual([]);
   });
 });

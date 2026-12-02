@@ -1038,6 +1038,7 @@ describe('the commit that a repository pins for a submodule', () => {
   // missing commit.
   const failures: Record<string, () => Response> = {
     '400': () => new Response('Bad Request', { status: 400 }),
+    '403': () => new Response('Forbidden', { status: 403 }),
     '422': () => new Response('Unprocessable Entity', { status: 422 }),
     '500': () => new Response('Internal Server Error', { status: 500 }),
     'a network error': () => {
@@ -1245,6 +1246,216 @@ describe('the commit that a repository pins for a submodule', () => {
       await expect(load).rejects.toBeInstanceOf(RateLimitError);
       expect(requests.at(-1)).toBe(pinnedReads[index]);
       expect(sharedRequests(requests)).toEqual(pinnedReads.slice(0, index + 1));
+    }
+  );
+});
+
+describe('a rate limit of the host', () => {
+  beforeEach(() => {
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+  });
+
+  const parents = {
+    Codeberg: 'https://codeberg.org/owner/keyboard',
+    Forgejo: `${forgejoHost}/owner/keyboard`,
+    GitHub: 'https://github.com/owner/keyboard',
+  };
+  type Host = keyof typeof parents;
+
+  const pinned = '9217fe6fda18e09b70784f53fece9e0cdea5573d';
+  const codeberg = 'https://codeberg.org/api/v1/repos/owner';
+  const forgejo = `${forgejoHost}/api/v1/repos/owner`;
+  const githubApi = 'https://api.github.com/repos/owner';
+  const githubRaw = 'https://raw.githubusercontent.com/owner';
+
+  // Serves the repository `keyboard` on `host`, with the submodule `shared`
+  // pinned to a commit, and answers `limited` with `answer`.
+  const serveKeyboard = (
+    host: Host,
+    limited: string,
+    answer: () => Response
+  ) => {
+    const parent = parents[host];
+    const submodule = parent.replace('keyboard', 'shared');
+    return serveRepositories(
+      { [parent]: keyboard(`${submodule}.git`), [submodule]: shared },
+      {
+        commits: { [pinned]: { [submodule]: shared } },
+        pins: { [parent]: { 'footprints/shared': pinned } },
+        answers: { [limited]: answer },
+      }
+    );
+  };
+  const tooManyRequests = (headers: Record<string, string> = {}) =>
+    new Response('Too Many Requests', { status: 429, headers });
+
+  // Each read that a host can limit, and the name of the host that the
+  // message gives. raw.githubusercontent.com keeps the message that it gave
+  // before, which names GitHub.
+  it.each<[Host, string, string, string]>([
+    [
+      'Codeberg',
+      'the listing of the footprints folder',
+      `${codeberg}/keyboard/contents/footprints?ref=main`,
+      'codeberg.org',
+    ],
+    [
+      'Codeberg',
+      'the raw config file',
+      `${codeberg}/keyboard/raw/config.yaml?ref=main`,
+      'codeberg.org',
+    ],
+    [
+      'Codeberg',
+      'a raw footprint file',
+      `${codeberg}/keyboard/raw/footprints/switch.js?ref=main`,
+      'codeberg.org',
+    ],
+    [
+      'Codeberg',
+      'the read of a submodule',
+      `${codeberg}/shared/contents?ref=${pinned}`,
+      'codeberg.org',
+    ],
+    [
+      'Forgejo',
+      'the listing of the footprints folder',
+      `${forgejo}/keyboard/contents/footprints?ref=main`,
+      'forgejo.test',
+    ],
+    [
+      'Forgejo',
+      'the raw config file',
+      `${forgejo}/keyboard/raw/config.yaml?ref=main`,
+      'forgejo.test',
+    ],
+    [
+      'Forgejo',
+      'a raw footprint file',
+      `${forgejo}/keyboard/raw/footprints/switch.js?ref=main`,
+      'forgejo.test',
+    ],
+    [
+      'Forgejo',
+      'the read of a submodule',
+      `${forgejo}/shared/contents?ref=${pinned}`,
+      'forgejo.test',
+    ],
+    [
+      'GitHub',
+      'the listing of the footprints folder',
+      `${githubApi}/keyboard/contents/footprints?ref=main`,
+      'api.github.com',
+    ],
+    [
+      'GitHub',
+      'the raw config file',
+      `${githubRaw}/keyboard/main/config.yaml`,
+      'GitHub',
+    ],
+    [
+      'GitHub',
+      'a raw footprint file',
+      `${githubRaw}/keyboard/main/footprints/switch.js`,
+      'GitHub',
+    ],
+    [
+      'GitHub',
+      'the read of a submodule',
+      `${githubApi}/shared/contents/?ref=${pinned}`,
+      'api.github.com',
+    ],
+  ])(
+    'on %s, a 429 on %s stops the load with no request after it, and names the host',
+    async (host, _read, limited, hostName) => {
+      // Arrange
+      const requests = serveKeyboard(host, limited, () => tooManyRequests());
+
+      // Act
+      const error = await fetchConfigFromUrl(parents[host]).catch(
+        (e: unknown) => e
+      );
+
+      // Assert
+      expect(error).toBeInstanceOf(RateLimitError);
+      expect((error as Error).message).toContain(hostName);
+      expect(requests.indexOf(limited)).toBe(requests.length - 1);
+    }
+  );
+
+  const footprintsListing: Record<Host, string> = {
+    Codeberg: `${codeberg}/keyboard/contents/footprints?ref=main`,
+    Forgejo: `${forgejo}/keyboard/contents/footprints?ref=main`,
+    GitHub: `${githubApi}/keyboard/contents/footprints?ref=main`,
+  };
+  const limitedHost: Record<Host, string> = {
+    Codeberg: 'codeberg.org',
+    Forgejo: 'forgejo.test',
+    GitHub: 'api.github.com',
+  };
+
+  it.each(
+    (['Codeberg', 'Forgejo', 'GitHub'] as const).flatMap((host) =>
+      [
+        ['a number of seconds', '120', 'Please wait 2 minutes'],
+        [
+          'an HTTP date',
+          'Tue, 01 Dec 2026 12:00:45 GMT',
+          'Please wait 45 seconds',
+        ],
+        ['a date that is past', 'Tue, 01 Dec 2026 11:59:00 GMT', 'Please wait'],
+        ['a broken value', 'in a while', 'Please wait'],
+        ['no value', null, 'Please wait'],
+      ].map(([form, value, wait]) => [host, form, value, wait] as const)
+    )
+  )(
+    'on %s, gives the wait of a Retry-After header with %s',
+    async (host, _form, value, wait) => {
+      // Arrange
+      vi.useFakeTimers({
+        now: new Date('2026-12-01T12:00:00Z'),
+        toFake: ['Date'],
+      });
+      serveKeyboard(host, footprintsListing[host], () =>
+        tooManyRequests(value === null ? {} : { 'Retry-After': value })
+      );
+
+      // Act
+      const load = fetchConfigFromUrl(parents[host]);
+
+      // Assert
+      await expect(load).rejects.toThrow(
+        `Too many requests to ${limitedHost[host]}. ${wait} and try again.`
+      );
+    }
+  );
+
+  it.each(
+    (['Codeberg', 'Forgejo', 'GitHub'] as const).flatMap((host) =>
+      [403, 404, 500].map((status) => [host, status] as const)
+    )
+  )(
+    'on %s, a %i on the listing of the footprints folder skips the folder and is no rate limit',
+    async (host, status) => {
+      // Arrange
+      serveKeyboard(
+        host,
+        footprintsListing[host],
+        () => new Response('Failed', { status })
+      );
+
+      // Act
+      const bundle = await fetchConfigFromUrl(parents[host]);
+
+      // Assert
+      expect(bundle.footprints).toEqual([sharedFootprint]);
+      expect(bundle.outlines).toEqual([plateOutline]);
     }
   );
 });

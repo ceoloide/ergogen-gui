@@ -1,5 +1,30 @@
 # Changelog
 
+## A Rate Limit Stops the Load and Names the Host
+
+December 1, 2026
+
+When Codeberg or your Forgejo or Gitea host answered that the app sent too
+many requests, the app took the answer for a missing file. It sent more
+requests, and loaded the repository without some of its footprints, or failed
+with a message that did not say why. An answer of 429 from the GitHub API did
+the same.
+
+Now the app stops the load at the first such answer and tells you which host
+to wait for. When the host says how long to wait, and lets the browser read
+it, the message gives that time.
+
+**What changed:**
+
+- **Stop at the limit**: An answer of 429 Too Many Requests from Codeberg, a
+  Forgejo or Gitea host, or the GitHub API stops the load, and the app sends
+  no more requests.
+- **A message that names the host**: The message, such as **Too many requests
+  to codeberg.org. Please wait 2 minutes and try again.**, names the host and
+  gives the wait from the `Retry-After` header when the browser can read it.
+- **Other answers as before**: Any other answer, such as a missing folder, a
+  missing commit, or a server error, works as it did before.
+
 ## Submodules Load at the Commit That Their Repository Pins
 
 December 1, 2026
