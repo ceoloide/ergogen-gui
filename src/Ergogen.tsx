@@ -271,6 +271,7 @@ const NestedRightPane = styled.div`
 const FlexContainer = styled.div`
   display: flex;
   height: 100%;
+  min-height: 0;
   width: 100%;
 `;
 

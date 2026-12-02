@@ -1,5 +1,28 @@
 # Changelog
 
+## Banners No Longer Cover the Header on a Phone
+
+December 2, 2026
+
+On a phone, an error or warning banner floated over the header and the Config
+and Outputs bar, so you could not tap **Show settings panel** or the other
+buttons until you closed the banner. A long word in a message, such as
+`pcbs.board.footprints.marker.what`, also ran out of its banner.
+
+Now the banners sit below the header and push the page down, so every button
+stays within reach while a banner shows. A long word breaks at the edge of the
+banner.
+
+**What changed:**
+
+- **Banners below the header**: At phone width, banners take their place in the
+  page instead of floating over it. Larger screens look as before.
+- **Long messages scroll**: A long message scrolls inside its banner, so the
+  close button stays in view.
+- **Long words break**: A word without a space wraps inside the banner.
+- **Dialogs stay on top**: A dialog that you open while banners show is not
+  covered by them, and the editor is not cut off at the bottom.
+
 ## A Rate Limit Stops the Load and Names the Host
 
 December 1, 2026
