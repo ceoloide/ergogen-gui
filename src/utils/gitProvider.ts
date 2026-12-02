@@ -101,9 +101,17 @@ export type GitFileItem =
 // Global registry of providers
 class GitProviderRegistry {
   private providers: GitProvider[] = [];
+  private providersByHostname = new Map<string, GitProvider>();
 
-  register(provider: GitProvider) {
+  /** Registers `provider`, and with `hostname` the one host that it serves. */
+  register(provider: GitProvider, hostname?: string) {
     this.providers.push(provider);
+    if (hostname) this.providersByHostname.set(hostname, provider);
+  }
+
+  /** The provider that serves `hostname`, a host name in lower case. */
+  resolveHostname(hostname: string): GitProvider | null {
+    return this.providersByHostname.get(hostname) ?? null;
   }
 
   resolve(url: string): GitProvider | null {
@@ -184,22 +192,80 @@ const isRepositoryName = (name: string) =>
   /^[A-Za-z0-9_.-]+$/.test(name) && name !== '.' && name !== '..';
 
 /**
+ * The owner and the repository that the path segments `<owner>` and
+ * `<repository>`, with an optional `.git`, name. Returns null for any other
+ * segments.
+ */
+const ownerAndRepository = (segments: string[]) => {
+  if (segments.length !== 2) return null;
+  const [owner, repoWithSuffix] = segments;
+  const repo = repoWithSuffix.replace(/\.git$/, '');
+  if (!isRepositoryName(owner) || !isRepositoryName(repo)) return null;
+  return { owner, repo };
+};
+
+// Git reads a URL that has `://` by its scheme, and any other URL that has a
+// colon before its first slash as the SSH URL `<user>@<host>:<path>`.
+const isSshUrl = (url: string) =>
+  url.startsWith('ssh://') || (!url.includes('://') && /^[^/]*:/.test(url));
+
+// The host and the path of an SSH URL in each form. The port of the form
+// `ssh://` is the port of SSH, which a request over HTTPS never uses.
+const SSH_URL = /^ssh:\/\/[\w.-]+@([^/:]+)(?::\d+)?\/(.*)$/;
+const SCP_LIKE_SSH_URL = /^[\w.-]+@([^/:]+):(.*)$/;
+
+/**
+ * Finds the repository of the SSH URL `<user>@<host>:<owner>/<repository>` or
+ * `ssh://<user>@<host>[:<port>]/<owner>/<repository>`, which the provider of
+ * its host serves over HTTPS. The app knows the host of GitHub and of
+ * Codeberg, and a Forgejo host only as the host of `holder`. Returns null for
+ * any other host, and for an SSH URL in any other form.
+ */
+const locateSshRepository = (
+  holder: RepositoryLocation,
+  url: string
+): RepositoryLocation | null => {
+  const form = url.startsWith('ssh://') ? SSH_URL : SCP_LIKE_SSH_URL;
+  const match = form.exec(url);
+  if (!match) return null;
+  const [, host, path] = match;
+  const repository = ownerAndRepository(path.replace(/\/$/, '').split('/'));
+  if (!repository) return null;
+
+  const hostname = host.toLowerCase();
+  const provider = gitProviderRegistry.resolveHostname(hostname);
+  if (provider instanceof BaseGitProvider) {
+    return { provider, host: undefined, ...repository };
+  }
+  if (holder.host && new URL(holder.host).hostname === hostname) {
+    return { ...holder, ...repository };
+  }
+  return null;
+};
+
+/**
  * Finds the repository of a submodule from its URL in `.gitmodules`. A URL
  * that starts with `./` or `../` is resolved as Git does, against the
  * repository that holds the submodule as a folder, and is read from the host
- * of that repository. It never goes through the registry, which reads two
- * plain segments as GitHub. Returns null when the URL names no repository
- * that the app can read.
+ * of that repository. Neither such a URL nor an SSH URL goes through the
+ * registry, which reads two plain segments as GitHub and chooses a provider by
+ * a host name anywhere in the URL. Returns null when the URL names no
+ * repository that the app can read.
  */
 const locateSubmodule = (
   holder: RepositoryLocation,
   url: string
 ): RepositoryLocation | null => {
+  if (isSshUrl(url)) return locateSshRepository(holder, url);
   if (!url.startsWith('./') && !url.startsWith('../')) {
     const provider = gitProviderRegistry.resolve(url);
     if (!(provider instanceof BaseGitProvider)) return null;
-    const { owner, repo, host } = provider.parseUrl(url);
-    return { provider, owner, repo, host };
+    try {
+      const { owner, repo, host } = provider.parseUrl(url);
+      return { provider, owner, repo, host };
+    } catch {
+      return null;
+    }
   }
 
   const segments = [holder.owner, holder.repo];
@@ -214,12 +280,8 @@ const locateSubmodule = (
     }
   }
   segments.push(...rest.split('/'));
-  if (segments.length !== 2) return null;
-
-  const [owner, repoWithSuffix] = segments;
-  const repo = repoWithSuffix.replace(/\.git$/, '');
-  if (!isRepositoryName(owner) || !isRepositoryName(repo)) return null;
-  return { ...holder, owner, repo };
+  const repository = ownerAndRepository(segments);
+  return repository && { ...holder, ...repository };
 };
 
 /**
@@ -323,7 +385,7 @@ export abstract class BaseGitProvider implements GitProvider {
             );
             if (!source) {
               console.warn(
-                `Skipped submodule ${submodule.path}: cannot resolve its URL ${submodule.url}`
+                `Skipped submodule ${submodule.path}: the app cannot read its URL`
               );
               continue;
             }
