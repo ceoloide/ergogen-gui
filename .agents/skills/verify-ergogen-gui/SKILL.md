@@ -292,9 +292,10 @@ The exit status is 0 when every journey of this checkout passed at both
 sizes, and 1 when one failed or did not run at either size, or when you stop
 the run before it writes the gallery. A journey that fails at one size still
 runs at the other. A changed screenshot or a failed journey of the base does
-not change the exit status. On a machine
-with 4 CPUs, a run of every journey takes about 7 minutes: about 3.5 for this
-checkout and as long again for the base.
+not change the exit status. On the CI runner, which has 4 CPUs, a run of every
+journey at one size takes about 3 minutes with its builds, so a gallery with
+both sizes on both sides takes about 12 minutes. A base from before the phone
+size saves one run.
 
 CI builds the gallery of each pull request and uploads it as an artifact.
 [Screenshot gallery in CI](../../../DEVELOPMENT.md#screenshot-gallery-in-ci)
