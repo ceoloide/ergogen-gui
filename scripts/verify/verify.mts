@@ -32,13 +32,17 @@
 // a request to Google Analytics or Google Tag Manager. The offline journey
 // serves builds of its own, so it cannot run with --url.
 //
-// --gallery also writes reports/gallery/index.html, which shows each
-// screenshot of this checkout beside the screenshot of the same step from a
-// base (see gallery.mts). After the run of this checkout, it checks out the
+// --gallery runs the journeys at each size of SIZES in proof.mts: first at
+// the desktop size, then in a second run, with its own build and server, at
+// the phone size, which keeps its proof in reports/verify/phone/<feature>/.
+// It then writes reports/gallery/index.html, which shows each screenshot of
+// this checkout beside the screenshot of the same step at the same size from
+// a base (see gallery.mts). After the runs of this checkout, it checks out the
 // base, `main` or the commit that --base names, as a Git worktree in the
-// temporary folder of the system, runs the same journeys there with the
-// dependencies of this checkout, and removes the worktree, also when the run
-// fails or stops. It stops with exit status 2 before any run when the base has
+// temporary folder of the system, runs the same journeys there at each size
+// with the dependencies of this checkout, and removes the worktree, also when
+// the run fails or stops. A base from before the phone size runs only at the
+// desktop size. It stops with exit status 2 before any run when the base has
 // other dependencies than this checkout. --base-proof takes the proof of the
 // base from a folder instead, such as a copy of reports/verify/ from a run of
 // the base, and runs no base. It stops with exit status 2 when that folder
@@ -50,10 +54,11 @@
 // Playwright, and the journeys.
 //
 // Exit status: 0 when every journey of this checkout passed, 1 when one
-// failed or did not run, with --gallery also when the run stopped before the
-// gallery, or with --doctor when a check failed, 2 when the arguments are
-// wrong. A changed screenshot and a failed journey of the base do not change
-// the exit status.
+// failed or did not run, with --gallery also when one failed at the phone size
+// or the run stopped before the gallery, or with --doctor when a check failed,
+// 2 when the arguments are wrong or a journey has the name of the proof folder
+// of a size, such as phone. A changed screenshot and a failed journey of the
+// base do not change the exit status.
 import { execFileSync, spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import {
@@ -83,14 +88,24 @@ import {
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { chromium } from '@playwright/test';
-import { GALLERY_PATH, isMarked, writeGallery } from './gallery.mts';
+import {
+  GALLERY_PATH,
+  isMarked,
+  markedBySize,
+  sizeLabel,
+  writeGallery,
+} from './gallery.mts';
 import {
   gitState,
   JOURNEY_SUFFIX,
   PROOF_PATH,
+  proofPath,
   readResult,
+  SIZE_NAMES,
+  SIZES,
   writeResult,
   type JourneyResult,
+  type Size,
 } from './proof.mts';
 
 const USAGE = `Usage: pnpm verify [<feature>...]
@@ -101,6 +116,9 @@ const USAGE = `Usage: pnpm verify [<feature>...]
 
 /** The folder of the journeys, from the root of the repository. */
 const JOURNEYS_PATH = join('e2e', 'journeys');
+
+/** The Playwright configuration of a run, from the root of the repository. */
+const CONFIG_PATH = join('scripts', 'verify', 'playwright.config.mts');
 
 /**
  * The files that decide what node_modules holds. The base runs with the
@@ -144,13 +162,7 @@ const runPlaywright: RunPlaywright = ({ root, env, log }) =>
     const output = createWriteStream(log);
     const child = spawn(
       'pnpm',
-      [
-        'exec',
-        'playwright',
-        'test',
-        '--config',
-        join('scripts', 'verify', 'playwright.config.mts'),
-      ],
+      ['exec', 'playwright', 'test', '--config', CONFIG_PATH],
       { cwd: root, env: { ...process.env, ...env } }
     );
     child.stdout.on('data', (chunk) => {
@@ -206,10 +218,10 @@ function missingResult(
 async function verify(
   chosen: string[],
   context: Context,
-  url?: string
+  { url, size = 'desktop' }: { url?: string; size?: Size } = {}
 ): Promise<number> {
   const { root, print } = context;
-  const proofDir = join(root, PROOF_PATH);
+  const proofDir = join(root, proofPath(size));
   for (const feature of chosen) {
     rmSync(join(proofDir, feature), { recursive: true, force: true });
   }
@@ -232,6 +244,7 @@ async function verify(
         VERIFY_BUILD_ID: buildId,
         VERIFY_BUILD_DIR: buildDir,
         VERIFY_FEATURES: chosen.join(','),
+        VERIFY_SIZE: size,
         ...(url === undefined ? {} : { VERIFY_URL: url }),
       },
       log,
@@ -311,6 +324,17 @@ async function withCheckout<T>(
   }
 }
 
+// The sizes that the Playwright configuration of the checkout can run. A
+// checkout from before the phone size ignores VERIFY_SIZE and writes the
+// proof of every run to the folder of the desktop size.
+function sizesOf(checkout: string): Size[] {
+  const config = join(checkout, CONFIG_PATH);
+  return existsSync(config) &&
+    readFileSync(config, 'utf8').includes('VERIFY_SIZE')
+    ? SIZE_NAMES
+    : ['desktop'];
+}
+
 async function gallery(
   chosen: string[],
   base: Base,
@@ -328,7 +352,13 @@ async function gallery(
   process.on('SIGINT', stop);
   process.on('SIGTERM', stop);
   try {
-    const status = await verify(chosen, context);
+    // A journey that fails at one size still runs, and keeps its proof, at
+    // the other sizes.
+    let failed = false;
+    for (const size of SIZE_NAMES) {
+      if (stopped) break;
+      if ((await verify(chosen, context, { size })) !== 0) failed = true;
+    }
     const write = (baseDir: string, baseName: string) =>
       writeGallery({
         headDir: join(root, PROOF_PATH),
@@ -342,8 +372,13 @@ async function gallery(
         const shared = features(checkout).filter((feature) =>
           chosen.includes(feature)
         );
-        if (shared.length > 0) {
-          await verify(shared, { ...context, root: checkout, print: () => {} });
+        for (const size of shared.length > 0 ? sizesOf(checkout) : []) {
+          if (stopped) break;
+          await verify(
+            shared,
+            { ...context, root: checkout, print: () => {} },
+            { size }
+          );
         }
         return stopped ? null : write(join(checkout, PROOF_PATH), ref);
       });
@@ -358,17 +393,20 @@ async function gallery(
       print('The run stopped before the gallery.');
       return 1;
     }
-    for (const { feature, rows } of galleries) {
+    const all = galleries.flatMap(({ feature, sizes }) =>
+      sizes.map((entry) => ({ feature, ...entry }))
+    );
+    for (const { feature, size, rows } of all) {
       const marked = rows.filter(isMarked).length;
       if (marked > 0) {
-        print(`${feature}: ${marked} of ${rows.length} steps marked.`);
+        print(
+          `${feature}, ${sizeLabel(size)}: ${marked} of ${rows.length} steps marked.`
+        );
       }
     }
-    const rows = galleries.flatMap((entry) => entry.rows);
-    print(
-      `Gallery in ${relative(root, join(outDir, 'index.html'))}: ${rows.filter(isMarked).length} of ${rows.length} steps marked.`
-    );
-    return status;
+    for (const line of markedBySize(galleries)) print(line);
+    print(`Gallery in ${relative(root, join(outDir, 'index.html'))}.`);
+    return failed ? 1 : 0;
   } finally {
     process.off('SIGINT', stop);
     process.off('SIGTERM', stop);
@@ -586,6 +624,21 @@ export async function main(
     for (const feature of available) context.print(feature);
     return 0;
   }
+  // The proof of a feature at the desktop size goes to
+  // reports/verify/<feature>/, beside the proof folder of each other size,
+  // so a run of a journey with the name of such a folder would remove that
+  // proof.
+  const clashes = SIZE_NAMES.map((size) => SIZES[size].folder).filter(
+    (folder) => available.includes(folder)
+  );
+  if (clashes.length > 0) {
+    for (const folder of clashes) {
+      console.error(
+        `${join(JOURNEYS_PATH, `${folder}${JOURNEY_SUFFIX}`)} has the name of the folder ${join(PROOF_PATH, folder)}/, which holds the proof of another size. Rename the journey.`
+      );
+    }
+    return 2;
+  }
   const unknown = positionals.filter((feature) => !available.includes(feature));
   if (unknown.length > 0) {
     console.error(
@@ -605,7 +658,7 @@ export async function main(
     }
   }
   const chosen = positionals.length > 0 ? [...new Set(positionals)] : available;
-  if (!values.gallery) return verify(chosen, context, values.url);
+  if (!values.gallery) return verify(chosen, context, { url: values.url });
   const base = chooseBase(context.root, values.base, values['base-proof']);
   if (typeof base === 'string') {
     console.error(`${base}\n${USAGE}`);

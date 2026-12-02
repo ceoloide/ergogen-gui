@@ -15,14 +15,25 @@
 // the app at that URL, such as the preview of a pull request. The
 // configuration then builds and serves nothing and checks no build ID, and
 // the offline journey does not run.
+//
+// VERIFY_SIZE, which `pnpm verify --gallery` sets, names the size of SIZES in
+// proof.mts that the browser emulates, with the options of that size. The
+// proof goes to the folder of that size. Without it, the journeys run at the
+// desktop size.
 import { randomUUID } from 'node:crypto';
 import { createServer, type Server } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { defineConfig, devices } from '@playwright/test';
+import { defineConfig } from '@playwright/test';
 import { reachNoHostName } from '../../e2e/utils/hostNames';
-import { gitState, JOURNEY_SUFFIX, PROOF_PATH } from './proof.mts';
+import {
+  gitState,
+  JOURNEY_SUFFIX,
+  proofPath,
+  SIZES,
+  type Size,
+} from './proof.mts';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
 
@@ -74,7 +85,11 @@ if (env.VERIFY_COMMIT === undefined) {
   env.VERIFY_COMMIT = commit;
   env.VERIFY_DIRTY = String(dirty);
 }
-const proofDir = join(root, PROOF_PATH);
+const size = (env.VERIFY_SIZE ?? 'desktop') as Size;
+if (!(size in SIZES)) {
+  throw new Error(`No size ${size} in SIZES of scripts/verify/proof.mts`);
+}
+const proofDir = join(root, proofPath(size));
 const deployed = env.VERIFY_URL !== undefined;
 const baseURL = env.VERIFY_URL ?? `http://127.0.0.1:${env.VERIFY_PORT}`;
 const offlineURL = `http://127.0.0.1:${env.VERIFY_OFFLINE_PORT}`;
@@ -125,7 +140,7 @@ export default defineConfig({
         baseURL,
         deployed,
       },
-      use: { ...devices['Desktop Chrome'], baseURL },
+      use: { ...SIZES[size].use, baseURL },
     },
     ...(runsOffline
       ? [
@@ -143,7 +158,7 @@ export default defineConfig({
             // The requests of its service worker to other hosts fail here, not
             // in the fixture (see e2e/fixtures.ts).
             use: {
-              ...devices['Desktop Chrome'],
+              ...SIZES[size].use,
               baseURL: offlineURL,
               launchOptions: { args: reachNoHostName },
             },

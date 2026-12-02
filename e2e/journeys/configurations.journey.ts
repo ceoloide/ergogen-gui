@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { download, pasteIntoEditor } from './app';
+import { download, pasteIntoEditor, startNewConfiguration } from './app';
 import { test, expect } from './journey';
 
 // A matrix of two columns and two rows with one outline of squares, named so
@@ -74,7 +74,7 @@ test('keeps the configurations that the user creates, renames, switches, and del
   });
 
   await journey.step('Create a second configuration', async () => {
-    await page.getByRole('button', { name: 'Start new configuration' }).click();
+    await startNewConfiguration(page);
     await page
       .getByRole('button', { name: 'Start with empty configuration' })
       .click();

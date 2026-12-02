@@ -1,4 +1,9 @@
-import { pasteIntoEditor, previewSize } from './app';
+import {
+  openConfigEditor,
+  openOutputs,
+  pasteIntoEditor,
+  previewSize,
+} from './app';
 import { test, expect } from './journey';
 
 const matrix = `points:
@@ -62,6 +67,7 @@ test('previews the output that the user chooses in Outputs', async ({
   });
 
   await journey.step('Choose board.dxf in Outputs', async () => {
+    await openOutputs(page);
     await page.getByText('board.dxf', { exact: true }).click();
     await expect
       .poll(() => previewSize(page))
@@ -70,6 +76,7 @@ test('previews the output that the user chooses in Outputs', async ({
   });
 
   await journey.step('Choose plate.dxf in Outputs', async () => {
+    await openOutputs(page);
     await page.getByText('plate.dxf', { exact: true }).click();
     await expect
       .poll(() => previewSize(page))
@@ -78,7 +85,9 @@ test('previews the output that the user chooses in Outputs', async ({
   });
 
   await journey.step('Paste the configuration without plate', async () => {
+    await openConfigEditor(page);
     await pasteIntoEditor(page, matrix + board);
+    await openOutputs(page);
     await expect(
       page.getByLabel('Download plate.dxf', { exact: true })
     ).toBeHidden({ timeout: 30_000 });
@@ -113,6 +122,7 @@ test('previews the output that the user chooses in Outputs', async ({
   });
 
   await journey.step('Choose points.yaml in Outputs', async () => {
+    await openOutputs(page);
     await page.getByText('points.yaml', { exact: true }).click();
     const preview = page
       .getByLabel(/^YAML preview for points/)

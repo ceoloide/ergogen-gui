@@ -6,9 +6,45 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { devices } from '@playwright/test';
 
 /** The folder of all proof, from the root of the repository. */
 export const PROOF_PATH = join('reports', 'verify');
+
+/**
+ * The sizes of the browser window that a journey runs at, with the options of
+ * Playwright for each. `pnpm verify` runs the desktop size. `pnpm verify
+ * --gallery` runs each size, one run after the other, and keeps the proof of a
+ * size in its folder of reports/verify/.
+ */
+export const SIZES = {
+  desktop: {
+    name: 'Desktop',
+    folder: '',
+    use: {
+      ...devices['Desktop Chrome'],
+      viewport: { width: 1280, height: 720 },
+    },
+  },
+  phone: {
+    name: 'Pixel 10',
+    folder: 'phone',
+    // The device of Playwright: the viewport, the pixel ratio, touch, and the
+    // mobile user agent of the phone. The phone layout hides controls that
+    // the desktop layout shows. Without a limit, a click on one waits until
+    // the test times out after 2 minutes, with an error that names no
+    // locator. An action that waits 15 seconds fails with the locator.
+    use: { ...devices['Pixel 10'], actionTimeout: 15_000 },
+  },
+};
+
+export type Size = keyof typeof SIZES;
+
+/** The sizes, desktop first. */
+export const SIZE_NAMES = Object.keys(SIZES) as Size[];
+
+/** The folder of the proof at the size, from the root of the repository. */
+export const proofPath = (size: Size) => join(PROOF_PATH, SIZES[size].folder);
 
 /** A journey file is e2e/journeys/<feature>.journey.ts. */
 export const JOURNEY_SUFFIX = '.journey.ts';

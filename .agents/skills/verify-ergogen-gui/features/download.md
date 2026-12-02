@@ -82,8 +82,9 @@ Preconditions:
   after each step, and `result.json` with the names and the content that the
   journey read from each file.
 
-The journey does not drive `bulk-outputs` or `download-narrow`. Do not report
-them as verified by this journey.
+The journey does not drive `bulk-outputs`, and it drives `download-narrow`
+only at the phone size of `pnpm verify --gallery`. Do not report them as
+verified by `pnpm verify download`.
 
 ## Gotchas
 

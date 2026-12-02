@@ -81,8 +81,9 @@ Preconditions:
 
 The journey does not drive `injection-edit` of an existing injection,
 `injection-files`, `injection-delete`, `injection-download`,
-`injection-conflict`, `injection-flags`, `injection-narrow`, outlines, or
-templates. Do not report them as verified by this journey.
+`injection-conflict`, `injection-flags`, outlines, or templates, and it drives
+`injection-narrow` only at the phone size of `pnpm verify --gallery`. Do not
+report them as verified by `pnpm verify injections`.
 
 ## Gotchas
 

@@ -61,8 +61,9 @@ Preconditions:
   after each step, and `result.json` with the observed values and the
   requests that the Ergogen worker received.
 
-The journey does not drive `generate-error` or `generate-narrow`. Do not report
-them as verified by this journey.
+The journey does not drive `generate-error`, and it drives `generate-narrow`
+only at the phone size of `pnpm verify --gallery`. Do not report them as
+verified by `pnpm verify generate`.
 
 `pnpm test:e2e` covers part of the feature too. `e2e/diode.spec.ts` generates
 a PCB with the footprint `infused-kim/diode` and downloads it. It also checks

@@ -1,5 +1,10 @@
 import JSZip from 'jszip';
-import { download, pasteIntoEditor } from './app';
+import {
+  download,
+  openConfigEditor,
+  openOutputs,
+  pasteIntoEditor,
+} from './app';
 import { test, expect } from './journey';
 
 // Rectangles 14 mm wide and 10 mm high at the four keys of a matrix, whose
@@ -90,6 +95,7 @@ test('downloads the outputs and configurations that the user chooses', async ({
   });
 
   await journey.step('Download plate.dxf from Outputs', async () => {
+    await openOutputs(page);
     const file = await download(page, downloadPlate);
     expect(file.name).toBe('plate.dxf');
     const geometry = dxfGeometry(file.content.toString('utf8'));
@@ -100,6 +106,7 @@ test('downloads the outputs and configurations that the user chooses', async ({
   });
 
   await journey.step('Download the configuration', async () => {
+    await openConfigEditor(page);
     const file = await download(
       page,
       page.getByRole('button', { name: 'Download configuration' })
@@ -116,6 +123,7 @@ test('downloads the outputs and configurations that the user chooses', async ({
   });
 
   await journey.step('Download the archive of all outputs', async () => {
+    await openOutputs(page);
     const file = await download(
       page,
       page.getByRole('button', {

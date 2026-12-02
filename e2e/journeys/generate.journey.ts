@@ -1,4 +1,9 @@
-import { pasteIntoEditor, previewSize } from './app';
+import {
+  openConfigEditor,
+  openOutputs,
+  pasteIntoEditor,
+  previewSize,
+} from './app';
 import { test, expect } from './journey';
 
 // A board of 18 mm keys, `columns` wide and two rows high. Ergogen spaces the
@@ -72,6 +77,7 @@ test('generates the outputs of a configuration typed in the editor', async ({
   });
 
   await journey.step('Choose board.dxf in Outputs', async () => {
+    await openOutputs(page);
     await page.getByText('board.dxf', { exact: true }).click();
     await expect
       .poll(() => previewSize(page))
@@ -82,6 +88,7 @@ test('generates the outputs of a configuration typed in the editor', async ({
   await journey.step(
     'Paste a board of three columns and press Ctrl+Enter',
     async () => {
+      await openConfigEditor(page);
       await pasteIntoEditor(page, boardConfig(['left', 'middle', 'right']));
       await page.keyboard.press('ControlOrMeta+Enter');
       await expect

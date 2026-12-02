@@ -55,17 +55,20 @@ Preconditions:
   address becomes the base, and the textbox `Editor content` appears within 30
   seconds. `observed.unknownWithConfiguration` is the path.
 - **Choose Start new configuration.** Choose the button
-  `Start new configuration`. The address becomes `<base>new`, the Welcome page
-  shows, and the button `Start new configuration` is gone.
+  `Start new configuration`. At the phone size, whose header hides that
+  button, choose `Show navigation panel` and then `New`. The address becomes
+  `<base>new`, the Welcome page shows, and the button
+  `Start new configuration` is gone. At the phone size the button is hidden
+  on every page, so that last check proves nothing there.
 - **Choose Untitled 1 in Pick up where you left.** Choose the label
   `Load Untitled 1 configuration`. The address becomes the base, the textbox
   `Editor content` appears, and the header names `Untitled 1`.
 - **Proof.** `reports/verify/routing/` holds a screenshot and an ARIA snapshot
   after each step, and `result.json` with the observed paths.
 
-The journey does not drive `route-query`, the logo `Go to home page`, `New` in
-the navigation, or a base other than `/`. Do not report them as verified by
-this journey.
+The journey does not drive `route-query`, the logo `Go to home page`, or a
+base other than `/`, and it drives `New` in the navigation only at the phone
+size. Do not report them as verified by this journey.
 
 `pnpm test:e2e` covers part of the feature too. `e2e/routing.spec.ts` checks
 `route-new-user`, `route-editor` with a configuration stored before the page

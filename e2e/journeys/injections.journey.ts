@@ -4,6 +4,7 @@ import {
   markerBoardConfig,
   markerBoardFootprints,
   markerFootprint,
+  openOutputs,
   pasteIntoEditor,
   pcbFootprints,
 } from './app';
@@ -69,6 +70,7 @@ test('places a custom footprint that the user adds in the settings', async ({
   });
 
   await journey.step('Download board.kicad_pcb from Outputs', async () => {
+    await openOutputs(page);
     const file = await download(page, downloadBoard);
     expect(file.name).toBe('board.kicad_pcb');
     const footprints = pcbFootprints(file.content.toString('utf8'));
