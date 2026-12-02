@@ -14,6 +14,55 @@ export class RateLimitError extends Error {
   }
 }
 
+// An HTTP date in the form that RFC 9110 requires of a sender, such as
+// `Wed, 21 Oct 2015 07:28:00 GMT`.
+const HTTP_DATE =
+  /^[A-Z][a-z]{2}, \d{2} [A-Z][a-z]{2} \d{4} \d{2}:\d{2}:\d{2} GMT$/;
+
+/**
+ * The seconds that a Retry-After header asks the client to wait. The header
+ * holds a number of seconds or an HTTP date. Returns null for any other
+ * value, for a wait that is over, and for no header, which is also what a
+ * page sees when the host does not expose the header to other origins.
+ */
+const retryAfterSeconds = (header: string | null): number | null => {
+  const value = header?.trim() ?? '';
+  let seconds: number;
+  if (/^\d+$/.test(value)) {
+    seconds = Number(value);
+  } else if (HTTP_DATE.test(value)) {
+    seconds = Math.ceil((Date.parse(value) - Date.now()) / 1000);
+  } else {
+    return null;
+  }
+  return seconds > 0 ? seconds : null;
+};
+
+/** A wait in seconds, as whole seconds, minutes, or hours, rounded up. */
+const formatWait = (seconds: number): string => {
+  const [count, unit] =
+    seconds < 60
+      ? [seconds, 'second']
+      : seconds < 3600
+        ? [Math.ceil(seconds / 60), 'minute']
+        : [Math.ceil(seconds / 3600), 'hour'];
+  return `${count} ${unit}${count === 1 ? '' : 's'}`;
+};
+
+/**
+ * The message of an answer of HTTP 429 (Too Many Requests) from `host`. It
+ * names the host and, when the answer has a Retry-After header that the page
+ * can read, the wait that the header asks for.
+ */
+export const tooManyRequestsMessage = (
+  host: string,
+  response: Response
+): string => {
+  const seconds = retryAfterSeconds(response.headers.get('Retry-After'));
+  const wait = seconds === null ? '' : ` ${formatWait(seconds)}`;
+  return `Too many requests to ${host}. Please wait${wait} and try again.`;
+};
+
 /**
  * A host answered a listing with 404, because the folder or the branch does
  * not exist.
@@ -474,14 +523,7 @@ export abstract class BaseGitProvider implements GitProvider {
         );
         configPath = '';
       } catch (e: unknown) {
-        const err = e as Error;
-        if (
-          err.message?.includes('allowance') ||
-          err.message?.includes('limit exceeded') ||
-          err.message?.includes('rate limit')
-        ) {
-          throw err;
-        }
+        if (e instanceof RateLimitError) throw e;
         // b. Try config.yml in root
         try {
           configText = await this.fetchFileContent(
@@ -493,14 +535,7 @@ export abstract class BaseGitProvider implements GitProvider {
           );
           configPath = '';
         } catch (e2: unknown) {
-          const err2 = e2 as Error;
-          if (
-            err2.message?.includes('allowance') ||
-            err2.message?.includes('limit exceeded') ||
-            err2.message?.includes('rate limit')
-          ) {
-            throw err2;
-          }
+          if (e2 instanceof RateLimitError) throw e2;
           // c. Try ergogen/config.yaml
           try {
             configText = await this.fetchFileContent(
@@ -512,14 +547,7 @@ export abstract class BaseGitProvider implements GitProvider {
             );
             configPath = 'ergogen';
           } catch (e3: unknown) {
-            const err3 = e3 as Error;
-            if (
-              err3.message?.includes('allowance') ||
-              err3.message?.includes('limit exceeded') ||
-              err3.message?.includes('rate limit')
-            ) {
-              throw err3;
-            }
+            if (e3 instanceof RateLimitError) throw e3;
             // d. Try ergogen/config.yml
             try {
               configText = await this.fetchFileContent(
@@ -531,14 +559,7 @@ export abstract class BaseGitProvider implements GitProvider {
               );
               configPath = 'ergogen';
             } catch (e4: unknown) {
-              const err4 = e4 as Error;
-              if (
-                err4.message?.includes('allowance') ||
-                err4.message?.includes('limit exceeded') ||
-                err4.message?.includes('rate limit')
-              ) {
-                throw err4;
-              }
+              if (e4 instanceof RateLimitError) throw e4;
               // e. Run Breadth-First Search (BFS)
               const { configYamls, anyYamls } = await this.bfsForYamlFiles(
                 owner,
@@ -820,14 +841,7 @@ export abstract class BaseGitProvider implements GitProvider {
           break;
         }
       } catch (error: unknown) {
-        const err = error as Error;
-        if (
-          err.message?.includes('allowance') ||
-          err.message?.includes('limit exceeded') ||
-          err.message?.includes('rate limit')
-        ) {
-          throw err;
-        }
+        if (error instanceof RateLimitError) throw error;
         continue;
       }
     }

@@ -3,6 +3,8 @@ import {
   BaseGitProvider,
   GitFileItem,
   NotFoundError,
+  RateLimitError,
+  tooManyRequestsMessage,
 } from './gitProvider';
 
 class ForgejoProvider extends BaseGitProvider {
@@ -89,6 +91,9 @@ class ForgejoProvider extends BaseGitProvider {
   ): Promise<string> {
     const rawUrl = `${host}/api/v1/repos/${owner}/${repo}/raw/${path}?ref=${ref}`;
     const res = await fetch(rawUrl);
+    if (res.status === 429) {
+      throw new RateLimitError(tooManyRequestsMessage(new URL(host).host, res));
+    }
     if (!res.ok) {
       throw new Error(
         `Failed to fetch file content from Gitea/Forgejo API: ${res.status}`
@@ -107,6 +112,9 @@ class ForgejoProvider extends BaseGitProvider {
     const pathPart = path ? `/${path}` : '';
     const apiUrl = `${host}/api/v1/repos/${owner}/${repo}/contents${pathPart}?ref=${ref}`;
     const res = await fetch(apiUrl);
+    if (res.status === 429) {
+      throw new RateLimitError(tooManyRequestsMessage(new URL(host).host, res));
+    }
     if (!res.ok) {
       const message = `Failed to list directory from Gitea/Forgejo API: ${res.status}`;
       throw res.status === 404
