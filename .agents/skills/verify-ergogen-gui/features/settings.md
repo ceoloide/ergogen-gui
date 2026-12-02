@@ -103,6 +103,3 @@ flag without a browser.
 - The warning about skipped outlines shows only while Custom Libraries holds an
   outline. `Add new custom outline` adds one with a code skeleton, which is
   enough.
-- At the phone size, the warning about skipped outlines covers the header and
-  takes the tap on `Show settings panel`, so the journey fails at the eighth
-  step (#473).

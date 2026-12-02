@@ -98,9 +98,6 @@ report them as verified by `pnpm verify injections`.
 - The app ignores a change that leaves the name or the code empty.
 - Custom Libraries belong to the browser, not to one configuration. Each
   stored configuration generates with them.
-- At the phone size, the error banner of the third step covers the header
-  and takes the tap on `Show settings panel`, so the journey fails at the
-  fourth step (#473).
 - The PCB of the default template is in the format of KiCad 5, so each
   footprint starts with `(module <name>`. KiCad Preview shows only a PCB of
   KiCad 8 or later, so the name of this PCB is dimmed in Outputs. Its
