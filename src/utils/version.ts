@@ -81,6 +81,19 @@ export const getErgogenVersionInfo = (version?: string): VersionInfo => {
       };
     }
 
+    // A release tag such as v4.3.0 is the released engine, not a development
+    // build, so it gets no custom marker.
+    if (/^v\d+\.\d+\.\d+$/.test(branch)) {
+      return {
+        label: branch,
+        url: `${baseUrl}/releases/tag/${branch}`,
+        displayText: branch.slice(1),
+        isCustom: false,
+        isHash: false,
+        isTag: true,
+      };
+    }
+
     const isHash = branch.length === 40 && /^[0-9a-fA-F]{40}$/.test(branch);
     const displayText = isHash ? defaultVersionLabel : branch;
     const url = isHash
