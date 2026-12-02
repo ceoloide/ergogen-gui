@@ -5,6 +5,7 @@ import {
   markerBoardFootprints,
   markerFootprint,
   newContextPage,
+  openOutputs,
   pcbFootprints,
 } from './app';
 import { test, expect } from './journey';
@@ -152,6 +153,7 @@ test('opens the configuration and the footprints of a repository on GitHub, Code
   });
 
   await journey.step('Download board.kicad_pcb from Outputs', async () => {
+    await openOutputs(page);
     const file = await download(page, downloadBoard(page));
     const footprints = pcbFootprints(file.content.toString('utf8'));
     expect(
@@ -212,6 +214,7 @@ test('opens the configuration and the footprints of a repository on GitHub, Code
           `board.kicad_pcb, which needs the footprint ${markerFootprint.name} of the ${name} link`
         ).toBeVisible({ timeout: 30_000 });
         await expect(errorBanner(visitor)).toBeHidden();
+        await openOutputs(visitor);
         const file = await download(visitor, downloadBoard(visitor));
         const footprints = pcbFootprints(file.content.toString('utf8'));
         expect(

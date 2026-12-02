@@ -5,7 +5,9 @@ import {
   markerBoardFiles,
   markerBoardFootprints,
   markerFootprint,
+  openOutputs,
   pcbFootprints,
+  startNewConfiguration,
 } from './app';
 import { test, expect } from './journey';
 
@@ -87,7 +89,7 @@ test('opens a configuration file and an archive from the computer', async ({
   });
 
   await journey.step('Choose Start new configuration', async () => {
-    await page.getByRole('button', { name: 'Start new configuration' }).click();
+    await startNewConfiguration(page);
     await expect(
       page.getByRole('heading', { name: 'Ergogen Web UI' })
     ).toBeVisible();
@@ -109,6 +111,7 @@ test('opens a configuration file and an archive from the computer', async ({
   });
 
   await journey.step('Download board.kicad_pcb from Outputs', async () => {
+    await openOutputs(page);
     const file = await download(page, downloadBoard);
     const footprints = pcbFootprints(file.content.toString('utf8'));
     expect(

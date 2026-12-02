@@ -5,6 +5,66 @@ import type { Browser, Locator, Page } from '@playwright/test';
 export const isAnalyticsHost = (hostname: string) =>
   /(^|\.)(googletagmanager|google-analytics)\.com$/.test(hostname);
 
+// The widest viewport, in CSS pixels, at which the app shows its phone
+// layout: the rules `@media (max-width: 639px)` of its styles and
+// `window.innerWidth <= 639` in src/Ergogen.tsx. Below it, the header hides
+// New, a bar above the panes switches between the editor and the outputs,
+// and the editor of an injection covers the list of injections.
+const PHONE_LAYOUT_MAX_WIDTH = 639;
+
+// Whether the app shows the page in its phone layout. The helpers below ask
+// the viewport, which the size of the run sets, and never whether a control
+// is visible, so a desktop run that loses a control fails at that control
+// instead of taking the path of the phone.
+function showsPhoneLayout(page: Page) {
+  const width = page.viewportSize()?.width;
+  return width !== undefined && width <= PHONE_LAYOUT_MAX_WIDTH;
+}
+
+// Starts a new configuration, which opens the Welcome page. The phone layout
+// hides New in the header, so a phone user chooses New in the navigation.
+export async function startNewConfiguration(page: Page) {
+  if (showsPhoneLayout(page)) {
+    await page.getByRole('button', { name: 'Show navigation panel' }).click();
+    await page.getByRole('button', { name: 'New', exact: true }).click();
+  } else {
+    await page.getByRole('button', { name: 'Start new configuration' }).click();
+  }
+}
+
+// Brings the outputs into view: the preview and the list of output files.
+// The desktop layout shows them beside the editor. The phone layout shows
+// the editor or the outputs, so a phone user chooses Outputs. There, the
+// choice of a file hides the list to show its preview, so the user shows the
+// list again when it is hidden.
+export async function openOutputs(page: Page) {
+  if (showsPhoneLayout(page)) {
+    await page.getByRole('button', { name: 'Show outputs panel' }).click();
+    const showList = page.getByRole('button', { name: 'Show downloads panel' });
+    if ((await showList.count()) > 0) await showList.click();
+  }
+}
+
+// Brings the editor of the configuration and its controls back into view
+// after openOutputs. A phone user chooses Config.
+export async function openConfigEditor(page: Page) {
+  if (showsPhoneLayout(page)) {
+    await page
+      .getByRole('button', { name: 'Show configuration panel' })
+      .click();
+  }
+}
+
+// Brings the list of injections in the settings back into view after the
+// user adds or opens an injection. The desktop layout shows the editor of the
+// injection beside the list. In the phone layout the editor covers the list,
+// so a phone user chooses Close editor.
+export async function showInjectionList(page: Page) {
+  if (showsPhoneLayout(page)) {
+    await page.getByRole('button', { name: 'Close editor' }).click();
+  }
+}
+
 // Replaces the text of the editor with a paste, as a user does. Typed text
 // gets the automatic indentation of the editor on each new line.
 export async function pasteIntoEditor(page: Page, text: string) {
@@ -87,7 +147,7 @@ export const markerBoardFiles: Record<string, string> = {
 
 // Opens Settings and adds a custom footprint as a user does: Add new custom
 // footprint, then the name, then the code pasted into the editor of the
-// footprint. Settings stay open.
+// footprint, then back to the list of injections. Settings stay open.
 export async function addCustomFootprint(
   page: Page,
   footprint: { name: string; code: string }
@@ -98,6 +158,7 @@ export async function addCustomFootprint(
     .getByRole('textbox', { name: 'Footprint name' })
     .fill(footprint.name);
   await pasteIntoEditor(page, footprint.code);
+  await showInjectionList(page);
 }
 
 // The name and the reference of each footprint in a KiCad 5 PCB, in the order

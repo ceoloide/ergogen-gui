@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { appBase, expectDecodedImages } from '../utils/baseAssets';
+import { startNewConfiguration } from './app';
 import { test, expect } from './journey';
 
 const welcomeHeading = (page: Page) =>
@@ -49,7 +50,7 @@ test('opens the page that the address and the stored configurations call for', a
   });
 
   await journey.step('Choose Start new configuration', async () => {
-    await page.getByRole('button', { name: 'Start new configuration' }).click();
+    await startNewConfiguration(page);
     await expect(page).toHaveURL(`${base}new`);
     await expect(welcomeHeading(page)).toBeVisible();
     await expect(

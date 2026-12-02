@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { pasteIntoEditor } from './app';
+import { pasteIntoEditor, showInjectionList } from './app';
 import { test, expect } from './journey';
 
 const config = `points:
@@ -111,6 +111,7 @@ test('generates as the settings and the feature flags of the address say', async
   await journey.step('Add a custom outline in the settings', async () => {
     await page.getByRole('button', { name: 'Outlines', exact: true }).click();
     await page.getByRole('button', { name: 'Add new custom outline' }).click();
+    await showInjectionList(page);
     await expect(
       page.getByRole('link', { name: 'download injection custom_outline_1' })
     ).toBeVisible();

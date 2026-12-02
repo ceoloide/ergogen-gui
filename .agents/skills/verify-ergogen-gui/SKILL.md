@@ -104,7 +104,8 @@ test('generates the outputs of a configuration typed in the editor', async ({
 Follow these rules in each journey:
 
 - Put one test in a journey file. The name of the file, before
-  `.journey.ts`, is the name of the feature.
+  `.journey.ts`, is the name of the feature. Do not name a feature `phone`,
+  the proof folder of the phone size: `pnpm verify` then stops with status 2.
 - Put each user action and the check of its result in one
   `journey.step(name, body)`. Name the step by the action, such as
   `Choose Generate`. After each step, the fixture saves a screenshot and an
@@ -127,6 +128,14 @@ Follow these rules in each journey:
   open its page with `newContextPage` from `e2e/journeys/app.ts`. Call
   `journey.follow(page)` before the first step on that page, so that the
   steps after it keep the proof of that page.
+- Write one script for both sizes of the [gallery](#gallery). Where the phone
+  layout moves a control, take the path of a phone user through a helper of
+  `e2e/journeys/app.ts`: `startNewConfiguration` for New,
+  `openOutputs` before an action on an output, `openConfigEditor` before an
+  action on the editor or its buttons after `openOutputs`, and
+  `showInjectionList` after the user adds or opens an injection in the
+  settings. Each helper takes the desktop path or does nothing at the desktop
+  size. Do not choose the path of a size by whether a control is visible.
 
 These handles are stable. An element that has a label but no role needs
 `getByLabel(name, { exact: true })`.
@@ -357,8 +366,9 @@ folder of the system, then run `git worktree prune`.
 - `e2e/journeys/app.ts` holds what more than one journey needs: the hosts
   of analytics, the paste into the editor, the size of the SVG preview, a
   download, a custom footprint and the PCB that places it, the files of that
-  PCB as a repository or an archive holds them, and a page in a new browser
-  context.
+  PCB as a repository or an archive holds them, a page in a new browser
+  context, and the steps that a phone user takes to reach New, the outputs,
+  the editor, and the list of injections.
 - `tests/verify.test.ts` tests `pnpm verify` without a browser, and
   `tests/gallery.test.ts` tests the gallery with small fixture pictures.
 

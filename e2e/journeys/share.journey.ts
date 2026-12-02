@@ -6,6 +6,7 @@ import {
   markerBoardFootprints,
   markerFootprint,
   newContextPage,
+  openOutputs,
   pasteIntoEditor,
   pcbFootprints,
 } from './app';
@@ -118,6 +119,7 @@ test('opens a share link with its configuration and footprint in a new browser',
       `board.kicad_pcb, which needs the footprint ${markerFootprint.name} that the link carried`
     ).toBeVisible({ timeout: 30_000 });
     await expect(errorBanner(receiver)).toBeHidden();
+    await openOutputs(receiver);
     const file = await download(receiver, downloadBoard(receiver));
     const footprints = pcbFootprints(file.content.toString('utf8'));
     expect(
