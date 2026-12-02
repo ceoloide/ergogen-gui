@@ -32,13 +32,23 @@ const BannerIcon = styled.span.attrs({
 const BannerContent = styled.div`
   display: flex;
   align-items: center;
+  min-width: 0;
 `;
 
 const BannerText = styled.p`
   margin: 0;
+  overflow-wrap: anywhere;
+
+  /* A long message scrolls inside its banner, so the close button of every
+     banner stays in view on a phone. */
+  @media (max-width: 639px) {
+    max-height: 8rem;
+    overflow-y: auto;
+  }
 `;
 
 const Banner = styled.div<{ type: 'info' | 'warning' | 'error' | 'success' }>`
+  flex-shrink: 0;
   padding: 1rem 1.5rem;
   border-radius: 4px;
   display: flex;
@@ -65,6 +75,29 @@ const BannersContainer = styled.div`
   width: 100%;
   max-width: 800px;
   padding: 0 1rem;
+
+  /* On a phone the banners sit in the page flow, between the header and the
+     page. They push the page down instead of covering the header or the
+     sub-header, so every button stays reachable while a banner shows. They
+     leave the stack (z-index: auto), so a dialog of z-index 1000 that the app
+     mounts before them stays on top of them. */
+  @media (max-width: 639px) {
+    position: relative;
+    z-index: auto;
+    top: auto;
+    left: auto;
+    transform: none;
+    max-width: none;
+    flex-shrink: 0;
+    max-height: 50%;
+    overflow-y: auto;
+    gap: 0.5rem;
+    padding: 0 0.5rem;
+
+    &:not(:empty) {
+      padding-bottom: 0.5rem;
+    }
+  }
 `;
 
 const CloseButton = styled.button`
