@@ -56,8 +56,9 @@
 // Exit status: 0 when every journey of this checkout passed, 1 when one
 // failed or did not run, with --gallery also when one failed at the phone size
 // or the run stopped before the gallery, or with --doctor when a check failed,
-// 2 when the arguments are wrong. A changed screenshot and a failed journey of
-// the base do not change the exit status.
+// 2 when the arguments are wrong or a journey has the name of the proof folder
+// of a size, such as phone. A changed screenshot and a failed journey of the
+// base do not change the exit status.
 import { execFileSync, spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import {
@@ -101,6 +102,7 @@ import {
   proofPath,
   readResult,
   SIZE_NAMES,
+  SIZES,
   writeResult,
   type JourneyResult,
   type Size,
@@ -621,6 +623,21 @@ export async function main(
   if (values.list) {
     for (const feature of available) context.print(feature);
     return 0;
+  }
+  // The proof of a feature at the desktop size goes to
+  // reports/verify/<feature>/, beside the proof folder of each other size,
+  // so a run of a journey with the name of such a folder would remove that
+  // proof.
+  const clashes = SIZE_NAMES.map((size) => SIZES[size].folder).filter(
+    (folder) => available.includes(folder)
+  );
+  if (clashes.length > 0) {
+    for (const folder of clashes) {
+      console.error(
+        `${join(JOURNEYS_PATH, `${folder}${JOURNEY_SUFFIX}`)} has the name of the folder ${join(PROOF_PATH, folder)}/, which holds the proof of another size. Rename the journey.`
+      );
+    }
+    return 2;
   }
   const unknown = positionals.filter((feature) => !available.includes(feature));
   if (unknown.length > 0) {

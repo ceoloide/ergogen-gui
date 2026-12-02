@@ -197,6 +197,31 @@ describe('pnpm verify', () => {
     expect(runs).toHaveLength(0);
   });
 
+  it.each([[['generate']], [[]], [['--gallery', '--base', 'main']]])(
+    'exits with 2 for a journey named phone and keeps the phone proof, for %j',
+    async (args) => {
+      // Arrange
+      addJourney(root, 'phone');
+      writeJourneyResult(root, 'generate', 'passed', 'phone');
+
+      // Act
+      const status = await main(args, context(0));
+
+      // Assert
+      expect(status).toBe(2);
+      expect(errors.join('\n')).toContain(
+        'e2e/journeys/phone.journey.ts has the name of the folder reports/verify/phone/'
+      );
+      expect(runs).toHaveLength(0);
+      expect(
+        readFileSync(
+          join(proofFolder(root, 'generate', 'phone'), 'result.json'),
+          'utf8'
+        )
+      ).toContain('"passed"');
+    }
+  );
+
   it('runs the chosen journey with a new build and removes the build after', async () => {
     // Arrange: proof of an earlier run, which the new run must replace
     writeJourneyResult(root, 'generate', 'failed');
