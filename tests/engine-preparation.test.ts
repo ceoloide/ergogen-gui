@@ -495,7 +495,7 @@ describe('ERGOGEN_VERSION package.json override', () => {
     JSON.stringify(
       {
         name: 'fixture',
-        dependencies: { ergogen: 'github:ceoloide/ergogen#v4.3.0' },
+        dependencies: { ergogen: 'github:ergogen/ergogen#v4.3.0' },
       },
       null,
       2

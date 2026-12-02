@@ -312,6 +312,54 @@ describe('staggered thumb corpus through the app worker', () => {
   });
 });
 
+describe('SVG outlines through the app worker', () => {
+  it('keeps an SVG outline with resist as drawn on the mirrored key', async () => {
+    // Arrange: one key at x 0 and its mirror at x 40. The flag has no mirror
+    // symmetry, so a flipped copy and a copy as drawn differ.
+    const config = `
+points:
+  zones:
+    matrix:
+  mirror:
+    distance: 40
+outlines:
+  flag:
+    - what: svg
+      where: true
+      resist: true
+      paths: M 0 0 L 0 -2.5 L -2.5 -2.5 L -2.5 5 Z
+`;
+    // In model coordinates (y up) the flag's corners are (0, 0), (0, 2.5),
+    // (-2.5, 2.5) and (-2.5, -5) on the key, and the same corners moved by 40
+    // on the mirror. dxfLineSegments moves the lowest x and y to 0, so every
+    // corner also moves by (2.5, 5).
+    type Corner = [number, number];
+    const flagAt = (x: number): [Corner, Corner][] => {
+      const corners: Corner[] = [
+        [x + 2.5, 5],
+        [x + 2.5, 7.5],
+        [x, 7.5],
+        [x, 0],
+      ];
+      return corners.map((corner, index) => [
+        corner,
+        corners[(index + 1) % corners.length],
+      ]);
+    };
+
+    // Act
+    const results = successfulResults(await generate(config));
+
+    // Assert
+    expect(
+      segmentDifferences(dxfLineSegments(results.outlines.flag.dxf), [
+        ...flagAt(0),
+        ...flagAt(40),
+      ])
+    ).toEqual({ missing: [], unexpected: [] });
+  });
+});
+
 describe('invalid corpus inputs through the app worker', () => {
   it.each([
     [
