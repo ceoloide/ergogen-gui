@@ -176,8 +176,12 @@ test.describe('Banners and dialogs on a phone', () => {
 
     await page.getByRole('button', { name: 'Show navigation panel' }).tap();
     await page.getByRole('button', { name: 'Download All' }).tap();
-    const dialog = page.getByTestId('bulk-download-dialog-box');
-    const first = dialog.getByRole('checkbox', { name: 'Layout 1' });
+    const title = page.getByRole('heading', {
+      name: 'Download Configurations',
+    });
+    await expect(title, 'the bulk download dialog').toBeVisible();
+    const dialog = title.locator('xpath=..');
+    const first = page.getByRole('checkbox', { name: 'Layout 1' });
     await expect(first, 'the first configuration, selected').toBeChecked();
 
     await dialog.getByText('Layout 1', { exact: true }).tap({ timeout: 5_000 });
@@ -195,7 +199,7 @@ test.describe('Banners and dialogs on a phone', () => {
     await page.setViewportSize({ width: 360, height });
     await openWithTwoBanners(page);
 
-    const editor = await page.getByTestId('config-editor').boundingBox();
+    const editor = await page.locator('.monaco-editor').first().boundingBox();
 
     expect(editor, 'the box of the editor').toBeTruthy();
     expect(

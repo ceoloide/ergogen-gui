@@ -20,6 +20,8 @@ banner.
 - **Long messages scroll**: A long message scrolls inside its banner, so the
   close button stays in view.
 - **Long words break**: A word without a space wraps inside the banner.
+- **Dialogs stay on top**: A dialog that you open while banners show is not
+  covered by them, and the editor is not cut off at the bottom.
 
 ## A Rate Limit Stops the Load and Names the Host
 

@@ -78,9 +78,12 @@ const BannersContainer = styled.div`
 
   /* On a phone the banners sit in the page flow, between the header and the
      page. They push the page down instead of covering the header or the
-     sub-header, so every button stays reachable while a banner shows. */
+     sub-header, so every button stays reachable while a banner shows. They
+     leave the stack (z-index: auto), so a dialog of z-index 1000 that the app
+     mounts before them stays on top of them. */
   @media (max-width: 639px) {
     position: relative;
+    z-index: auto;
     top: auto;
     left: auto;
     transform: none;
