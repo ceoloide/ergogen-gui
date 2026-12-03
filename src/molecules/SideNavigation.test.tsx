@@ -4,7 +4,7 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import SideNavigation from './SideNavigation';
 import { useConfigContext } from '../context/ConfigContext';
 import guiPkg from '../../package.json';
-import ergogenPkg from 'ergogen/package.json';
+import { getSemverFromErgogenVersion } from '../utils/version';
 
 // Mock ConfigContext
 vi.mock('../context/ConfigContext', () => ({
@@ -243,11 +243,16 @@ describe('SideNavigation', () => {
     });
 
     it('shows the released version without the DEV chip or badge', () => {
+      // The version that the specifier names, whichever engine is installed.
+      const releasedVersion = getSemverFromErgogenVersion(
+        guiPkg.dependencies.ergogen
+      );
+
       renderComponent();
 
       expect(
         screen.getByRole('button', {
-          name: `View Ergogen ${ergogenPkg.version} on GitHub`,
+          name: `View Ergogen ${releasedVersion} on GitHub`,
         })
       ).toBeInTheDocument();
       expect(

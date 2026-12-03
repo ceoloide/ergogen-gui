@@ -51,37 +51,6 @@ describe('injectionEvaluator', () => {
     expect(fn()).toEqual({ size: [18, 18] });
   });
 
-  it.each([
-    [
-      'the svg module',
-      `const svg = require('../svg');
-       module.exports = svg.outline(['M 0 0 L 10 0 L 10 5 Z']);`,
-    ],
-    [
-      'the svg_paths_to_outline helper of earlier engines',
-      `const u = require('../utils');
-       module.exports = (config, name, points, outlines, units) =>
-         u.svg_paths_to_outline(['M 0 0 L 10 0 L 10 5 Z'], config, name, points, outlines, units);`,
-    ],
-  ])('should draw an SVG outline made with %s', (_, injectionCode) => {
-    // Arrange
-    type Outline = (
-      config: object,
-      name: string,
-      points: object,
-      outlines: object,
-      units: object
-    ) => [(point: object) => [object, { low: number[]; high: number[] }]];
-    const outline = createInjectionModule(injectionCode) as Outline;
-
-    // Act
-    const [shapeAt] = outline({}, 'outlines.custom', {}, {}, {});
-    const [, extents] = shapeAt({ meta: { mirrored: false } });
-
-    // Assert: SVG y points down, outline y points up.
-    expect(extents).toEqual({ low: [0, -5], high: [10, 0] });
-  });
-
   it('should throw an error when requiring an unknown module', () => {
     // Arrange
     const injectionCode = `

@@ -1,5 +1,9 @@
-import { createInjectionModule } from './injectionEvaluator';
-import { parseSvgToMakerJsOutline } from './svgParser';
+import { describe, expect, it } from 'vitest';
+import { createInjectionModule } from '../../src/utils/injectionEvaluator';
+import { parseSvgToMakerJsOutline } from '../../src/utils/svgParser';
+
+// These tests run the svg module of the engine, which Ergogen 4.3.0 added, so
+// they describe the canonical engine.
 
 type Extents = { low: number[]; high: number[] };
 type Outline = (
@@ -10,15 +14,17 @@ type Outline = (
   units: object
 ) => [(point: object) => [object, Extents], object];
 
-/** Evaluates the generated outline and draws it on one unmirrored key. */
-const drawOutline = (svgContent: string): Extents => {
-  const outline = createInjectionModule(
-    parseSvgToMakerJsOutline(svgContent)
-  ) as Outline;
+/** Draws the outline of an injection on one unmirrored key. */
+const drawInjectedOutline = (injectionCode: string): Extents => {
+  const outline = createInjectionModule(injectionCode) as Outline;
   const [shapeAt] = outline({}, 'outlines.custom', {}, {}, {});
   const [, extents] = shapeAt({ meta: { mirrored: false } });
   return extents;
 };
+
+/** Evaluates the outline generated from an SVG file and draws it. */
+const drawOutline = (svgContent: string): Extents =>
+  drawInjectedOutline(parseSvgToMakerJsOutline(svgContent));
 
 describe('svgParser', () => {
   it('should draw the path of an SVG with a single path element', () => {
@@ -93,5 +99,27 @@ describe('svgParser', () => {
 
     // Assert
     expect(extents).toEqual({ low: [10, -20], high: [20, -10] });
+  });
+});
+
+describe('injectionEvaluator', () => {
+  it.each([
+    [
+      'the svg module',
+      `const svg = require('../svg');
+       module.exports = svg.outline(['M 0 0 L 10 0 L 10 5 Z']);`,
+    ],
+    [
+      'the svg_paths_to_outline helper of earlier engines',
+      `const u = require('../utils');
+       module.exports = (config, name, points, outlines, units) =>
+         u.svg_paths_to_outline(['M 0 0 L 10 0 L 10 5 Z'], config, name, points, outlines, units);`,
+    ],
+  ])('should draw an SVG outline made with %s', (_, injectionCode) => {
+    // Act
+    const extents = drawInjectedOutline(injectionCode);
+
+    // Assert: SVG y points down, outline y points up.
+    expect(extents).toEqual({ low: [0, -5], high: [10, 0] });
   });
 });
