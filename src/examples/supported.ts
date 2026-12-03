@@ -3,6 +3,7 @@ import {
   installedEngineVersion,
   meetsEngineRequirement,
 } from '../utils/engineRequirements';
+import EmptyYAML, { emptyConfiguration } from './empty_yaml';
 import { exampleOptions, type ConfigOption } from './index';
 
 /**
@@ -51,3 +52,13 @@ export const supportedExampleOptions = (
       ),
     }))
     .filter((group) => group.options.length > 0);
+
+/**
+ * The configuration that **Empty Configuration** starts. An engine older than
+ * the one the empty example asks for would refuse it, so that engine starts
+ * the same configuration asking for its own version.
+ */
+export const startingConfiguration = (engineVersion: string): string =>
+  isExampleSupported(EmptyYAML, engineVersion)
+    ? EmptyYAML.value
+    : emptyConfiguration(engineVersion);

@@ -9,7 +9,7 @@ const Plank: ConfigExample = {
   label: 'Plank',
   author: 'cache.works',
   value: `meta:
-  engine: 4.1.0
+  engine: 4.3.0
 units:
   visual_x: 17.5
   visual_y: 16.5

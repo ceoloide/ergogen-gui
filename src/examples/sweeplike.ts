@@ -8,7 +8,7 @@ const Sweeplike: ConfigExample = {
   label: 'Sweep-like',
   author: 'jcmkk3',
   value: `meta:
-  engine: 4.1.0
+  engine: 4.3.0
 # U is a predefined unit of measure that means 19.05mm, which is MX spacing (u is 19.00mm)
 points:
   zones:

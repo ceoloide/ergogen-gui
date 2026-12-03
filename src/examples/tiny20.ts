@@ -8,7 +8,7 @@ const Tiny20: ConfigExample = {
   label: 'Tiny20',
   author: 'enzocoralc',
   value: `meta:
-  engine: 4.1.0
+  engine: 4.3.0
 points:
   zones:
     matrix:

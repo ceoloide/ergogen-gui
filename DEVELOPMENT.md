@@ -294,9 +294,10 @@ Every other test runs with every engine:
   verifies that the app's worker handler and prepared engine generate every
   example that `src/examples/supported.ts` enables for that engine, so new
   examples need no change in this test.
-- **`src/examples/supported.test.ts`** fails if an example requires a newer
-  engine than the canonical engine, so the canonical site hides nothing. The
-  preview consistency check generates every example on the canonical engine.
+- **`src/examples/supported.test.ts`** fails if an example, the empty one
+  included, asks in `meta.engine` for any version other than the canonical
+  engine, or for none. The preview consistency check generates every example on
+  the canonical engine.
 
 ### Semantic regression corpus
 
@@ -603,8 +604,10 @@ describes each step.
 The override may select an engine older than the canonical engine. The site then
 hides examples whose `meta.engine` requirement that engine does not meet, along
 with features disabled by the registry in [Feature flags](#feature-flags).
-Tracked preview SVGs for hidden examples still deploy, but the UI does not show
-them. Leave `ERGOGEN_VERSION` unset on any repository that deploys the canonical
+Every example asks for the canonical engine, so such a site shows no example,
+and **Empty Configuration** starts the empty configuration with that engine's
+version in `meta.engine`. Tracked preview SVGs for hidden examples still
+deploy, but the UI does not show them. Leave `ERGOGEN_VERSION` unset on any repository that deploys the canonical
 engine so its deployment also runs the
 [engine contract tests](#engine-contract-tests).
 

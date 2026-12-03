@@ -8,7 +8,9 @@ import type { ConfigExample } from './index';
 const Alpha: ConfigExample = {
   label: 'Alpha',
   author: 'jcmkk3',
-  value: `points:
+  value: `meta:
+  engine: 4.3.0
+points:
   mirror:
     ref: ortho_inner_home
     distance: 1U

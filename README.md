@@ -22,8 +22,9 @@ Use Ergogen GUI in your browser to edit, preview, and export Ergogen keyboards:
   them with a configuration.
 - **Multiple input sources.** Load built-in examples, share links, and public
   GitHub, Codeberg, Forgejo, or Gitea repositories. You can also load local
-  YAML, JSON, KLE JSON, ZIP, and `.ekb` files. A site built with an older
-  Ergogen engine hides examples that need a newer engine.
+  YAML, JSON, KLE JSON, ZIP, and `.ekb` files. Every example asks for the
+  engine that the app ships with, so a site built with an older Ergogen engine
+  shows no example. **Empty Configuration** there asks for that older engine.
 - **Local storage and offline startup.** Save multiple configurations in browser
   storage and install the site as a Progressive Web App (PWA).
 

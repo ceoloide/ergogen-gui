@@ -13,12 +13,14 @@ and generates it.
 - `welcome-examples` lists each example that the engine of the build can
   generate, under `Or start from an example`. An example asks for an engine
   version in `meta.engine`, and the page leaves out an example that the engine
-  does not meet.
+  does not meet. Every example asks for the canonical engine, so a build with
+  an older engine shows neither the heading nor the grid.
 - `welcome-previews` shows a preview image of each example, from
   `images/previews/` below the base path.
 - `welcome-load-example` stores the chosen example as `Untitled <n>`, opens it
   at `/`, and generates it.
-- `welcome-empty` stores an empty configuration with `Empty Configuration`.
+- `welcome-empty` stores an empty configuration with `Empty Configuration`. On
+  an older engine, its `meta.engine` names that engine's version.
 - `welcome-recent` lists the four configurations that the user changed last,
   under `Pick up where you left`, and opens the one that the user chooses.
 - `welcome-drop` loads a file that the user drops on the page. See the feature
@@ -67,7 +69,7 @@ previews at the root and below the subpath `/ergogen-gui/`.
 ## Gotchas
 
 - The list of examples follows the engine of the build. A build with an older
-  engine, from an engine experiment, offers fewer examples, and the step
+  engine, from an engine experiment, offers no example, and the step
   `Read the examples` then fails.
 - When an example is added or removed, change the list in the journey and the
   count in this file in the same pull request.

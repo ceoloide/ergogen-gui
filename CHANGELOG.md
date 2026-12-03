@@ -18,6 +18,8 @@ give the same results here as with the released engine.
   that resolves to `0` or `false` writes that value instead of nothing.
 - **No custom engine chip**: The header and the side navigation show Ergogen
   4.3.0 as the official engine.
+- **Examples ask for 4.3.0**: Every example and **Empty Configuration** set
+  `meta.engine: 4.3.0`.
 - **Custom SVG outlines**: An uploaded SVG file and **Add new custom outline**
   write the `svg.outline` format of Ergogen 4.3.0. Outlines that you saved or
   shared before still generate.
