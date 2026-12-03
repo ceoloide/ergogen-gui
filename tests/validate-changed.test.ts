@@ -368,7 +368,10 @@ describe('planStages', () => {
       ['lint:workflows', 'lint:security', 'lint:shell'],
     ],
     ['patch/patch_ergogen.sh', ['lint:shell']],
+    ['scripts/ci/probe.sh', ['lint:shell']],
+    ['.agents/skills/a/run.sh', ['lint:shell']],
     ['.husky/pre-commit', ['lint:shell']],
+    ['scripts/ci/lint-shell.mts', ['lint:shell']],
     ['.shellcheckrc', ['lint:shell']],
   ])('runs the lint steps that read %s and says why', (path, steps) => {
     // Arrange
@@ -866,9 +869,7 @@ describe('the commands of validate:changed', () => {
       'actionlint -shellcheck=shellcheck -pyflakes='
     );
     expect(scripts['lint:security']).toBe('zizmor --offline .github');
-    expect(scripts['lint:shell']).toBe(
-      'shellcheck scripts/*.sh patch/*.sh .husky/pre-commit'
-    );
+    expect(scripts['lint:shell']).toBe('node scripts/ci/lint-shell.mts');
     expect(scripts['typecheck:declarations']).toBe(
       'node scripts/ci/check-declarations.mts tsconfig.json tsconfig.tooling.json'
     );

@@ -20,7 +20,8 @@ these checks on each group of maintained files:
 - `tests/`, `e2e/`, `scripts/ci/`, and root `*.config.mts`:
   TypeScript with `tsconfig.tooling.json`. JavaScript files are not
   type-checked.
-- `scripts/*.sh`, `patch/*.sh`, and `.husky/pre-commit`: ShellCheck.
+- Every `.sh` file and `.husky/pre-commit`: ShellCheck, through
+  `scripts/ci/lint-shell.mts`, which both `pnpm lint:shell` and lint-staged run.
 - `.github/` workflows and configuration: zizmor. Workflows also run
   actionlint, which runs ShellCheck on `run:` blocks.
 - Markdown, including `.agents/`: markdownlint.

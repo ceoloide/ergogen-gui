@@ -46,6 +46,7 @@ import { readFileSync } from 'node:fs';
 import { join, matchesGlob } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import ts from 'typescript';
+import { isShellScript } from './lint-shell.mts';
 import {
   passed,
   runStages,
@@ -121,8 +122,8 @@ export function listChanges(directory: string): {
 
 /** A changed file that makes a stage or a step run, and why. */
 interface Trigger {
-  /** Matched against the path with `matches`. */
-  pattern: string;
+  /** A glob matched against the path with `matches`, or a test of the path. */
+  pattern: string | ((path: string) => boolean);
   because: string;
 }
 
@@ -144,7 +145,9 @@ function firstTrigger(
   triggers: readonly Trigger[]
 ): string | undefined {
   for (const { path } of changes) {
-    const trigger = triggers.find(({ pattern }) => matches(path, pattern));
+    const trigger = triggers.find(({ pattern }) =>
+      typeof pattern === 'string' ? matches(path, pattern) : pattern(path)
+    );
     if (trigger) return `${path} changed, and ${trigger.because}`;
   }
   return undefined;
@@ -233,10 +236,11 @@ const scopedLintSteps: Readonly<Record<string, readonly Trigger[]>> = {
     ciTools,
   ],
   'pnpm lint:shell': [
-    ...['scripts/*.sh', 'patch/*.sh', '.husky/pre-commit'].map((pattern) => ({
-      pattern,
-      because: 'ShellCheck checks it',
-    })),
+    { pattern: isShellScript, because: 'ShellCheck checks it' },
+    {
+      pattern: 'scripts/ci/lint-shell.mts',
+      because: 'it chooses the files that ShellCheck checks',
+    },
     { pattern: '**/.shellcheckrc', because: 'ShellCheck reads it' },
     ciTools,
   ],
