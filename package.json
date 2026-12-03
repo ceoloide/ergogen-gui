@@ -68,7 +68,7 @@
     "tools:install": "sh scripts/install-ci-tools.sh",
     "format:check": "prettier --check .",
     "lint:security": "zizmor --offline .github",
-    "lint:shell": "shellcheck scripts/*.sh patch/*.sh .husky/pre-commit",
+    "lint:shell": "node scripts/ci/lint-shell.mts",
     "fix": "pnpm format && pnpm lint:js --fix && pnpm lint:md --fix",
     "typecheck:tooling": "tsc --project tsconfig.tooling.json",
     "typecheck:declarations": "node scripts/ci/check-declarations.mts tsconfig.json tsconfig.tooling.json",

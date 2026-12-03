@@ -28,7 +28,9 @@
 //   `declarationCheckInputs` and `touchesGlobalScope` say, and is skipped
 //   otherwise.
 // - test:unit runs `vitest related` on the changed files, which runs the test
-//   files that import them, directly or through other modules.
+//   files that import them, directly or through other modules. It adds each
+//   test of `sourceReadingTests` that reads a changed module of src/ from
+//   disk instead of importing it.
 //
 // Every scoped or skipped stage assumes that the merge base passes
 // `pnpm validate:fast`. A stage runs in full when a changed file can change
@@ -41,9 +43,10 @@
 // file.
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { matchesGlob } from 'node:path';
+import { join, matchesGlob } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import ts from 'typescript';
+import { isShellScript } from './lint-shell.mts';
 import {
   passed,
   runStages,
@@ -119,8 +122,8 @@ export function listChanges(directory: string): {
 
 /** A changed file that makes a stage or a step run, and why. */
 interface Trigger {
-  /** Matched against the path with `matches`. */
-  pattern: string;
+  /** A glob matched against the path with `matches`, or a test of the path. */
+  pattern: string | ((path: string) => boolean);
   because: string;
 }
 
@@ -142,7 +145,9 @@ function firstTrigger(
   triggers: readonly Trigger[]
 ): string | undefined {
   for (const { path } of changes) {
-    const trigger = triggers.find(({ pattern }) => matches(path, pattern));
+    const trigger = triggers.find(({ pattern }) =>
+      typeof pattern === 'string' ? matches(path, pattern) : pattern(path)
+    );
     if (trigger) return `${path} changed, and ${trigger.because}`;
   }
   return undefined;
@@ -231,10 +236,11 @@ const scopedLintSteps: Readonly<Record<string, readonly Trigger[]>> = {
     ciTools,
   ],
   'pnpm lint:shell': [
-    ...['scripts/*.sh', 'patch/*.sh', '.husky/pre-commit'].map((pattern) => ({
-      pattern,
-      because: 'ShellCheck checks it',
-    })),
+    { pattern: isShellScript, because: 'ShellCheck checks it' },
+    {
+      pattern: 'scripts/ci/lint-shell.mts',
+      because: 'it chooses the files that ShellCheck checks',
+    },
     { pattern: '**/.shellcheckrc', because: 'ShellCheck reads it' },
     ciTools,
   ],
@@ -268,41 +274,100 @@ const declarationCheckInputs: readonly Trigger[] = [
 ];
 
 /**
+ * Reads a changed file that exists in the working tree, or a modified file
+ * as it was at the merge base. A read at the merge base throws when Git
+ * cannot read the file there.
+ */
+type ReadChangedFile = (
+  path: string,
+  at: 'working tree' | 'merge base'
+) => string;
+
+/** Reads the changed files of the repository in `directory`. */
+export const changedFileReader =
+  (directory: string, base: string): ReadChangedFile =>
+  (path, at) =>
+    at === 'working tree'
+      ? readFileSync(join(directory, path), 'utf8')
+      : execFileSync('git', ['cat-file', 'blob', `${base}:${path}`], {
+          cwd: directory,
+          encoding: 'utf8',
+          stdio: ['ignore', 'pipe', 'pipe'],
+        });
+
+/** How a module reaches beyond itself into the program. */
+type GlobalReach = 'augmentation' | 'script' | 'directive';
+
+function globalReach(path: string, text: string): GlobalReach | undefined {
+  const file = ts.createSourceFile(path, text, ts.ScriptTarget.Latest);
+  const addsToAModule = file.statements.some(
+    (statement) =>
+      ts.isModuleDeclaration(statement) &&
+      (ts.isStringLiteral(statement.name) ||
+        (statement.flags & ts.NodeFlags.GlobalAugmentation) !== 0)
+  );
+  if (addsToAModule) return 'augmentation';
+  if (!ts.isExternalModule(file) && file.statements.length > 0) return 'script';
+  const hasDirective =
+    file.referencedFiles.length > 0 ||
+    file.typeReferenceDirectives.length > 0 ||
+    file.libReferenceDirectives.length > 0 ||
+    file.hasNoDefaultLib;
+  return hasDirective ? 'directive' : undefined;
+}
+
+const conflictNow: Record<GlobalReach, string> = {
+  augmentation:
+    'it declares a global or adds to a module, which can conflict with a declaration file',
+  script:
+    'with no import or export its names are global, where they can conflict with a declaration file',
+  directive:
+    'it has a triple-slash directive, which changes the files, types or libraries of the program, where they can conflict with a declaration file',
+};
+
+const usedAtMergeBase: Record<GlobalReach, string> = {
+  augmentation:
+    'at the merge base it declared a global or added to a module, which a declaration file may use',
+  script:
+    'at the merge base it had no import or export, so a declaration file may use its global names',
+  directive:
+    'at the merge base it had a triple-slash directive, and a declaration file may use the files, types or libraries that it brought in',
+};
+
+/**
  * Why a changed module can break one of our declaration files, if it can.
  * Our declaration files declare globals and add to modules such as react.
  * A module can conflict with them when it adds to the global scope or to a
- * module, and TypeScript can report that conflict in our declaration file,
- * which tsc skips under skipLibCheck. A file adds to the global scope when it
- * has statements but no import or export, and adds to a module with
- * `declare global` or `declare module 'name'`. A file that is gone may have
- * declared a global that our declaration files use.
+ * module, or when a triple-slash directive changes the files, types or
+ * libraries of the program, and TypeScript can report that conflict in our
+ * declaration file, which tsc skips under skipLibCheck. A file adds to the
+ * global scope when it has statements but no import or export, and adds to a
+ * module with `declare global` or `declare module 'name'`. Our declaration
+ * files can also use what a module declared or brought in, so a module that
+ * did so at the merge base, or that is gone, may leave them a missing name.
+ * A modified module that Git cannot read at the merge base counts as one that
+ * did so.
  */
 function touchesGlobalScope(
   changes: readonly ChangedFile[],
-  readText: (path: string) => string
+  read: ReadChangedFile
 ): string | undefined {
   for (const { path, status } of changes) {
     if (!matches(path, '**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}')) continue;
     if (status === 'deleted') {
       return `${path} is gone, and it may have declared a global that a declaration file uses`;
     }
-    const file = ts.createSourceFile(
-      path,
-      readText(path),
-      ts.ScriptTarget.Latest
-    );
-    const addsToAModule = file.statements.some(
-      (statement) =>
-        ts.isModuleDeclaration(statement) &&
-        (ts.isStringLiteral(statement.name) ||
-          (statement.flags & ts.NodeFlags.GlobalAugmentation) !== 0)
-    );
-    if (addsToAModule) {
-      return `${path} changed, and it declares a global or adds to a module, which can conflict with a declaration file`;
+    const now = globalReach(path, read(path, 'working tree'));
+    if (now) return `${path} changed, and ${conflictNow[now]}`;
+    if (status === 'added') continue;
+    let before: string;
+    try {
+      before = read(path, 'merge base');
+    } catch {
+      return `${path} changed, and Git cannot read it at the merge base, where it may have declared a global that a declaration file uses`;
     }
-    if (!ts.isExternalModule(file) && file.statements.length > 0) {
-      return `${path} changed, and with no import or export its names are global, where they can conflict with a declaration file`;
-    }
+    const then = globalReach(path, before);
+    if (then) return `${path} changed, and ${usedAtMergeBase[then]}`;
   }
   return undefined;
 }
@@ -312,6 +377,38 @@ export const testFilePatterns = [
   'src/**/*.test.{ts,tsx}',
   'tests/**/*.test.ts',
   'scripts/**/*.test.mjs',
+];
+
+/** A TypeScript module in src/, which vitest related can trace. */
+const isSourceModule = (path: string) => matchesGlob(path, 'src/**/*.{ts,tsx}');
+
+/**
+ * The tests that read modules of src/ from disk instead of importing them,
+ * so vitest related cannot find them. Each runs with the related tests when
+ * a changed file is one that it reads. Nothing in a test or in the imports
+ * says which files it reads, so this list names them.
+ */
+const sourceReadingTests: readonly {
+  test: string;
+  reads: (path: string) => boolean;
+}[] = [
+  // collectEventParameters reads each module of src/ that is neither a test
+  // nor a declaration file, for the parameters of analytics events.
+  ...[
+    'scripts/ga/ga-config.test.mjs',
+    'scripts/ga/collect-event-parameters.test.mjs',
+  ].map((test) => ({
+    test,
+    reads: (path: string) =>
+      isSourceModule(path) &&
+      !matchesGlob(path, 'src/**/*.test.{ts,tsx}') &&
+      !path.endsWith('.d.ts'),
+  })),
+  // It reads the routes of src/App.tsx for the feature map.
+  {
+    test: 'tests/feature-map.test.ts',
+    reads: (path) => path === 'src/App.tsx',
+  },
 ];
 
 export interface Plan {
@@ -398,13 +495,13 @@ function lintPlan(
 
 /**
  * The stages that check these changes. The lint stage reads the steps of
- * `pnpm lint` from `scripts`, the scripts of package.json. `readText` reads
- * a changed file that exists.
+ * `pnpm lint` from `scripts`, the scripts of package.json. `read` reads a
+ * changed module, now or at the merge base, for the declaration check.
  */
 export function planStages(
   changes: readonly ChangedFile[],
   scripts: Readonly<Record<string, string>>,
-  readText: (path: string) => string = (path) => readFileSync(path, 'utf8')
+  read: ReadChangedFile
 ): Plan {
   const plan: Plan = { stages: [validationStage('build-ergogen')], lines: [] };
   const runInFull = (name: string, reason: string) => {
@@ -464,7 +561,7 @@ export function planStages(
     'typecheck and typecheck:tooling run the first two steps of pnpm typecheck in full: a change in one file can break the types of every file that uses it.'
   );
   const declarations =
-    triggered(declarationCheckInputs) ?? touchesGlobalScope(changes, readText);
+    triggered(declarationCheckInputs) ?? touchesGlobalScope(changes, read);
   if (declarations) {
     plan.stages.push({
       name: 'typecheck:declarations',
@@ -474,7 +571,7 @@ export function planStages(
     plan.lines.push(`typecheck:declarations runs in full: ${declarations}.`);
   } else {
     plan.lines.push(
-      'typecheck:declarations does not run: no changed file is a declaration file or one of its inputs, and no changed module adds to the global scope or to a module.'
+      'typecheck:declarations does not run: no changed file is a declaration file or one of its inputs, and no changed module has a triple-slash directive or adds to the global scope or to a module, now or at the merge base.'
     );
   }
 
@@ -483,7 +580,7 @@ export function planStages(
   // starts with a dot. A file it does not match runs every test.
   const untraced = present.find(
     (path) =>
-      !matchesGlob(path, 'src/**/*.{ts,tsx}') &&
+      !isSourceModule(path) &&
       !testFilePatterns.some((pattern) => matchesGlob(path, pattern))
   );
   const tests = triggered(fullRunTriggers['test:unit']);
@@ -499,6 +596,10 @@ export function planStages(
       `${untraced} is neither a TypeScript module in src/ nor a test file, and a test can read a file or run a script without importing it, which vitest related does not follow`
     );
   } else {
+    const readers = sourceReadingTests.flatMap(({ test, reads }) => {
+      const path = present.find(reads);
+      return path ? [{ test, path }] : [];
+    });
     // --reporter=default leaves the JUnit report of the last full run in
     // place.
     runOnChanges(
@@ -507,8 +608,15 @@ export function planStages(
         ...['pnpm', 'exec', 'vitest', 'related', '--run', '--passWithNoTests'],
         '--reporter=default',
         ...present.map(argument),
+        ...readers.map(({ test }) => argument(test)),
       ],
       `test:unit runs the tests that import ${changedFiles(present.length)}.`
+    );
+    plan.lines.push(
+      ...readers.map(
+        ({ test, path }) =>
+          `test:unit runs ${test}: it reads ${path} without importing it.`
+      )
     );
   }
 
@@ -539,7 +647,11 @@ async function main() {
   const { scripts } = JSON.parse(readFileSync('package.json', 'utf8')) as {
     scripts: Record<string, string>;
   };
-  const plan = planStages(changes, scripts);
+  const plan = planStages(
+    changes,
+    scripts,
+    changedFileReader(process.cwd(), base)
+  );
   plan.lines.forEach(print);
   print('A pass here does not replace pnpm precommit before a commit.');
   const run = await runStages(plan.stages);

@@ -2,7 +2,8 @@
   "**/*.md": ["markdownlint --fix"],
   "*": [
     "eslint --fix --max-warnings 0 --no-warn-ignored",
-    "prettier --write --ignore-unknown"
+    "prettier --write --ignore-unknown",
+    "node scripts/ci/lint-shell.mts"
   ],
   "src/**/*.{ts,tsx}": ["vitest related --run --passWithNoTests"],
   ".github/workflows/*.{yml,yaml}": [
@@ -10,7 +11,5 @@
     "zizmor --offline",
     "vitest run tests/workflow-security.test.ts"
   ],
-  ".github/dependabot.yml": ["zizmor --offline"],
-  "**/*.sh": ["shellcheck"],
-  ".husky/pre-commit": ["shellcheck"]
+  ".github/dependabot.yml": ["zizmor --offline"]
 }

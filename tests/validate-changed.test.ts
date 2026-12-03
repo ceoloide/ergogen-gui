@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { spawnSync } from 'node:child_process';
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -9,12 +10,13 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, matchesGlob, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import vitestConfig from '../vitest.config.mts';
 import {
   ComparisonError,
+  changedFileReader,
   listChanges,
   planStages,
   testFilePatterns,
@@ -52,9 +54,9 @@ afterEach(() => {
   rmSync(environment.HOME!, { recursive: true, force: true });
 });
 
-function git(...args: string[]) {
+function gitIn(directory: string, ...args: string[]) {
   const result = spawnSync('git', args, {
-    cwd: repository,
+    cwd: directory,
     env: environment,
     encoding: 'utf8',
   });
@@ -63,6 +65,8 @@ function git(...args: string[]) {
   }
   return result.stdout.trim();
 }
+
+const git = (...args: string[]) => gitIn(repository, ...args);
 
 const write = (path: string, text = `${path}\n`) => {
   mkdirSync(dirname(join(repository, path)), { recursive: true });
@@ -170,6 +174,42 @@ describe('listChanges', () => {
     expect(list).toThrow(ComparisonError);
     expect(list).toThrow('origin/main does not exist');
   });
+
+  it('fails in a shallow clone that lacks the merge base, instead of skipping a check', () => {
+    // Arrange: the work branched from a commit of main that the clone lacks.
+    write('src/first.ts');
+    commit('first');
+    git('branch', 'main');
+    write('src/work.ts');
+    commit('work');
+    git('checkout', '-q', 'main');
+    write('src/second.ts');
+    commit('second');
+    git('checkout', '-q', 'work');
+    const clone = mkdtempSync(join(tmpdir(), 'validate-changed-clone-'));
+    try {
+      const url = `file://${repository}`;
+      gitIn(clone, 'clone', '-q', '--depth', '1', '--branch', 'work', url, '.');
+      gitIn(
+        clone,
+        'fetch',
+        '-q',
+        '--depth',
+        '1',
+        'origin',
+        'main:refs/remotes/origin/main'
+      );
+
+      // Act
+      const list = () => listChanges(clone);
+
+      // Assert
+      expect(list).toThrow(ComparisonError);
+      expect(list).toThrow('HEAD and origin/main have no merge base');
+    } finally {
+      rmSync(clone, { recursive: true, force: true });
+    }
+  });
 });
 
 describe('pnpm validate:changed', () => {
@@ -269,6 +309,8 @@ describe('planStages', () => {
       ...['pnpm', 'exec', 'vitest', 'related', '--run', '--passWithNoTests'],
       '--reporter=default',
       './src/utils/object.ts',
+      './scripts/ga/ga-config.test.mjs',
+      './scripts/ga/collect-event-parameters.test.mjs',
     ]);
     expect(lines).toEqual([
       'format:check runs Prettier on 1 changed file.',
@@ -276,8 +318,10 @@ describe('planStages', () => {
       'lint runs knip and lint:budgets in full: they read the whole project.',
       'lint skips lint:md, lint:workflows, lint:security and lint:shell: no changed file is one that they read.',
       'typecheck and typecheck:tooling run the first two steps of pnpm typecheck in full: a change in one file can break the types of every file that uses it.',
-      'typecheck:declarations does not run: no changed file is a declaration file or one of its inputs, and no changed module adds to the global scope or to a module.',
+      'typecheck:declarations does not run: no changed file is a declaration file or one of its inputs, and no changed module has a triple-slash directive or adds to the global scope or to a module, now or at the merge base.',
       'test:unit runs the tests that import 1 changed file.',
+      'test:unit runs scripts/ga/ga-config.test.mjs: it reads src/utils/object.ts without importing it.',
+      'test:unit runs scripts/ga/collect-event-parameters.test.mjs: it reads src/utils/object.ts without importing it.',
     ]);
   });
 
@@ -324,7 +368,10 @@ describe('planStages', () => {
       ['lint:workflows', 'lint:security', 'lint:shell'],
     ],
     ['patch/patch_ergogen.sh', ['lint:shell']],
+    ['scripts/ci/probe.sh', ['lint:shell']],
+    ['.agents/skills/a/run.sh', ['lint:shell']],
     ['.husky/pre-commit', ['lint:shell']],
+    ['scripts/ci/lint-shell.mts', ['lint:shell']],
     ['.shellcheckrc', ['lint:shell']],
   ])('runs the lint steps that read %s and says why', (path, steps) => {
     // Arrange
@@ -426,6 +473,101 @@ describe('planStages', () => {
     // Assert
     expect(lines).toContain(
       'typecheck:declarations runs in full: src/utils/gone.ts is gone, and it may have declared a global that a declaration file uses.'
+    );
+  });
+
+  it.each([
+    ['types', '/// <reference types="node" />'],
+    ['lib', '/// <reference lib="webworker" />'],
+    ['path', '/// <reference path="./globals.d.ts" />'],
+    ['no-default-lib', '/// <reference no-default-lib="true" />'],
+  ])(
+    'runs the declaration check in full when a changed module has a triple-slash %s directive',
+    (_, directive) => {
+      // Arrange: the directive brings types into the program that can
+      // conflict with src/gtag.d.ts, which tsc skips under skipLibCheck.
+      const changes = [modified('src/utils/object.ts')];
+      const text = `${directive}\r\nexport const value = 1;\r\n`;
+
+      // Act
+      const { lines } = planStages(changes, scripts, () => text);
+
+      // Assert
+      expect(lines).toContain(
+        'typecheck:declarations runs in full: src/utils/object.ts changed, and it has a triple-slash directive, which changes the files, types or libraries of the program, where they can conflict with a declaration file.'
+      );
+    }
+  );
+
+  it.each([
+    [
+      'declared a global',
+      'declare global {\n  interface Window {\n    probe?: number;\n  }\n}\nexport {};\n',
+    ],
+    [
+      'added to a module',
+      "export {};\ndeclare module 'react' {\n  interface Attributes {\n    probe?: string;\n  }\n}\n",
+    ],
+    ['had no import or export', 'interface Window {\n  probe?: number;\n}\n'],
+    [
+      'had a triple-slash directive',
+      '/// <reference types="node" />\nexport const value = 1;\n',
+    ],
+  ])(
+    'runs the declaration check in full when a modified module %s at the merge base',
+    (_, before) => {
+      // Arrange: a declaration file can use what the module declared, and
+      // tsc skips the declaration file under skipLibCheck.
+      const changes = [modified('src/utils/object.ts')];
+      const read = (_path: string, at?: string) =>
+        at === 'merge base' ? before : 'export const value = 1;\n';
+
+      // Act
+      const { stages, lines } = planStages(changes, scripts, read);
+
+      // Assert
+      expect(stages.map(({ name }) => name)).toContain(
+        'typecheck:declarations'
+      );
+      expect(lines).toContainEqual(
+        expect.stringMatching(
+          /^typecheck:declarations runs in full: src\/utils\/object\.ts changed, and at the merge base .*a declaration file may use.*\.$/
+        )
+      );
+    }
+  );
+
+  it('runs the declaration check in full when Git cannot read a modified module at the merge base', () => {
+    // Arrange: a clone can lack the objects of the merge base.
+    const changes = [modified('src/utils/object.ts')];
+    const read = (path: string, at?: string) => {
+      if (at === 'merge base') throw new Error(`no ${path} at the merge base`);
+      return 'export const value = 1;\n';
+    };
+
+    // Act
+    const { lines } = planStages(changes, scripts, read);
+
+    // Assert
+    expect(lines).toContain(
+      'typecheck:declarations runs in full: src/utils/object.ts changed, and Git cannot read it at the merge base, where it may have declared a global that a declaration file uses.'
+    );
+  });
+
+  it('does not read an added module at the merge base, where it did not exist', () => {
+    // Arrange
+    const changes = [added('src/utils/new.ts')];
+    const read = (path: string, at?: string) => {
+      if (at === 'merge base') throw new Error(`no ${path} at the merge base`);
+      return 'export const value = 1;\n';
+    };
+
+    // Act
+    const { stages } = planStages(changes, scripts, read);
+
+    // Assert
+    expect(stages.map(({ name }) => name)).not.toContain(
+      'typecheck:declarations'
     );
   });
 
@@ -564,6 +706,149 @@ describe('planStages', () => {
       expect(command?.at(-1)).toBe(`./${path}`);
     }
   );
+
+  it.each([
+    [
+      'src/Ergogen.tsx',
+      [
+        'scripts/ga/ga-config.test.mjs',
+        'scripts/ga/collect-event-parameters.test.mjs',
+      ],
+    ],
+    [
+      'src/App.tsx',
+      [
+        'scripts/ga/ga-config.test.mjs',
+        'scripts/ga/collect-event-parameters.test.mjs',
+        'tests/feature-map.test.ts',
+      ],
+    ],
+  ])('runs the tests that read %s without importing it', (path, readers) => {
+    // Arrange: vitest related follows imports, and these tests read the
+    // module from disk.
+    const changes = [modified(path)];
+
+    // Act
+    const { lines } = plan(...changes);
+
+    // Assert
+    expect(commandOf(changes, 'test:unit')).toEqual([
+      ...['pnpm', 'exec', 'vitest', 'related', '--run', '--passWithNoTests'],
+      '--reporter=default',
+      `./${path}`,
+      ...readers.map((test) => `./${test}`),
+    ]);
+    readers.forEach((test) => {
+      expect(existsSync(join(projectRoot, test))).toBe(true);
+      expect(
+        testFilePatterns.some((pattern) => matchesGlob(test, pattern))
+      ).toBe(true);
+      expect(lines).toContain(
+        `test:unit runs ${test}: it reads ${path} without importing it.`
+      );
+    });
+  });
+
+  it.each([
+    'src/utils/object.test.ts',
+    'src/App.test.tsx',
+    'src/gtag.d.ts',
+    'tests/validate.test.ts',
+  ])(
+    'runs no test that reads src/ for %s, which no such test reads',
+    (path) => {
+      // Act
+      const command = commandOf([modified(path)], 'test:unit');
+
+      // Assert
+      expect(command?.slice(-2)).toEqual(['--reporter=default', `./${path}`]);
+    }
+  );
+});
+
+describe('the declaration check for the files of a repository', () => {
+  const globalModule =
+    'declare global {\n  interface Window {\n    probe?: number;\n  }\n}\nexport {};\n';
+
+  /** Commits the file and makes the commit origin/main, as a fetch would. */
+  const publishMainWith = (path: string, text: string) => {
+    write(path, text);
+    commit('main');
+    git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+  };
+
+  const runsDeclarationCheck = () => {
+    const { base, changes } = listChanges(repository);
+    const { stages } = planStages(
+      changes,
+      scripts,
+      changedFileReader(repository, base)
+    );
+    return stages.some(({ name }) => name === 'typecheck:declarations');
+  };
+
+  it('runs when a modified module no longer declares a global', () => {
+    // Arrange
+    publishMainWith('src/probe.ts', globalModule);
+    write('src/probe.ts', 'export {};\n');
+
+    // Act
+    const runs = runsDeclarationCheck();
+
+    // Assert
+    expect(runs).toBe(true);
+  });
+
+  it('runs when a module with CRLF line endings no longer declares a global', () => {
+    // Arrange
+    publishMainWith('src/probe.ts', globalModule.replaceAll('\n', '\r\n'));
+    write('src/probe.ts', 'export {};\r\n');
+
+    // Act
+    const runs = runsDeclarationCheck();
+
+    // Assert
+    expect(runs).toBe(true);
+  });
+
+  it('runs on a detached HEAD, as in CI, when a committed change removed a global', () => {
+    // Arrange
+    publishMainWith('src/probe.ts', globalModule);
+    write('src/probe.ts', 'export {};\n');
+    commit('work');
+    git('checkout', '-q', '--detach');
+
+    // Act
+    const runs = runsDeclarationCheck();
+
+    // Assert
+    expect(runs).toBe(true);
+  });
+
+  it('runs when a module that declared a global is renamed', () => {
+    // Arrange
+    publishMainWith('src/probe.ts', globalModule);
+    git('mv', 'src/probe.ts', 'src/renamed.ts');
+
+    // Act
+    const runs = runsDeclarationCheck();
+
+    // Assert
+    expect(runs).toBe(true);
+  });
+
+  it('does not run for a new module or a modified one that never declared a global', () => {
+    // Arrange
+    publishMainWith('src/plain.ts', 'export const value = 1;\n');
+    write('src/plain.ts', 'export const value = 2;\n');
+    write('src/new.ts', 'export const value = 3;\n');
+
+    // Act
+    const runs = runsDeclarationCheck();
+
+    // Assert
+    expect(runs).toBe(false);
+  });
 });
 
 describe('the commands of validate:changed', () => {
@@ -584,9 +869,7 @@ describe('the commands of validate:changed', () => {
       'actionlint -shellcheck=shellcheck -pyflakes='
     );
     expect(scripts['lint:security']).toBe('zizmor --offline .github');
-    expect(scripts['lint:shell']).toBe(
-      'shellcheck scripts/*.sh patch/*.sh .husky/pre-commit'
-    );
+    expect(scripts['lint:shell']).toBe('node scripts/ci/lint-shell.mts');
     expect(scripts['typecheck:declarations']).toBe(
       'node scripts/ci/check-declarations.mts tsconfig.json tsconfig.tooling.json'
     );
