@@ -52,6 +52,10 @@ const UNCHECKED: Record<string, readonly string[]> = {
   ],
 };
 
+// The .prettierignore entries that must match in each folder. Each other entry
+// is anchored: it has a slash at its start or in its middle.
+const IGNORED_AT_ANY_DEPTH = ['node_modules', '*.timestamp-*.mjs'];
+
 type Coverage = { file: string; checks: readonly string[] };
 
 // Returns a function that names the checks that cover a file, given its path
@@ -150,6 +154,26 @@ describe('checked files', () => {
     const result = await coverageOf(file);
 
     expect(result.checks).toEqual(['Prettier', 'ESLint']);
+  });
+
+  it('hides no nested folder through an unanchored .prettierignore entry', async () => {
+    // Read .prettierignore alone, because .gitignore hides some probes too.
+    const ignorePath = join(root, '.prettierignore');
+    const isIgnored = async (file: string) =>
+      (await getFileInfo(join(root, file), { ignorePath })).ignored;
+    const nested = readFileSync(ignorePath, 'utf8')
+      .split('\n')
+      .map((line) => line.trim())
+      .filter((line) => line !== '' && !line.startsWith('#'))
+      .filter((entry) => !IGNORED_AT_ANY_DEPTH.includes(entry))
+      .map(
+        (entry) => `tests/nested/${entry.replace(/^\/|\/$/g, '')}/probe.json`
+      );
+
+    const hidden = await Promise.all(nested.map(isIgnored));
+
+    expect(nested.filter((_, index) => hidden[index])).toEqual([]);
+    expect(await isIgnored('reports/probe.json')).toBe(true);
   });
 
   it('counts a shell script in any folder as checked by ShellCheck', async () => {
