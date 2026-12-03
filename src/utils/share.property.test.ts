@@ -161,9 +161,10 @@ describe('share link properties', () => {
 
           // lz-string ends a payload with padding, so a short cut can still
           // decode the whole link.
-          if (result.success) {
-            expect(result.config).toEqual(original);
-          }
+          expect([
+            expect.objectContaining({ success: false }),
+            { success: true, config: original },
+          ]).toContainEqual(result);
         }
       ),
       runs

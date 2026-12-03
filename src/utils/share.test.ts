@@ -1,3 +1,4 @@
+import { assert } from 'vitest';
 import {
   encodeConfig,
   decodeConfig,
@@ -36,9 +37,8 @@ describe('share utilities', () => {
 
       // Assert
       expect(decoded.success).toBe(true);
-      if (decoded.success) {
-        expect(decoded.config).not.toHaveProperty('injections');
-      }
+      assert(decoded.success);
+      expect(decoded.config).not.toHaveProperty('injections');
     });
   });
 
@@ -51,38 +51,34 @@ describe('share utilities', () => {
       const encoded = encodeConfig(testConfig);
       const decoded = decodeConfig(encoded);
       expect(decoded.success).toBe(true);
-      if (decoded.success) {
-        expect(decoded.config.config).toBe(testConfig);
-        expect(decoded.config.injections).toBeUndefined();
-      }
+      assert(decoded.success);
+      expect(decoded.config.config).toBe(testConfig);
+      expect(decoded.config.injections).toBeUndefined();
     });
 
     it('decodes config with injections', () => {
       const encoded = encodeConfig(testConfig, testInjections);
       const decoded = decodeConfig(encoded);
       expect(decoded.success).toBe(true);
-      if (decoded.success) {
-        expect(decoded.config.config).toBe(testConfig);
-        expect(decoded.config.injections).toEqual(testInjections);
-      }
+      assert(decoded.success);
+      expect(decoded.config.config).toBe(testConfig);
+      expect(decoded.config.injections).toEqual(testInjections);
     });
 
     it('returns decode error for invalid encoded string', () => {
       const decoded = decodeConfig('invalid-encoded-string');
       expect(decoded.success).toBe(false);
-      if (!decoded.success) {
-        expect(decoded.error).toBe('DECODE_ERROR');
-        expect(decoded.message).toBeTruthy();
-      }
+      assert(!decoded.success);
+      expect(decoded.error).toBe('DECODE_ERROR');
+      expect(decoded.message).toBeTruthy();
     });
 
     it('returns decode error for empty string', () => {
       const decoded = decodeConfig('');
       expect(decoded.success).toBe(false);
-      if (!decoded.success) {
-        expect(decoded.error).toBe('DECODE_ERROR');
-        expect(decoded.message).toBeTruthy();
-      }
+      assert(!decoded.success);
+      expect(decoded.error).toBe('DECODE_ERROR');
+      expect(decoded.message).toBeTruthy();
     });
 
     it('returns validation error for invalid object structure', () => {
@@ -91,10 +87,9 @@ describe('share utilities', () => {
       const encoded = compressToEncodedURIComponent(invalidObject);
       const decoded = decodeConfig(encoded);
       expect(decoded.success).toBe(false);
-      if (!decoded.success) {
-        expect(decoded.error).toBe('VALIDATION_ERROR');
-        expect(decoded.message).toBeTruthy();
-      }
+      assert(!decoded.success);
+      expect(decoded.error).toBe('VALIDATION_ERROR');
+      expect(decoded.message).toBeTruthy();
     });
 
     it('returns validation error for invalid injections structure', () => {
@@ -106,10 +101,9 @@ describe('share utilities', () => {
       const encoded = compressToEncodedURIComponent(invalidConfig);
       const decoded = decodeConfig(encoded);
       expect(decoded.success).toBe(false);
-      if (!decoded.success) {
-        expect(decoded.error).toBe('VALIDATION_ERROR');
-        expect(decoded.message).toBeTruthy();
-      }
+      assert(!decoded.success);
+      expect(decoded.error).toBe('VALIDATION_ERROR');
+      expect(decoded.message).toBeTruthy();
     });
 
     it('decodes config with custom version values', () => {
@@ -123,10 +117,9 @@ describe('share utilities', () => {
       );
       const decoded = decodeConfig(encoded);
       expect(decoded.success).toBe(true);
-      if (decoded.success) {
-        expect(decoded.config.guiVersion).toBe(customGui);
-        expect(decoded.config.ergogenVersion).toBe(customErgogen);
-      }
+      assert(decoded.success);
+      expect(decoded.config.guiVersion).toBe(customGui);
+      expect(decoded.config.ergogenVersion).toBe(customErgogen);
     });
 
     it('reports a link whose data is not JSON as a decode error', () => {
@@ -171,12 +164,11 @@ describe('share utilities', () => {
 
       // Assert
       expect(decoded.success).toBe(true);
-      if (decoded.success) {
-        expect(decoded.config.guiVersion).toBe('0.9.0');
-        expect(decoded.config.ergogenVersion).toBe(
-          'github:ergogen/ergogen#v4.2.1'
-        );
-      }
+      assert(decoded.success);
+      expect(decoded.config.guiVersion).toBe('0.9.0');
+      expect(decoded.config.ergogenVersion).toBe(
+        'github:ergogen/ergogen#v4.2.1'
+      );
     });
 
     it.each([
@@ -199,9 +191,8 @@ describe('share utilities', () => {
 
       // Assert
       expect(decoded.success).toBe(false);
-      if (!decoded.success) {
-        expect(decoded.error).toBe('VALIDATION_ERROR');
-      }
+      assert(!decoded.success);
+      expect(decoded.error).toBe('VALIDATION_ERROR');
     });
 
     it('decodes a link without injections when the page URL has ?debug', () => {
@@ -226,12 +217,11 @@ describe('share utilities', () => {
       const encoded = compressToEncodedURIComponent(legacyPayload);
       const decoded = decodeConfig(encoded);
       expect(decoded.success).toBe(true);
-      if (decoded.success) {
-        expect(decoded.config.guiVersion).toBe('0.9.0');
-        expect(decoded.config.ergogenVersion).toBe(
-          'github:ergogen/ergogen#v4.2.1'
-        );
-      }
+      assert(decoded.success);
+      expect(decoded.config.guiVersion).toBe('0.9.0');
+      expect(decoded.config.ergogenVersion).toBe(
+        'github:ergogen/ergogen#v4.2.1'
+      );
     });
   });
 
@@ -300,12 +290,11 @@ describe('share utilities', () => {
       const fragment = uri.split('#')[1];
       const decoded = decodeConfig(fragment);
       expect(decoded.success).toBe(true);
-      if (decoded.success) {
-        expect(decoded.config.injections).toEqual([
-          ['footprint', 'used/switch', 'function switch() {}'],
-          ['template', 'my_template', 'template content'],
-        ]);
-      }
+      assert(decoded.success);
+      expect(decoded.config.injections).toEqual([
+        ['footprint', 'used/switch', 'function switch() {}'],
+        ['template', 'my_template', 'template content'],
+      ]);
     });
 
     it('includes all injections when canonical is not provided', () => {
@@ -325,9 +314,8 @@ describe('share utilities', () => {
       const fragment = uri.split('#')[1];
       const decoded = decodeConfig(fragment);
       expect(decoded.success).toBe(true);
-      if (decoded.success) {
-        expect(decoded.config.injections).toEqual(injections);
-      }
+      assert(decoded.success);
+      expect(decoded.config.injections).toEqual(injections);
     });
 
     it('excludes injections when all footprints are filtered out', () => {
@@ -356,9 +344,8 @@ describe('share utilities', () => {
       const fragment = uri.split('#')[1];
       const decoded = decodeConfig(fragment);
       expect(decoded.success).toBe(true);
-      if (decoded.success) {
-        expect(decoded.config.injections).toBeUndefined();
-      }
+      assert(decoded.success);
+      expect(decoded.config.injections).toBeUndefined();
     });
 
     it('handles canonical with no pcbs section (all injections filtered out)', () => {
@@ -383,9 +370,8 @@ describe('share utilities', () => {
       const fragment = uri.split('#')[1];
       const decoded = decodeConfig(fragment);
       expect(decoded.success).toBe(true);
-      if (decoded.success) {
-        expect(decoded.config.injections).toBeUndefined();
-      }
+      assert(decoded.success);
+      expect(decoded.config.injections).toBeUndefined();
     });
   });
 
@@ -411,12 +397,10 @@ describe('share utilities', () => {
       window.location.hash = `#${encoded}`;
       const decoded = getConfigFromHash();
       expect(decoded).not.toBeNull();
-      if (decoded) {
-        expect(decoded.success).toBe(true);
-        if (decoded.success) {
-          expect(decoded.config.config).toBe(testConfig);
-        }
-      }
+      assert(decoded);
+      expect(decoded.success).toBe(true);
+      assert(decoded.success);
+      expect(decoded.config.config).toBe(testConfig);
     });
 
     it('decodes config with injections from hash fragment', () => {
@@ -424,26 +408,22 @@ describe('share utilities', () => {
       window.location.hash = `#${encoded}`;
       const decoded = getConfigFromHash();
       expect(decoded).not.toBeNull();
-      if (decoded) {
-        expect(decoded.success).toBe(true);
-        if (decoded.success) {
-          expect(decoded.config.config).toBe(testConfig);
-          expect(decoded.config.injections).toEqual(testInjections);
-        }
-      }
+      assert(decoded);
+      expect(decoded.success).toBe(true);
+      assert(decoded.success);
+      expect(decoded.config.config).toBe(testConfig);
+      expect(decoded.config.injections).toEqual(testInjections);
     });
 
     it('returns decode error for invalid hash fragment', () => {
       window.location.hash = '#invalid';
       const decoded = getConfigFromHash();
       expect(decoded).not.toBeNull();
-      if (decoded) {
-        expect(decoded.success).toBe(false);
-        if (!decoded.success) {
-          expect(decoded.error).toBe('DECODE_ERROR');
-          expect(decoded.message).toBeTruthy();
-        }
-      }
+      assert(decoded);
+      expect(decoded.success).toBe(false);
+      assert(!decoded.success);
+      expect(decoded.error).toBe('DECODE_ERROR');
+      expect(decoded.message).toBeTruthy();
     });
   });
 
@@ -458,10 +438,9 @@ describe('share utilities', () => {
       const decoded = decodeConfig(encoded);
 
       expect(decoded.success).toBe(true);
-      if (decoded.success) {
-        expect(decoded.config.config).toBe(original.config);
-        expect(decoded.config.injections).toEqual(original.injections);
-      }
+      assert(decoded.success);
+      expect(decoded.config.config).toBe(original.config);
+      expect(decoded.config.injections).toEqual(original.injections);
     });
 
     it('handles large configurations', () => {
@@ -469,9 +448,8 @@ describe('share utilities', () => {
       const encoded = encodeConfig(largeConfig);
       const decoded = decodeConfig(encoded);
       expect(decoded.success).toBe(true);
-      if (decoded.success) {
-        expect(decoded.config.config).toBe(largeConfig);
-      }
+      assert(decoded.success);
+      expect(decoded.config.config).toBe(largeConfig);
     });
   });
 

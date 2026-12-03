@@ -157,7 +157,7 @@ const openApp = (url: string) => {
   );
 };
 
-describe('analytics events', { timeout: 60000 }, () => {
+describe('analytics events', () => {
   beforeAll(async () => {
     // Load the engine once with real timers, so later generations run on
     // promises alone.
@@ -216,15 +216,14 @@ describe('analytics events', { timeout: 60000 }, () => {
 
     // Assert: the events of each step were sent.
     expect(previewsLoaded).toBe(previewedFiles.length);
-    for (const name of [
+    const unsentEvents = [
       'page_view',
       'generation_completed',
       'keyboard_generated',
       'config_selected',
       'generation_failed',
-    ]) {
-      expect(eventCalls(name), name).not.toHaveLength(0);
-    }
+    ].filter((name) => eventCalls(name).length === 0);
+    expect(unsentEvents).toEqual([]);
     // Assert: no gtag call holds a marker or the share link fragment.
     const fragmentStart = fragment.slice(0, 32);
     const callsWithFragment = gtagCalls()
@@ -252,13 +251,12 @@ describe('analytics events', { timeout: 60000 }, () => {
     fireEvent.click(screen.getByLabelText('delete injection MarkerInjection'));
 
     // Assert
-    for (const name of [
+    const unsentEvents = [
       'generation_failed',
       'injection_editor_opened',
       'injection_deleted',
-    ]) {
-      expect(eventCalls(name), name).not.toHaveLength(0);
-    }
+    ].filter((name) => eventCalls(name).length === 0);
+    expect(unsentEvents).toEqual([]);
     expect(callsWithMarker()).toEqual([]);
   });
 
@@ -353,4 +351,4 @@ describe('analytics events', { timeout: 60000 }, () => {
     expect(callsWithMarker()).toEqual([]);
     expect(callsWithMessage).toEqual([]);
   });
-});
+}, 60000);

@@ -263,14 +263,18 @@ describe('storage migration properties', () => {
                 }
               ).configs.map(({ config }) => config)
             : [];
-          for (const [key, { value, text }] of [
-            ['legacyConfig', legacy],
-            ['singleConfig', single],
-          ] as const) {
-            if (text.trim() !== '' && after[key] !== value) {
-              expect(savedTexts).toContain(text);
-            }
-          }
+          const clearedTexts = (
+            [
+              ['legacyConfig', legacy],
+              ['singleConfig', single],
+            ] as const
+          )
+            .filter(
+              ([key, { value, text }]) =>
+                text.trim() !== '' && after[key] !== value
+            )
+            .map(([, { text }]) => text);
+          expect(savedTexts).toEqual(expect.arrayContaining(clearedTexts));
         }
       ),
       runs
