@@ -194,7 +194,7 @@ const Injections = ({
       type: 'outline',
       name: `custom_outline_${nextKey + 1}`,
       content:
-        'const u = require(\'../utils\');\n\nmodule.exports = (config, name, points, outlines, units) => {\n    const paths = [\n        ""  // Add your SVG path(s) here\n    ];\n    return u.svg_paths_to_outline(paths, config, name, points, outlines, units);\n};',
+        'const svg = require(\'../svg\');\n\nmodule.exports = svg.outline([\n    ""  // Add your SVG path(s) here\n]);',
     };
     trackEvent('injection_created', { injection_type: 'outline' });
     setInjectionToEdit(newInjection);

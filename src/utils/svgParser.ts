@@ -10,16 +10,13 @@ export const parseSvgToMakerJsOutline = (svgContent: string): string => {
     if (d && d.trim()) {
       // Escape quotes and backslashes in path data to prevent breaking the JS string literal
       const escapedD = d.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
-      pathsList.push(`        "${escapedD}"`);
+      pathsList.push(`    "${escapedD}"`);
     }
   });
 
-  return `const u = require('../utils');
+  return `const svg = require('../svg');
 
-module.exports = (config, name, points, outlines, units) => {
-    const paths = [
+module.exports = svg.outline([
 ${pathsList.join(',\n')}
-    ];
-    return u.svg_paths_to_outline(paths, config, name, points, outlines, units);
-};`;
+]);`;
 };
