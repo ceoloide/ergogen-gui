@@ -6,21 +6,16 @@ import * as ergogenPoint from 'ergogen/src/point';
 import * as ergogenPrepare from 'ergogen/src/prepare';
 import * as ergogenAnchor from 'ergogen/src/anchor';
 import * as ergogenFilter from 'ergogen/src/filter';
+import * as engineSvgModule from 'ergogen/src/svg';
 import ergogenPkg from 'ergogen/package.json';
 import { ENGINE_FEATURES, installedEngineVersion } from './engineRequirements';
 
 /**
  * The svg module of the engine, or undefined in an engine older than Ergogen
- * 4.3.0, which added `src/svg.js`. A deployment may build with such an engine
- * (see DEVELOPMENT.md, "Deployment engine"), and a static import of a missing
- * file fails the build. A glob that matches no file gives an empty object. It
- * names the engine folder from the project root, not through the `ergogen`
- * alias: the build loads a file that the alias names, and fails when it is
- * missing.
+ * 4.3.0, which added `src/svg.js`. With such an engine, vite.config.mts
+ * resolves the import to a module that exports nothing.
  */
-const ergogenSvg: typeof import('ergogen/src/svg') | undefined = Object.values(
-  import.meta.glob('/node_modules/.ergogen-engine/src/svg.js', { eager: true })
-)[0];
+const ergogenSvg = 'outline' in engineSvgModule ? engineSvgModule : undefined;
 
 /**
  * Ergogen 4.3.0 moved SVG outlines from `utils.svg_paths_to_outline` to

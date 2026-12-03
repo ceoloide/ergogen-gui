@@ -35,7 +35,7 @@ These commands run validation and tests:
 - `pnpm test:reports` checks the JUnit reports against the
   [pull request evidence contract](#pull-request-evidence).
 - `pnpm test:e2e` runs Playwright across root, subpath, and service-worker
-  update builds. Install Chromium once with
+  update builds, and against the dev server. Install Chromium once with
   `pnpm exec playwright install chromium`.
 - `pnpm test:e2e:root` sets `PLAYWRIGHT_ROOT_ONLY=1`, so only the root `dist/`
   builds and runs, unless `CI` is set.
@@ -132,15 +132,17 @@ Follow this sequence while you develop and before handoff:
    To prove a change that a user sees, run `pnpm verify <feature>` and read its
    proof.
 4. Before handoff, run `pnpm validate` to check the production build. Run
-   `pnpm validate:extended` or `pnpm test:e2e` to check the root, subpath, and
-   service-worker update browser tests.
+   `pnpm validate:extended` or `pnpm test:e2e` to check the root, subpath,
+   service-worker update, and dev server browser tests.
 
 ### Browser tests
 
 `playwright.config.mts` builds production apps with unique `VITE_BUILD_ID`
 values and serves each build with `vite preview --strictPort` on its own free
-loopback port. `e2e/global-setup.ts` fails the run unless every server's
-`build-id.txt` matches its expected ID. Playwright runs these projects:
+loopback port. It also starts the dev server of `pnpm dev`, which serves its ID
+at `build-id.txt` too. `e2e/global-setup.ts` fails the run unless every
+server's `build-id.txt` matches its expected ID. Playwright runs these
+projects:
 
 - `chromium` serves `dist/` at base `/` and runs all specs except the update
   drill.
@@ -148,6 +150,8 @@ loopback port. `e2e/global-setup.ts` fails the run unless every server's
   `base-path.spec.ts` and `service-worker.spec.ts`.
 - `chromium-subpath-update` serves `dist-subpath-served/`, a fresh copy of
   `dist-subpath/`, and runs `service-worker-update.spec.ts`.
+- `chromium-dev` runs `dev-server.spec.ts` against the dev server, which
+  converts the CommonJS modules of the engine only when it pre-bundles them.
 
 The update drill copies `dist-subpath-next/`, built with the same base path and
 another build ID, over `dist-subpath-served/`, which `vite preview` reads on
@@ -488,11 +492,12 @@ Follow these steps to gate UI for a feature from a newer engine:
    override entry.
 3. Expose the build variable in `vite.config.mts`.
 4. Gate the UI with `isFeatureEnabled`.
-5. If the feature needs an engine module that older engines lack, do not
-   import it statically, because the build with an older engine then fails.
-   Look it up with `import.meta.glob`, as `src/utils/injectionEvaluator.ts`
-   does for `src/svg.js`. `tests/older-engine-imports.test.ts` fails on a
-   static import of a module that Ergogen 4.2.1 lacks.
+5. If the feature needs an engine module that older engines lack, add it to
+   `optionalEngineModules` in `vite.config.mts`. With an engine that lacks
+   it, the import resolves to a module that exports nothing, as
+   `src/utils/injectionEvaluator.ts` expects for `src/svg.js`.
+   `tests/older-engine-imports.test.ts` fails on a static import of any other
+   module that Ergogen 4.2.1 lacks.
 
 A deployment running an older engine then hides the feature.
 

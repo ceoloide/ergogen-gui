@@ -1,4 +1,4 @@
-import { defineConfig, devices } from '@playwright/test';
+import { defineConfig, devices, type Project } from '@playwright/test';
 import { createServer, type Server } from 'node:net';
 import { randomUUID } from 'node:crypto';
 import { reachNoHostName } from './e2e/utils/hostNames';
@@ -15,6 +15,7 @@ const portVariables = (
         'PLAYWRIGHT_TEST_PORT',
         'PLAYWRIGHT_SUBPATH_PORT',
         'PLAYWRIGHT_UPDATE_PORT',
+        'PLAYWRIGHT_DEV_PORT',
       ]
 ).filter((name) => !process.env[name]);
 const listen = () =>
@@ -54,7 +55,7 @@ const preview = (outDir: string, variable: string) =>
 
 const rootProject = {
   name: 'chromium',
-  testIgnore: '**/service-worker-update.spec.ts',
+  testIgnore: ['**/service-worker-update.spec.ts', '**/dev-server.spec.ts'],
   metadata: { buildId, baseURL },
   use: { ...devices['Desktop Chrome'], baseURL },
 };
@@ -129,7 +130,41 @@ const subpathProjectsAndServers = () => {
   };
 };
 
-const extra = isRootOnly ? null : subpathProjectsAndServers();
+// The dev server of `pnpm dev`. Playwright starts it after the root build,
+// which prepares the engine that it serves.
+const devProjectsAndServers = () => {
+  const devBuildId = identity('PLAYWRIGHT_DEV_BUILD_ID');
+  const devURL = urlOf('PLAYWRIGHT_DEV_PORT', '');
+  return {
+    projects: [
+      {
+        name: 'chromium-dev',
+        testMatch: '**/dev-server.spec.ts',
+        metadata: { buildId: devBuildId, baseURL: devURL },
+        use: { ...devices['Desktop Chrome'], baseURL: devURL },
+      },
+    ],
+    webServer: [
+      {
+        // BROWSER=none keeps Vite from opening a browser (server.open).
+        env: {
+          VITE_BUILD_ID: devBuildId,
+          VITE_PUBLIC_URL: '',
+          PUBLIC_URL: '',
+          BROWSER: 'none',
+        },
+        command: `pnpm exec vite --host 127.0.0.1 --port ${process.env.PLAYWRIGHT_DEV_PORT} --strictPort`,
+        url: `${devURL}/build-id.txt`,
+        reuseExistingServer: false,
+        timeout: 60 * 1000,
+      },
+    ],
+  };
+};
+
+const extras = isRootOnly
+  ? []
+  : [subpathProjectsAndServers(), devProjectsAndServers()];
 
 export default defineConfig({
   testDir: './e2e',
@@ -148,7 +183,10 @@ export default defineConfig({
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },
-  projects: extra ? [rootProject, ...extra.projects] : [rootProject],
+  projects: [
+    rootProject,
+    ...extras.flatMap(({ projects }): Project[] => projects),
+  ],
   // Playwright starts these in order: the root build also prepares the engine.
-  webServer: extra ? [rootServer, ...extra.webServer] : [rootServer],
+  webServer: [rootServer, ...extras.flatMap(({ webServer }) => webServer)],
 });

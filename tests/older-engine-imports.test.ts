@@ -4,6 +4,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
+import { optionalEngineModules } from '../vite.config.mts';
 
 /**
  * A deployment may build with an engine older than the canonical one (see
@@ -11,8 +12,8 @@ import { describe, expect, it } from 'vitest';
  * runs every test outside tests/engine-contract/ with that engine, and a static
  * import of a module that the engine lacks fails it. These are the modules in
  * `src/` of Ergogen v4.2.1 (commit 8286e18), the last release before 4.3.0. To
- * use a newer module, look it up with a glob that may match no file, as
- * src/utils/injectionEvaluator.ts does for `svg`.
+ * use a newer module, add it to `optionalEngineModules` in vite.config.mts,
+ * which resolves it to a module that exports nothing when the engine lacks it.
  */
 const ERGOGEN_4_2_1_MODULES = new Set([
   'anchor',
@@ -97,9 +98,13 @@ describe('imports of engine modules', () => {
     // Act
     const missing = filesValidatedWithAnyEngine().flatMap((path) =>
       staticEngineImports(path)
-        .filter(
-          (specifier) => !ERGOGEN_4_2_1_MODULES.has(moduleName(specifier))
-        )
+        .filter((specifier) => {
+          const name = moduleName(specifier);
+          return (
+            !ERGOGEN_4_2_1_MODULES.has(name) &&
+            !optionalEngineModules.includes(name)
+          );
+        })
         .map((specifier) => `${path} imports ${specifier}`)
     );
 
