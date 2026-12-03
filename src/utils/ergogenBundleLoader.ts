@@ -20,7 +20,7 @@ export const MAX_TEXT_FILE_SIZE_BYTES = 10 * 1024 * 1024; // 10MB
 
 /**
  * Extracts injection name from relative file path.
- * e.g., footprints/ceoloide/key.js -> ceoloide/key
+ * e.g., footprints/ceoloide/key.js -> ceoloide/key, outlines/frame.svg -> frame
  */
 export const cleanInjectionName = (
   path: string,
@@ -31,7 +31,7 @@ export const cleanInjectionName = (
   if (name.startsWith(prefix)) {
     name = name.substring(prefix.length);
   }
-  name = name.replace(/\.js$/, '');
+  name = name.replace(/\.(js|svg)$/, '');
   return name;
 };
 
@@ -117,7 +117,11 @@ export const parseZipArchive = async (
   const promises: Promise<void>[] = [];
 
   zip.forEach((relativePath, file) => {
-    if (file.dir || !relativePath.endsWith('.js')) return;
+    if (file.dir) return;
+    // An outline can also be an SVG file, as in a bundle of the engine.
+    const isOutline =
+      relativePath.startsWith('outlines/') && /\.(js|svg)$/.test(relativePath);
+    if (!isOutline && !relativePath.endsWith('.js')) return;
 
     if (relativePath.startsWith('footprints/')) {
       const promise = file.async('string').then((content) => {
@@ -125,10 +129,7 @@ export const parseZipArchive = async (
         injections.push({ type: 'footprint', name, content });
       });
       promises.push(promise);
-    } else if (
-      relativePath.startsWith('outlines/') &&
-      isFeatureEnabled('outlines')
-    ) {
+    } else if (isOutline && isFeatureEnabled('outlines')) {
       const promise = file.async('string').then((content) => {
         const name = cleanInjectionName(relativePath, 'outlines');
         injections.push({ type: 'outline', name, content });

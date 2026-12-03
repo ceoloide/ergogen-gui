@@ -9,6 +9,7 @@ import {
   extractUsedInjectionsFromCanonical,
 } from './share';
 import { compressToEncodedURIComponent } from 'lz-string';
+import { isSvgOutline } from './svgOutline';
 
 describe('share utilities', () => {
   const testConfig = 'points:\n  - [0, 0]';
@@ -63,6 +64,23 @@ describe('share utilities', () => {
       assert(decoded.success);
       expect(decoded.config.config).toBe(testConfig);
       expect(decoded.config.injections).toEqual(testInjections);
+    });
+
+    it('keeps an SVG outline as the SVG text that marks it', () => {
+      // Arrange
+      const svgOutline = [
+        'outline',
+        'frame',
+        '<?xml version="1.0"?>\n<svg><path d="M 0 0 L 1 0 L 1 1 Z" /></svg>',
+      ];
+
+      // Act
+      const decoded = decodeConfig(encodeConfig(testConfig, [svgOutline]));
+
+      // Assert
+      assert(decoded.success);
+      expect(decoded.config.injections).toEqual([svgOutline]);
+      expect(isSvgOutline(decoded.config.injections![0][2])).toBe(true);
     });
 
     it('returns decode error for invalid encoded string', () => {

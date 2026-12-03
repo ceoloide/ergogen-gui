@@ -114,6 +114,26 @@ describe('InjectionRow', () => {
     );
   });
 
+  it('names the download of an SVG outline after its name with .svg', () => {
+    // Arrange
+    setup({
+      injection: {
+        key: 0,
+        type: 'outline',
+        name: 'shapes/frame',
+        content: '<svg><path d="M 0 0 L 1 0 L 1 1 Z" /></svg>',
+      },
+    });
+
+    // Act
+    const downloadLink = screen.getByRole('link', {
+      name: 'download injection shapes/frame',
+    });
+
+    // Assert
+    expect(downloadLink).toHaveAttribute('download', 'frame.svg');
+  });
+
   it('reuses the Blob URL across unrelated re-renders and revokes old URLs on content change and unmount', () => {
     const createObjectURL = vi
       .fn()

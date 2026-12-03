@@ -131,9 +131,10 @@ Check that the browser has WebGL turned on. If the error comes back, turn off
 Kind `config`. Event `generation_failed`.
 
 Ergogen threw while it generated the configuration. The configuration is at
-fault, for example with invalid YAML, a field of the wrong type, or a reference
-to an outline that does not exist. The app shows the message of the engine under
-the editor. Analytics get only the code.
+fault, for example with invalid YAML, a field of the wrong type, a reference to
+an outline that does not exist, or a custom outline that could not be loaded.
+The app shows the message of the engine under the editor. Analytics get only
+the code.
 
 Correct the configuration as the message says, then generate again.
 
@@ -141,12 +142,14 @@ Correct the configuration as the message says, then generate again.
 
 Kind `config`. Event `generation_failed`.
 
-A custom footprint, template, or outline threw while the generation worker
-loaded it, or the engine does not know its type. The app shows the message under
-the editor. Analytics get only the code.
+A custom footprint or template threw while the generation worker loaded it, or
+the engine does not know its type. The app shows the message under the editor.
+Analytics get only the code. A custom outline that does not load gives no code:
+the app skips it with a warning that names it, and a configuration that uses it
+fails with `CONFIG_INVALID`.
 
-Correct or delete the custom footprint, template, or outline that the message
-names, then generate again.
+Correct or delete the custom footprint or template that the message names, then
+generate again.
 
 ### `UNCLASSIFIED`
 

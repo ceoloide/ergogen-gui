@@ -90,7 +90,10 @@ turned off, or throw from `SceneContent` in a local change.
 `src/workers/ergogen.worker.ts` posts this code when `ergogen.process` throws.
 `ConfigContext` shows the message under the editor and logs it with
 `--- Ergogen worker error:`. The configuration is at fault, not the app, so fix
-the configuration as the message says.
+the configuration as the message says. A message that starts with
+`Outline "<name>" could not be loaded:` names a custom outline that the worker
+skipped, with the reason of the engine. Fix or delete that outline in **Custom
+Libraries**.
 
 If the Ergogen CLI accepts the same configuration, the app changed the input on
 its way to the engine. Compare the input that the worker logs with
@@ -101,10 +104,13 @@ its way to the engine. Compare the input that the worker logs with
 
 `src/workers/ergogen.worker.ts` posts this code when `createInjectionModule` in
 `src/utils/injectionEvaluator.ts` or `ergogen.inject` throws for a custom
-footprint, template, or outline. Fix or delete the injection that the message
-names, in **Custom Libraries** in the settings. An injection whose type is not
+footprint or template. Fix or delete the injection that the message names, in
+**Custom Libraries** in the settings. An injection whose type is not
 `footprint`, `outline`, or `template` always fails. A share link or a file can
-hold one.
+hold one. A custom outline that does not load never gives this code:
+`injectOutline` in the worker skips it with the warning
+`Skipped outline "<name>": <reason>`, and a configuration that uses it fails
+with [`CONFIG_INVALID`](#config_invalid).
 
 ## `UNCLASSIFIED`
 

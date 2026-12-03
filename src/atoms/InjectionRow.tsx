@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import styled, { css } from 'styled-components';
 import { theme } from '../theme/theme';
+import { injectionFileExtension } from '../utils/svgOutline';
 
 /**
  * Interface representing a code injection.
@@ -134,6 +135,10 @@ const InjectionRow = ({
     };
   }, [injection.content]);
 
+  const downloadName =
+    injection.name.split('/').reverse()[0] +
+    injectionFileExtension(injection.type, injection.content);
+
   return (
     <Row data-testid={dataTestId}>
       <InjectionName
@@ -169,7 +174,7 @@ const InjectionRow = ({
         <StyledLinkButton
           target={'_blank'}
           rel={'noopener noreferrer'}
-          download={`${injection.name.split('/').reverse()[0]}.js`}
+          download={downloadName}
           href={downloadUrl || undefined}
           aria-label={`download injection ${injection.name}`}
           data-testid={dataTestId && `${dataTestId}-download`}

@@ -9,6 +9,7 @@ import * as ergogenFilter from 'ergogen/src/filter';
 import * as engineSvgModule from 'ergogen/src/svg';
 import ergogenPkg from 'ergogen/package.json';
 import { ENGINE_FEATURES, installedEngineVersion } from './engineRequirements';
+import { isSvgOutline } from './svgOutline';
 
 /**
  * The svg module of the engine, or undefined in an engine older than Ergogen
@@ -140,4 +141,20 @@ export const createInjectionModule = (injText: string): unknown => {
   const fn = new Function('require', module_prefix + injText + module_suffix);
 
   return fn(customRequire);
+};
+
+/**
+ * Loads a custom outline as Ergogen loads the outlines of a bundle (`unpack`
+ * in src/io.js of the engine): the svg module reads and checks an SVG file
+ * and makes its outline, and JavaScript runs as a module. Throws the reason of
+ * the engine when the outline cannot load.
+ */
+export const loadOutline = (name: string, text: string): unknown => {
+  if (!isSvgOutline(text)) return createInjectionModule(text);
+  if (ergogenSvg === undefined) {
+    throw new Error(
+      `SVG outlines need Ergogen ${ENGINE_FEATURES.outlines} or later, and this site runs Ergogen ${installedEngineVersion()}`
+    );
+  }
+  return ergogenSvg.outline(ergogenSvg.extract(text, name));
 };

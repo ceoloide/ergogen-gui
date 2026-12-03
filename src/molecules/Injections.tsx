@@ -10,7 +10,7 @@ import ConflictResolutionDialog from './ConflictResolutionDialog';
 import Title from '../atoms/Title';
 import { classifyInjectionType, trackEvent } from '../utils/analytics';
 import { isFeatureEnabled } from '../utils/featureFlags';
-import { parseSvgToMakerJsOutline } from '../utils/svgParser';
+import { newOutlineCode } from '../utils/svgOutline';
 
 const ActionsContainer = styled.div`
   display: flex;
@@ -193,8 +193,7 @@ const Injections = ({
       key: nextKey,
       type: 'outline',
       name: `custom_outline_${nextKey + 1}`,
-      content:
-        'const svg = require(\'../svg\');\n\nmodule.exports = svg.outline([\n    ""  // Add your SVG path(s) here\n]);',
+      content: newOutlineCode,
     };
     trackEvent('injection_created', { injection_type: 'outline' });
     setInjectionToEdit(newInjection);
@@ -221,6 +220,15 @@ const Injections = ({
     }
   };
 
+  /**
+   * Whether the app loads `file` as an injection of the active type: a `.js`
+   * file, or for an outline also an `.svg` file, which the app stores as its
+   * text and the engine converts when it generates.
+   */
+  const isInjectionFile = (file: File) =>
+    file.name.endsWith('.js') ||
+    (activeUploadType === 'outline' && file.name.endsWith('.svg'));
+
   const handleLoadFiles = async (
     event: React.ChangeEvent<HTMLInputElement>
   ) => {
@@ -230,14 +238,9 @@ const Injections = ({
     const newInjections: string[][] = [];
     for (let i = 0; i < files.length; i++) {
       const file = files[i];
-      if (file.name.endsWith('.js')) {
+      if (isInjectionFile(file)) {
         const content = await file.text();
-        const name = file.name.replace(/\.js$/, '');
-        newInjections.push([activeUploadType, name, content]);
-      } else if (activeUploadType === 'outline' && file.name.endsWith('.svg')) {
-        const svgContent = await file.text();
-        const content = parseSvgToMakerJsOutline(svgContent);
-        const name = file.name.replace(/\.svg$/, '');
+        const name = file.name.replace(/\.(js|svg)$/, '');
         newInjections.push([activeUploadType, name, content]);
       }
     }
@@ -266,20 +269,13 @@ const Injections = ({
     const newInjections: string[][] = [];
     for (let i = 0; i < files.length; i++) {
       const file = files[i];
-      if (file.name.endsWith('.js')) {
+      if (isInjectionFile(file)) {
         const content = await file.text();
         // webkitRelativePath looks like "foldername/subfolder/file.js"
         // The requirement is to exclude the selected folder name itself.
         const pathParts = file.webkitRelativePath.split('/');
         pathParts.shift(); // Remove the top-level folder
-        const name = pathParts.join('/').replace(/\.js$/, '');
-        newInjections.push([activeUploadType, name, content]);
-      } else if (activeUploadType === 'outline' && file.name.endsWith('.svg')) {
-        const svgContent = await file.text();
-        const pathParts = file.webkitRelativePath.split('/');
-        pathParts.shift(); // Remove the top-level folder
-        const name = pathParts.join('/').replace(/\.svg$/, '');
-        const content = parseSvgToMakerJsOutline(svgContent);
+        const name = pathParts.join('/').replace(/\.(js|svg)$/, '');
         newInjections.push([activeUploadType, name, content]);
       }
     }

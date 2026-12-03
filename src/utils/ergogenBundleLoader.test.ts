@@ -11,6 +11,7 @@ import {
   MAX_TEXT_FILE_SIZE_BYTES,
 } from './ergogenBundleLoader';
 import { isFeatureEnabled } from './featureFlags';
+import { writeInjections } from './zip';
 
 // Mock featureFlags
 vi.mock('./featureFlags', () => ({
@@ -155,6 +156,36 @@ describe('ergogenBundleLoader', () => {
           name: 'my_template',
           content: 'console.log("template")',
         },
+      ]);
+    });
+
+    it('reads back the SVG and JavaScript outlines of an archive that the app wrote', async () => {
+      // Arrange
+      const frame = '<svg><path d="M 0 0 L 1 0 L 1 1 Z" /></svg>';
+      const bracket = "module.exports = require('../svg').outline([])";
+      const zip = new JSZip();
+      zip.file('config.yaml', 'points: {}');
+      writeInjections(zip, [
+        ['outline', 'shapes/frame', frame],
+        ['outline', 'bracket', bracket],
+      ]);
+      const arrayBuffer = await zip.generateAsync({ type: 'arraybuffer' });
+
+      // Act
+      const result = await parseZipArchive(arrayBuffer);
+
+      // Assert
+      expect(Object.keys(zip.files)).toEqual(
+        expect.arrayContaining([
+          'outlines/shapes/frame.svg',
+          'outlines/bracket.js',
+        ])
+      );
+      expect(
+        [...result.injections].sort((a, b) => a.name.localeCompare(b.name))
+      ).toEqual([
+        { type: 'outline', name: 'bracket', content: bracket },
+        { type: 'outline', name: 'shapes/frame', content: frame },
       ]);
     });
 
