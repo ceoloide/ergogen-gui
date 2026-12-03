@@ -6,13 +6,15 @@ import { fileURLToPath } from 'node:url';
 import { ESLint } from 'eslint';
 import { getFileInfo } from 'prettier';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { isShellScript } from '../scripts/ci/lint-shell.mts';
 
 /**
  * Each file that Git lists, tracked or untracked and not ignored, must belong
  * to a check or appear in UNCHECKED. The checks answer for themselves: Prettier
  * and ESLint through their APIs, with the ignore files and configuration that
- * `prettier --check .` and `eslint .` use, and ShellCheck through the paths
- * that `pnpm lint:shell` passes to it. The other checks, such as markdownlint
+ * `prettier --check .` and `eslint .` use, and ShellCheck through
+ * `isShellScript` of scripts/ci/lint-shell.mts, the script that
+ * `pnpm lint:shell` and lint-staged run. The other checks, such as markdownlint
  * and tsc, cover only files that Prettier or ESLint also cover.
  */
 
@@ -52,31 +54,11 @@ const UNCHECKED: Record<string, readonly string[]> = {
 
 type Coverage = { file: string; checks: readonly string[] };
 
-// The paths and globs that `pnpm lint:shell` passes to ShellCheck. The shell
-// expands each glob the way matchesGlob reads it.
-function shellCheckPatterns(): string[] {
-  const { scripts } = JSON.parse(
-    readFileSync(join(root, 'package.json'), 'utf8')
-  ) as { scripts: Record<string, string> };
-  const script = scripts['lint:shell'];
-  const [command, ...patterns] = script.split(' ');
-  if (
-    command !== 'shellcheck' ||
-    patterns.some((pattern) => !/^[\w./*-]+$/.test(pattern))
-  ) {
-    throw new Error(
-      `lint:shell must be "shellcheck" followed by paths and globs, not "${script}".`
-    );
-  }
-  return patterns;
-}
-
 // Returns a function that names the checks that cover a file, given its path
 // from the repository root. The file need not exist.
 async function coverageLookup(): Promise<(file: string) => Promise<Coverage>> {
   const eslint = new ESLint({ cwd: root });
   const ignorePath = [join(root, '.gitignore'), join(root, '.prettierignore')];
-  const shellPatterns = shellCheckPatterns();
   return async (file) => {
     const absolute = join(root, file);
     const checks: string[] = [];
@@ -86,9 +68,7 @@ async function coverageLookup(): Promise<(file: string) => Promise<Coverage>> {
     }
     // True both for an ignored file and for one that no configuration matches.
     if (!(await eslint.isPathIgnored(absolute))) checks.push('ESLint');
-    if (shellPatterns.some((pattern) => matchesGlob(file, pattern))) {
-      checks.push('ShellCheck');
-    }
+    if (isShellScript(file)) checks.push('ShellCheck');
     return { file, checks };
   };
 }
@@ -170,6 +150,43 @@ describe('checked files', () => {
     const result = await coverageOf(file);
 
     expect(result.checks).toEqual(['Prettier', 'ESLint']);
+  });
+
+  it('counts a shell script in any folder as checked by ShellCheck', async () => {
+    const files = [
+      'scripts/ci/probe.sh',
+      '.github/scripts/probe.sh',
+      '.husky/pre-commit',
+    ];
+
+    const results = await Promise.all(files.map(coverageOf));
+
+    expect(results).toEqual(
+      files.map((file) => ({ file, checks: ['ShellCheck'] }))
+    );
+  });
+
+  it('runs ShellCheck only through scripts/ci/lint-shell.mts, in pnpm lint:shell and in lint-staged', () => {
+    const lintShell = 'node scripts/ci/lint-shell.mts';
+    const { scripts } = JSON.parse(
+      readFileSync(join(root, 'package.json'), 'utf8')
+    ) as { scripts: Record<string, string> };
+    const lintStaged = JSON.parse(
+      readFileSync(join(root, '.lintstagedrc.json'), 'utf8')
+    ) as Record<string, string[]>;
+
+    const shellCheckTasks = Object.entries(lintStaged).flatMap(
+      ([pattern, commands]) =>
+        commands
+          .filter(
+            (command) =>
+              command === lintShell || command.split(' ')[0] === 'shellcheck'
+          )
+          .map((command) => `${pattern}: ${command}`)
+    );
+
+    expect(scripts['lint:shell']).toBe(lintShell);
+    expect(shellCheckTasks).toEqual([`*: ${lintShell}`]);
   });
 
   it('rejects an entry that matches no file, matches a checked file, or can match a new top-level folder', () => {
