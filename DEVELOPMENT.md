@@ -47,6 +47,9 @@ These commands run validation and tests:
 - `pnpm verify [<feature>...]` builds and serves the app, drives the journey
   of each feature in Chromium, and keeps screenshots and a JSON result in
   `reports/verify/`, as [Verification](#verification) describes.
+- `pnpm check:reproducible-build` runs ten production builds and fails when a
+  file in `dist` differs between them, as
+  [Reproducible build](#reproducible-build) describes.
 - `pnpm fix` applies Prettier and supported ESLint and markdownlint fixes.
 - `pnpm exec vitest run <path> --reporter=verbose` runs one test file with
   per-test output. `pnpm test:unit --verbose` is not a valid form.
@@ -200,6 +203,31 @@ build-time settings:
   [feature map](.agents/skills/verify-ergogen-gui/features/README.md#feature-entry-contract)
   names each route of `src/App.tsx` and each spec and journey in `e2e/`, and
   that each file in `e2e/` that it names exists.
+
+### Reproducible build
+
+Two runs of `pnpm build` on one commit in one checkout give the same bytes.
+`pnpm check:reproducible-build` checks this. It runs `pnpm build` ten times,
+computes the SHA-256 of every file in `dist` after each build, and fails when a
+file differs between two builds or exists after only some of them. The files
+include `service-worker.js` and the precache list inside it. `--runs <n>` sets
+the number of builds. Ten builds take several minutes, so neither
+`pnpm validate` nor CI runs the command. Run it after you change the build
+configuration or a package that the build bundles.
+
+The command writes the hashes of every build to
+`reports/reproducible-build/hashes.json`, with the log of each build. Of each
+file that differs, it keeps one copy of each version in
+`reports/reproducible-build/files/<sha256>/<path>`. It keeps no other copy of
+`dist`.
+
+`vite.config.mts` sets `build.commonjsOptions.strictRequires` to `true`, so
+Rollup wraps every CommonJS module in a function that runs on its first
+`require`, as Node.js does. With the default, `"auto"`, Rollup wraps a module
+only when it finds the module in a cycle or behind a conditional `require`, and
+that finding depends on the order in which modules finish loading. Builds of
+one commit then bundled mathjs in the Ergogen worker in different ways
+([#383](https://github.com/ceoloide/ergogen-gui/issues/383)).
 
 ### Mutation testing
 

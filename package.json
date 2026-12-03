@@ -55,6 +55,7 @@
     "check:settings": "node scripts/ci/check-settings.mts",
     "check:survivors": "node scripts/ci/check-survivors.mts",
     "check:version": "node scripts/ci/check-version.mts",
+    "check:reproducible-build": "node scripts/ci/check-reproducible-build.mts",
     "verify": "node scripts/verify/verify.mts",
     "test": "pnpm test:unit && pnpm test:e2e",
     "format": "prettier --write .",
