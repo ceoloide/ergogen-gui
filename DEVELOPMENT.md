@@ -64,9 +64,12 @@ actionlint, zizmor, and ShellCheck run only when a file that they read changed.
 `tsc` checks both TypeScript projects in full, as two stages at the same time.
 The declaration check, `pnpm typecheck:declarations`, runs only when a
 declaration file, a `tsconfig*.json`, a package file, a `.gitignore`, or the
-check itself changed, or when a changed module is gone, has no import or export,
-or declares a global or a module. `vitest related` runs the test files that
-import a changed file, directly or through other modules. A stage runs in full
+check itself changed, or when a changed module is gone, or when it has no import
+or export, declares a global or a module, or has a triple-slash directive, in
+the working tree or at the merge base. `vitest related` runs the test files that
+import a changed file, directly or through other modules. A test that reads
+modules of `src/` without importing them, such as the check of analytics
+parameters, runs when one of those modules changes. A stage runs in full
 when a change can affect files that did not change, such as a change to
 `package.json`, to a Prettier or ESLint configuration, or to
 `src/setupTests.tsx`. Every test runs when a file is deleted or renamed, and
@@ -78,7 +81,8 @@ A pass of `pnpm validate:changed` is not a pass of `pnpm validate:fast`. It
 checks only what the changed files can break, so it assumes that the merge base
 passes `pnpm validate:fast`. It misses a test that reaches a changed file other
 than through an import that Vite resolves, such as a worker that `new URL()`
-names or an import with a computed path. It misses an error in a declaration
+names or an import with a computed path, when the script does not list that
+test as one that reads the file. It misses an error in a declaration
 file that a changed module causes when the declaration file imports that module.
 No declaration file imports a module of the repository today. It also misses a
 changed file that a tool reads for every file it checks, when the rules in the
