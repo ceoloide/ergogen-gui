@@ -122,7 +122,7 @@ const selectConfig = (name: string) => {
 };
 
 // Each test renders the whole app, which takes seconds on a busy machine.
-describe('generation lifecycle', { timeout: 20000 }, () => {
+describe('generation lifecycle', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     localStorage.clear();
@@ -251,4 +251,4 @@ describe('generation lifecycle', { timeout: 20000 }, () => {
       ['preview_loaded', demoPreview],
     ]);
   });
-});
+}, 20000);

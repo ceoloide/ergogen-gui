@@ -30,7 +30,7 @@ const editor = () =>
   screen.queryByRole('button', { name: 'Download configuration' });
 
 // Each test renders the whole app, which takes seconds on a busy machine.
-describe('App opening a share link', { timeout: 20000 }, () => {
+describe('App opening a share link', () => {
   beforeEach(() => {
     localStorage.clear();
   });
@@ -133,4 +133,4 @@ describe('App opening a share link', { timeout: 20000 }, () => {
     ).toBeInTheDocument();
     expect(window.location.hash).toBe('');
   });
-});
+}, 20000);

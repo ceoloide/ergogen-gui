@@ -163,6 +163,7 @@ export default tseslint.config(
       },
     },
     rules: {
+      ...jest.configs['flat/recommended'].rules,
       '@typescript-eslint/no-require-imports': 'off',
       // Tests often use flexible types and throwaway params
       '@typescript-eslint/no-explicit-any': 'off',
