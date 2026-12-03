@@ -1,5 +1,10 @@
 import * as ergogen from 'ergogen';
+import * as engineOutlines from 'ergogen/src/outlines';
 import { WorkerRequest } from './ergogen.worker.types';
+import {
+  ENGINE_FEATURES,
+  installedEngineVersion,
+} from '../utils/engineRequirements';
 import {
   createInjectionModule,
   loadOutline,
@@ -23,13 +28,26 @@ self.onerror = (error) => {
 };
 
 /**
- * Injects a custom outline. An outline that does not load is skipped with a
- * warning, so that a configuration that does not use it still generates. Its
- * name then stands for an outline that throws the reason, so that a
- * configuration that uses it fails with that reason, instead of drawing an
- * outline of the same name that an earlier generation of this worker loaded.
+ * Whether the engine can inject custom outlines, which Ergogen 4.3.0 added. On
+ * an older engine, the settings show outlines only with the flag ff_outlines.
+ */
+const engineInjectsOutlines = 'inject_outline' in engineOutlines;
+
+/**
+ * Injects a custom outline. An outline that does not load, or that the engine
+ * cannot inject, is skipped with a warning, so that a configuration that does
+ * not use it still generates. The name of an outline that does not load then
+ * stands for an outline that throws the reason, so that a configuration that
+ * uses it fails with that reason, instead of drawing an outline of the same
+ * name that an earlier generation of this worker loaded.
  */
 const injectOutline = (name: string, text: string, warnings: string[]) => {
+  if (!engineInjectsOutlines) {
+    warnings.push(
+      `Skipped outline "${name}": Custom outlines need Ergogen ${ENGINE_FEATURES.outlines} or later, and this site runs Ergogen ${installedEngineVersion()}`
+    );
+    return;
+  }
   try {
     ergogen.inject('outline', name, loadOutline(name, text));
   } catch (error: unknown) {

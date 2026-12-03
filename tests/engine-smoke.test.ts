@@ -1,9 +1,11 @@
+import * as engineOutlines from 'ergogen/src/outlines';
 import { describe, expect, it } from 'vitest';
 import {
   startingConfiguration,
   supportedExampleOptions,
 } from '../src/examples/supported';
 import { installedEngineVersion } from '../src/utils/engineRequirements';
+import { newOutlineCode } from '../src/utils/svgOutline';
 import type { WorkerResponse } from '../src/workers/ergogen.worker.types';
 import { generate } from './engine-contract/corpus/inProcessWorker';
 
@@ -49,6 +51,27 @@ describe(`prepared engine ${engineVersion} through the app worker`, () => {
 
     // Assert
     expect(generatedPoints(response)).toEqual(['matrix']);
+  }, 20000);
+
+  it('generates a configuration that does not use a custom outline', async () => {
+    // Arrange: Ergogen 4.3.0 added custom outlines. With an older engine the
+    // settings show them only with the flag ff_outlines, and the outline is
+    // skipped with a warning.
+    const expectedWarnings =
+      'inject_outline' in engineOutlines
+        ? []
+        : [
+            `Skipped outline "unused_outline": Custom outlines need Ergogen 4.3.0 or later, and this site runs Ergogen ${engineVersion}`,
+          ];
+
+    // Act
+    const response = await generate('points:\n  zones:\n    matrix: {}\n', [
+      ['outline', 'unused_outline', newOutlineCode],
+    ]);
+
+    // Assert
+    expect(generatedPoints(response)).toEqual(['matrix']);
+    expect(response).toMatchObject({ warnings: expectedWarnings });
   }, 20000);
 
   it.each(offeredExamples.map((example) => [example.label, example] as const))(

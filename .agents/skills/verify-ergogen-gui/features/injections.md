@@ -36,7 +36,9 @@ as a built-in one.
 - `injection-flags` shows Outlines and Templates when the engine is 4.3.0 or
   later, or when `?ff_outlines=true` or `?ff_templates=true` forces them.
   While a flag is off, the app skips those injections and shows a warning
-  banner.
+  banner. With `?ff_outlines=true` and an engine older than 4.3.0, each outline
+  is skipped with the warning
+  `Skipped outline "<name>": Custom outlines need Ergogen 4.3.0 or later, and this site runs Ergogen <version>`.
 - `injection-narrow` shows the editor of an injection over the whole width, at
   widths below 640 px, with the button `Close editor`. Each row of Custom
   Libraries then has the link `edit injection <name>`.
