@@ -131,6 +131,10 @@ export default defineConfig(({ mode }) => {
     },
     build: {
       outDir: 'dist',
+      // Wrap every CommonJS module. The default, 'auto', decides which modules
+      // to wrap from the order in which they finish loading, so two builds of
+      // one commit could differ (see "Reproducible build" in DEVELOPMENT.md).
+      commonjsOptions: { strictRequires: true },
       rollupOptions: {
         output: {
           manualChunks(id) {

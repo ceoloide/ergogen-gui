@@ -206,9 +206,9 @@ build-time settings:
 
 ### Reproducible build
 
-Two runs of `pnpm build` on one commit in one checkout should give the same
-bytes. `pnpm check:reproducible-build` checks this. It runs `pnpm build` ten
-times, computes the SHA-256 of every file in `dist` after each build, and fails when a
+Two runs of `pnpm build` on one commit in one checkout give the same bytes.
+`pnpm check:reproducible-build` checks this. It runs `pnpm build` ten times,
+computes the SHA-256 of every file in `dist` after each build, and fails when a
 file differs between two builds or exists after only some of them. The files
 include `service-worker.js` and the precache list inside it. `--runs <n>` sets
 the number of builds. Ten builds take several minutes, so neither
@@ -220,6 +220,14 @@ The command writes the hashes of every build to
 file that differs, it keeps one copy of each version in
 `reports/reproducible-build/files/<sha256>/<path>`. It keeps no other copy of
 `dist`.
+
+`vite.config.mts` sets `build.commonjsOptions.strictRequires` to `true`, so
+Rollup wraps every CommonJS module in a function that runs on its first
+`require`, as Node.js does. With the default, `"auto"`, Rollup wraps a module
+only when it finds the module in a cycle or behind a conditional `require`, and
+that finding depends on the order in which modules finish loading. Builds of
+one commit then bundled mathjs in the Ergogen worker in different ways
+([#383](https://github.com/ceoloide/ergogen-gui/issues/383)).
 
 ### Mutation testing
 
