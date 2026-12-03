@@ -8,7 +8,9 @@ import type { ConfigExample } from './index';
 const Atreus: ConfigExample = {
   label: 'Atreus',
   author: 'MrZealot',
-  value: `points:
+  value: `meta:
+  engine: 4.3.0
+points:
   zones:
     matrix:
       columns:

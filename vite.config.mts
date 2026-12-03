@@ -1,9 +1,41 @@
 import packageJson from './package.json';
 import { viteStaticCopy } from 'vite-plugin-static-copy';
+import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, loadEnv, Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
+
+/**
+ * Engine modules that the app imports and that Ergogen 4.2.1, the release
+ * before 4.3.0, lacks. A deployment may build with such an engine (see
+ * DEVELOPMENT.md, "Deployment engine").
+ */
+export const optionalEngineModules = ['svg'];
+
+const engineFolder = fileURLToPath(
+  new URL('./node_modules/.ergogen-engine', import.meta.url)
+);
+const emptyModule = fileURLToPath(
+  new URL('./src/emptyEngineModule.ts', import.meta.url)
+);
+
+/**
+ * Resolves `ergogen/...` to the engine that patch/patch_ergogen.sh prepares,
+ * and each optional module that the engine lacks to a module that exports
+ * nothing. The app imports engine modules by name, so the dev server
+ * pre-bundles them from CommonJS. vitest.config.mts uses the same aliases.
+ */
+export const engineAliases = [
+  ...optionalEngineModules.map((name) => {
+    const file = `${engineFolder}/src/${name}.js`;
+    return {
+      find: new RegExp(`^ergogen/src/${name}$`),
+      replacement: existsSync(file) ? file : emptyModule,
+    };
+  }),
+  { find: /^ergogen(?=\/|$)/, replacement: engineFolder },
+];
 
 // We will use standard React plugin and PWA plugin in injectManifest mode
 export default defineConfig(({ mode }) => {
@@ -18,16 +50,7 @@ export default defineConfig(({ mode }) => {
     : '';
 
   return {
-    resolve: {
-      alias: [
-        {
-          find: /^ergogen(?=\/|$)/,
-          replacement: fileURLToPath(
-            new URL('./node_modules/.ergogen-engine', import.meta.url)
-          ),
-        },
-      ],
-    },
+    resolve: { alias: engineAliases },
     plugins: [
       {
         name: 'validation-build-identity',
@@ -47,6 +70,14 @@ export default defineConfig(({ mode }) => {
                 },
               ]
             : [];
+        },
+        // The dev server builds no bundle, so it serves the ID itself.
+        configureServer(server) {
+          if (env.VITE_BUILD_ID) {
+            server.middlewares.use('/build-id.txt', (_request, response) => {
+              response.end(env.VITE_BUILD_ID);
+            });
+          }
         },
         generateBundle() {
           if (env.VITE_BUILD_ID) {

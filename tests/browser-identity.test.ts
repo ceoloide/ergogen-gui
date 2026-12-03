@@ -102,6 +102,7 @@ describe('playwright configuration modes', () => {
     delete process.env.PLAYWRIGHT_TEST_PORT;
     delete process.env.PLAYWRIGHT_SUBPATH_PORT;
     delete process.env.PLAYWRIGHT_UPDATE_PORT;
+    delete process.env.PLAYWRIGHT_DEV_PORT;
     delete process.env.CI;
     for (const [k, v] of Object.entries(overrides)) {
       if (v === undefined) {
@@ -114,14 +115,15 @@ describe('playwright configuration modes', () => {
     return mod.default;
   };
 
-  it('builds all three projects and servers by default', async () => {
+  it('builds all four projects and servers by default', async () => {
     const cfg = await loadConfig({});
     expect(cfg.projects?.map((p) => p.name)).toEqual([
       'chromium',
       'chromium-subpath',
       'chromium-subpath-update',
+      'chromium-dev',
     ]);
-    expect(cfg.webServer).toHaveLength(3);
+    expect(cfg.webServer).toHaveLength(4);
   });
 
   it('limits to the root chromium project and server when PLAYWRIGHT_ROOT_ONLY=1 locally', async () => {
@@ -136,7 +138,8 @@ describe('playwright configuration modes', () => {
       'chromium',
       'chromium-subpath',
       'chromium-subpath-update',
+      'chromium-dev',
     ]);
-    expect(cfg.webServer).toHaveLength(3);
+    expect(cfg.webServer).toHaveLength(4);
   });
 });

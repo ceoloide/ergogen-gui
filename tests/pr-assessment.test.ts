@@ -211,7 +211,7 @@ describe('PR assessment', () => {
       artifact: { id: 14096694474, name: `validation-${head}-attempt-1` },
     });
     expect(result.reports.map((report) => report.summary?.tests)).toEqual([
-      11, 24,
+      11, 25,
     ]);
     // Reads only; the newest run and then the PR are read again last to
     // detect a rerun, a push, a retarget or a close during the assessment.

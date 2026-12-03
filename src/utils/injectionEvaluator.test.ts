@@ -41,19 +41,14 @@ describe('injectionEvaluator', () => {
     // Arrange
     const injectionCode = `
       const u = require('../utils');
-      module.exports = (paths, config, name, points, outlines, units) => {
-        return u.svg_paths_to_outline(paths, config, name, points, outlines, units);
-      };
+      module.exports = () => u.deepcopy({ size: [18, 18] });
     `;
 
     // Act
-    const fn = createInjectionModule(injectionCode);
+    const fn = createInjectionModule(injectionCode) as () => unknown;
 
     // Assert
-    expect(typeof fn).toBe('function');
-    // Verify that the helper exists on the required utils
-    // (We don't need to perform a full process run here, just check that the dependency got loaded and is callable)
-    expect(fn).toBeDefined();
+    expect(fn()).toEqual({ size: [18, 18] });
   });
 
   it('should throw an error when requiring an unknown module', () => {

@@ -1,6 +1,6 @@
-import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
+import { engineAliases } from './vite.config.mts';
 
 // Tests that assert what the canonical engine generates. They run unless
 // ERGOGEN_VERSION selects another engine, as a deployment override does; that
@@ -21,16 +21,7 @@ export default defineConfig(({ mode }) => {
   }
 
   return {
-    resolve: {
-      alias: [
-        {
-          find: /^ergogen(?=\/|$)/,
-          replacement: fileURLToPath(
-            new URL('./node_modules/.ergogen-engine', import.meta.url)
-          ),
-        },
-      ],
-    },
+    resolve: { alias: engineAliases },
     plugins: [react()],
     test: {
       globals: true,

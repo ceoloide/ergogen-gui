@@ -47,6 +47,11 @@ export const requiredReports: readonly RequiredReport[] = [
   {
     name: 'browser',
     path: 'reports/browser.xml',
-    projects: ['chromium', 'chromium-subpath', 'chromium-subpath-update'],
+    projects: [
+      'chromium',
+      'chromium-subpath',
+      'chromium-subpath-update',
+      'chromium-dev',
+    ],
   },
 ];

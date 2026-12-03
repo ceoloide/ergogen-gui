@@ -1,4 +1,4 @@
-<testsuites id="" name="" tests="24" failures="0" skipped="0" errors="0" time="105.368319">
+<testsuites id="" name="" tests="25" failures="0" skipped="0" errors="0" time="105.368319">
 <testsuite name="app.spec.ts" timestamp="2026-11-14T03:40:19.918Z" hostname="chromium" tests="1" failures="0" skipped="0" time="2.306" errors="0">
 <testcase name="renders editor and preview" classname="app.spec.ts" time="2.306">
 </testcase>
@@ -87,6 +87,10 @@ Sequential loading test completed successfully
 </testsuite>
 <testsuite name="service-worker-update.spec.ts" timestamp="2026-11-14T03:40:19.918Z" hostname="chromium-subpath-update" tests="1" failures="0" skipped="0" time="9.967" errors="0">
 <testcase name="Service worker update › a new deployment waits behind the update chip and activates when applied" classname="service-worker-update.spec.ts" time="9.967">
+</testcase>
+</testsuite>
+<testsuite name="dev-server.spec.ts" timestamp="2026-11-14T03:40:19.918Z" hostname="chromium-dev" tests="1" failures="0" skipped="0" time="10.412" errors="0">
+<testcase name="generates a board with a PCB in the dev server" classname="dev-server.spec.ts" time="10.412">
 </testcase>
 </testsuite>
 </testsuites>

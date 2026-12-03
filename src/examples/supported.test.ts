@@ -1,9 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import { installedEngineVersion } from '../utils/engineRequirements';
+import EmptyYAML from './empty_yaml';
 import { exampleOptions } from './index';
 import {
   isExampleSupported,
   requiredEngine,
+  startingConfiguration,
   supportedExampleOptions,
 } from './supported';
 
@@ -50,23 +52,38 @@ describe('example engine requirements', () => {
     expect(isExampleSupported(unquoted, '9.9.9')).toBe(false);
   });
 
-  it('offers an older engine only the examples it can generate', () => {
+  it('asks for the canonical engine in every example, the empty one included', () => {
+    // Arrange: setupTests fixes the version to the canonical engine, the one
+    // that package.json pins.
+    const canonical = installedEngineVersion();
+    const examples = exampleOptions.flatMap((group) => group.options);
     // Act
-    const offered = labels(supportedExampleOptions('4.2.1'));
+    const asked = examples.map((example) => [
+      example.label,
+      requiredEngine(example),
+    ]);
     // Assert
-    expect(offered).toContain('Absolem');
-    expect(offered).not.toContain('Briefs 56');
-    expect(offered).not.toContain('Willy 50');
+    expect(asked).toEqual(examples.map(({ label }) => [label, canonical]));
+  });
+
+  it('offers an older engine no example and no empty group', () => {
+    // Act / Assert
+    expect(supportedExampleOptions('4.2.1')).toEqual([]);
   });
 
   it('offers what the engine this build uses can generate by default', () => {
     // Arrange: setupTests fixes the canonical version; ask for an older one.
     vi.mocked(installedEngineVersion).mockReturnValueOnce('4.2.1');
+    // Act / Assert
+    expect(supportedExampleOptions()).toEqual([]);
+  });
+
+  it('starts an empty configuration that an older engine accepts', () => {
     // Act
-    const offered = labels(supportedExampleOptions());
+    const config = startingConfiguration('4.2.1');
     // Assert
-    expect(offered).toContain('Absolem');
-    expect(offered).not.toContain('Briefs 56');
+    expect(requiredEngine(example(config))).toBe('4.2.1');
+    expect(config.replace('4.2.1', '4.3.0')).toBe(EmptyYAML.value);
   });
 
   it('offers every example on the canonical engine', () => {

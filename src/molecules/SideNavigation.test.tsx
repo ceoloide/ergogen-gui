@@ -4,6 +4,7 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import SideNavigation from './SideNavigation';
 import { useConfigContext } from '../context/ConfigContext';
 import guiPkg from '../../package.json';
+import { getSemverFromErgogenVersion } from '../utils/version';
 
 // Mock ConfigContext
 vi.mock('../context/ConfigContext', () => ({
@@ -229,6 +230,36 @@ describe('SideNavigation', () => {
     const ergogenBtn = screen.getByTestId('side-nav-ergogen-version-button');
     expect(ergogenBtn).toBeInTheDocument();
     expect(screen.getAllByText('Ergogen').length).toBe(2);
+  });
+
+  describe('with the canonical Ergogen specifier', () => {
+    beforeEach(() => {
+      // A build without an override names the package.json specifier.
+      vi.stubEnv('VITE_ERGOGEN_VERSION', guiPkg.dependencies.ergogen);
+    });
+
+    afterEach(() => {
+      vi.unstubAllEnvs();
+    });
+
+    it('shows the released version without the DEV chip or badge', () => {
+      // The version that the specifier names, whichever engine is installed.
+      const releasedVersion = getSemverFromErgogenVersion(
+        guiPkg.dependencies.ergogen
+      );
+
+      renderComponent();
+
+      expect(
+        screen.getByRole('button', {
+          name: `View Ergogen ${releasedVersion} on GitHub`,
+        })
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByLabelText('Custom Ergogen version indicator')
+      ).not.toBeInTheDocument();
+      expect(screen.queryByText('DEV')).not.toBeInTheDocument();
+    });
   });
 
   describe('with custom Ergogen version', () => {

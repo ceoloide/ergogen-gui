@@ -20,6 +20,33 @@ with the folder of the submodule in front of its name, such as `shapes/frame`.
   true for the `outlines` folder too. Delete that outline, then upload the
   `.svg` file with **Load outline files**, which converts it.
 
+## The App Runs the Released Ergogen 4.3.0
+
+December 3, 2026
+
+The app showed Ergogen 4.3.0, but it ran a development build from before the
+release, marked with the custom engine chip. A configuration that works with
+the released Ergogen could fail in the app, such as an SVG outline with
+`resist: true`.
+
+Now the app generates with the Ergogen 4.3.0 release, so your configurations
+give the same results here as with the released engine.
+
+**What changed:**
+
+- **Release fixes**: SVG outlines accept `resist`, and a template placeholder
+  that resolves to `0` or `false` writes that value instead of nothing.
+- **No custom engine chip**: The header and the side navigation show Ergogen
+  4.3.0 as the official engine.
+- **Examples ask for 4.3.0**: Every example and **Empty Configuration** set
+  `meta.engine: 4.3.0`.
+- **Custom SVG outlines**: An uploaded SVG file and **Add new custom outline**
+  write the `svg.outline` format of Ergogen 4.3.0. Outlines that you saved or
+  shared before still generate.
+- **Older share links**: A link made before this change names the development
+  build, so the app asks before it opens the configuration. Choose **Accept and
+  Load** to open it.
+
 ## Repository Links Load From the Host They Name
 
 December 3, 2026

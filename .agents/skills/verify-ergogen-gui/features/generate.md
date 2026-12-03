@@ -72,6 +72,8 @@ that the unknown footprint `infused-kimo/isde` shows an error and no
 `e2e/worker-failure.spec.ts` checks that `Ergogen worker error` stays when the
 worker script fails to load, and that `Generate configuration` then generates
 without a reload.
+`e2e/dev-server.spec.ts` generates a board with a PCB in the dev server of
+`pnpm dev`, which serves the engine without a build.
 
 ## Gotchas
 

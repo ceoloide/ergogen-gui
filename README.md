@@ -22,8 +22,9 @@ Use Ergogen GUI in your browser to edit, preview, and export Ergogen keyboards:
   them with a configuration.
 - **Multiple input sources.** Load built-in examples, share links, and public
   GitHub, Codeberg, Forgejo, or Gitea repositories. You can also load local
-  YAML, JSON, KLE JSON, ZIP, and `.ekb` files. A site built with an older
-  Ergogen engine hides examples that need a newer engine.
+  YAML, JSON, KLE JSON, ZIP, and `.ekb` files. Every example asks for the
+  engine that the app ships with, so a site built with an older Ergogen engine
+  shows no example. **Empty Configuration** there asks for that older engine.
 - **Local storage and offline startup.** Save multiple configurations in browser
   storage and install the site as a Progressive Web App (PWA).
 
@@ -167,19 +168,19 @@ shell. Engine preparation fails unless `ERGOGEN_VERSION` matches the installed s
 in your shell can break a canonical frozen install. To change only the displayed
 engine identity, set `VITE_ERGOGEN_VERSION` instead.
 
-| Variable (first non-empty value applies)                               | Default                                                                                 | Effect                                                                                                                                                                       |
-| ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `VITE_PUBLIC_URL`, `PUBLIC_URL`                                        | `/`                                                                                     | Base path with leading and trailing slashes, such as `/ergogen-gui/`. See [Self-hosting](#self-hosting).                                                                     |
-| `VITE_GTAG_ID`                                                         | empty                                                                                   | GA4 tag ID. Leaving it empty disables analytics and disables **Send Usage Metrics**.                                                                                         |
-| `VITE_FORCE_ANALYTICS`                                                 | unset                                                                                   | Literal `true` lifts the development and localhost block for diagnostics. It does not supply a tag ID or bypass consent.                                                     |
-| `VITE_FEATURE_TEMPLATES`, `REACT_APP_FEATURE_TEMPLATES`                | unset                                                                                   | Literal `true` or `false` forces custom templates on or off. When unset, custom templates are on when the engine version is 4.3.0 or later.                                  |
-| `VITE_FEATURE_OUTLINES`, `REACT_APP_FEATURE_OUTLINES`                  | unset                                                                                   | Literal `true` or `false` forces custom outlines on or off. When unset, custom outlines are on when the engine version is 4.3.0 or later.                                    |
-| `VITE_ERGOGEN_VERSION`, `ERGOGEN_VERSION`, `REACT_APP_ERGOGEN_VERSION` | The `package.json` specifier if it names a repository: `github:ceoloide/ergogen#v4.3.0` | Engine identity shown in the UI and written to share links. It does not install an engine or change feature checks because feature checks use the installed package version. |
+| Variable (first non-empty value applies)                               | Default                                                                                | Effect                                                                                                                                                                                                                                                                                                                |
+| ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `VITE_PUBLIC_URL`, `PUBLIC_URL`                                        | `/`                                                                                    | Base path with leading and trailing slashes, such as `/ergogen-gui/`. See [Self-hosting](#self-hosting).                                                                                                                                                                                                              |
+| `VITE_GTAG_ID`                                                         | empty                                                                                  | GA4 tag ID. Leaving it empty disables analytics and disables **Send Usage Metrics**.                                                                                                                                                                                                                                  |
+| `VITE_FORCE_ANALYTICS`                                                 | unset                                                                                  | Literal `true` lifts the development and localhost block for diagnostics. It does not supply a tag ID or bypass consent.                                                                                                                                                                                              |
+| `VITE_FEATURE_TEMPLATES`, `REACT_APP_FEATURE_TEMPLATES`                | unset                                                                                  | Literal `true` or `false` forces custom templates on or off. When unset, custom templates are on when the engine version is 4.3.0 or later.                                                                                                                                                                           |
+| `VITE_FEATURE_OUTLINES`, `REACT_APP_FEATURE_OUTLINES`                  | unset                                                                                  | Literal `true` or `false` forces custom outlines on or off. When unset, custom outlines are on when the engine version is 4.3.0 or later.                                                                                                                                                                             |
+| `VITE_ERGOGEN_VERSION`, `ERGOGEN_VERSION`, `REACT_APP_ERGOGEN_VERSION` | The `package.json` specifier if it names a repository: `github:ergogen/ergogen#v4.3.0` | Engine identity shown in the UI and written to share links. A release tag of `ergogen/ergogen`, such as `v4.3.0`, shows as the official engine, and any other identity shows the custom engine chip. It does not install an engine or change feature checks because feature checks use the installed package version. |
 
 GitHub Actions passes repository variable `PUBLIC_URL` as `VITE_PUBLIC_URL` and
 passes `VITE_GTAG_ID` unchanged. On `main`, `CNAME_DOMAIN` writes `dist/CNAME`.
 Setting the repository variable `ERGOGEN_VERSION`, such as
-`github:ceoloide/ergogen#v4.3.0`, tells the deploy workflow to install, build,
+`github:ergogen/ergogen#develop`, tells the deploy workflow to install, build,
 and display that engine pinned to the branch or tag's current commit. Leave
 `ERGOGEN_VERSION` unset to deploy the canonical engine. With a non-canonical
 engine, deployment validation skips the canonical engine output tests and runs
@@ -214,7 +215,7 @@ interface ShareableConfig {
     code: string,
   ][];
   guiVersion?: string; // For example, '0.19.3'
-  ergogenVersion?: string; // For example, 'github:ceoloide/ergogen#v4.3.0'
+  ergogenVersion?: string; // For example, 'github:ergogen/ergogen#v4.3.0'
 }
 ```
 

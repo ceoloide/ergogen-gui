@@ -18,7 +18,7 @@ outlines:
 `;
 
 // The link format that README.md#share-links documents.
-const shareLink = (data: { config: string }) =>
+const shareLink = (data: { config: string; ergogenVersion?: string }) =>
   `/#${compressToEncodedURIComponent(JSON.stringify(data))}`;
 
 // What the app logs and shows when it asks for a generation before the
@@ -58,6 +58,31 @@ test.describe('Share links', () => {
       consoleErrors,
       'a generation that started after the Ergogen worker'
     ).not.toContain(workerNotReady);
+  });
+
+  test('a share link that names the previous canonical engine asks before it loads', async ({
+    page,
+  }) => {
+    // Builds wrote this identity into share links until the canonical engine
+    // moved to the release.
+    const earlierEngine = 'github:ceoloide/ergogen#v4.3.0';
+
+    await page.goto(
+      shareLink({ config: sharedConfig, ergogenVersion: earlierEngine })
+    );
+
+    await expect(page.getByText('Custom Ergogen Version Used')).toBeVisible({
+      timeout: 30_000,
+    });
+    await expect(page.getByText(earlierEngine, { exact: true })).toBeVisible();
+    await page
+      .getByRole('button', { name: 'Accept and load configuration' })
+      .click();
+    await expect(page.getByRole('code')).toContainText('shared_plate');
+    await expect(
+      page.getByLabel('Download shared_plate.dxf', { exact: true }),
+      'an output of the configuration that the link carried'
+    ).toBeVisible({ timeout: 30_000 });
   });
 
   test('a share link generates its outputs with automatic generation off', async ({

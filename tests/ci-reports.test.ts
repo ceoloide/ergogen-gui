@@ -21,7 +21,8 @@ import {
 import { checkReport, summarizeJUnit } from '../scripts/ci/junit.mts';
 
 // Reports in tests/ci/reports are real tool output: unit.xml and browser.xml
-// come from CI run 43552613099 (unit.xml trimmed to two suites), the others
+// come from CI run 43552613099 (unit.xml trimmed to two suites, browser.xml
+// with the suite of the later project chromium-dev added), the others
 // from Vitest 2 and Playwright runs of small probe tests. Machine paths and
 // host names are replaced.
 const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -45,9 +46,14 @@ describe('JUnit reports', () => {
     });
     expect(browserResult.problems).toEqual([]);
     expect(browserResult.summary).toMatchObject({
-      tests: 24,
+      tests: 25,
       skipped: 0,
-      projects: ['chromium', 'chromium-subpath', 'chromium-subpath-update'],
+      projects: [
+        'chromium',
+        'chromium-dev',
+        'chromium-subpath',
+        'chromium-subpath-update',
+      ],
     });
   });
 

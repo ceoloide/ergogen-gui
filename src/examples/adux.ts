@@ -8,7 +8,7 @@ const ADux: ConfigExample = {
   label: 'A. Dux',
   author: 'tapioki',
   value: `meta:
-  engine: 4.1.0
+  engine: 4.3.0
 points:
   zones:
     matrix:
