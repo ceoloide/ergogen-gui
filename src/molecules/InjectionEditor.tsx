@@ -75,7 +75,6 @@ const InjectionEditor = ({
     >
       <Editor
         height="100%"
-        defaultLanguage="javascript"
         language={language}
         onChange={handleChange}
         value={injection.content}

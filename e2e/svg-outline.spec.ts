@@ -46,6 +46,25 @@ async function loadOutlineFile(
 const hideSettings = (page: Page) =>
   page.getByRole('button', { name: 'Hide settings panel' }).click();
 
+/** The language and the text of each model of the code editors of the page. */
+const editorModels = (page: Page) =>
+  page.evaluate(() =>
+    (
+      window as unknown as {
+        monaco: {
+          editor: {
+            getModels: () => {
+              getLanguageId: () => string;
+              getValue: () => string;
+            }[];
+          };
+        };
+      }
+    ).monaco.editor
+      .getModels()
+      .map((model) => [model.getLanguageId(), model.getValue()])
+  );
+
 /**
  * Serves `repositories`, by `owner/name`, on their branch main as GitHub
  * does: a file from raw.githubusercontent.com, and the files in a folder from
@@ -153,26 +172,40 @@ test.describe('Custom SVG outlines', () => {
     await expect(
       page.getByRole('textbox', { name: 'Outline name' })
     ).toHaveValue('flag_shape_1');
-    await expect
-      .poll(() =>
-        page.evaluate(() =>
-          (
-            window as unknown as {
-              monaco: {
-                editor: {
-                  getModels: () => {
-                    getLanguageId: () => string;
-                    getValue: () => string;
-                  }[];
-                };
-              };
-            }
-          ).monaco.editor
-            .getModels()
-            .map((model) => [model.getLanguageId(), model.getValue()])
-        )
-      )
-      .toContainEqual(['xml', svg]);
+    await expect.poll(() => editorModels(page)).toContainEqual(['xml', svg]);
+  });
+
+  test('highlights an SVG outline as XML when the settings open again with it selected', async ({
+    page,
+  }) => {
+    // Arrange
+    const svg = `<svg><path d="${flagPath}" /></svg>`;
+    const languagesOfOutline = async () =>
+      (await editorModels(page))
+        .filter(([, content]) => content === svg)
+        .map(([language]) => language);
+    await page.addInitScript(
+      ({ config, key }) => localStorage.setItem(key, JSON.stringify(config)),
+      { config: configPlacing('flag_shape'), key: CONFIG_LOCAL_STORAGE_KEY }
+    );
+    await page.goto('/');
+    await showOutlines(page);
+    await loadOutlineFile(page, {
+      name: 'flag_shape.svg',
+      buffer: Buffer.from(svg),
+    });
+    await page.getByText('flag_shape', { exact: true }).click();
+    await expect.poll(languagesOfOutline).toEqual(['xml']);
+
+    // Act
+    await hideSettings(page);
+    await page.getByRole('button', { name: 'Show settings panel' }).click();
+
+    // Assert
+    await expect(
+      page.getByRole('textbox', { name: 'Outline name' })
+    ).toHaveValue('flag_shape');
+    await expect.poll(languagesOfOutline).toEqual(['xml']);
   });
 
   test('generates the .svg and .js outlines of a repository and of a submodule in its outlines folder', async ({
