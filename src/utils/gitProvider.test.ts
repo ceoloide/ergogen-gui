@@ -150,25 +150,25 @@ describe('gitProviderRegistry', () => {
   it('should resolve github.com URLs to GitHubProvider', () => {
     const url = 'https://github.com/ceoloide/ergogen-gui';
     const provider = gitProviderRegistry.resolve(url);
-    expect(provider).toBeDefined();
-    expect(provider?.canHandle(url)).toBe(true);
+    expect(provider).not.toBeNull();
+    expect(provider).toBe(gitProviderRegistry.resolveHostname('github.com'));
   });
 
   it('should resolve simple owner/repo paths to GitHubProvider by default', () => {
     const url = 'ceoloide/ergogen-gui';
     const provider = gitProviderRegistry.resolve(url);
-    expect(provider).toBeDefined();
-    expect(provider?.canHandle(url)).toBe(true);
+    expect(provider).not.toBeNull();
+    expect(provider).toBe(gitProviderRegistry.resolveHostname('github.com'));
   });
 
   it('should resolve codeberg.org URLs to CodebergProvider', () => {
     const url = 'https://codeberg.org/ceoloide/ergogen-gui';
     const provider = gitProviderRegistry.resolve(url);
-    expect(provider).toBeDefined();
-    expect(provider?.canHandle(url)).toBe(true);
-    expect(provider?.canHandle('https://github.com/ceoloide/ergogen-gui')).toBe(
-      false
-    );
+    expect(provider).not.toBeNull();
+    expect(provider).toBe(gitProviderRegistry.resolveHostname('codeberg.org'));
+    expect(
+      gitProviderRegistry.resolve('https://github.com/ceoloide/ergogen-gui')
+    ).not.toBe(provider);
   });
 
   it('should fetch direct file URLs from Codeberg without searching config.yaml', async () => {
@@ -331,12 +331,16 @@ describe('gitProviderRegistry', () => {
     it('should resolve custom host Gitea/Forgejo URLs to ForgejoProvider', () => {
       const url = 'https://git.gay/MrsFreckles/lunera';
       const provider = gitProviderRegistry.resolve(url);
-      expect(provider).toBeDefined();
-      expect(provider?.canHandle(url)).toBe(true);
-      expect(provider?.canHandle('https://github.com/owner/repo')).toBe(false);
-      expect(provider?.canHandle('https://codeberg.org/owner/repo')).toBe(
-        false
+      expect(provider).not.toBeNull();
+      expect(gitProviderRegistry.resolve('https://git.example/o/r')).toBe(
+        provider
       );
+      expect(
+        gitProviderRegistry.resolve('https://github.com/owner/repo')
+      ).not.toBe(provider);
+      expect(
+        gitProviderRegistry.resolve('https://codeberg.org/owner/repo')
+      ).not.toBe(provider);
     });
 
     it('should fetch config using the correct derived custom host API URL', async () => {
@@ -842,6 +846,119 @@ describe('a load from GitHub or Codeberg', () => {
     expect(bundle.footprints).toEqual([switchFootprint, sharedFootprint]);
     expect(bundle.outlines).toEqual([plateOutline]);
     expect(bundle.templates).toEqual([caseTemplate]);
+  });
+});
+
+describe('the host of a link', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it.each(
+    ['github.com', 'codeberg.org'].flatMap((name) => [
+      [
+        `https://git.example/owner/${name}-keyboard`,
+        `https://git.example/owner/${name}-keyboard`,
+      ],
+      [
+        `https://git.example/${name}/keyboard`,
+        `https://git.example/${name}/keyboard`,
+      ],
+      [
+        `https://${name}.git.example/owner/keyboard`,
+        `https://${name}.git.example/owner/keyboard`,
+      ],
+      [
+        `https://git.example/owner/keyboard?from=${name}`,
+        'https://git.example/owner/keyboard',
+      ],
+      [
+        `https://${name}@git.example/owner/keyboard`,
+        'https://git.example/owner/keyboard',
+      ],
+    ])
+  )('%s reads every file from %s', async (link, repository) => {
+    // Arrange
+    const { origin, pathname } = new URL(repository);
+    const owner = pathname.split('/')[1];
+    const requests = serveRepositories({
+      [repository]: keyboard('../shared.git'),
+      [`${origin}/${owner}/shared`]: shared,
+    });
+
+    // Act
+    const bundle = await fetchConfigFromUrl(link);
+
+    // Assert
+    expect(
+      requests.filter((address) => new URL(address).origin !== origin)
+    ).toEqual([]);
+    expect(bundle.footprints).toEqual([switchFootprint, sharedFootprint]);
+  });
+
+  it.each<[string, Parent]>([
+    ['https://github.com/owner/keyboard', 'GitHub'],
+    ['http://github.com/owner/keyboard', 'GitHub'],
+    ['github.com/owner/keyboard', 'GitHub'],
+    ['https://www.github.com/owner/keyboard', 'GitHub'],
+    ['https://GitHub.com/owner/keyboard', 'GitHub'],
+    ['https://github.com/owner/keyboard/', 'GitHub'],
+    ['https://github.com/owner/keyboard.git', 'GitHub'],
+    ['https://github.com/owner/keyboard/tree/main', 'GitHub'],
+    ['https://github.com/owner/keyboard/blob/main/config.yaml', 'GitHub'],
+    ['owner/keyboard', 'GitHub'],
+    ['https://codeberg.org/owner/keyboard', 'Codeberg'],
+    ['http://codeberg.org/owner/keyboard', 'Codeberg'],
+    ['codeberg.org/owner/keyboard', 'Codeberg'],
+    ['https://www.codeberg.org/owner/keyboard', 'Codeberg'],
+    ['https://Codeberg.org/owner/keyboard', 'Codeberg'],
+    ['https://codeberg.org/owner/keyboard.git/', 'Codeberg'],
+    ['https://codeberg.org/owner/keyboard/src/branch/main', 'Codeberg'],
+    [
+      'https://codeberg.org/owner/keyboard/src/branch/main/config.yaml',
+      'Codeberg',
+    ],
+  ])('%s reads every file from %s', async (link, parent) => {
+    // Arrange
+    const owner = parents[parent].owner;
+    const requests = serveRepositories({
+      [`${owner}/keyboard`]: keyboard('../shared.git'),
+      [`${owner}/shared`]: shared,
+    });
+
+    // Act
+    const bundle = await fetchConfigFromUrl(link);
+
+    // Assert
+    expect(requestsToOtherHosts(requests, parent)).toEqual([]);
+    expect(bundle.footprints).toEqual([switchFootprint, sharedFootprint]);
+  });
+
+  it.each([
+    'https://reader:secret@git.example/owner/keyboard',
+    'reader:secret@git.example/owner/keyboard',
+  ])('prints neither the user name nor the password of %s', async (link) => {
+    // Arrange
+    const consoleMethods = ['log', 'info', 'warn', 'error'] as const;
+    const printers = consoleMethods.map((method) =>
+      vi.spyOn(console, method).mockImplementation(() => {})
+    );
+    serveRepositories({
+      'https://git.example/owner/keyboard': keyboard(
+        'https://reader:secret@git.example/owner/missing.git'
+      ),
+    });
+
+    // Act
+    const failure = await fetchConfigFromUrl(link).then(
+      () => '',
+      (error: Error) => error.message
+    );
+
+    // Assert
+    const printed = printers.flatMap((printer) => printer.mock.calls.flat());
+    expect([failure, ...printed].join('\n')).not.toMatch(/reader|secret/);
   });
 });
 
