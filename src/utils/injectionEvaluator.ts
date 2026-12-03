@@ -6,8 +6,21 @@ import * as ergogenPoint from 'ergogen/src/point';
 import * as ergogenPrepare from 'ergogen/src/prepare';
 import * as ergogenAnchor from 'ergogen/src/anchor';
 import * as ergogenFilter from 'ergogen/src/filter';
-import * as ergogenSvg from 'ergogen/src/svg';
 import ergogenPkg from 'ergogen/package.json';
+import { ENGINE_FEATURES, installedEngineVersion } from './engineRequirements';
+
+/**
+ * The svg module of the engine, or undefined in an engine older than Ergogen
+ * 4.3.0, which added `src/svg.js`. A deployment may build with such an engine
+ * (see DEVELOPMENT.md, "Deployment engine"), and a static import of a missing
+ * file fails the build. A glob that matches no file gives an empty object. It
+ * names the engine folder from the project root, not through the `ergogen`
+ * alias: the build loads a file that the alias names, and fails when it is
+ * missing.
+ */
+const ergogenSvg: typeof import('ergogen/src/svg') | undefined = Object.values(
+  import.meta.glob('/node_modules/.ergogen-engine/src/svg.js', { eager: true })
+)[0];
 
 /**
  * Ergogen 4.3.0 moved SVG outlines from `utils.svg_paths_to_outline` to
@@ -15,7 +28,7 @@ import ergogenPkg from 'ergogen/package.json';
  * old helper, so `require('../utils')` keeps it on a copy of the module.
  */
 const ergogenUtilsWithSvgOutline =
-  'svg_paths_to_outline' in ergogenUtils
+  'svg_paths_to_outline' in ergogenUtils || ergogenSvg === undefined
     ? ergogenUtils
     : {
         ...ergogenUtils,
@@ -101,6 +114,11 @@ const customRequire = (moduleName: string): unknown => {
     cleanName.endsWith('/svg') ||
     cleanName.endsWith('/svg.js')
   ) {
+    if (ergogenSvg === undefined) {
+      throw new Error(
+        `Cannot find module '${moduleName}': it needs Ergogen ${ENGINE_FEATURES.outlines} or later, and this site runs Ergogen ${installedEngineVersion()}`
+      );
+    }
     return ergogenSvg;
   }
 

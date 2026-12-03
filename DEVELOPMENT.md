@@ -460,6 +460,11 @@ Follow these steps to gate UI for a feature from a newer engine:
    override entry.
 3. Expose the build variable in `vite.config.mts`.
 4. Gate the UI with `isFeatureEnabled`.
+5. If the feature needs an engine module that older engines lack, do not
+   import it statically, because the build with an older engine then fails.
+   Look it up with `import.meta.glob`, as `src/utils/injectionEvaluator.ts`
+   does for `src/svg.js`. `tests/older-engine-imports.test.ts` fails on a
+   static import of a module that Ergogen 4.2.1 lacks.
 
 A deployment running an older engine then hides the feature.
 
