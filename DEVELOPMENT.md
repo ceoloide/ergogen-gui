@@ -607,8 +607,8 @@ with features disabled by the registry in [Feature flags](#feature-flags).
 Every example asks for the canonical engine, so such a site shows no example,
 and **Empty Configuration** starts the empty configuration with that engine's
 version in `meta.engine`. Tracked preview SVGs for hidden examples still
-deploy, but the UI does not show them. Leave `ERGOGEN_VERSION` unset on any repository that deploys the canonical
-engine so its deployment also runs the
+deploy, but the UI does not show them. Leave `ERGOGEN_VERSION` unset on any
+repository that deploys the canonical engine so its deployment also runs the
 [engine contract tests](#engine-contract-tests).
 
 Version checks read the engine's `package.json` version, so a development branch

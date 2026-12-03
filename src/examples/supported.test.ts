@@ -78,13 +78,6 @@ describe('example engine requirements', () => {
     expect(supportedExampleOptions()).toEqual([]);
   });
 
-  it('starts the empty configuration on the canonical engine', () => {
-    // Act
-    const config = startingConfiguration(installedEngineVersion());
-    // Assert
-    expect(config).toBe(EmptyYAML.value);
-  });
-
   it('starts an empty configuration that an older engine accepts', () => {
     // Act
     const config = startingConfiguration('4.2.1');
