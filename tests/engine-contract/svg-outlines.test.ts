@@ -1,4 +1,5 @@
 import * as ergogen from 'ergogen';
+import engineFootprints from 'ergogen/src/footprints';
 import * as engineIo from 'ergogen/src/io';
 import JSZip from 'jszip';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -210,7 +211,7 @@ describe('an outline that does not load', () => {
       'JavaScript that exports no function',
       'not_a_function',
       'module.exports = 42',
-      'Outline "not_a_function" should be a function!',
+      'Outline "not_a_function" should export a function!',
     ],
   ])(
     'is skipped with a warning when it is %s, and a built-in example generates',
@@ -224,6 +225,42 @@ describe('an outline that does not load', () => {
       const { warnings, results } = succeeded(response);
       expect(warnings).toEqual([`Skipped outline "${outline}": ${reason}`]);
       expect((results as Outputs).outlines.plate.dxf).toContain('ENTITIES');
+    }
+  );
+
+  it.each([
+    ['a blank SVG file', 'blanked_frame', ' \n'],
+    [
+      'JavaScript that exports nothing',
+      'unexported_frame',
+      'const unused = 1;',
+    ],
+  ])(
+    'is skipped with a warning when it is %s, and replaces the outline of the same name without adding a footprint',
+    async (_kind, outline, text) => {
+      // Arrange
+      const reason = `Outline "${outline}" should export a function!`;
+      succeeded(
+        await generate(placing(outline), [['outline', outline, frameSvg]])
+      );
+
+      // Act: the outline now loads to no function.
+      const example = await generate(Tiny20.value, [
+        ['outline', outline, text],
+      ]);
+      const placed = await generate(placing(outline), [
+        ['outline', outline, text],
+      ]);
+
+      // Assert
+      expect(succeeded(example).warnings).toEqual([
+        `Skipped outline "${outline}": ${reason}`,
+      ]);
+      expect(Object.keys(engineFootprints)).not.toContain('outline');
+      expect(placed).toMatchObject({
+        type: 'error',
+        error: `Error: Outline "${outline}" could not be loaded: ${reason}`,
+      });
     }
   );
 

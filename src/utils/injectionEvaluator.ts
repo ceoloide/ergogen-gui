@@ -146,11 +146,18 @@ export const createInjectionModule = (injText: string): unknown => {
 /**
  * Loads a custom outline as Ergogen loads the outlines of a bundle (`unpack`
  * in src/io.js of the engine): the svg module reads and checks an SVG file
- * and makes its outline, and JavaScript runs as a module. Throws the reason of
- * the engine when the outline cannot load.
+ * and makes its outline, and JavaScript runs as a module that must export a
+ * function. Throws the reason of the engine when the outline cannot load.
  */
 export const loadOutline = (name: string, text: string): unknown => {
-  if (!isSvgOutline(text)) return createInjectionModule(text);
+  if (!isSvgOutline(text)) {
+    const outline = createInjectionModule(text);
+    // ergogen.inject reads an undefined value as a footprint named `outline`.
+    if (typeof outline !== 'function') {
+      throw new Error(`Outline "${name}" should export a function!`);
+    }
+    return outline;
+  }
   if (ergogenSvg === undefined) {
     throw new Error(
       `SVG outlines need Ergogen ${ENGINE_FEATURES.outlines} or later, and this site runs Ergogen ${installedEngineVersion()}`
