@@ -4,6 +4,7 @@ import {
   BaseGitProvider,
   GitFileItem,
   NotFoundError,
+  parseLink,
   RateLimitError,
   tooManyRequestsMessage,
 } from './gitProvider';
@@ -93,94 +94,36 @@ export const checkRateLimit = (
 class GitHubProvider extends BaseGitProvider {
   private rateLimitWarning: string | null = null;
 
-  canHandle(url: string): boolean {
-    const cleanUrl = url.trim();
-    return (
-      cleanUrl.includes('github.com') ||
-      /^[a-zA-Z0-9-]+\/[a-zA-Z0-9_.-]+$/.test(cleanUrl)
-    );
-  }
-
   public parseUrl(url: string) {
-    const cleanUrl = url.trim();
-    let owner = '';
-    let repo = '';
     let branch = 'main';
     let filePath: string | undefined;
-    let isRepoRoot = true;
+    const pathSegments = parseLink(url).pathname.split('/').filter(Boolean);
 
-    // Check if it's a simple repo format (e.g., "owner/repo" or "owner/repo/blob/branch/file")
-    const isSimpleRepo = !cleanUrl.includes('github.com');
+    if (pathSegments.length < 2) {
+      throw new Error('Invalid GitHub URL. Must contain owner and repository.');
+    }
+    const owner = pathSegments[0];
+    let repo = pathSegments[1];
 
-    if (isSimpleRepo) {
-      const parts = cleanUrl.split('/').filter(Boolean);
-      if (parts.length < 2) {
-        throw new Error(
-          'Invalid GitHub repository format. Must contain owner and repository.'
-        );
-      }
-      owner = parts[0];
-      repo = parts[1];
-
-      isRepoRoot =
-        parts.length === 2 || (parts.length === 4 && parts[2] === 'tree');
-      if (!isRepoRoot) {
-        if (parts[2] === 'blob' || parts[2] === 'tree') {
-          branch = parts[3];
-          filePath = parts.slice(4).join('/');
-        } else {
-          filePath = parts.slice(2).join('/');
-        }
-      } else if (parts.length === 4) {
-        branch = parts[3];
-      }
-    } else {
-      // Full URL format
-      let formattedUrl = cleanUrl;
-      if (!formattedUrl.match(/^(https?:\/\/)/i)) {
-        formattedUrl = `https://${formattedUrl}`;
-      }
-      const baseUrl = formattedUrl.endsWith('/')
-        ? formattedUrl.slice(0, -1)
-        : formattedUrl;
-      const urlObject = new URL(baseUrl);
-      const pathSegments = urlObject.pathname.split('/').filter(Boolean);
-
-      if (pathSegments.length < 2) {
-        throw new Error(
-          'Invalid GitHub URL. Must contain owner and repository.'
-        );
-      }
-      owner = pathSegments[0];
-      repo = pathSegments[1];
-
-      isRepoRoot =
-        pathSegments.length === 2 ||
-        (pathSegments.length === 4 && pathSegments[2] === 'tree');
-      if (!isRepoRoot) {
-        if (pathSegments[2] === 'blob' || pathSegments[2] === 'tree') {
-          branch = pathSegments[3];
-          filePath = pathSegments.slice(4).join('/');
-        } else {
-          filePath = pathSegments.slice(2).join('/');
-        }
-      } else if (pathSegments.length === 4) {
+    const isRepoRoot =
+      pathSegments.length === 2 ||
+      (pathSegments.length === 4 && pathSegments[2] === 'tree');
+    if (!isRepoRoot) {
+      if (pathSegments[2] === 'blob' || pathSegments[2] === 'tree') {
         branch = pathSegments[3];
+        filePath = pathSegments.slice(4).join('/');
+      } else {
+        filePath = pathSegments.slice(2).join('/');
       }
+    } else if (pathSegments.length === 4) {
+      branch = pathSegments[3];
     }
 
     if (repo.endsWith('.git')) {
       repo = repo.slice(0, -4);
     }
 
-    return {
-      owner,
-      repo,
-      branch,
-      filePath,
-      isRepoRoot,
-      baseUrl: isSimpleRepo ? `https://github.com/${owner}/${repo}` : cleanUrl,
-    };
+    return { owner, repo, branch, filePath, isRepoRoot };
   }
 
   public async fetchFileContent(
@@ -276,14 +219,17 @@ class GitHubProvider extends BaseGitProvider {
   }
 }
 
-gitProviderRegistry.register(new GitHubProvider(), 'github.com');
+gitProviderRegistry.register(new GitHubProvider(), [
+  'github.com',
+  'www.github.com',
+]);
 
 export const fetchConfigFromUrl = async (
   url: string
 ): Promise<ErgogenWorkspaceBundle> => {
   const provider = gitProviderRegistry.resolve(url);
   if (!provider) {
-    throw new Error(`Unsupported repository provider URL: ${url}`);
+    throw new Error('Unsupported repository provider URL');
   }
   return provider.fetchConfig(url);
 };

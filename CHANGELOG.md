@@ -1,5 +1,28 @@
 # Changelog
 
+## Repository Links Load From the Host They Name
+
+December 3, 2026
+
+A link to a Forgejo or Gitea repository whose path held `github.com` or
+`codeberg.org`, such as `https://git.example/owner/github.com-keyboard`, loaded
+from GitHub or Codeberg instead. The app asked the wrong host for a repository
+with the same owner and name. A link with the host in capitals, such as
+`https://GitHub.com/owner/repo`, failed.
+
+Now the app reads the host name of the link and chooses GitHub, Codeberg, or
+your Forgejo or Gitea host by that name alone. Every link that loaded from
+GitHub or Codeberg before loads the same way.
+
+**What changed:**
+
+- **The host decides**: A repository on `git.example` loads from `git.example`,
+  whatever its owner, its name, or the rest of the link says.
+- **Capitals load**: A link such as `https://GitHub.com/owner/repo` loads from
+  GitHub.
+- **No password in errors**: Errors and warnings about a repository leave out
+  the user name and the password of its link.
+
 ## Footprint Submodules With SSH URLs Load
 
 December 2, 2026

@@ -3,109 +3,51 @@ import {
   BaseGitProvider,
   GitFileItem,
   NotFoundError,
+  parseLink,
   RateLimitError,
   tooManyRequestsMessage,
 } from './gitProvider';
 
 class CodebergProvider extends BaseGitProvider {
-  canHandle(url: string): boolean {
-    return url.includes('codeberg.org');
-  }
-
   public parseUrl(url: string) {
-    const cleanUrl = url.trim();
-    let owner = '';
-    let repo = '';
     let branch = 'main';
     let filePath: string | undefined;
-    let isRepoRoot = true;
+    const pathSegments = parseLink(url).pathname.split('/').filter(Boolean);
 
-    const isSimpleRepo = !cleanUrl.includes('codeberg.org');
+    if (pathSegments.length < 2) {
+      throw new Error(
+        'Invalid Codeberg URL. Must contain owner and repository name.'
+      );
+    }
+    const owner = pathSegments[0];
+    let repo = pathSegments[1];
 
-    if (isSimpleRepo) {
-      const parts = cleanUrl.split('/').filter(Boolean);
-      if (parts.length < 2) {
-        throw new Error(
-          'Invalid Codeberg repository format. Must contain owner and repository.'
-        );
-      }
-      owner = parts[0];
-      repo = parts[1];
+    const isRepoRoot =
+      pathSegments.length === 2 ||
+      (pathSegments.length === 5 &&
+        pathSegments[2] === 'src' &&
+        (pathSegments[3] === 'branch' || pathSegments[3] === 'commit'));
 
-      isRepoRoot =
-        parts.length === 2 ||
-        (parts.length === 5 &&
-          parts[2] === 'src' &&
-          (parts[3] === 'branch' || parts[3] === 'commit'));
-      if (!isRepoRoot) {
-        if (
-          parts.length >= 5 &&
-          parts[2] === 'src' &&
-          (parts[3] === 'branch' || parts[3] === 'commit')
-        ) {
-          branch = parts[4];
-          filePath = parts.slice(5).join('/');
-        } else {
-          filePath = parts.slice(2).join('/');
-        }
-      } else if (parts.length === 5) {
-        branch = parts[4];
-      }
-    } else {
-      let formattedUrl = cleanUrl;
-      if (!formattedUrl.match(/^(https?:\/\/)/i)) {
-        formattedUrl = `https://${formattedUrl}`;
-      }
-      const baseUrl = formattedUrl.endsWith('/')
-        ? formattedUrl.slice(0, -1)
-        : formattedUrl;
-      const urlObject = new URL(baseUrl);
-      const pathSegments = urlObject.pathname.split('/').filter(Boolean);
-
-      if (pathSegments.length < 2) {
-        throw new Error(
-          'Invalid Codeberg URL. Must contain owner and repository name.'
-        );
-      }
-      owner = pathSegments[0];
-      repo = pathSegments[1];
-
-      isRepoRoot =
-        pathSegments.length === 2 ||
-        (pathSegments.length === 5 &&
-          pathSegments[2] === 'src' &&
-          (pathSegments[3] === 'branch' || pathSegments[3] === 'commit'));
-
-      if (!isRepoRoot) {
-        if (
-          pathSegments.length >= 5 &&
-          pathSegments[2] === 'src' &&
-          (pathSegments[3] === 'branch' || pathSegments[3] === 'commit')
-        ) {
-          branch = pathSegments[4];
-          filePath = pathSegments.slice(5).join('/');
-        } else {
-          filePath = pathSegments.slice(2).join('/');
-        }
-      } else if (pathSegments.length === 5) {
+    if (!isRepoRoot) {
+      if (
+        pathSegments.length >= 5 &&
+        pathSegments[2] === 'src' &&
+        (pathSegments[3] === 'branch' || pathSegments[3] === 'commit')
+      ) {
         branch = pathSegments[4];
+        filePath = pathSegments.slice(5).join('/');
+      } else {
+        filePath = pathSegments.slice(2).join('/');
       }
+    } else if (pathSegments.length === 5) {
+      branch = pathSegments[4];
     }
 
     if (repo.endsWith('.git')) {
       repo = repo.slice(0, -4);
     }
 
-    return {
-      owner,
-      repo,
-      branch,
-      filePath,
-      isRepoRoot,
-      baseUrl: isSimpleRepo
-        ? `https://codeberg.org/${owner}/${repo}`
-        : cleanUrl,
-    };
+    return { owner, repo, branch, filePath, isRepoRoot };
   }
 
   public async fetchFileContent(
@@ -166,4 +108,7 @@ class CodebergProvider extends BaseGitProvider {
   }
 }
 
-gitProviderRegistry.register(new CodebergProvider(), 'codeberg.org');
+gitProviderRegistry.register(new CodebergProvider(), [
+  'codeberg.org',
+  'www.codeberg.org',
+]);

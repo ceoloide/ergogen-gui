@@ -3,38 +3,20 @@ import {
   BaseGitProvider,
   GitFileItem,
   NotFoundError,
+  parseLink,
   RateLimitError,
   tooManyRequestsMessage,
 } from './gitProvider';
 
 class ForgejoProvider extends BaseGitProvider {
-  canHandle(url: string): boolean {
-    const cleanUrl = url.trim();
-    // Match HTTP/HTTPS URLs that are not GitHub and not Codeberg
-    if (cleanUrl.match(/^(https?:\/\/)/i)) {
-      return (
-        !cleanUrl.includes('github.com') && !cleanUrl.includes('codeberg.org')
-      );
-    }
-    return false;
-  }
-
   public parseUrl(url: string) {
-    const cleanUrl = url.trim();
     let owner = '';
     let repo = '';
     let branch = 'main';
     let filePath: string | undefined;
     let isRepoRoot = true;
 
-    let formattedUrl = cleanUrl;
-    if (!formattedUrl.match(/^(https?:\/\/)/i)) {
-      formattedUrl = `https://${formattedUrl}`;
-    }
-    const baseUrl = formattedUrl.endsWith('/')
-      ? formattedUrl.slice(0, -1)
-      : formattedUrl;
-    const urlObject = new URL(baseUrl);
+    const urlObject = parseLink(url);
     const host = urlObject.origin;
     const pathSegments = urlObject.pathname.split('/').filter(Boolean);
 
@@ -77,7 +59,6 @@ class ForgejoProvider extends BaseGitProvider {
       branch,
       filePath,
       isRepoRoot,
-      baseUrl: cleanUrl,
       host,
     };
   }
