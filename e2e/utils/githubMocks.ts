@@ -219,6 +219,18 @@ footprints:
       }
 
       if (url.includes('unspecworks/gamma-omega')) {
+        // The repository has no outlines or templates folder, so GitHub
+        // answers their listings with 404.
+        if (
+          url.includes('/contents/original/ergogen/outlines') ||
+          url.includes('/contents/original/ergogen/templates')
+        ) {
+          await route.fulfill({
+            status: 404,
+            body: 'Not found in E2E mock',
+          });
+          return;
+        }
         await route.fulfill({
           status: 200,
           headers: rateLimitHeaders,

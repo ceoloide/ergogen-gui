@@ -4,9 +4,11 @@ import styled from 'styled-components';
 import { theme } from '../theme/theme';
 import { useConfigContext } from '../context/ConfigContext';
 import { ConfigOption } from '../examples';
-import { supportedExampleOptions } from '../examples/supported';
+import {
+  startingConfiguration,
+  supportedExampleOptions,
+} from '../examples/supported';
 import { installedEngineVersion } from '../utils/engineRequirements';
-import EmptyYAML from '../examples/empty_yaml';
 import { fetchConfigFromUrl, GitInjection } from '../utils/github';
 import { RepositoryProvider, repositoryUrl } from '../utils/repositoryUrl';
 import { ConflictResolutionStrategy } from '../utils/injections';
@@ -405,6 +407,7 @@ const Welcome = () => {
         .filter((ex) => ex.label !== 'Empty YAML configuration'),
     [engineVersion]
   );
+  const emptyConfig = startingConfiguration(engineVersion);
   const navigate = useNavigate();
   const configContext = useConfigContext();
   const [repoInput, setRepoInput] = useState('');
@@ -495,7 +498,7 @@ const Welcome = () => {
   const handleSelectExample = async (configValue: string) => {
     if (configContext) {
       // Determine if this is the empty config
-      const isEmptyConfig = configValue === EmptyYAML.value;
+      const isEmptyConfig = configValue === emptyConfig;
 
       // Find the example name by searching through all examples
       let exampleName = 'unknown';
@@ -819,7 +822,7 @@ const Welcome = () => {
             <h2>Start Fresh</h2>
             <p>Begin with a completely blank slate.</p>
             <Button
-              onClick={() => handleSelectExample(EmptyYAML.value)}
+              onClick={() => handleSelectExample(emptyConfig)}
               aria-label="Start with empty configuration"
               data-testid="empty-config-button"
             >
@@ -999,32 +1002,36 @@ const Welcome = () => {
           </>
         )}
 
-        <h2
-          style={{
-            textAlign: 'center',
-            marginBottom: '2rem',
-            fontSize: theme.fontSizes.h2,
-          }}
-        >
-          Or start from an example
-        </h2>
-
-        <ExamplesGrid>
-          {allExamples.map((example) => (
-            <ExampleCard
-              key={example.label}
-              onClick={() => handleSelectExample(example.value)}
-              aria-label={`Load ${example.label} example`}
-              data-testid={`example-${example.label.toLowerCase().replace(/\s+/g, '-')}`}
+        {allExamples.length > 0 && (
+          <>
+            <h2
+              style={{
+                textAlign: 'center',
+                marginBottom: '2rem',
+                fontSize: theme.fontSizes.h2,
+              }}
             >
-              <ExampleImage
-                src={`${import.meta.env.BASE_URL}images/previews/${example.label.toLowerCase().replace(/[\s()]/g, '_')}.svg`}
-                alt={`${example.label} preview`}
-              />
-              <ExampleName>{example.label}</ExampleName>
-            </ExampleCard>
-          ))}
-        </ExamplesGrid>
+              Or start from an example
+            </h2>
+
+            <ExamplesGrid>
+              {allExamples.map((example) => (
+                <ExampleCard
+                  key={example.label}
+                  onClick={() => handleSelectExample(example.value)}
+                  aria-label={`Load ${example.label} example`}
+                  data-testid={`example-${example.label.toLowerCase().replace(/\s+/g, '-')}`}
+                >
+                  <ExampleImage
+                    src={`${import.meta.env.BASE_URL}images/previews/${example.label.toLowerCase().replace(/[\s()]/g, '_')}.svg`}
+                    alt={`${example.label} preview`}
+                  />
+                  <ExampleName>{example.label}</ExampleName>
+                </ExampleCard>
+              ))}
+            </ExamplesGrid>
+          </>
+        )}
       </WelcomeContainer>
     </WelcomePageWrapper>
   );

@@ -1,5 +1,17 @@
 import type { ConfigExample } from './index';
 
+/** The empty configuration skeleton, asking for the engine version `engine`. */
+export const emptyConfiguration = (engine: string) => `meta:
+  engine: ${engine}
+units:
+points:
+  zones:
+    matrix:
+outlines:
+pcbs:
+cases:
+`;
+
 /**
  * An empty Ergogen configuration skeleton.
  * This provides a starting point for creating a new keyboard layout from scratch.
@@ -8,16 +20,7 @@ import type { ConfigExample } from './index';
 const EmptyYAML: ConfigExample = {
   label: 'Empty YAML configuration',
   author: 'ceoloide',
-  value: `meta:
-  engine: 4.1.0
-units:
-points:
-  zones:
-    matrix:
-outlines:
-pcbs:
-cases:
-`,
+  value: emptyConfiguration('4.3.0'),
 };
 
 export default EmptyYAML;

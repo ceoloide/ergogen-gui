@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { supportedExampleOptions } from '../src/examples/supported';
+import {
+  startingConfiguration,
+  supportedExampleOptions,
+} from '../src/examples/supported';
 import { installedEngineVersion } from '../src/utils/engineRequirements';
 import type { WorkerResponse } from '../src/workers/ergogen.worker.types';
 import { generate } from './engine-contract/corpus/inProcessWorker';
@@ -35,6 +38,14 @@ describe(`prepared engine ${engineVersion} through the app worker`, () => {
   it('loads and generates a one-key board', async () => {
     // Act
     const response = await generate('points:\n  zones:\n    matrix: {}\n');
+
+    // Assert
+    expect(generatedPoints(response)).toEqual(['matrix']);
+  }, 20000);
+
+  it('generates the configuration that Empty Configuration starts', async () => {
+    // Act
+    const response = await generate(startingConfiguration(engineVersion));
 
     // Assert
     expect(generatedPoints(response)).toEqual(['matrix']);

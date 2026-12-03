@@ -6,7 +6,36 @@ import * as ergogenPoint from 'ergogen/src/point';
 import * as ergogenPrepare from 'ergogen/src/prepare';
 import * as ergogenAnchor from 'ergogen/src/anchor';
 import * as ergogenFilter from 'ergogen/src/filter';
+import * as engineSvgModule from 'ergogen/src/svg';
 import ergogenPkg from 'ergogen/package.json';
+import { ENGINE_FEATURES, installedEngineVersion } from './engineRequirements';
+
+/**
+ * The svg module of the engine, or undefined in an engine older than Ergogen
+ * 4.3.0, which added `src/svg.js`. With such an engine, vite.config.mts
+ * resolves the import to a module that exports nothing.
+ */
+const ergogenSvg = 'outline' in engineSvgModule ? engineSvgModule : undefined;
+
+/**
+ * Ergogen 4.3.0 moved SVG outlines from `utils.svg_paths_to_outline` to
+ * `svg.outline`. Custom outlines saved or shared before then still call the
+ * old helper, so `require('../utils')` keeps it on a copy of the module.
+ */
+const ergogenUtilsWithSvgOutline =
+  'svg_paths_to_outline' in ergogenUtils || ergogenSvg === undefined
+    ? ergogenUtils
+    : {
+        ...ergogenUtils,
+        svg_paths_to_outline: (
+          paths: string | string[],
+          config: unknown,
+          name: string,
+          points: unknown,
+          outlines: unknown,
+          units: unknown
+        ) => ergogenSvg.outline(paths)(config, name, points, outlines, units),
+      };
 
 /**
  * Custom require function that runs in the browser / worker context.
@@ -24,7 +53,7 @@ const customRequire = (moduleName: string): unknown => {
     cleanName.endsWith('/utils') ||
     cleanName.endsWith('/utils.js')
   ) {
-    return ergogenUtils;
+    return ergogenUtilsWithSvgOutline;
   }
   if (
     cleanName === 'assert' ||
@@ -73,6 +102,19 @@ const customRequire = (moduleName: string): unknown => {
     cleanName.endsWith('/filter.js')
   ) {
     return ergogenFilter;
+  }
+  if (
+    cleanName === 'svg' ||
+    cleanName === 'svg.js' ||
+    cleanName.endsWith('/svg') ||
+    cleanName.endsWith('/svg.js')
+  ) {
+    if (ergogenSvg === undefined) {
+      throw new Error(
+        `Cannot find module '${moduleName}': it needs Ergogen ${ENGINE_FEATURES.outlines} or later, and this site runs Ergogen ${installedEngineVersion()}`
+      );
+    }
+    return ergogenSvg;
   }
 
   if (

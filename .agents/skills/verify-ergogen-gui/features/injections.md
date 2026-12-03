@@ -85,6 +85,11 @@ The journey does not drive `injection-edit` of an existing injection,
 `injection-narrow` only at the phone size of `pnpm verify --gallery`. Do not
 report them as verified by `pnpm verify injections`.
 
+`pnpm test:e2e` covers part of the feature too. `e2e/svg-outline.spec.ts`
+loads an `.svg` file with `Load custom outline files`, and opens the app with
+an outline stored in the format of Ergogen before 4.3.0. In both cases the
+label `Download flag.dxf` appears and no error banner shows.
+
 ## Gotchas
 
 - Give a test injection a name that Ergogen does not have. Otherwise the

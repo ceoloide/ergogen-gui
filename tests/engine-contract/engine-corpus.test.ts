@@ -10,6 +10,7 @@ import {
   staggeredThumbsConfig,
   unknownOutlineConfig,
 } from './corpus/corpus';
+import { parseSvgToMakerJsOutline } from '../../src/utils/svgParser';
 import { generate } from './corpus/inProcessWorker';
 import {
   dxfLineSegments,
@@ -310,6 +311,106 @@ describe('staggered thumb corpus through the app worker', () => {
       withoutPcbGenerationDate(results().pcbs.board)
     );
   });
+});
+
+describe('SVG outlines through the app worker', () => {
+  // A flag with no mirror symmetry, so a flipped copy and a copy as drawn
+  // differ.
+  const flagPath = 'M 0 0 L 0 -2.5 L -2.5 -2.5 L -2.5 5 Z';
+  // In model coordinates (y up) the flag's corners are (0, 0), (0, 2.5),
+  // (-2.5, 2.5) and (-2.5, -5) on a key at x. dxfLineSegments moves the lowest
+  // x and y to 0, so every corner also moves by (2.5, 5).
+  type Corner = [number, number];
+  const flagAt = (x: number): [Corner, Corner][] => {
+    const corners: Corner[] = [
+      [x + 2.5, 5],
+      [x + 2.5, 7.5],
+      [x, 7.5],
+      [x, 0],
+    ];
+    return corners.map((corner, index) => [
+      corner,
+      corners[(index + 1) % corners.length],
+    ]);
+  };
+
+  it('keeps an SVG outline with resist as drawn on the mirrored key', async () => {
+    // Arrange: one key at x 0 and its mirror at x 40.
+    const config = `
+points:
+  zones:
+    matrix:
+  mirror:
+    distance: 40
+outlines:
+  flag:
+    - what: svg
+      where: true
+      resist: true
+      paths: ${flagPath}
+`;
+
+    // Act
+    const results = successfulResults(await generate(config));
+
+    // Assert
+    expect(
+      segmentDifferences(dxfLineSegments(results.outlines.flag.dxf), [
+        ...flagAt(0),
+        ...flagAt(40),
+      ])
+    ).toEqual({ missing: [], unexpected: [] });
+  });
+
+  it.each([
+    [
+      'an SVG file uploaded in the settings',
+      'corpus_uploaded_flag',
+      parseSvgToMakerJsOutline(`<svg><path d="${flagPath}" /></svg>`),
+    ],
+    [
+      'the svg module of Ergogen 4.3.0',
+      'corpus_svg_module_flag',
+      `const svg = require('../svg');
+module.exports = svg.outline(['${flagPath}']);`,
+    ],
+    [
+      'the svg_paths_to_outline helper of earlier engines',
+      'corpus_legacy_flag',
+      `const u = require('../utils');
+module.exports = (config, name, points, outlines, units) => {
+    const paths = ['${flagPath}'];
+    return u.svg_paths_to_outline(paths, config, name, points, outlines, units);
+};`,
+    ],
+  ])(
+    'draws a custom outline made from %s',
+    async (_, outlineName, outlineCode) => {
+      // Arrange
+      const config = `
+points:
+  zones:
+    matrix:
+outlines:
+  flag:
+    - what: ${outlineName}
+      where: true
+`;
+
+      // Act
+      const results = successfulResults(
+        await generate(config, [['outline', outlineName, outlineCode]])
+      );
+
+      // Assert
+      expect(
+        segmentDifferences(
+          dxfLineSegments(results.outlines.flag.dxf),
+          flagAt(0)
+        )
+      ).toEqual({ missing: [], unexpected: [] });
+    }
+  );
 });
 
 describe('invalid corpus inputs through the app worker', () => {

@@ -8,7 +8,9 @@ import type { ConfigExample } from './index';
 const CorneyIsland: ConfigExample = {
   label: 'Corney Island',
   author: 'ceoloide',
-  value: `points:
+  value: `meta:
+  engine: 4.3.0
+points:
   key.tags: 
     - key
   zones:

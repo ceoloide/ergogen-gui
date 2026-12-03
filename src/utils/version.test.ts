@@ -46,6 +46,30 @@ describe('getErgogenVersionInfo', () => {
     });
   });
 
+  it('returns the official identity for a release tag of the official repo', () => {
+    expect(getErgogenVersionInfo('github:ergogen/ergogen#v4.3.0')).toEqual({
+      label: 'v4.3.0',
+      url: 'https://github.com/ergogen/ergogen/releases/tag/v4.3.0',
+      displayText: '4.3.0',
+      isCustom: false,
+      isHash: false,
+      isTag: true,
+    });
+  });
+
+  it('marks a pre-release tag of the official repo as custom', () => {
+    expect(getErgogenVersionInfo('github:ergogen/ergogen#v4.4.0-rc.1')).toEqual(
+      {
+        label: 'v4.4.0-rc.1',
+        url: 'https://github.com/ergogen/ergogen/tree/v4.4.0-rc.1',
+        displayText: 'v4.4.0-rc.1',
+        isCustom: true,
+        isHash: false,
+        isTag: true,
+      }
+    );
+  });
+
   it('returns full clean string for custom repo', () => {
     expect(getErgogenVersionInfo('ceoloide/ergogen')).toEqual({
       label: 'ceoloide/ergogen',
