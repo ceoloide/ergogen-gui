@@ -2,7 +2,7 @@
 
 ## The App Runs the Released Ergogen 4.3.0
 
-December 2, 2026
+December 3, 2026
 
 The app showed Ergogen 4.3.0, but it ran a development build from before the
 release, marked with the custom engine chip. A configuration that works with
@@ -24,6 +24,29 @@ give the same results here as with the released engine.
 - **Older share links**: A link made before this change names the development
   build, so the app asks before it opens the configuration. Choose **Accept and
   Load** to open it.
+
+## Repository Links Load From the Host They Name
+
+December 3, 2026
+
+A link to a Forgejo or Gitea repository whose path held `github.com` or
+`codeberg.org`, such as `https://git.example/owner/github.com-keyboard`, loaded
+from GitHub or Codeberg instead. The app asked the wrong host for a repository
+with the same owner and name. A link with the host in capitals, such as
+`https://GitHub.com/owner/repo`, failed.
+
+Now the app reads the host name of the link and chooses GitHub, Codeberg, or
+your Forgejo or Gitea host by that name alone. Every link that loaded from
+GitHub or Codeberg before loads the same way.
+
+**What changed:**
+
+- **The host decides**: A repository on `git.example` loads from `git.example`,
+  whatever its owner, its name, or the rest of the link says.
+- **Capitals load**: A link such as `https://GitHub.com/owner/repo` loads from
+  GitHub.
+- **No password in errors**: Errors and warnings about a repository leave out
+  the user name and the password of its link.
 
 ## Footprint Submodules With SSH URLs Load
 
