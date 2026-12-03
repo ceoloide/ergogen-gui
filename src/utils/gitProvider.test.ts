@@ -849,6 +849,61 @@ describe('a load from GitHub or Codeberg', () => {
   });
 });
 
+describe('the files of a submodule', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it.each([
+    ['GitHub', 'https://github.com'],
+    ['Forgejo', forgejoHost],
+  ])(
+    'on %s are .js and .svg below outlines, and .js alone below footprints and templates',
+    async (_name, host) => {
+      // Arrange
+      const folders = ['footprints', 'outlines', 'templates'];
+      serveRepositories({
+        [`${host}/owner/keyboard`]: {
+          'config.yaml': 'points: {}',
+          'outlines/plate.svg': 'plate outline',
+          '.gitmodules': folders
+            .map(
+              (folder) =>
+                `[submodule "${folder}/shared"]\n\tpath = ${folder}/shared\n\turl = ${host}/owner/${folder}.git\n`
+            )
+            .join(''),
+        },
+        [`${host}/owner/footprints`]: {
+          'diode.js': 'diode footprint',
+          'diode.svg': 'diode drawing',
+        },
+        [`${host}/owner/outlines`]: {
+          'bracket.js': 'bracket outline',
+          'frame.svg': 'frame outline',
+        },
+        [`${host}/owner/templates`]: {
+          'lid.js': 'lid template',
+          'lid.svg': 'lid drawing',
+        },
+      });
+
+      // Act
+      const bundle = await fetchConfigFromUrl(`${host}/owner/keyboard`);
+
+      // Assert
+      expect(bundle.outlines).toEqual([
+        plateOutline,
+        { name: 'shared/bracket', content: 'bracket outline' },
+        { name: 'shared/frame', content: 'frame outline' },
+      ]);
+      expect(bundle.footprints).toEqual([sharedFootprint]);
+      expect(bundle.templates).toEqual([
+        { name: 'shared/lid', content: 'lid template' },
+      ]);
+    }
+  );
+});
+
 describe('the host of a link', () => {
   afterEach(() => {
     vi.unstubAllGlobals();

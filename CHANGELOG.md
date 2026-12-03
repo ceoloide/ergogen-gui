@@ -1,5 +1,25 @@
 # Changelog
 
+## Outline Submodules Load Their SVG Files
+
+December 3, 2026
+
+A repository can keep part of its `outlines` folder in a submodule. The app
+loaded only the `.js` files of that submodule and skipped its `.svg` files
+without saying so.
+
+Now both load, and each appears under **Custom Libraries**, in **Outlines**,
+with the folder of the submodule in front of its name, such as `shapes/frame`.
+
+**What changed:**
+
+- **Both file types**: A submodule of `outlines` loads its `.js` and `.svg`
+  files. A submodule of `footprints` or `templates` still loads only `.js`.
+- **Known problem**: The app does not yet convert an `.svg` file that comes
+  from a repository, so generation stops with `Unexpected token '<'`. This is
+  true for the `outlines` folder too. Delete that outline, then upload the
+  `.svg` file with **Load outline files**, which converts it.
+
 ## Repository Links Load From the Host They Name
 
 December 3, 2026
