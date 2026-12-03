@@ -276,7 +276,7 @@ class GitHubProvider extends BaseGitProvider {
   }
 }
 
-gitProviderRegistry.register(new GitHubProvider());
+gitProviderRegistry.register(new GitHubProvider(), 'github.com');
 
 export const fetchConfigFromUrl = async (
   url: string
