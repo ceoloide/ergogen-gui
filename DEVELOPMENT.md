@@ -381,8 +381,12 @@ share links with these rules:
   submodule keeps them and reads no branch, so that it never mixes files of two
   commits. A submodule URL that starts with `./` or `../` resolves as in Git,
   against the repository that holds the submodule, and is read from the host
-  of that repository. A submodule that names no repository the
-  app can read is skipped with a console warning that names its path. All
+  of that repository. An SSH URL, `<user>@<host>:<owner>/<repository>` or
+  `ssh://<user>@<host>[:<port>]/<owner>/<repository>`, is read over HTTPS from
+  the provider of its host: GitHub, Codeberg, or the Forgejo host of the
+  repository that holds the submodule. The SSH port is never used. A submodule
+  that names no repository the app can read is skipped with a console warning
+  that names its path, and the submodules after it still load. All
   requests are unauthenticated and bounded by the private constants
   `GIT_BFS_MAX_REQUESTS` and `GIT_BFS_MAX_DEPTH` in `src/utils/gitProvider.ts`.
   A rate limit stops the load at its first answer, with a message that names

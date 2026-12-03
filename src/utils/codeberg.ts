@@ -166,4 +166,4 @@ class CodebergProvider extends BaseGitProvider {
   }
 }
 
-gitProviderRegistry.register(new CodebergProvider());
+gitProviderRegistry.register(new CodebergProvider(), 'codeberg.org');

@@ -22,6 +22,28 @@ give the same results here as with the released engine.
   build, so the app asks before it opens the configuration. Choose **Accept and
   Load** to open it.
 
+## Footprint Submodules With SSH URLs Load
+
+December 2, 2026
+
+A repository can name a footprint submodule in `.gitmodules` by an SSH URL,
+such as `git@github.com:owner/shared.git`. The app could not read that URL. It
+loaded no footprints from that submodule or from any submodule listed after
+it, and it said nothing.
+
+Now the app reads an SSH URL as the same repository over HTTPS, from GitHub,
+from Codeberg, or from the Forgejo or Gitea host of the repository that you
+load. A submodule URL that the app still cannot read skips only that
+submodule, and the browser console names its path.
+
+**What changed:**
+
+- **SSH URLs load**: Both `git@host:owner/repository.git` and
+  `ssh://git@host/owner/repository.git` load the footprints of the submodule.
+- **One bad URL skips one submodule**: The submodules after it load as before.
+- **The warning names the path**: The console names the path of a skipped
+  submodule and leaves out its URL, which can hold a password.
+
 ## Banners No Longer Cover the Header on a Phone
 
 December 2, 2026

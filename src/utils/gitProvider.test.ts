@@ -420,6 +420,25 @@ describe('a load from a Forgejo host', () => {
   });
 });
 
+// The address of the user `owner` on each host, and the origins that serve
+// the files of their repositories.
+const parents = {
+  GitHub: {
+    owner: 'https://github.com/owner',
+    origins: ['https://api.github.com', 'https://raw.githubusercontent.com'],
+  },
+  Codeberg: {
+    owner: 'https://codeberg.org/owner',
+    origins: ['https://codeberg.org'],
+  },
+  Forgejo: { owner: `${forgejoHost}/owner`, origins: [forgejoHost] },
+};
+type Parent = keyof typeof parents;
+const requestsToOtherHosts = (requests: string[], parent: Parent) =>
+  requests.filter(
+    (address) => !parents[parent].origins.includes(new URL(address).origin)
+  );
+
 describe('a submodule with a relative or unknown URL', () => {
   let warn: MockInstance<typeof console.warn>;
   beforeEach(() => {
@@ -429,25 +448,6 @@ describe('a submodule with a relative or unknown URL', () => {
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
-
-  // The address of the user `owner` on each host, and the origins that serve
-  // the files of their repositories.
-  const parents = {
-    GitHub: {
-      owner: 'https://github.com/owner',
-      origins: ['https://api.github.com', 'https://raw.githubusercontent.com'],
-    },
-    Codeberg: {
-      owner: 'https://codeberg.org/owner',
-      origins: ['https://codeberg.org'],
-    },
-    Forgejo: { owner: `${forgejoHost}/owner`, origins: [forgejoHost] },
-  };
-  type Parent = keyof typeof parents;
-  const requestsToOtherHosts = (requests: string[], parent: Parent) =>
-    requests.filter(
-      (address) => !parents[parent].origins.includes(new URL(address).origin)
-    );
 
   it.each<Parent>(['GitHub', 'Forgejo', 'Codeberg'])(
     'reads ../shared.git beside a repository on %s from that host',
@@ -538,6 +538,238 @@ describe('a submodule with a relative or unknown URL', () => {
       expect(warn).toHaveBeenCalledWith(
         expect.stringContaining('footprints/shared')
       );
+    }
+  );
+});
+
+// A keyboard with a footprint and, for each name of `submoduleUrls`, a
+// submodule `footprints/<name>` whose URL is the value of that name.
+const keyboardWithSubmodules = (submoduleUrls: Record<string, string>) => ({
+  'config.yaml': 'points: {}',
+  'footprints/switch.js': 'switch footprint',
+  '.gitmodules': Object.entries(submoduleUrls)
+    .map(
+      ([name, url]) =>
+        `[submodule "footprints/${name}"]\n\tpath = footprints/${name}\n\turl = ${url}\n`
+    )
+    .join(''),
+});
+// The repository of the submodule `name`, and the footprint that it loads.
+const footprintRepository = (name: string) => ({ 'diode.js': `${name} diode` });
+const submoduleFootprint = (name: string) => ({
+  name: `${name}/diode`,
+  content: `${name} diode`,
+});
+
+describe('a submodule with an SSH URL', () => {
+  let warn: MockInstance<typeof console.warn>;
+  beforeEach(() => {
+    warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  // Serves a keyboard on the host of `parent` whose submodules `first`,
+  // `second`, and `third` have the URLs `urls`, and the repository of each
+  // submodule beside it.
+  const serveKeyboard = (parent: Parent, urls: Record<string, string>) => {
+    const owner = parents[parent].owner;
+    return serveRepositories({
+      [`${owner}/keyboard`]: keyboardWithSubmodules(urls),
+      [`${owner}/first`]: footprintRepository('first'),
+      [`${owner}/second`]: footprintRepository('second'),
+      [`${owner}/third`]: footprintRepository('third'),
+    });
+  };
+  const hostOf = (parent: Parent) => new URL(parents[parent].owner).host;
+
+  it.each<Parent>(['GitHub', 'Codeberg', 'Forgejo'])(
+    'reads two SSH submodules and an HTTPS submodule beside a repository on %s from that host over HTTPS',
+    async (parent) => {
+      // Arrange
+      const host = hostOf(parent);
+      const requests = serveKeyboard(parent, {
+        first: `git@${host}:owner/first.git`,
+        second: `ssh://git@${host}/owner/second.git`,
+        third: `${parents[parent].owner}/third.git`,
+      });
+
+      // Act
+      const bundle = await fetchConfigFromUrl(
+        `${parents[parent].owner}/keyboard`
+      );
+
+      // Assert
+      expect(bundle.footprints).toEqual([
+        switchFootprint,
+        submoduleFootprint('first'),
+        submoduleFootprint('second'),
+        submoduleFootprint('third'),
+      ]);
+      expect(requestsToOtherHosts(requests, parent)).toEqual([]);
+      expect(warn).not.toHaveBeenCalled();
+    }
+  );
+
+  // URLs that name no repository that the app can read, beside a repository
+  // on `host`.
+  const unreadableUrls = (host: string) => [
+    `git@${host}:/owner/first.git`,
+    `git@${host}:owner/group/first.git`,
+    `ssh://git@${host}/owner/group/first.git`,
+    `git@${host}:owner`,
+    `git@${host}:owner/.git`,
+    `ssh://git@${host}//first.git`,
+    `${host}:owner/first.git`,
+    `ssh://git:secret@${host}/owner/first.git`,
+    `git@${host}:own%20er/first.git`,
+    `https://user:secret@${host}/owner`,
+    'git@example.org:owner/first.git',
+    'git@example.org:owner/github.com.git',
+  ];
+
+  it.each<[string, Parent]>(
+    (['GitHub', 'Codeberg', 'Forgejo'] as const).flatMap((parent) =>
+      unreadableUrls(hostOf(parent)).map((url): [string, Parent] => [
+        url,
+        parent,
+      ])
+    )
+  )(
+    'skips a first submodule with the URL %s beside a repository on %s with one warning and reads the two after it',
+    async (url, parent) => {
+      // Arrange
+      const host = hostOf(parent);
+      const requests = serveKeyboard(parent, {
+        first: url,
+        second: `ssh://git@${host}/owner/second.git`,
+        third: `${parents[parent].owner}/third.git`,
+      });
+
+      // Act
+      const bundle = await fetchConfigFromUrl(
+        `${parents[parent].owner}/keyboard`
+      );
+
+      // Assert
+      expect(bundle.footprints).toEqual([
+        switchFootprint,
+        submoduleFootprint('second'),
+        submoduleFootprint('third'),
+      ]);
+      expect(requests.filter((address) => address.includes('first'))).toEqual(
+        []
+      );
+      expect(warn).toHaveBeenCalledOnce();
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringContaining('footprints/first')
+      );
+      expect(String(warn.mock.calls)).not.toContain('secret');
+    }
+  );
+
+  // The requests that read the submodule `owner/shared` from GitHub, and from
+  // the API of Forgejo at `origin`.
+  const githubReads = [
+    'https://api.github.com/repos/owner/shared/contents/?ref=main',
+    'https://raw.githubusercontent.com/owner/shared/main/diode.js',
+  ];
+  const forgejoReads = (origin: string) => [
+    `${origin}/api/v1/repos/owner/shared/contents?ref=main`,
+    `${origin}/api/v1/repos/owner/shared/raw/diode.js?ref=main`,
+  ];
+
+  it.each([
+    {
+      url: 'git@codeberg.org:github.com/shared.git',
+      parent: 'https://github.com/owner/keyboard',
+      repository: 'https://codeberg.org/github.com/shared',
+      reads: [
+        'https://codeberg.org/api/v1/repos/github.com/shared/contents?ref=main',
+        'https://codeberg.org/api/v1/repos/github.com/shared/raw/diode.js?ref=main',
+      ],
+    },
+    {
+      url: 'git@GitHub.COM:owner/shared.git',
+      parent: `${forgejoHost}/owner/keyboard`,
+      repository: 'https://github.com/owner/shared',
+      reads: githubReads,
+    },
+    {
+      url: 'ssh://git@CODEBERG.org/owner/shared.git',
+      parent: 'https://github.com/owner/keyboard',
+      repository: 'https://codeberg.org/owner/shared',
+      reads: forgejoReads('https://codeberg.org'),
+    },
+    {
+      url: 'git@FORGEJO.test:owner/shared.git',
+      parent: `${forgejoHost}/owner/keyboard`,
+      repository: `${forgejoHost}/owner/shared`,
+      reads: forgejoReads(forgejoHost),
+    },
+    {
+      url: 'ssh://git@forgejo.test:2222/owner/shared.git',
+      parent: `${forgejoHost}/owner/keyboard`,
+      repository: `${forgejoHost}/owner/shared`,
+      reads: forgejoReads(forgejoHost),
+    },
+    {
+      url: 'ssh://git@forgejo.test:2222/owner/shared.git',
+      parent: 'https://forgejo.test:3000/owner/keyboard',
+      repository: 'https://forgejo.test:3000/owner/shared',
+      reads: forgejoReads('https://forgejo.test:3000'),
+    },
+    {
+      url: 'ssh://git@github.com:22/owner/shared.git',
+      parent: 'https://codeberg.org/owner/keyboard',
+      repository: 'https://github.com/owner/shared',
+      reads: githubReads,
+    },
+    {
+      url: 'forgejo@forgejo.test:owner/shared.git',
+      parent: `${forgejoHost}/owner/keyboard`,
+      repository: `${forgejoHost}/owner/shared`,
+      reads: forgejoReads(forgejoHost),
+    },
+    {
+      url: 'git@github.com:owner/shared',
+      parent: 'https://codeberg.org/owner/keyboard',
+      repository: 'https://github.com/owner/shared',
+      reads: githubReads,
+    },
+    {
+      url: 'git@github.com:owner/shared.git/',
+      parent: 'https://codeberg.org/owner/keyboard',
+      repository: 'https://github.com/owner/shared',
+      reads: githubReads,
+    },
+    {
+      url: 'ssh://git@codeberg.org/owner/shared/',
+      parent: 'https://github.com/owner/keyboard',
+      repository: 'https://codeberg.org/owner/shared',
+      reads: forgejoReads('https://codeberg.org'),
+    },
+  ])(
+    'reads $url beside $parent with these requests',
+    async ({ url, parent, repository, reads }) => {
+      // Arrange
+      const requests = serveRepositories({
+        [parent]: keyboard(url),
+        [repository]: shared,
+      });
+
+      // Act
+      const bundle = await fetchConfigFromUrl(parent);
+
+      // Assert
+      const gitmodules = requests.findIndex((address) =>
+        address.includes('.gitmodules')
+      );
+      expect(requests.slice(gitmodules + 1)).toEqual(reads);
+      expect(bundle.footprints).toEqual([switchFootprint, sharedFootprint]);
+      expect(warn).not.toHaveBeenCalled();
     }
   );
 });
