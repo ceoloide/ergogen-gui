@@ -10,6 +10,7 @@
 // the frame. It runs the steps, takes a screenshot at twice that size, and
 // composes the picture from it. The steps are a module whose default export
 // receives the Playwright page, such as scripts/release/example-steps.mts.
+// The browser sends no request to Google Analytics or Google Tag Manager.
 //
 // The screenshot fills the frame, and the frame cuts off what is left over.
 //
@@ -47,6 +48,13 @@ const BACKGROUND = new URL(
 // A window of this width, and of the height that gives it the shape of the
 // frame, shows the desktop layout of the app.
 const CAPTURE_WIDTH = 1280;
+
+// Google Tag Manager, where the app loads gtag.js from, and Google Analytics,
+// where gtag.js sends usage metrics (src/utils/analytics.ts), on any
+// subdomain. A capture blocks them, as an ad blocker would, so that it sends
+// no usage metrics, and leaves the settings of the app as a first visitor
+// has them.
+const ANALYTICS_HOSTS = /(^|\.)(googletagmanager|google-analytics)\.com$/;
 
 // Where the anchor puts the screenshot, from 0 at the top to 1 at the bottom.
 const ANCHORS = { top: 0, center: 0.5, bottom: 1 };
@@ -183,6 +191,10 @@ async function capture(
     deviceScaleFactor: 2,
   });
   try {
+    await context.route(
+      ({ hostname }) => ANALYTICS_HOSTS.test(hostname),
+      (route) => route.abort('blockedbyclient')
+    );
     const page = await context.newPage();
     await page.goto(url);
     await steps?.(page);

@@ -22,8 +22,10 @@ Run the commands from the root of the checkout. When Chromium is missing, run
    `pnpm build && pnpm exec vite preview`, which serves it at
    `http://localhost:4173/`.
 2. Write the steps. The capture opens the address in a new browser with empty
-   storage, in a window of 1280 by 657 CSS pixels. A module of steps clicks
-   from there to the state to show. Copy
+   storage, in a window of 1280 by 657 CSS pixels. It sends no usage metrics,
+   because the script blocks the hosts of Google Analytics and Google Tag
+   Manager, and it leaves the app's own **Send Usage Metrics** setting as it
+   is. A module of steps clicks from there to the state to show. Copy
    [example-steps.mts](../../../scripts/release/example-steps.mts), which loads
    the Corney Island example, and find elements by role, label or text, as the
    journeys in `e2e/journeys/` do. End the steps by waiting for the last thing
