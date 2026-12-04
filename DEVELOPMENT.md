@@ -821,14 +821,14 @@ including the owner. A pull request merges only when all of these hold:
 - The checks `conventional-commits` and `lint-and-test` from the GitHub Actions
   app pass on a branch that is up to date with `main`. Update the branch with
   **Update branch**, `gh pr update-branch`, or a rebase.
-- It merges by squash. The commit on `main` takes the title of the pull
-  request, and its body holds the messages of the squashed commits.
+- It merges by squash. With `PR_TITLE`, the title of the pull request is the
+  default subject of the commit on `main`, and the person who merges can still
+  change it. The default body holds the messages of the squashed commits.
 
-Until the owner applies
-[Title check and squash merges](docs/records/branch-rules.md#title-check-and-squash-merges),
-GitHub requires only `lint-and-test`, also allows merge commits and rebase
-merges, and names a squash commit after its only commit. `pnpm check:settings`
-lists these differences.
+The owner applied
+[Title check and squash merges](docs/records/branch-rules.md#title-check-and-squash-merges)
+on 2026-12-04 (UTC), and `pnpm check:settings` then reported `ENFORCED` and
+exited 0.
 
 GitHub accepts the conclusions `success`, `skipped`, or `neutral` for a
 required check, so a mergeable pull request may not have run its validation.
@@ -1040,8 +1040,9 @@ Each pull request title and each commit subject follows
 - The body of a commit message starts after one blank line.
 
 GitHub squashes each pull request into one commit on `main`. With the
-repository setting `PR_TITLE` that [Branch rules](#branch-rules) sets, that
-commit takes the title of the pull request. With the setting it replaces,
+repository setting `PR_TITLE` that [Branch rules](#branch-rules) sets, the
+title of the pull request is the default subject of that commit, and the person
+who merges can still change it. With the setting it replaced,
 `COMMIT_OR_PR_TITLE`, the commit takes the subject of the only commit of a
 pull request that has one. The `conventional-commits` job of `title.yaml` runs
 `scripts/ci/check-title.mts`, the script of `pnpm check:title`, on the title
