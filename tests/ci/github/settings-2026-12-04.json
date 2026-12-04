@@ -1,0 +1,115 @@
+{
+  "repos/ceoloide/ergogen-gui": {
+    "default_branch": "main",
+    "allow_merge_commit": true,
+    "allow_rebase_merge": true,
+    "allow_squash_merge": true,
+    "squash_merge_commit_title": "COMMIT_OR_PR_TITLE",
+    "squash_merge_commit_message": "COMMIT_MESSAGES"
+  },
+  "repos/ceoloide/ergogen-gui/rulesets?includes_parents=false": [
+    {
+      "id": 27290096,
+      "name": "main: require CI"
+    }
+  ],
+  "repos/ceoloide/ergogen-gui/rulesets/27290096": {
+    "id": 27290096,
+    "name": "main: require CI",
+    "target": "branch",
+    "enforcement": "active",
+    "bypass_actors": [],
+    "conditions": {
+      "ref_name": {
+        "exclude": [],
+        "include": ["~DEFAULT_BRANCH"]
+      }
+    },
+    "rules": [
+      {
+        "type": "deletion"
+      },
+      {
+        "type": "non_fast_forward"
+      },
+      {
+        "type": "pull_request",
+        "parameters": {
+          "required_approving_review_count": 0,
+          "dismiss_stale_reviews_on_push": false,
+          "required_reviewers": [],
+          "require_code_owner_review": false,
+          "require_last_push_approval": false,
+          "required_review_thread_resolution": true,
+          "require_extra_approval_for_unattributed_changes": true,
+          "allowed_merge_methods": ["merge", "squash", "rebase"]
+        }
+      },
+      {
+        "type": "required_status_checks",
+        "parameters": {
+          "strict_required_status_checks_policy": true,
+          "do_not_enforce_on_create": false,
+          "required_status_checks": [
+            {
+              "context": "lint-and-test",
+              "integration_id": 15368
+            }
+          ]
+        }
+      }
+    ],
+    "current_user_can_bypass": "never"
+  },
+  "repos/ceoloide/ergogen-gui/rules/branches/main": [
+    {
+      "type": "deletion",
+      "ruleset_source_type": "Repository",
+      "ruleset_source": "ceoloide/ergogen-gui",
+      "ruleset_id": 27290096
+    },
+    {
+      "type": "non_fast_forward",
+      "ruleset_source_type": "Repository",
+      "ruleset_source": "ceoloide/ergogen-gui",
+      "ruleset_id": 27290096
+    },
+    {
+      "type": "pull_request",
+      "parameters": {
+        "required_approving_review_count": 0,
+        "dismiss_stale_reviews_on_push": false,
+        "required_reviewers": [],
+        "require_code_owner_review": false,
+        "require_last_push_approval": false,
+        "required_review_thread_resolution": true,
+        "require_extra_approval_for_unattributed_changes": true,
+        "allowed_merge_methods": ["merge", "squash", "rebase"]
+      },
+      "ruleset_source_type": "Repository",
+      "ruleset_source": "ceoloide/ergogen-gui",
+      "ruleset_id": 27290096
+    },
+    {
+      "type": "required_status_checks",
+      "parameters": {
+        "strict_required_status_checks_policy": true,
+        "do_not_enforce_on_create": false,
+        "required_status_checks": [
+          {
+            "context": "lint-and-test",
+            "integration_id": 15368
+          }
+        ]
+      },
+      "ruleset_source_type": "Repository",
+      "ruleset_source": "ceoloide/ergogen-gui",
+      "ruleset_id": 27290096
+    }
+  ],
+  "repos/ceoloide/ergogen-gui/rules/branches/gh-pages": [],
+  "repos/ceoloide/ergogen-gui/actions/permissions/workflow": {
+    "default_workflow_permissions": "read",
+    "can_approve_pull_request_reviews": false
+  }
+}

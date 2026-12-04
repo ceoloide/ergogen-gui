@@ -661,7 +661,8 @@ GitHub Actions runs validation and deployment under these rules:
 - `title.yaml` runs on every pull request, and again when its title, body, or
   base changes, with a read-only token and no secret. Its
   `conventional-commits` job checks the title, as
-  [Commit messages](#commit-messages) describes. It is not a required check.
+  [Commit messages](#commit-messages) describes. [Branch rules](#branch-rules)
+  makes it a required check.
 - Build variables come from repository variables as listed in
   [Configuration in README.md](README.md#configuration). `ci.yaml`,
   `deploy.yaml`, and `vite.config.mts` read the analytics tag ID only from
@@ -810,23 +811,47 @@ describes only the moment it finished and does not stop later pushes or merges.
 
 ### Branch rules
 
-GitHub enforces the ruleset `main: require CI` (ID 27290096) and read-only
-Actions token defaults, defined in `scripts/ci/ruleset-proposal.json` and
-`scripts/ci/workflow-permissions-proposal.json`. Nobody can push to `main`,
-including the owner. A merge needs a pull request with resolved conversations
-and a `lint-and-test` check from the GitHub Actions app on a branch that is up to
-date with `main`. GitHub accepts the conclusions `success`, `skipped`, or
-`neutral` for that check, so a mergeable pull request may not have run its
-validation. [Pull request evidence](#pull-request-evidence) shows how to assess
-one. Update the branch with **Update branch**, `gh pr update-branch`, or a
-rebase. The ruleset does not cover `gh-pages`.
+GitHub enforces the ruleset `main: require CI` (ID 27290096), the merge
+settings of the repository, and read-only Actions token defaults, defined in
+`scripts/ci/ruleset-proposal.json`, `scripts/ci/merge-settings-proposal.json`,
+and `scripts/ci/workflow-permissions-proposal.json`. Nobody can push to `main`,
+including the owner. A pull request merges only when all of these hold:
 
-The ruleset checks only the required check's name and conclusion, so review
-every change to workflows and scripts. As the owner, run `pnpm check:settings`
-to confirm that GitHub still enforces both settings.
+- Its conversations are resolved.
+- The checks `conventional-commits` and `lint-and-test` from the GitHub Actions
+  app pass on a branch that is up to date with `main`. Update the branch with
+  **Update branch**, `gh pr update-branch`, or a rebase.
+- It merges by squash. The commit on `main` takes the title of the pull
+  request, and its body holds the messages of the squashed commits.
+
+Until the owner applies
+[Title check and squash merges](docs/records/branch-rules.md#title-check-and-squash-merges),
+GitHub requires only `lint-and-test`, also allows merge commits and rebase
+merges, and names a squash commit after its only commit. `pnpm check:settings`
+lists these differences.
+
+GitHub accepts the conclusions `success`, `skipped`, or `neutral` for a
+required check, so a mergeable pull request may not have run its validation.
+[Pull request evidence](#pull-request-evidence) shows how to assess one. The
+ruleset does not cover `gh-pages`.
+
+A revert pull request that GitHub's **Revert** button opens has the title
+`Revert "<title>"` and one commit with the subject `Revert "<subject>"`. Both
+fail `conventional-commits`, so rename both as
+[Commit messages](#commit-messages) describes. A Dependabot pull request has a
+title such as `chore(deps): bump ...` from the prefix in
+`.github/dependabot.yml`, and one commit with the same subject, so both pass.
+`title.yaml` needs no secret, so it also runs for Dependabot. To bring a
+Dependabot pull request up to date, comment `@dependabot rebase`. **Update
+branch** adds a commit by someone else, after which Dependabot no longer
+rebases that pull request.
+
+The ruleset checks only the names and conclusions of the required checks, so
+review every change to workflows and scripts. As the owner, run
+`pnpm check:settings` to confirm that GitHub still enforces all three settings.
 [Branch rules in docs/records](docs/records/branch-rules.md) holds their limits,
-the cutover record, and the procedures to change the required check and to
-re-apply or roll back the settings.
+the cutover record, and the procedures to change the required checks and to
+apply, re-apply, or roll back the settings.
 
 ### Pull request previews
 
@@ -1015,11 +1040,12 @@ Each pull request title and each commit subject follows
 - The body of a commit message starts after one blank line.
 
 GitHub squashes each pull request into one commit on `main`. With the
-repository setting `COMMIT_OR_PR_TITLE`, that commit takes the title of the
-pull request, or the subject of its commit when it has only one. The
-`conventional-commits` job of `title.yaml` runs `scripts/ci/check-title.mts`,
-the script of `pnpm check:title`, on the title and, for a pull request with one
-commit, on the message of that commit. It runs
+repository setting `PR_TITLE` that [Branch rules](#branch-rules) sets, that
+commit takes the title of the pull request. With the setting it replaces,
+`COMMIT_OR_PR_TITLE`, the commit takes the subject of the only commit of a
+pull request that has one. The `conventional-commits` job of `title.yaml` runs
+`scripts/ci/check-title.mts`, the script of `pnpm check:title`, on the title
+and, for a pull request with one commit, on the message of that commit. It runs
 again when the title is edited, with no new push. To try a title, run
 `TITLE='fix(share): keep the config in the link' pnpm check:title`.
 
