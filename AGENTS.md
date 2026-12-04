@@ -35,6 +35,16 @@ validation, and procedures. These rules apply to people and coding agents.
 - Select elements in tests by role, accessible name, or text. Use `data-testid`
   only as a fallback.
 
+## Commits and pull requests
+
+- Write each pull request title and each commit subject in the format of
+  Conventional Commits 1.0.0, `type(scope): description`, with an optional
+  scope and an optional `!` before the colon. The job `conventional-commits` of
+  `title.yaml` checks the title, and the Husky hook `commit-msg` checks each
+  local commit. See
+  [Commit messages in DEVELOPMENT.md](DEVELOPMENT.md#commit-messages) for the
+  types.
+
 ## Code style
 
 - Prefer clear code over short code.
@@ -71,6 +81,7 @@ names nothing.
 | Never skip, disable, or silently ignore a failing check      | `script:test:reports`, `budget:eslint_disable`           | partly. A deleted test passes. Nothing flags it for review.                 |
 | Fix new failures, and report old ones with their output      | `script:metrics`                                         | partly. Nothing checks the report. No check is planned.                     |
 | Do not count a Vite build as a type check                    | `script:typecheck`                                       | enforced.                                                                   |
+| Write titles and commit subjects as Conventional Commits     | `script:check:title`                                     | partly. It blocks a merge only once the ruleset of `main` requires it.      |
 | Write a failing test first, in arrange, act, assert          | none                                                     | unenforced. No check is planned.                                            |
 | Mock heavy work, with global setup in `src/setupTests.tsx`   | none                                                     | unenforced. No check is planned.                                            |
 | Select by role, name, or text before `data-testid`           | `budget:by_test_id`                                      | unenforced. The budget only stops growth. #349 adds the check.              |

@@ -54,6 +54,7 @@
     "assess:pr": "node scripts/ci/assess-pr.mts",
     "check:settings": "node scripts/ci/check-settings.mts",
     "check:survivors": "node scripts/ci/check-survivors.mts",
+    "check:title": "node scripts/ci/check-title.mts",
     "check:version": "node scripts/ci/check-version.mts",
     "check:reproducible-build": "node scripts/ci/check-reproducible-build.mts",
     "verify": "node scripts/verify/verify.mts",

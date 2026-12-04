@@ -1,0 +1,47 @@
+name: Title
+
+# Checks that the title of each pull request follows Conventional Commits
+# 1.0.0, and so does the message of its commit when it has only one. GitHub
+# squashes a pull request into a commit named after its title, or after its
+# commit when it has one. DEVELOPMENT.md ("Commit messages") lists the types.
+#
+# The type "edited" runs the check again when the title changes. It also fires
+# when the body or the base changes, and the job runs then too: a job that
+# skipped would conclude "skipped", which a ruleset accepts as a pass. The job
+# takes seconds, and the other workflows do not run on "edited".
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+# The job only reads the repository, and it reads no secret.
+permissions:
+  contents: read
+
+# A newer event of the same pull request cancels the check of an older one.
+concurrency:
+  group: title-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  conventional-commits:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      # HEAD is the head of the pull request, whose message the script reads
+      # when the pull request has one commit.
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Setup Node
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .node-version
+      # The title is text from the author of the pull request. It reaches the
+      # script only through the environment, never as text in the script.
+      - name: Check the title
+        run: node scripts/ci/check-title.mts
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+          COMMITS: ${{ github.event.pull_request.commits }}

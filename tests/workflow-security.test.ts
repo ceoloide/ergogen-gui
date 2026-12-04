@@ -70,7 +70,8 @@ const deployment = readWorkflow('deploy.yaml');
 const mutation = readWorkflow('mutation.yaml');
 const gallery = readWorkflow('gallery.yaml');
 const preview = readWorkflow('preview.yaml');
-const workflows = [ci, deployment, mutation, gallery, preview];
+const title = readWorkflow('title.yaml');
+const workflows = [ci, deployment, mutation, gallery, preview, title];
 const { build, deploy, rollback, smoke } = deployment.jobs;
 const writeJobs = ['deploy', 'rollback'];
 // Every job whose token may do more than read the repository, and what it may
@@ -116,6 +117,7 @@ describe('HC-013a deployment policy', () => {
       'gallery.yaml',
       'mutation.yaml',
       'preview.yaml',
+      'title.yaml',
     ]);
   });
   it('keeps deployment off PR events while retaining PR validation', () => {
@@ -578,6 +580,107 @@ describe('pull request screenshot gallery', () => {
     expect(upload?.with).toMatchObject({
       name: 'gallery-${{ github.event.pull_request.head.sha }}-attempt-${{ github.run_attempt }}',
       path: 'reports/gallery/',
+    });
+  });
+});
+
+describe('pull request title check', () => {
+  const job = title.jobs['conventional-commits'];
+  const check = job.steps.find((step) => step.name === 'Check the title')!;
+
+  /** Runs the script of the check step as GitHub does, with its environment. */
+  const runCheck = (env: Record<string, string>) =>
+    spawnSync('bash', ['-e', '-c', check.run!], {
+      cwd: projectRoot,
+      env: { PATH: process.env.PATH, ...env },
+      encoding: 'utf8',
+    });
+
+  it('runs on each pull request and again when its title is edited, never with the target of the pull request', () => {
+    // Assert
+    expect(title.on).toEqual({
+      pull_request: {
+        types: ['opened', 'edited', 'synchronize', 'reopened'],
+      },
+    });
+    expect(
+      readFileSync(resolve(projectRoot, '.github/workflows/title.yaml'), 'utf8')
+    ).not.toContain('pull_request_target');
+  });
+
+  it('runs in a job of its own, which is not the required job, and leaves the triggers of ci.yaml alone', () => {
+    // Assert: a body edit fires "edited", so it reruns only this job.
+    expect(Object.keys(title.jobs)).toEqual(['conventional-commits']);
+    expect(Object.keys(ci.jobs)).toEqual([requiredJob]);
+    expect(ci.on).toEqual({ pull_request: null });
+  });
+
+  it('reads no secret and writes nothing to GitHub', () => {
+    // Assert: the read-only policy above covers the token. No job widens it.
+    const text = readFileSync(
+      resolve(projectRoot, '.github/workflows/title.yaml'),
+      'utf8'
+    );
+    expect(job.permissions).toBeUndefined();
+    expect(text).not.toContain('secrets.');
+    expect(text).not.toMatch(/\bgit push\b|\bgh\b|\bcurl\b/);
+  });
+
+  it('checks out the head of the pull request, whose message the script reads', () => {
+    // Assert
+    expect(action(job, 'actions/checkout')?.with).toEqual({
+      ref: '${{ github.event.pull_request.head.sha }}',
+      'persist-credentials': false,
+    });
+  });
+
+  it('passes the title and the number of commits to the script only through the environment, and can fail', () => {
+    // Assert
+    expect(check.run).toBe(packageJson.scripts['check:title']);
+    expect(packageJson.scripts['check:title']).toBe(
+      'node scripts/ci/check-title.mts'
+    );
+    expect(check.env).toEqual({
+      TITLE: '${{ github.event.pull_request.title }}',
+      COMMITS: '${{ github.event.pull_request.commits }}',
+    });
+    for (const step of job.steps) {
+      expect(step.if).toBeUndefined();
+      expect(step['continue-on-error']).not.toBe(true);
+    }
+  });
+
+  it('fails a title that breaks the format and passes one that follows it', () => {
+    // Act
+    const failed = runCheck({ TITLE: 'Update stuff' });
+    const passed = runCheck({ TITLE: 'fix(scope): update stuff' });
+
+    // Assert
+    expect(failed.status).toBe(1);
+    expect(passed.status).toBe(0);
+  });
+
+  it('runs nothing that a title holds', () => {
+    // Arrange
+    const directory = mkdtempSync(join(tmpdir(), 'title-check-'));
+    const marker = join(directory, 'ran');
+    const hostile = `fix: "; touch ${marker}; echo " $(touch ${marker}) \`touch ${marker}\``;
+
+    // Act
+    const result = runCheck({ TITLE: hostile });
+
+    // Assert
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain(JSON.stringify(hostile));
+    expect(existsSync(marker)).toBe(false);
+    rmSync(directory, { recursive: true, force: true });
+  });
+
+  it('cancels the check of an older event of the same pull request', () => {
+    // Assert
+    expect(title.concurrency).toEqual({
+      group: 'title-${{ github.event.pull_request.number }}',
+      'cancel-in-progress': true,
     });
   });
 });

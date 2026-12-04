@@ -181,6 +181,7 @@ describe('checked files', () => {
       'scripts/ci/probe.sh',
       '.github/scripts/probe.sh',
       '.husky/pre-commit',
+      '.husky/commit-msg',
     ];
 
     const results = await Promise.all(files.map(coverageOf));

@@ -371,6 +371,7 @@ describe('planStages', () => {
     ['scripts/ci/probe.sh', ['lint:shell']],
     ['.agents/skills/a/run.sh', ['lint:shell']],
     ['.husky/pre-commit', ['lint:shell']],
+    ['.husky/commit-msg', ['lint:shell']],
     ['scripts/ci/lint-shell.mts', ['lint:shell']],
     ['.shellcheckrc', ['lint:shell']],
   ])('runs the lint steps that read %s and says why', (path, steps) => {
