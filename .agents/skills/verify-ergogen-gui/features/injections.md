@@ -1,10 +1,11 @@
 # Injections
 
-An injection is a custom footprint, outline, or template in JavaScript that
-the user adds to Ergogen. Settings list them under Custom Libraries, in the
-tabs Footprints, Outlines, and Templates, beside an editor for the name and
-the code. Each generation passes every injection to Ergogen, so a
-configuration can use it by its name, as a built-in one.
+An injection is a custom footprint, outline, or template in JavaScript, or
+an outline as the markup of an SVG file, that the user adds to Ergogen.
+Settings list them under Custom Libraries, in the tabs Footprints, Outlines,
+and Templates, beside an editor for the name and the code. Each generation
+passes every injection to Ergogen, so a configuration can use it by its name,
+as a built-in one.
 
 ## Sub-features
 
@@ -14,23 +15,30 @@ configuration can use it by its name, as a built-in one.
 - `injection-edit` shows an injection in the editor when the user chooses its
   name in Custom Libraries. The textbox `<Type> name`, such as
   `Footprint name`, holds the name, and the code editor beside it holds the
-  code. The app keeps each change at once.
+  code. The app keeps each change at once. The editor highlights an SVG
+  outline as XML.
 - `injection-files` loads `.js` files with `Load custom <type> files`, or each
   `.js` file of a folder with `Load custom <type> folder`, named after its
-  path in the folder. An outline also loads from an `.svg` file.
+  path in the folder. An outline also loads from an `.svg` file, which the
+  app stores as its text.
 - `injection-delete` removes an injection with `delete injection <name>`.
-- `injection-download` saves the code as `<name>.js` with
-  `download injection <name>`.
+- `injection-download` saves the code as `<name>.js`, or an SVG outline as
+  `<name>.svg`, with `download injection <name>`.
 - `injection-generate` makes the outputs with the injections: a footprint by
   its name in `what` of a PCB footprint, a template by its name in `template`
-  of a PCB, and an outline by its name in `what` of an outline.
+  of a PCB, and an outline by its name in `what` of an outline. An outline
+  that does not load is skipped with the warning
+  `Skipped outline "<name>": <reason>`, and a configuration that uses it fails
+  with `Outline "<name>" could not be loaded: <reason>`.
 - `injection-conflict` asks with the dialog `<Type> Conflict`, such as
   `Footprint Conflict`, when a loaded injection has the name of one that the
   user has.
 - `injection-flags` shows Outlines and Templates when the engine is 4.3.0 or
   later, or when `?ff_outlines=true` or `?ff_templates=true` forces them.
   While a flag is off, the app skips those injections and shows a warning
-  banner.
+  banner. With `?ff_outlines=true` and an engine older than 4.3.0, each outline
+  is skipped with the warning
+  `Skipped outline "<name>": Custom outlines need Ergogen 4.3.0 or later, and this site runs Ergogen <version>`.
 - `injection-narrow` shows the editor of an injection over the whole width, at
   widths below 640 px, with the button `Close editor`. Each row of Custom
   Libraries then has the link `edit injection <name>`.
@@ -86,9 +94,12 @@ The journey does not drive `injection-edit` of an existing injection,
 report them as verified by `pnpm verify injections`.
 
 `pnpm test:e2e` covers part of the feature too. `e2e/svg-outline.spec.ts`
-loads an `.svg` file with `Load custom outline files`, and opens the app with
-an outline stored in the format of Ergogen before 4.3.0. In both cases the
-label `Download flag.dxf` appears and no error banner shows.
+loads an `.svg` file with `Load custom outline files`, loads a repository with
+`.svg` and `.js` outlines in its folder `outlines` and in a submodule there,
+and opens the app with outlines that earlier builds saved as JavaScript. Each
+generates with no error banner. It also loads an `.svg` file with a transform,
+which shows the error and then the warning that name it, and a built-in example
+still generates.
 
 ## Gotchas
 

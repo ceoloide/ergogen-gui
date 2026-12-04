@@ -1,5 +1,36 @@
 # Changelog
 
+## SVG Outlines Load as Ergogen Loads Them
+
+December 3, 2026
+
+An `.svg` outline in the `outlines` folder of a repository reached Ergogen as
+raw SVG, so every generation stopped with `Unexpected token '<'` until you
+deleted it, even for a built-in example. A submodule of `outlines` skipped its
+`.svg` files without saying so, and an uploaded `.svg` file went through a
+converter of the app that could draw another shape than the Ergogen command
+line.
+
+Now the app keeps each `.svg` outline as the SVG file and lets Ergogen read it,
+as the command line reads the outlines of a bundle. An outline that does not
+load no longer stops your work: the app skips it and tells you why.
+
+**What changed:**
+
+- **Repository outlines**: `.svg` files in `outlines`, and in a submodule there,
+  load and generate. An outline of a submodule has the folder of the submodule
+  in front of its name, such as `shapes/frame`.
+- **Same shape as the command line**: An uploaded `.svg` file draws what Ergogen
+  draws for it. Ergogen is stricter than the old converter: it rejects
+  transforms, clipping, and shapes that are not paths, and its message says how
+  to fix the file.
+- **Skipped with a warning**: An outline that does not load shows a warning
+  with its name and the reason, and a configuration that does not use it still
+  generates. A configuration that uses it shows an error that names it.
+- **Saved outlines keep working**: Outlines that earlier versions saved as
+  JavaScript still generate. The editor shows an SVG outline as SVG, and
+  downloads and archives save it as `<name>.svg`.
+
 ## The App Runs the Released Ergogen 4.3.0
 
 December 3, 2026

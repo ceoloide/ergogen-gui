@@ -415,7 +415,7 @@ export abstract class BaseGitProvider implements GitProvider {
                 source.repo,
                 '',
                 ref,
-                ['.js'],
+                isOutline ? ['.js', '.svg'] : ['.js'],
                 source.host
               );
             const pinnedCommit = pinnedCommits.get(submodule.path);

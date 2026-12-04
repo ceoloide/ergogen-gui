@@ -1,129 +1,9 @@
 import type { MockInstance } from 'vitest';
-import {
-  gitProviderRegistry,
-  RateLimitError,
-  type GitFileItem,
-} from './gitProvider';
+import { gitProviderRegistry, RateLimitError } from './gitProvider';
 import { fetchConfigFromUrl } from './github';
 import './codeberg';
 import './forgejo';
-
-// The files of each repository on one branch, by the address of the
-// repository and then by path.
-type Repositories = Record<string, Record<string, string>>;
-
-const notFound = () => new Response('Not Found', { status: 404 });
-
-// The files and folders right below `folder`, as a contents API lists them.
-const listFolder = (files: Record<string, string>, folder: string) => {
-  const prefix = folder ? `${folder}/` : '';
-  const items = new Map<string, GitFileItem>();
-  for (const path of Object.keys(files).filter((p) => p.startsWith(prefix))) {
-    const [name, ...below] = path.slice(prefix.length).split('/');
-    items.set(name, {
-      name,
-      path: `${prefix}${name}`,
-      type: below.length ? 'dir' : 'file',
-    });
-  }
-  return [...items.values()];
-};
-
-// The entry of a submodule in the listing of its folder, as the host of
-// `repository` gives it. Its sha is the commit that `repository` pins.
-const submoduleEntry = (repository: string, path: string, commit: string) => ({
-  name: path.split('/').pop(),
-  path,
-  sha: commit,
-  ...(repository.startsWith('https://github.com/')
-    ? { type: 'file', download_url: null }
-    : { type: 'submodule' }),
-});
-
-// Replaces fetch with a server of the repositories on their branch main, of
-// `master` on their branch master, and of `commits` at the commit that names
-// them, that answers as GitHub does, and as the API of Forgejo does on any
-// other host. `pins` lists, by the address of a repository, the commit that it
-// pins for each submodule path. `answers` replaces the answer to the request
-// for an address. Returns the address of each request, in order.
-const serveRepositories = (
-  main: Repositories,
-  {
-    master = {},
-    commits = {},
-    pins = {},
-    answers = {},
-  }: {
-    master?: Repositories;
-    commits?: Record<string, Repositories>;
-    pins?: Record<string, Record<string, string>>;
-    answers?: Record<string, () => Response>;
-  } = {}
-) => {
-  const requests: string[] = [];
-  const answer = (
-    repository: string,
-    kind: string,
-    path: string,
-    ref: string | null
-  ) => {
-    const branch =
-      ref === 'main'
-        ? main
-        : ref === 'master'
-          ? master
-          : (commits[ref ?? ''] ?? {});
-    const files = branch[repository];
-    if (!files) return notFound();
-    if (kind === 'raw') {
-      return path in files ? new Response(files[path]) : notFound();
-    }
-    const submodules = Object.entries(pins[repository] ?? {})
-      .filter(([submodulePath]) => {
-        const folder = submodulePath.includes('/')
-          ? submodulePath.slice(0, submodulePath.lastIndexOf('/'))
-          : '';
-        return folder === path;
-      })
-      .map(([submodulePath, commit]) =>
-        submoduleEntry(repository, submodulePath, commit)
-      );
-    const items = [...listFolder(files, path), ...submodules];
-    return items.length ? new Response(JSON.stringify(items)) : notFound();
-  };
-  vi.stubGlobal('fetch', async (address: string) => {
-    requests.push(address);
-    if (address in answers) return answers[address]();
-    const url = new URL(address);
-    const ref = url.searchParams.get('ref');
-    if (url.origin === 'https://raw.githubusercontent.com') {
-      const [owner, repo, branch, ...path] = url.pathname.slice(1).split('/');
-      return answer(
-        `https://github.com/${owner}/${repo}`,
-        'raw',
-        path.join('/'),
-        branch
-      );
-    }
-    if (url.origin === 'https://api.github.com') {
-      const [, owner, repo, , ...path] = url.pathname.slice(1).split('/');
-      return answer(
-        `https://github.com/${owner}/${repo}`,
-        'contents',
-        path.join('/'),
-        ref
-      );
-    }
-    const forgejo =
-      /^\/api\/v1\/repos\/([^/]+)\/([^/]+)\/(raw|contents)\/?(.*)$/.exec(
-        url.pathname
-      );
-    if (!forgejo) return notFound();
-    const [, owner, repo, kind, path] = forgejo;
-    return answer(`${url.origin}/${owner}/${repo}`, kind, path, ref);
-  });
-  return requests;
-};
+import { serveRepositories } from '../../tests/fakeRepositories';
 
 // A keyboard with a footprint, an outline, a template, and one submodule
 // `shared` below `folder`, whose URL is `submoduleUrl`.
@@ -847,6 +727,61 @@ describe('a load from GitHub or Codeberg', () => {
     expect(bundle.outlines).toEqual([plateOutline]);
     expect(bundle.templates).toEqual([caseTemplate]);
   });
+});
+
+describe('the files of a submodule', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it.each([
+    ['GitHub', 'https://github.com'],
+    ['Forgejo', forgejoHost],
+  ])(
+    'on %s are .js and .svg below outlines, and .js alone below footprints and templates',
+    async (_name, host) => {
+      // Arrange
+      const folders = ['footprints', 'outlines', 'templates'];
+      serveRepositories({
+        [`${host}/owner/keyboard`]: {
+          'config.yaml': 'points: {}',
+          'outlines/plate.svg': 'plate outline',
+          '.gitmodules': folders
+            .map(
+              (folder) =>
+                `[submodule "${folder}/shared"]\n\tpath = ${folder}/shared\n\turl = ${host}/owner/${folder}.git\n`
+            )
+            .join(''),
+        },
+        [`${host}/owner/footprints`]: {
+          'diode.js': 'diode footprint',
+          'diode.svg': 'diode drawing',
+        },
+        [`${host}/owner/outlines`]: {
+          'bracket.js': 'bracket outline',
+          'frame.svg': 'frame outline',
+        },
+        [`${host}/owner/templates`]: {
+          'lid.js': 'lid template',
+          'lid.svg': 'lid drawing',
+        },
+      });
+
+      // Act
+      const bundle = await fetchConfigFromUrl(`${host}/owner/keyboard`);
+
+      // Assert
+      expect(bundle.outlines).toEqual([
+        plateOutline,
+        { name: 'shared/bracket', content: 'bracket outline' },
+        { name: 'shared/frame', content: 'frame outline' },
+      ]);
+      expect(bundle.footprints).toEqual([sharedFootprint]);
+      expect(bundle.templates).toEqual([
+        { name: 'shared/lid', content: 'lid template' },
+      ]);
+    }
+  );
 });
 
 describe('the host of a link', () => {

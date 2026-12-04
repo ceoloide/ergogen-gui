@@ -3,6 +3,7 @@ import { Dispatch, SetStateAction } from 'react';
 import styled from 'styled-components';
 import { useConfigContext } from '../context/ConfigContext';
 import { Injection } from '../atoms/InjectionRow';
+import { injectionFileExtension } from '../utils/svgOutline';
 
 /**
  * Defines the options for the Monaco Editor instance.
@@ -31,7 +32,8 @@ type Props = {
 };
 
 /**
- * A component that provides a JavaScript editor for editing code injections.
+ * A component that provides an editor for the code of an injection, or for the
+ * markup of an SVG outline, which it highlights as XML.
  * It uses the Monaco Editor and updates the injection state on content change.
  *
  * @param {Props} props - The props for the component.
@@ -60,6 +62,11 @@ const InjectionEditor = ({
 
   if (!configContext) return null;
 
+  const language =
+    injectionFileExtension(injection.type, injection.content) === '.svg'
+      ? 'xml'
+      : 'javascript';
+
   return (
     <EditorWrapper
       className={className}
@@ -68,8 +75,7 @@ const InjectionEditor = ({
     >
       <Editor
         height="100%"
-        defaultLanguage="javascript"
-        language="javascript"
+        language={language}
         onChange={handleChange}
         value={injection.content}
         theme={'ergogen-theme'}

@@ -10,7 +10,6 @@ import {
   staggeredThumbsConfig,
   unknownOutlineConfig,
 } from './corpus/corpus';
-import { parseSvgToMakerJsOutline } from '../../src/utils/svgParser';
 import { generate } from './corpus/inProcessWorker';
 import {
   dxfLineSegments,
@@ -366,7 +365,7 @@ outlines:
     [
       'an SVG file uploaded in the settings',
       'corpus_uploaded_flag',
-      parseSvgToMakerJsOutline(`<svg><path d="${flagPath}" /></svg>`),
+      `<svg><path d="${flagPath}" /></svg>`,
     ],
     [
       'the svg module of Ergogen 4.3.0',

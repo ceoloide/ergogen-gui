@@ -8,3 +8,6 @@ declare module 'ergogen/src/prepare';
 declare module 'ergogen/src/anchor';
 declare module 'ergogen/src/filter';
 declare module 'ergogen/src/svg';
+declare module 'ergogen/src/io';
+declare module 'ergogen/src/footprints';
+declare module 'ergogen/src/outlines';

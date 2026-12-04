@@ -437,9 +437,19 @@ share links with these rules:
   optional `footprints/`, `outlines/`, and `templates/` folders. Repository
   imports also try `ergogen/config.yaml`, search for other YAML files if neither
   path exists, and follow matching Git submodules. Each injection name is its
-  path inside the folder without its `.js` extension, or `.svg` for repository
-  outlines. ZIP and `.ekb` archives use the same layout with `.js` files only,
-  within the size limits in `src/utils/ergogenBundleLoader.ts`.
+  path inside the folder without its `.js` extension, or its `.svg` extension
+  for an outline. ZIP and `.ekb` archives use the same layout, within the size
+  limits in `src/utils/ergogenBundleLoader.ts`.
+- **SVG outlines.** An `.svg` outline from a repository, an archive, or an
+  upload is stored as the text of its file. `isSvgOutline` in
+  `src/utils/svgOutline.ts` tells it from JavaScript by its first character,
+  `<`, so the mark survives a reload, a share link, and the conflict dialog.
+  The generation worker loads it with `svg.outline(svg.extract(text, name))`
+  of the engine, as the engine loads `outlines/<name>.svg` of a bundle, and an
+  archive export writes it back as `<name>.svg`. An outline that does not
+  load, SVG or JavaScript, is skipped with a warning that names it and gives
+  the reason of the engine. A configuration that uses it fails with that
+  reason.
 - **Name conflicts.** Repositories, archives, and share links all merge through
   `src/utils/injections.ts`. On a name conflict, you choose to skip, overwrite,
   or keep both as `name_1`, and you can apply that choice to all remaining

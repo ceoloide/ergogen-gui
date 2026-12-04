@@ -1,6 +1,7 @@
 import JSZip from 'jszip';
 import { saveAs } from 'file-saver';
 import { Results } from '../types/results';
+import { injectionFileExtension } from './svgOutline';
 
 const sanitizeName = (name: string): string =>
   name.replace(/[/\\?%*:|"<>]/g, '_') || 'Untitled';
@@ -51,7 +52,10 @@ export const writeInjections = (
         currentKey = nextKey;
       }
       if (fileName) {
-        currentFolder.file(`${fileName}.js`, content);
+        currentFolder.file(
+          `${fileName}${injectionFileExtension(type, content)}`,
+          content
+        );
       }
     }
   }

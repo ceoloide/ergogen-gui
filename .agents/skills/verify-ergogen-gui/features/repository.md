@@ -19,7 +19,8 @@ adds the injections to Custom Libraries, and generates.
 - `repo-injections` loads each `.js` file of the folder `footprints` next to
   the configuration as a footprint, named by its path in that folder without
   `.js`. While the feature flags are on, it loads the folders `outlines`, which
-  can also hold `.svg` files, and `templates` the same way.
+  can also hold `.svg` files, and `templates` the same way. A submodule below
+  `outlines` loads its `.svg` files too.
 - `repo-submodules` loads the footprints of each submodule in `.gitmodules`
   whose path is below the folder `footprints`, from the host that the URL of
   the submodule names. It reads the branch `main`, and the branch `master`

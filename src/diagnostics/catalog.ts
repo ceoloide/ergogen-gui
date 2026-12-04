@@ -40,8 +40,8 @@ export const diagnosticCatalog = {
   },
   INJECTION_INVALID: {
     kind: 'config',
-    message: 'A custom footprint, template, or outline could not be loaded.',
-    fix: 'Correct or delete the custom footprint, template, or outline that the error names, then generate again.',
+    message: 'A custom footprint or template could not be loaded.',
+    fix: 'Correct or delete the custom footprint or template that the error names, then generate again.',
   },
   UNCLASSIFIED: {
     kind: 'app',
