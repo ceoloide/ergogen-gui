@@ -51,9 +51,8 @@ const CAPTURE_WIDTH = 1280;
 
 // Google Tag Manager, where the app loads gtag.js from, and Google Analytics,
 // where gtag.js sends usage metrics (src/utils/analytics.ts), on any
-// subdomain. A capture blocks them, as an ad blocker would, so that it sends
-// no usage metrics, and leaves the settings of the app as a first visitor
-// has them.
+// subdomain. A capture blocks them, as an ad blocker would. It sends no usage
+// metrics, and the settings of the app stay as a first visitor has them.
 const ANALYTICS_HOSTS = /(^|\.)(googletagmanager|google-analytics)\.com$/;
 
 // Where the anchor puts the screenshot, from 0 at the top to 1 at the bottom.

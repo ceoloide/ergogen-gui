@@ -150,18 +150,23 @@ const listen = async (server: Server) => {
 const PLACEHOLDER_TAG_ID = 'G-TESTRELEASEIMAGE';
 
 // Builds the app with the placeholder tag ID into a temporary folder and
-// serves it with `vite preview` on a free loopback port.
+// serves it with `vite preview` on a free loopback port. The build of the
+// root server of playwright.config.mts has already prepared the engine.
 async function serveAppWithTag() {
   const outDir = mkdtempSync(path.join(tmpdir(), 'ergogen-gui-release-image-'));
-  await run('pnpm', ['exec', 'vite', 'build', '--outDir', outDir], {
-    cwd: root,
-    env: {
-      ...process.env,
-      VITE_GTAG_ID: PLACEHOLDER_TAG_ID,
-      VITE_PUBLIC_URL: '',
-      PUBLIC_URL: '',
-    },
-  });
+  await run(
+    'pnpm',
+    ['exec', 'vite', 'build', '--outDir', outDir, '--emptyOutDir'],
+    {
+      cwd: root,
+      env: {
+        ...process.env,
+        VITE_GTAG_ID: PLACEHOLDER_TAG_ID,
+        VITE_PUBLIC_URL: '',
+        PUBLIC_URL: '',
+      },
+    }
+  );
   const probe = createServer();
   const port = await listen(probe);
   await new Promise((resolve) => probe.close(resolve));
@@ -217,6 +222,8 @@ async function recordingProxy() {
   const url = `http://127.0.0.1:${await listen(proxy)}`;
   return {
     hosts,
+    // Both spellings, and no exceptions, so that no proxy of the environment
+    // of the test takes its place.
     env: {
       http_proxy: url,
       https_proxy: url,
