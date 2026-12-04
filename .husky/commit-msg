@@ -1,0 +1,8 @@
+#!/bin/sh
+# Checks the message of each commit with the script that checks the title of a
+# pull request in CI, as the section "Commit messages" of DEVELOPMENT.md says.
+# Git makes a merge commit while MERGE_HEAD exists, and the hook lets it pass.
+if git rev-parse -q --verify MERGE_HEAD >/dev/null; then
+  exit 0
+fi
+node scripts/ci/check-title.mts --message-file "$1"

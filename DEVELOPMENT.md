@@ -91,7 +91,9 @@ script do not list that file. Run `pnpm precommit` before every commit, as
 
 A Vite build does not check types. Only `pnpm typecheck` checks types, and
 `pnpm validate:fast` runs it. Husky and `lint-staged` run quick fixes on staged
-files before a commit, and GitHub enforces full validation on pull requests.
+files before a commit, Husky checks the commit message as
+[Commit messages](#commit-messages) describes, and GitHub enforces full
+validation on pull requests.
 
 Prettier checks every file it can parse, except those that `.gitignore` and
 `.prettierignore` list. ESLint checks every JavaScript and TypeScript file,
@@ -656,6 +658,10 @@ GitHub Actions runs validation and deployment under these rules:
   of its jobs is a required check.
 - `mutation.yaml` runs each night and on manual dispatch with a read-only
   token, as [Mutation testing](#mutation-testing) describes.
+- `title.yaml` runs on every pull request, and again when its title, body, or
+  base changes, with a read-only token and no secret. Its
+  `conventional-commits` job checks the title, as
+  [Commit messages](#commit-messages) describes. It is not a required check.
 - Build variables come from repository variables as listed in
   [Configuration in README.md](README.md#configuration). `ci.yaml`,
   `deploy.yaml`, and `vite.config.mts` read the analytics tag ID only from
@@ -989,6 +995,52 @@ credentials in this order:
 2. `GA_SERVICE_ACCOUNT`, a service account with Editor access that the script
    impersonates through the IAM Credentials API using your `gcloud` login.
 3. `gcloud auth application-default print-access-token` as the default fallback.
+
+## Commit messages
+
+Each pull request title and each commit subject follows
+[Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/),
+`type(scope)!: description`:
+
+- The type is one of `feat`, `fix`, `docs`, `style`, `refactor`, `perf`,
+  `test`, `build`, `ci`, `chore`, and `revert`, in lower case. The
+  specification lets a reader take a type in any case. The check asks for lower
+  case, which every recent commit on `main` uses.
+- The scope is optional. It names a folder, a file, or a module, such as
+  `share`, `gitProvider`, or `scripts/ci`, in letters, digits, `-`, `_`, `.`,
+  and `/`, with no space. Empty parentheses fail.
+- An optional `!` before the colon marks a breaking change.
+- One colon and one space follow, then a description that does not end in
+  whitespace.
+- The body of a commit message starts after one blank line.
+
+GitHub squashes each pull request into one commit on `main`. With the
+repository setting `COMMIT_OR_PR_TITLE`, that commit takes the title of the
+pull request, or the subject of its commit when it has only one. The
+`conventional-commits` job of `title.yaml` runs `scripts/ci/check-title.mts`,
+the script of `pnpm check:title`, on the title and, for a pull request with one
+commit, on the message of that commit. It runs
+again when the title is edited, with no new push. To try a title, run
+`TITLE='fix(share): keep the config in the link' pnpm check:title`.
+
+The Husky hook `.husky/commit-msg` runs the same script on each local commit,
+on the message as Git will store it, without comments or the diff that
+`git commit --verbose` adds. It needs only Node.js. It lets these commits pass:
+
+- A merge commit while Git makes it, in `git merge`, `git pull`, or
+  `git commit` after a merge with conflicts.
+- A commit whose subject starts with `fixup!`, `squash!`, or `amend!`, as
+  `git commit --fixup` writes it. `git rebase --autosquash` folds these commits
+  into others. CI fails them as the message of a pull request with one commit,
+  since GitHub would name the commit on `main` after them.
+
+`git revert` writes the subject `Revert "<subject>"`, and GitHub names a revert
+pull request `Revert "<title>"`. Both fail. Write `revert:`, a space, and the
+subject of the reverted commit instead, such as
+`revert: feat(engine): install the released Ergogen 4.3.0 (#478)`. `git revert`
+runs no commit-msg hook, so change its subject with `git commit --amend` before
+you push. A revert pull request from GitHub has one commit, so edit its title
+and also amend the subject of that commit.
 
 ## Version
 

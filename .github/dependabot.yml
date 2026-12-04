@@ -7,6 +7,11 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    # Dependabot adds the colon, so its titles read chore(deps): bump ... and
+    # chore(deps-dev): bump ..., which the check of title.yaml accepts.
+    commit-message:
+      prefix: chore
+      include: scope
     groups:
       development:
         dependency-type: development
@@ -17,6 +22,10 @@ updates:
       default-days: 7
     schedule:
       interval: weekly
+    # Dependabot adds the colon, so its titles read chore(deps): bump ...
+    commit-message:
+      prefix: chore
+      include: scope
     groups:
       actions:
         patterns: ['*']
