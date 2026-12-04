@@ -608,7 +608,7 @@ describe('pull request title check', () => {
     ).not.toContain('pull_request_target');
   });
 
-  it('runs in a job of its own, which is not the required job, and leaves the triggers of ci.yaml alone', () => {
+  it('runs in a job of its own, apart from the validation job, and leaves the triggers of ci.yaml alone', () => {
     // Assert: a body edit fires "edited", so it reruns only this job.
     expect(Object.keys(title.jobs)).toEqual(['conventional-commits']);
     expect(Object.keys(ci.jobs)).toEqual([requiredJob]);
@@ -1674,15 +1674,22 @@ describe('HC-015 branch ruleset proposal', () => {
   const rule = (type: string) =>
     proposal.rules.find((candidate) => candidate.type === type)?.parameters;
 
-  it('requires the contract check from the GitHub Actions app only', () => {
+  it('requires the contract check and the title check from the GitHub Actions app only', () => {
     // Assert
+    expect(Object.keys(title.jobs)).toEqual(['conventional-commits']);
     expect(rule('required_status_checks')).toEqual({
       strict_required_status_checks_policy: true,
       do_not_enforce_on_create: false,
       required_status_checks: [
+        { context: 'conventional-commits', integration_id: githubActionsAppId },
         { context: requiredJob, integration_id: githubActionsAppId },
       ],
     });
+  });
+
+  it('allows only squash merges', () => {
+    // Assert
+    expect(rule('pull_request')?.allowed_merge_methods).toEqual(['squash']);
   });
 
   it('never needs an approval the sole owner cannot give on their own PR', () => {

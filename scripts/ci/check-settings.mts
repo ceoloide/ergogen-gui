@@ -2,11 +2,12 @@
 //
 //   pnpm check:settings [--repo owner/name] [--json]
 //
-// The settings are the branch ruleset in ruleset-proposal.json and the
-// Actions token defaults in workflow-permissions-proposal.json; DEVELOPMENT.md
-// ("Branch rules") applies and rolls them back. Run it as the repository owner
-// from a trusted checkout of main: only an admin can read a ruleset's bypass
-// list. It only reads, through `gh api`.
+// The settings are the branch ruleset in ruleset-proposal.json, the merge
+// settings of the repository in merge-settings-proposal.json, and the Actions
+// token defaults in workflow-permissions-proposal.json;
+// docs/records/branch-rules.md applies and rolls them back. Run it as the
+// repository owner from a trusted checkout of main: only an admin can read a
+// ruleset's bypass list. It only reads, through `gh api`.
 // Exit status: 0 when GitHub enforces every proposed setting, 1 when any is
 // missing or different (as before they are applied), 2 when the check could
 // not run.
@@ -26,6 +27,7 @@ interface Rule {
 
 export interface Proposal {
   ruleset: { name: string; rules: Rule[] } & Record<string, unknown>;
+  mergeSettings: Record<string, unknown>;
   workflowPermissions: Record<string, unknown>;
 }
 
@@ -41,6 +43,9 @@ const readJson = (name: string) =>
 
 export const loadProposal = (): Proposal => ({
   ruleset: readJson('./ruleset-proposal.json') as Proposal['ruleset'],
+  mergeSettings: readJson(
+    './merge-settings-proposal.json'
+  ) as Proposal['mergeSettings'],
   workflowPermissions: readJson(
     './workflow-permissions-proposal.json'
   ) as Proposal['workflowPermissions'],
@@ -132,10 +137,8 @@ export async function checkSettings(
   proposal: Proposal
 ): Promise<SettingsCheck> {
   const problems: string[] = [];
-  const defaultBranch = object(
-    await reader.json(`repos/${repo}`),
-    'repository'
-  ).default_branch;
+  const repository = object(await reader.json(`repos/${repo}`), 'repository');
+  const defaultBranch = repository.default_branch;
   if (typeof defaultBranch !== 'string') {
     throw new ApiShapeError('repository.default_branch is not a string');
   }
@@ -223,7 +226,8 @@ export async function checkSettings(
       ),
       proposal.workflowPermissions,
       'Actions workflow permissions'
-    )
+    ),
+    ...differences(repository, proposal.mergeSettings, 'repository')
   );
   return { passed: problems.length === 0, repo, rulesetId, problems };
 }
