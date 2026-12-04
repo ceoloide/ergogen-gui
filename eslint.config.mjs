@@ -85,7 +85,7 @@ export default tseslint.config(
       'scripts/**/*.{js,mjs,ts,mts}',
       '*.{js,mjs,ts,mts}',
       'tests/**/*.ts',
-      'e2e/**/*.ts',
+      'e2e/**/*.{ts,mts}',
     ],
     languageOptions: { globals: globals.node },
   },

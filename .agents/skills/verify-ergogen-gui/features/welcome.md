@@ -65,6 +65,8 @@ verified by this journey.
 example and the empty configuration, and `e2e/base-path.spec.ts` checks the
 previews at the root and below the subpath `/ergogen-gui/`.
 `e2e/debug.spec.ts` checks that `/` shows the text `Ergogen Web UI`.
+`e2e/release-image.spec.ts` loads the Corney Island example and waits for its
+outputs before it takes the picture of a release.
 
 ## Gotchas
 

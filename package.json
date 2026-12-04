@@ -58,6 +58,7 @@
     "check:version": "node scripts/ci/check-version.mts",
     "check:reproducible-build": "node scripts/ci/check-reproducible-build.mts",
     "verify": "node scripts/verify/verify.mts",
+    "release:image": "node scripts/release/release-image.mts",
     "test": "pnpm test:unit && pnpm test:e2e",
     "format": "prettier --write .",
     "lint:js": "eslint --max-warnings 0 .",

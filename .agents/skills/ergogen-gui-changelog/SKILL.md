@@ -45,6 +45,8 @@ How it works now and why that is better, in two or three sentences.
   exists, stored in `public/images/changelog/` and linked with a relative
   `./public/...` path and descriptive alt text. Do not create, generate or
   reference placeholder images.
+  [ergogen-gui-release-image](../ergogen-gui-release-image/SKILL.md) makes the
+  picture from a screenshot or from the running app.
 - **Problem and solution**: plain prose paragraphs, with UI labels in bold and
   code, file and option names in backticks.
 - **What changed**: three or so bullets, each starting with a bold label and a
