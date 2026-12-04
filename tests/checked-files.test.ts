@@ -35,6 +35,8 @@ const UNCHECKED: Record<string, readonly string[]> = {
   'pnpm writes it': ['pnpm-lock.yaml'],
   'Vendored third-party bundles': ['public/dependencies/*.js'],
   Images: [
+    '.agents/skills/ergogen-gui-release-image/background.png',
+    'e2e/release-image/*.png',
     'public/ergogen.png',
     'public/favicon.ico',
     'public/icons/*.png',

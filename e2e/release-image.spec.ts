@@ -1,0 +1,133 @@
+import { execFile } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { promisify } from 'node:util';
+import type { Page } from '@playwright/test';
+import { test, expect } from './fixtures';
+
+// `pnpm release:image` (scripts/release/release-image.mts) against the slide
+// that the owner exported for the release of 2026-07-16.
+// release-image/slide-2026-07-16.png is that export, scaled from 2000 by 1125
+// pixels down to 960 by 540 with a Lanczos filter, and
+// release-image/screenshot-2026-07-16.png is the screenshot on that slide.
+
+const root = path.join(__dirname, '..');
+const fixture = (name: string) => path.join(__dirname, 'release-image', name);
+
+const releaseImage = (...args: string[]) =>
+  promisify(execFile)('pnpm', ['release:image', ...args], { cwd: root });
+
+// The rounded frame on the slide spans x 83.8 to 876.2 and y 66.6 to 473.4.
+// These are the 12 by 12 pixel squares in its corners.
+const corners = [84, 864].flatMap((left) =>
+  [67, 461].map((top) => ({ left, top, size: 12 }))
+);
+
+// Differences are in levels from 0 to 255. The picture of the script differs
+// from the slide by 0.83 on average and by up to 11 in a corner, since
+// Chromium scales and smooths edges differently from Google Slides. A frame 2
+// pixels to a side differs by 2.7 or more on average and by 61 or more in a
+// corner. A corner radius 1 pixel larger or smaller differs by 30 or more in
+// a corner.
+const MEAN_LIMIT = 1.5;
+const CORNER_LIMIT = 20;
+
+const pngSize = (png: Buffer) => ({
+  width: png.readUInt32BE(16),
+  height: png.readUInt32BE(20),
+});
+
+/**
+ * The mean difference of all channels of all pixels of two pictures of the
+ * same size, and the largest difference of a channel inside the corners.
+ */
+async function difference(page: Page, picture: Buffer, slide: Buffer) {
+  return page.evaluate(
+    async ({ images, corners }) => {
+      const decode = async (base64: string) => {
+        const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+        const bitmap = await createImageBitmap(
+          new Blob([bytes], { type: 'image/png' })
+        );
+        const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+        const context = canvas.getContext('2d')!;
+        context.drawImage(bitmap, 0, 0);
+        return context.getImageData(0, 0, bitmap.width, bitmap.height);
+      };
+      const [a, b] = await Promise.all(images.map(decode));
+      const channel = (x: number, y: number, c: number) => {
+        const i = (y * a.width + x) * 4 + c;
+        return Math.abs(a.data[i] - b.data[i]);
+      };
+      let sum = 0;
+      for (let y = 0; y < a.height; y++) {
+        for (let x = 0; x < a.width; x++) {
+          for (let c = 0; c < 3; c++) sum += channel(x, y, c);
+        }
+      }
+      let corner = 0;
+      for (const { left, top, size } of corners) {
+        for (let y = top; y < top + size; y++) {
+          for (let x = left; x < left + size; x++) {
+            for (let c = 0; c < 3; c++) {
+              corner = Math.max(corner, channel(x, y, c));
+            }
+          }
+        }
+      }
+      return { mean: sum / (a.width * a.height * 3), corner };
+    },
+    {
+      images: [picture, slide].map((png) => png.toString('base64')),
+      corners,
+    }
+  );
+}
+
+test('composes the picture of the release of 2026-07-16 like its slide', async ({
+  page,
+}, testInfo) => {
+  const out = testInfo.outputPath('2026-07-16.png');
+
+  await releaseImage(
+    '--screenshot',
+    fixture('screenshot-2026-07-16.png'),
+    '--out',
+    out
+  );
+
+  const picture = readFileSync(out);
+  await testInfo.attach('picture', { body: picture, contentType: 'image/png' });
+  expect(pngSize(picture)).toEqual({ width: 960, height: 540 });
+  const { mean, corner } = await difference(
+    page,
+    picture,
+    readFileSync(fixture('slide-2026-07-16.png'))
+  );
+  expect(mean, 'the mean difference from the slide').toBeLessThanOrEqual(
+    MEAN_LIMIT
+  );
+  expect(
+    corner,
+    'the largest difference from the slide in a corner of the frame'
+  ).toBeLessThanOrEqual(CORNER_LIMIT);
+});
+
+test('captures the built app and composes a picture of 960 by 540 pixels', async ({
+  baseURL,
+}, testInfo) => {
+  const out = testInfo.outputPath('capture.png');
+
+  await releaseImage(
+    '--url',
+    `${baseURL}/`,
+    '--steps',
+    path.join(root, 'scripts', 'release', 'example-steps.mts'),
+    '--out',
+    out
+  );
+
+  const picture = readFileSync(out);
+  await testInfo.attach('picture', { body: picture, contentType: 'image/png' });
+  expect(pngSize(picture)).toEqual({ width: 960, height: 540 });
+});
