@@ -27,7 +27,7 @@
 // of that slide.
 //
 // Exit status: 0 when the picture is written, 1 when it could not be made,
-// 2 when the arguments are wrong.
+// 2 when the arguments or the input files are wrong.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -204,9 +204,22 @@ async function capture(
   }
 }
 
+function readScreenshot(file: string): Buffer {
+  try {
+    return readFileSync(file);
+  } catch (error) {
+    throw new UsageError((error as Error).message);
+  }
+}
+
 async function loadSteps(file: string): Promise<Steps> {
-  const steps: unknown = (await import(pathToFileURL(resolve(file)).href))
-    .default;
+  let module;
+  try {
+    module = await import(pathToFileURL(resolve(file)).href);
+  } catch (error) {
+    throw new UsageError((error as Error).message);
+  }
+  const steps: unknown = module.default;
   if (typeof steps !== 'function') {
     throw new UsageError(`${file} must export a function as its default.`);
   }
@@ -295,7 +308,7 @@ async function main(args: string[]) {
               ? undefined
               : await loadSteps(source.steps)
           )
-        : readFileSync(source.screenshot);
+        : readScreenshot(source.screenshot);
     writeFileSync(out, await compose(browser, screenshot, composition));
   } catch (error) {
     process.stderr.write(`${(error as Error).message}\n`);
