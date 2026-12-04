@@ -7,10 +7,12 @@
 //
 // Without arguments, as title.yaml runs it, it checks the title in the
 // environment variable TITLE. When the environment variable COMMITS is 1, it
-// also checks the message of the commit HEAD, because GitHub then names the
-// squashed commit on main after that commit and not after the title. The title
-// is text from the author of the pull request, so it reaches the script only
-// through the environment, never as text in a shell command.
+// also checks the message of the commit HEAD: under the squash title setting
+// COMMIT_OR_PR_TITLE, GitHub names the squashed commit on main after that
+// commit. merge-settings-proposal.json sets PR_TITLE instead, and this check
+// covers any time the live setting differs from it. The title is text from
+// the author of the pull request, so it reaches the script only through the
+// environment, never as text in a shell command.
 //
 // With --message-file, as the Husky hook .husky/commit-msg runs it, it checks
 // the message in the file that Git gives the hook, as Git will store it. It

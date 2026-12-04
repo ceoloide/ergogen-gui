@@ -250,7 +250,7 @@ the rules for every change, and
 [Commit messages](DEVELOPMENT.md#commit-messages) gives the format of pull
 request titles and commit subjects. [CHANGELOG.md](CHANGELOG.md) summarizes
 user-facing changes. While the `main` ruleset is active, merges require an up-to-date pull
-request whose required `lint-and-test` check GitHub accepts. See
+request whose required checks GitHub accepts. See
 [Branch rules](DEVELOPMENT.md#branch-rules) for the merge rules and
 [their limits](docs/records/branch-rules.md#limits).
 

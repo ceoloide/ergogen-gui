@@ -2,8 +2,9 @@ name: Title
 
 # Checks that the title of each pull request follows Conventional Commits
 # 1.0.0, and so does the message of its commit when it has only one. GitHub
-# squashes a pull request into a commit named after its title, or after its
-# commit when it has one. DEVELOPMENT.md ("Commit messages") lists the types.
+# squashes a pull request into a commit named after its title, or, with the
+# squash title setting COMMIT_OR_PR_TITLE, after its commit when it has one.
+# DEVELOPMENT.md ("Commit messages") lists the types.
 #
 # The type "edited" runs the check again when the title changes. It also fires
 # when the body or the base changes, and the job runs then too: a job that

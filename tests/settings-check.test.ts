@@ -17,17 +17,23 @@ const base = `repos/${repo}`;
 const rulesetId = 1234;
 const proposal = loadProposal();
 
+const fixture = (name: string) =>
+  JSON.parse(
+    readFileSync(
+      resolve(dirname(fileURLToPath(import.meta.url)), 'ci/github', name),
+      'utf8'
+    )
+  ) as Responses;
+
 // Real responses for this repository on 2026-11-14, before the proposal was
-// applied, reduced to the fields the check reads.
-const unapplied = JSON.parse(
-  readFileSync(
-    resolve(
-      dirname(fileURLToPath(import.meta.url)),
-      'ci/github/settings-unapplied.json'
-    ),
-    'utf8'
-  )
-) as Responses;
+// applied, reduced to the fields the check read then. They hold no merge
+// settings of the repository.
+const unapplied = fixture('settings-unapplied.json');
+
+// Real responses on 2026-12-04, before the ruleset required
+// conventional-commits and before only squash merges were allowed, reduced to
+// the fields the check reads.
+const beforeSquashOnly = fixture('settings-2026-12-04.json');
 
 // The proposal as GitHub returns it once applied: rules in another order, and
 // the defaults and metadata it adds (as in a real ruleset read back from
@@ -41,7 +47,6 @@ function applied(): Responses {
     required_reviewers: [],
     dismissal_restriction: { enabled: false, allowed_actors: [] },
     require_extra_approval_for_unattributed_changes: false,
-    allowed_merge_methods: ['merge', 'squash', 'rebase'],
   });
   const effective = rules.map((rule) => ({
     ...rule,
@@ -51,6 +56,11 @@ function applied(): Responses {
   }));
   return {
     ...unapplied,
+    [base]: {
+      ...(unapplied[base] as Json),
+      ...structuredClone(proposal.mergeSettings),
+      merge_commit_title: 'MERGE_MESSAGE',
+    },
     [`${base}/rulesets?includes_parents=false`]: [
       {
         id: rulesetId,
@@ -95,6 +105,7 @@ const check = (responses: Responses) =>
 
 const liveRuleset = (responses: Responses) =>
   responses[`${base}/rulesets/${rulesetId}`] as Json & { rules: Json[] };
+const liveRepository = (responses: Responses) => responses[base] as Json;
 const liveParameters = (responses: Responses, type: string) =>
   liveRuleset(responses).rules.find((rule) => rule.type === type)
     ?.parameters as Json;
@@ -122,6 +133,26 @@ describe('repository settings check', () => {
       'no ruleset is named "main: require CI": the proposal is not applied',
       'Actions workflow permissions.default_workflow_permissions is "write", expected "read"',
       'Actions workflow permissions.can_approve_pull_request_reviews is true, expected false',
+      'repository.allow_merge_commit is nothing, expected false',
+      'repository.allow_rebase_merge is nothing, expected false',
+      'repository.allow_squash_merge is nothing, expected true',
+      'repository.squash_merge_commit_title is nothing, expected "PR_TITLE"',
+      'repository.squash_merge_commit_message is nothing, expected "COMMIT_MESSAGES"',
+    ]);
+  });
+
+  it('fails on the live settings recorded before the squash-only change, with exactly its differences', async () => {
+    // Act
+    const result = await check(beforeSquashOnly);
+
+    // Assert
+    expect(result).toMatchObject({ passed: false, rulesetId: 27290096 });
+    expect(result.problems).toEqual([
+      'ruleset pull_request rule.allowed_merge_methods is ["merge","squash","rebase"], expected ["squash"]',
+      'ruleset required_status_checks rule.required_status_checks is [{"context":"lint-and-test","integration_id":15368}], expected [{"context":"conventional-commits","integration_id":15368},{"context":"lint-and-test","integration_id":15368}]',
+      'repository.allow_merge_commit is true, expected false',
+      'repository.allow_rebase_merge is true, expected false',
+      'repository.squash_merge_commit_title is "COMMIT_OR_PR_TITLE", expected "PR_TITLE"',
     ]);
   });
 
@@ -162,9 +193,34 @@ describe('repository settings check', () => {
         liveParameters(
           responses,
           'required_status_checks'
-        ).required_status_checks = [{ context: 'lint-and-test' }];
+        ).required_status_checks = [
+          { context: 'conventional-commits', integration_id: 15368 },
+          { context: 'lint-and-test' },
+        ];
       },
-      'ruleset required_status_checks rule.required_status_checks[0].integration_id is nothing, expected 15368',
+      'ruleset required_status_checks rule.required_status_checks[1].integration_id is nothing, expected 15368',
+    ],
+    [
+      'no required title check',
+      (responses) => {
+        liveParameters(
+          responses,
+          'required_status_checks'
+        ).required_status_checks = [
+          { context: 'lint-and-test', integration_id: 15368 },
+        ];
+      },
+      'ruleset required_status_checks rule.required_status_checks is [{"context":"lint-and-test","integration_id":15368}], expected [{"context":"conventional-commits","integration_id":15368},{"context":"lint-and-test","integration_id":15368}]',
+    ],
+    [
+      'merge commits allowed by the ruleset',
+      (responses) => {
+        liveParameters(responses, 'pull_request').allowed_merge_methods = [
+          'merge',
+          'squash',
+        ];
+      },
+      'ruleset pull_request rule.allowed_merge_methods is ["merge","squash"], expected ["squash"]',
     ],
     [
       'an out-of-date branch allowed',
@@ -311,6 +367,42 @@ describe('repository settings check', () => {
         named.push({ ...named[0], id: rulesetId + 1 });
       },
       '2 rulesets are named "main: require CI"; keep one',
+    ],
+    [
+      'merge commits allowed by the repository',
+      (responses) => {
+        liveRepository(responses).allow_merge_commit = true;
+      },
+      'repository.allow_merge_commit is true, expected false',
+    ],
+    [
+      'rebase merges allowed by the repository',
+      (responses) => {
+        liveRepository(responses).allow_rebase_merge = true;
+      },
+      'repository.allow_rebase_merge is true, expected false',
+    ],
+    [
+      'squash merges turned off in the repository',
+      (responses) => {
+        liveRepository(responses).allow_squash_merge = false;
+      },
+      'repository.allow_squash_merge is false, expected true',
+    ],
+    [
+      'a squash commit named after its only commit',
+      (responses) => {
+        liveRepository(responses).squash_merge_commit_title =
+          'COMMIT_OR_PR_TITLE';
+      },
+      'repository.squash_merge_commit_title is "COMMIT_OR_PR_TITLE", expected "PR_TITLE"',
+    ],
+    [
+      'a squash commit body taken from the pull request body',
+      (responses) => {
+        liveRepository(responses).squash_merge_commit_message = 'PR_BODY';
+      },
+      'repository.squash_merge_commit_message is "PR_BODY", expected "COMMIT_MESSAGES"',
     ],
     [
       'Actions able to approve pull requests',

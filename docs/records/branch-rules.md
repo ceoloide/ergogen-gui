@@ -3,20 +3,25 @@
 [Branch rules in DEVELOPMENT.md](../../DEVELOPMENT.md#branch-rules) states what
 these settings require of a pull request. This file records why and how the
 owner applied them, and holds the owner's procedures to check, re-apply, and
-roll back the settings and to change the required check.
+roll back the settings and to change the required checks.
 
 Since 2026-11-15 (UTC), GitHub has enforced two repository settings, recorded in
 the [cutover record](#cutover-record). The ruleset `main: require CI` (ID 27290096) gates merges into `main`, and the Actions token defaults are
-read-only. Two reviewed payloads define these settings, and
-`pnpm check:settings` reports whether GitHub still enforces them:
+read-only. [Title check and squash merges](#title-check-and-squash-merges)
+changes the ruleset and adds the merge settings of the repository. The owner
+has not applied that change yet. Three reviewed payloads define these settings,
+and `pnpm check:settings` reports whether GitHub enforces them:
 
 - `scripts/ci/ruleset-proposal.json` defines a ruleset for the default branch
-  only. It requires a pull request with resolved conversations and the
-  `lint-and-test` check from the GitHub Actions app on a branch up to date with
-  `main`. It also blocks force pushes and deletion, with no bypass. It requires
+  only. It requires a pull request with resolved conversations, merged by
+  squash, and the `conventional-commits` and `lint-and-test` checks from the
+  GitHub Actions app on a branch up to date with `main`. It also blocks force
+  pushes and deletion, with no bypass. It requires
   no approvals because the owner is the only collaborator and GitHub does not
   count an author's approval of their own pull request. Automated tests keep it
   aligned with the contract.
+- `scripts/ci/merge-settings-proposal.json` allows only squash merges in the
+  repository and names each squash commit after the title of its pull request.
 - `scripts/ci/workflow-permissions-proposal.json` sets the default
   `GITHUB_TOKEN` to read-only and stops Actions from approving pull requests.
   Every job in `ci.yaml` and `deploy.yaml` declares explicit permissions at the
@@ -26,8 +31,8 @@ read-only. Two reviewed payloads define these settings, and
   `contents: read` and `pages: write` in its logs.
 
 While the ruleset is active, nobody can push to `main`, including the owner.
-Merges require a fresh `lint-and-test` run on a branch that is up to date with
-`main` using **Update branch**, `gh pr update-branch`, or a rebase. The ruleset
+Merges require fresh runs of the required checks on a branch that is up to date
+with `main` using **Update branch**, `gh pr update-branch`, or a rebase. The ruleset
 does not cover `gh-pages`, so releases and rollbacks are unchanged. Open pull
 requests without such a check are blocked as intended.
 
@@ -64,13 +69,14 @@ these conditions hold:
   rules, and cannot be bypassed by you. The checker ignores defaults that GitHub
   adds for unnamed parameters.
 - The Actions workflow permission defaults match the proposal.
+- The merge settings of the repository match the proposal.
 - Across all active repository and organization rulesets, `main` receives
   exactly the proposal's rules and `gh-pages` receives none.
 
 Otherwise, `pnpm check:settings` exits 1 with a list of differences, as it did
 before the cutover, or exits 2 if it cannot run. `tests/settings-check.test.ts`
-covers it with the recorded pre-cutover responses and one test per weakened
-setting or foreign rule.
+covers it with the responses recorded before the cutover and before the
+squash-only change, and one test per weakened setting or foreign rule.
 
 ## Cutover
 
@@ -317,3 +323,92 @@ request cannot report the old check, finish review first. Then update the live
 ruleset from its checkout with
 `gh api --method PUT "$repo/rulesets/<id>" --input scripts/ci/ruleset-proposal.json`,
 run `pnpm check:settings`, and merge the pull request.
+
+## Title check and squash merges
+
+The owner decided on 2026-12-04 (#495) to make the `conventional-commits` check
+of `title.yaml` binding:
+
+- The ruleset requires `conventional-commits` from the GitHub Actions app next
+  to `lint-and-test`. The app ID, 15368, is the one on the check run of the
+  head of #492.
+- Only squash merges are allowed, in the ruleset (`allowed_merge_methods`) and
+  in the repository (`allow_merge_commit` and `allow_rebase_merge` are
+  `false`). GitHub reads merge methods from both places.
+- A squash commit takes the title of its pull request
+  (`squash_merge_commit_title: PR_TITLE`), so the checked title becomes the
+  subject of the commit on `main`.
+
+`squash_merge_commit_message` stays `COMMIT_MESSAGES`, the value it already had.
+The owner approved only the title. The body of the commit on `main` keeps the
+messages of the squashed commits with their trailers, while `PR_BODY` would
+copy notes written for reviewers, and `BLANK` would drop both. The check of the
+one commit in `scripts/ci/check-title.mts` stays, for any time the live title
+setting is `COMMIT_OR_PR_TITLE`.
+
+The owner applies the change from a clean checkout of `main` that holds this
+section. The commands need `jq`, which keeps only the fields that a write
+accepts and prints one value per line for `diff`.
+
+1. **Take a snapshot.**
+
+   ```shell
+   repo=repos/ceoloide/ergogen-gui id=27290096
+   ruleset='{name, target, enforcement, bypass_actors, conditions, rules}'
+   merge='{allow_merge_commit, allow_rebase_merge, allow_squash_merge, squash_merge_commit_title, squash_merge_commit_message}'
+   snap="$HOME/ergogen-gui-settings-$(date -u +%Y%m%dT%H%M%SZ)"; mkdir "$snap"
+   echo "$snap"                                   # record this path
+   git rev-parse HEAD > "$snap/reviewed-commit"
+   git status --porcelain                         # expect no output
+   gh api "$repo/rulesets/$id" | jq "$ruleset" > "$snap/ruleset.json"
+   gh api "$repo" | jq "$merge" > "$snap/merge-settings.json"
+   pnpm check:settings                            # expect exit 1, five problems
+   ```
+
+   Expect two problems in the ruleset, `allowed_merge_methods` and
+   `required_status_checks`, and three in the repository,
+   `allow_merge_commit`, `allow_rebase_merge`, and `squash_merge_commit_title`.
+   Review any other problem before you continue.
+
+2. **Apply.** Update the existing ruleset, without creating another, and the
+   repository:
+
+   ```shell
+   gh api --method PUT "$repo/rulesets/$id" --input scripts/ci/ruleset-proposal.json --silent
+   gh api --method PATCH "$repo" --input scripts/ci/merge-settings-proposal.json --silent
+   ```
+
+3. **Check.**
+
+   ```shell
+   pnpm check:settings                            # expect ENFORCED, exit 0
+   diff "$snap/ruleset.json" <(gh api "$repo/rulesets/$id" | jq "$ruleset")
+   ```
+
+   The diff must show only `"merge"` and `"rebase"` leaving
+   `allowed_merge_methods` and the added `conventional-commits` check. A PUT
+   replaces every rule, so any other line, such as a parameter that GitHub set
+   back to its default, is a change nobody reviewed: roll back. An open pull
+   request whose head has no `conventional-commits` run gets one when its
+   branch is updated, which the ruleset asks for anyway.
+
+4. **Record.** Replace the sentences that say the change is not applied, at the
+   top of this file and in
+   [Branch rules in DEVELOPMENT.md](../../DEVELOPMENT.md#branch-rules), with the
+   date it was applied.
+
+To roll back, set `repo`, `id`, `ruleset`, `merge`, and `snap` as in step 1,
+without the `mkdir` line, and restore the snapshot:
+
+```shell
+gh api --method PUT "$repo/rulesets/$id" --input "$snap/ruleset.json" --silent
+gh api --method PATCH "$repo" --input "$snap/merge-settings.json" --silent
+diff "$snap/ruleset.json" <(gh api "$repo/rulesets/$id" | jq "$ruleset")       # expect no output
+diff "$snap/merge-settings.json" <(gh api "$repo" | jq "$merge")               # expect no output
+```
+
+Each write undoes its own stage alone. If GitHub refuses a parameter of the
+snapshot, restore the ruleset from the proposal before this change with
+`gh api --method PUT "$repo/rulesets/$id" --input <(git show 53e006c:scripts/ci/ruleset-proposal.json)`.
+Until a pull request reverts the proposals, `pnpm check:settings` then lists
+the five problems of step 1 again.
