@@ -1,9 +1,14 @@
-import { execFile } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { execFile, spawn } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { createServer, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures';
+import { isAnalyticsHost } from './journeys/app';
+import { CONTROL_HOST } from './release-image/observe-steps.mts';
 
 // `pnpm release:image` (scripts/release/release-image.mts) against the slide
 // that the owner exported for the release of 2026-07-16.
@@ -14,8 +19,9 @@ import { test, expect } from './fixtures';
 const root = path.join(__dirname, '..');
 const fixture = (name: string) => path.join(__dirname, 'release-image', name);
 
-const releaseImage = (...args: string[]) =>
-  promisify(execFile)('pnpm', ['release:image', ...args], { cwd: root });
+const run = promisify(execFile);
+const releaseImage = (args: string[], env = process.env) =>
+  run('pnpm', ['release:image', ...args], { cwd: root, env });
 
 // The rounded frame on the slide spans x 83.8 to 876.2 and y 66.6 to 473.4.
 // These are the 12 by 12 pixel squares in its corners.
@@ -89,12 +95,12 @@ test('composes the picture of the release of 2026-07-16 like its slide', async (
 }, testInfo) => {
   const out = testInfo.outputPath('2026-07-16.png');
 
-  await releaseImage(
+  await releaseImage([
     '--screenshot',
     fixture('screenshot-2026-07-16.png'),
     '--out',
-    out
-  );
+    out,
+  ]);
 
   const picture = readFileSync(out);
   await testInfo.attach('picture', { body: picture, contentType: 'image/png' });
@@ -118,16 +124,145 @@ test('captures the built app and composes a picture of 960 by 540 pixels', async
 }, testInfo) => {
   const out = testInfo.outputPath('capture.png');
 
-  await releaseImage(
+  await releaseImage([
     '--url',
     `${baseURL}/`,
     '--steps',
     path.join(root, 'scripts', 'release', 'example-steps.mts'),
     '--out',
-    out
-  );
+    out,
+  ]);
 
   const picture = readFileSync(out);
   await testInfo.attach('picture', { body: picture, contentType: 'image/png' });
   expect(pngSize(picture)).toEqual({ width: 960, height: 540 });
+});
+
+const listen = async (server: Server) => {
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  return (server.address() as AddressInfo).port;
+};
+
+// A tag ID that starts with G-TEST makes the app send usage metrics from a
+// loopback host, as a real tag ID does from a public host
+// (isLiveTelemetryBlocked in src/utils/analytics.ts). The analytics journey
+// builds the app in the same way.
+const PLACEHOLDER_TAG_ID = 'G-TESTRELEASEIMAGE';
+
+// Builds the app with the placeholder tag ID into a temporary folder and
+// serves it with `vite preview` on a free loopback port.
+async function serveAppWithTag() {
+  const outDir = mkdtempSync(path.join(tmpdir(), 'ergogen-gui-release-image-'));
+  await run('pnpm', ['exec', 'vite', 'build', '--outDir', outDir], {
+    cwd: root,
+    env: {
+      ...process.env,
+      VITE_GTAG_ID: PLACEHOLDER_TAG_ID,
+      VITE_PUBLIC_URL: '',
+      PUBLIC_URL: '',
+    },
+  });
+  const probe = createServer();
+  const port = await listen(probe);
+  await new Promise((resolve) => probe.close(resolve));
+  const url = `http://127.0.0.1:${port}/`;
+  // In its own process group, so that close() stops vite as well as pnpm.
+  const server = spawn(
+    'pnpm',
+    [
+      'exec',
+      'vite',
+      'preview',
+      '--outDir',
+      outDir,
+      '--host',
+      '127.0.0.1',
+      '--port',
+      String(port),
+      '--strictPort',
+    ],
+    { cwd: root, detached: true, stdio: 'ignore' }
+  );
+  const close = () => {
+    process.kill(-server.pid!);
+    rmSync(outDir, { recursive: true, force: true });
+  };
+  try {
+    await expect
+      .poll(async () => (await fetch(url).catch(() => undefined))?.ok, {
+        timeout: 30_000,
+      })
+      .toBe(true);
+  } catch (error) {
+    close();
+    throw error;
+  }
+  return { url, close };
+}
+
+// An HTTP proxy that records the host of each request it receives and
+// refuses it. A browser that the environment points at this proxy sends it
+// each request to a host on the network, so no request leaves the machine.
+// Chromium connects to loopback addresses directly.
+async function recordingProxy() {
+  const hosts: string[] = [];
+  const proxy = createServer((request, response) => {
+    hosts.push(new URL(request.url!).hostname);
+    response.writeHead(403).end();
+  });
+  proxy.on('connect', (request, socket) => {
+    hosts.push(new URL(`https://${request.url}`).hostname);
+    socket.end('HTTP/1.1 403 Forbidden\r\n\r\n');
+  });
+  const url = `http://127.0.0.1:${await listen(proxy)}`;
+  return {
+    hosts,
+    env: {
+      http_proxy: url,
+      https_proxy: url,
+      HTTP_PROXY: url,
+      HTTPS_PROXY: url,
+      no_proxy: '',
+      NO_PROXY: '',
+    },
+    close: () => new Promise((resolve) => proxy.close(resolve)),
+  };
+}
+
+test('captures an app with an analytics tag and sends no usage metrics', async () => {
+  test.setTimeout(180_000);
+  const testInfo = test.info();
+  const out = testInfo.outputPath('capture-with-tag.png');
+  const observations = testInfo.outputPath('observations.json');
+  const app = await serveAppWithTag();
+  const proxy = await recordingProxy();
+
+  try {
+    await releaseImage(
+      ['--url', app.url, '--steps', fixture('observe-steps.mts'), '--out', out],
+      {
+        ...process.env,
+        ...proxy.env,
+        RELEASE_IMAGE_OBSERVATIONS: observations,
+      }
+    );
+  } finally {
+    app.close();
+    await proxy.close();
+  }
+
+  const { tagScripts, sendUsageMetrics } = JSON.parse(
+    readFileSync(observations, 'utf8')
+  );
+  expect(tagScripts, 'the gtag.js scripts that the app added').toBe(1);
+  expect(proxy.hosts, 'the hosts that reached the proxy').toContain(
+    CONTROL_HOST
+  );
+  expect(
+    proxy.hosts.filter(isAnalyticsHost),
+    'the analytics hosts that a request left the browser for'
+  ).toEqual([]);
+  expect(sendUsageMetrics, 'Send usage metrics in the settings panel').toBe(
+    true
+  );
 });

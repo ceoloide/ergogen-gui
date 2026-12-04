@@ -19,6 +19,7 @@
     "scripts/verify/**/*.mts",
     "scripts/release/**/*.mts",
     "e2e/**/*.ts",
+    "e2e/**/*.mts",
     "*.config.ts",
     "*.config.mts",
     "src/ergogen.d.ts"
