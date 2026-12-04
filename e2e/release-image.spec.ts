@@ -266,3 +266,24 @@ test('captures an app with an analytics tag and sends no usage metrics', async (
     true
   );
 });
+
+test('exits with 2 when an input file is missing', async () => {
+  const missing = test.info().outputPath('missing');
+  const out = test.info().outputPath('never.png');
+
+  await expect(
+    releaseImage(['--screenshot', `${missing}.png`, '--out', out]),
+    'a missing screenshot'
+  ).rejects.toMatchObject({ code: 2 });
+  await expect(
+    releaseImage([
+      '--url',
+      'about:blank',
+      '--steps',
+      `${missing}.mts`,
+      '--out',
+      out,
+    ]),
+    'a missing module of steps'
+  ).rejects.toMatchObject({ code: 2 });
+});
