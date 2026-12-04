@@ -8,9 +8,10 @@ roll back the settings and to change the required checks.
 Since 2026-11-15 (UTC), GitHub has enforced two repository settings, recorded in
 the [cutover record](#cutover-record). The ruleset `main: require CI` (ID 27290096) gates merges into `main`, and the Actions token defaults are
 read-only. [Title check and squash merges](#title-check-and-squash-merges)
-changes the ruleset and adds the merge settings of the repository. The owner
-has not applied that change yet. Three reviewed payloads define these settings,
-and `pnpm check:settings` reports whether GitHub enforces them:
+changed the ruleset and added the merge settings of the repository. The owner
+applied that change on 2026-12-04 (UTC), and `pnpm check:settings` then
+reported `ENFORCED` and exited 0. Three reviewed payloads define these
+settings, and `pnpm check:settings` reports whether GitHub enforces them:
 
 - `scripts/ci/ruleset-proposal.json` defines a ruleset for the default branch
   only. It requires a pull request with resolved conversations, merged by
@@ -335,8 +336,8 @@ of `title.yaml` binding:
 - Only squash merges are allowed, in the ruleset (`allowed_merge_methods`) and
   in the repository (`allow_merge_commit` and `allow_rebase_merge` are
   `false`). GitHub reads merge methods from both places.
-- A squash commit takes the title of its pull request
-  (`squash_merge_commit_title: PR_TITLE`), so the checked title becomes the
+- A squash commit takes the title of its pull request by default
+  (`squash_merge_commit_title: PR_TITLE`), so the checked title is the default
   subject of the commit on `main`.
 
 `squash_merge_commit_message` stays `COMMIT_MESSAGES`, the value it already had.
@@ -346,9 +347,12 @@ copy notes written for reviewers, and `BLANK` would drop both. The check of the
 one commit in `scripts/ci/check-title.mts` stays, for any time the live title
 setting is `COMMIT_OR_PR_TITLE`.
 
-The owner applies the change from a clean checkout of `main` that holds this
-section. The commands need `jq`, which keeps only the fields that a write
-accepts and prints one value per line for `diff`.
+The owner applied the change on 2026-12-04 (UTC) from `main` at `4bda38c` with
+these steps. `pnpm check:settings` listed five differences and exited 1 before
+step 2, and reported `ENFORCED` and exited 0 after it. Run the steps again only
+to re-apply the change after a rollback. Only the owner runs them, from a clean
+checkout of `main` that holds this section. The commands need `jq`, which keeps
+only the fields that a write accepts and prints one value per line for `diff`.
 
 1. **Take a snapshot.**
 
@@ -388,14 +392,15 @@ accepts and prints one value per line for `diff`.
    The diff must show only `"merge"` and `"rebase"` leaving
    `allowed_merge_methods` and the added `conventional-commits` check. A PUT
    replaces every rule, so any other line, such as a parameter that GitHub set
-   back to its default, is a change nobody reviewed: roll back. An open pull
-   request whose head has no `conventional-commits` run gets one when its
-   branch is updated, which the ruleset asks for anyway.
+   back to its default, is a change nobody reviewed: roll back. On 2026-12-04,
+   the PUT kept `require_extra_approval_for_unattributed_changes` at `true`,
+   although the proposal does not name that parameter. An open pull request
+   whose head has no `conventional-commits` run gets one when its branch is
+   updated, which the ruleset asks for anyway.
 
-4. **Record.** Replace the sentences that say the change is not applied, at the
-   top of this file and in
-   [Branch rules in DEVELOPMENT.md](../../DEVELOPMENT.md#branch-rules), with the
-   date it was applied.
+4. **Record.** At the top of this file and in
+   [Branch rules in DEVELOPMENT.md](../../DEVELOPMENT.md#branch-rules), write
+   the date you applied the change and the result of the check.
 
 To roll back, set `repo`, `id`, `ruleset`, `merge`, and `snap` as in step 1,
 without the `mkdir` line, and restore the snapshot:
