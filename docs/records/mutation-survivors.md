@@ -41,16 +41,16 @@ true. A second call for the same path returns a folder at the same path, so the
 folder cache in `writeInjections` saves calls but changes no entry of the
 archive.
 
-- `src/utils/zip.ts:38:9-38:21` ConditionalExpression `true`
-- `src/utils/zip.ts:46:13-46:24` ConditionalExpression `true`
-- `src/utils/zip.ts:48:11-48:48` CallExpression `;`
-- `src/utils/zip.ts:76:15-76:30` ConditionalExpression `true`
-- `src/utils/zip.ts:79:15-79:29` ConditionalExpression `true`
-- `src/utils/zip.ts:94:9-94:19` ConditionalExpression `true`
-- `src/utils/zip.ts:110:13-110:25` ConditionalExpression `true`
-- `src/utils/zip.ts:113:13-113:24` ConditionalExpression `true`
-- `src/utils/zip.ts:127:9-127:20` ConditionalExpression `true`
-- `src/utils/zip.ts:166:7-166:20` ConditionalExpression `true`
+- `src/utils/zip.ts:39:9-39:21` ConditionalExpression `true`
+- `src/utils/zip.ts:47:13-47:24` ConditionalExpression `true`
+- `src/utils/zip.ts:49:11-49:48` CallExpression `;`
+- `src/utils/zip.ts:80:15-80:30` ConditionalExpression `true`
+- `src/utils/zip.ts:83:15-83:29` ConditionalExpression `true`
+- `src/utils/zip.ts:98:9-98:19` ConditionalExpression `true`
+- `src/utils/zip.ts:114:13-114:25` ConditionalExpression `true`
+- `src/utils/zip.ts:117:13-117:24` ConditionalExpression `true`
+- `src/utils/zip.ts:131:9-131:20` ConditionalExpression `true`
+- `src/utils/zip.ts:170:7-170:20` ConditionalExpression `true`
 
 ### An empty list leads to the same result
 
@@ -65,8 +65,8 @@ and `encodeConfig` leaves an empty injection list out of the link. The test
 - `src/utils/share.ts:244:26-244:54` ConditionalExpression `true`
 - `src/utils/share.ts:244:26-244:54` EqualityOperator `injectionsToShare.length >= 0`
 - `src/utils/share.ts:397:22-397:45` ConditionalExpression `false`
-- `src/utils/zip.ts:170:21-170:42` ConditionalExpression `true`
-- `src/utils/zip.ts:170:21-170:42` EqualityOperator `injections.length >= 0`
+- `src/utils/zip.ts:174:21-174:42` ConditionalExpression `true`
+- `src/utils/zip.ts:174:21-174:42` EqualityOperator `injections.length >= 0`
 
 ### The date of an ISO timestamp has no colon or period
 
@@ -74,7 +74,7 @@ and `encodeConfig` leaves an empty injection list out of the link. The test
 only the date before `T`. The date has neither character, so the replacement
 text never reaches the file name.
 
-- `src/utils/zip.ts:150:23-150:26` StringLiteral `""`
+- `src/utils/zip.ts:154:23-154:26` StringLiteral `""`
 
 ### JSON has no undefined value
 
