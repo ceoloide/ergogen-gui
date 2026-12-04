@@ -246,8 +246,10 @@ browsers and chat apps truncate long URLs.
 
 Issues and pull requests are welcome. [DEVELOPMENT.md](DEVELOPMENT.md) covers
 architecture, validation, and engine preparation. [AGENTS.md](AGENTS.md) lists
-the rules for every change. [CHANGELOG.md](CHANGELOG.md) summarizes user-facing
-changes. While the `main` ruleset is active, merges require an up-to-date pull
+the rules for every change, and
+[Commit messages](DEVELOPMENT.md#commit-messages) gives the format of pull
+request titles and commit subjects. [CHANGELOG.md](CHANGELOG.md) summarizes
+user-facing changes. While the `main` ruleset is active, merges require an up-to-date pull
 request whose required `lint-and-test` check GitHub accepts. See
 [Branch rules](DEVELOPMENT.md#branch-rules) for the merge rules and
 [their limits](docs/records/branch-rules.md#limits).

@@ -1,5 +1,6 @@
 // Runs ShellCheck on the shell scripts of the repository: each file whose name
-// ends in .sh, in any folder, and the Git hook .husky/pre-commit.
+// ends in .sh, in any folder, and each Git hook in .husky/, such as
+// .husky/pre-commit.
 //
 //   node scripts/ci/lint-shell.mts [file ...]
 //
@@ -23,7 +24,7 @@ const root = fileURLToPath(new URL('../..', import.meta.url));
  * repository with forward slashes.
  */
 export const isShellScript = (path: string) =>
-  path.endsWith('.sh') || path === '.husky/pre-commit';
+  path.endsWith('.sh') || /^\.husky\/[a-z-]+$/.test(path);
 
 function main(args: readonly string[]): number {
   const files =
