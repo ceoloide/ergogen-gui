@@ -1,10 +1,12 @@
 name: Preview
 
-# Each pull request from a branch of this repository gets a preview on the
-# Cloudflare Pages project ergogen-gui-preview, on a hostname of its own, a
-# comment with its address, and a run of the editor and generation journey
-# against it. The jobs are not required checks. DEVELOPMENT.md ("Pull request
-# previews") says who gets a preview and how long it lives.
+# In a repository with the secrets CLOUDFLARE_API_TOKEN and
+# CLOUDFLARE_ACCOUNT_ID, each pull request from a branch of that repository
+# gets a preview on the Cloudflare Pages project ergogen-gui-preview, on a
+# hostname of its own, a comment with its address, and a run of the editor and
+# generation journey against it. The jobs are not required checks.
+# DEVELOPMENT.md ("Pull request previews") says who gets a preview, how long it
+# lives, and how to set up previews in a fork.
 on:
   pull_request:
 
@@ -17,40 +19,53 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Builds the pull request with a read-only token and no secret, and hands
-  # the files to the deploy job as artifacts of this run.
-  build:
+  # Decides whether the deploy job runs. A job-level if cannot read secrets,
+  # so this job turns their presence into an output. It checks out nothing and
+  # runs no file of the pull request, and HAS_SECRETS holds only true or
+  # false, never the value of a secret.
+  decide:
     runs-on: ubuntu-26.04
-    timeout-minutes: 15
+    timeout-minutes: 5
     outputs:
       deploy: ${{ steps.decide.outputs.deploy }}
-      site-artifact-id: ${{ steps.upload-site.outputs.artifact-id }}
-      wrangler-artifact-id: ${{ steps.upload-wrangler.outputs.artifact-id }}
     steps:
       # GitHub gives no secret to a pull request from a fork or to a run that
-      # Dependabot starts, and only this repository has the Cloudflare
-      # project. The step reads these facts from the event, so the deploy job
-      # runs only where the secrets exist. The sender of the event is
-      # github.actor, the account whose rights the run has.
+      # Dependabot starts, so a repository previews only its own branches, and
+      # only when it has both Cloudflare secrets. The step refuses a fork even
+      # if a secret reached it. The sender of the event is github.actor, the
+      # account whose rights the run has.
       - name: Decide on a preview
         id: decide
         shell: bash
+        env:
+          HAS_SECRETS: ${{ secrets.CLOUDFLARE_API_TOKEN != '' && secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
         run: |
           base=$(jq -r '.repository.full_name' "$GITHUB_EVENT_PATH")
           head=$(jq -r '.pull_request.head.repo.full_name // ""' "$GITHUB_EVENT_PATH")
           actor=$(jq -r '.sender.login' "$GITHUB_EVENT_PATH")
-          if [ "$base" != ceoloide/ergogen-gui ]; then
-            reason="Only ceoloide/ergogen-gui has the Cloudflare Pages project for previews."
-          elif [ "$head" != "$base" ]; then
+          if [ "$head" != "$base" ]; then
             reason="This pull request comes from a fork, and GitHub gives a fork no secret."
+          elif [ "$HAS_SECRETS" = true ]; then
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+            exit 0
           elif [ "$actor" = 'dependabot[bot]' ]; then
             reason="Dependabot started this run, and GitHub gives Dependabot no secret of Actions."
           else
-            echo "deploy=true" >> "$GITHUB_OUTPUT"
-            exit 0
+            reason="This repository has no secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID for previews."
           fi
           echo "deploy=false" >> "$GITHUB_OUTPUT"
           printf '### No preview\n\n%s\n' "$reason" >> "$GITHUB_STEP_SUMMARY"
+
+  # Builds the pull request with a read-only token and no secret, and hands
+  # the files to the deploy job as artifacts of this run. It runs whether or
+  # not the repository previews, so every pull request checks the build.
+  build:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    outputs:
+      site-artifact-id: ${{ steps.upload-site.outputs.artifact-id }}
+      wrangler-artifact-id: ${{ steps.upload-wrangler.outputs.artifact-id }}
+    steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -103,8 +118,8 @@ jobs:
   # files whose hashes it checks, and runs Wrangler and npm in folders that no
   # artifact can reach.
   deploy:
-    needs: build
-    if: needs.build.outputs.deploy == 'true'
+    needs: [decide, build]
+    if: needs.decide.outputs.deploy == 'true'
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     outputs:
@@ -165,7 +180,9 @@ jobs:
       # and wrangler.toml from each folder above it, so it runs from a new
       # empty folder outside the workspace. The comment gives the URL of the
       # deployment, which is new for each push. Cloudflare shortens the branch
-      # alias to 28 characters, so two branches can share it.
+      # alias to 28 characters, so two branches can share it. pages.dev
+      # subdomains are global, so the project of another account, as in a
+      # fork, can get ergogen-gui-preview-<suffix>.pages.dev.
       - name: Deploy the preview
         id: deploy
         shell: bash
@@ -188,7 +205,7 @@ jobs:
           WRANGLER_OUTPUT_FILE_PATH="$output" "$RUNNER_TEMP/wrangler/node_modules/.bin/wrangler" \
             pages deploy "$site" --project-name=ergogen-gui-preview --branch="$BRANCH" --commit-hash="$HEAD_SHA"
           url=$(jq -r 'select(.type == "pages-deploy-detailed") | .url' "$output")
-          [[ $url =~ ^https://[a-z0-9-]+\.ergogen-gui-preview\.pages\.dev$ ]] ||
+          [[ $url =~ ^https://[a-z0-9-]+\.ergogen-gui-preview(-[a-z0-9]+)?\.pages\.dev$ ]] ||
             fail "Wrangler reported no deployment URL."
           echo "url=$url" >> "$GITHUB_OUTPUT"
           echo "Preview of $HEAD_SHA: $url" >> "$GITHUB_STEP_SUMMARY"
@@ -230,8 +247,8 @@ jobs:
       - name: Check the preview URL
         shell: bash
         run: |
-          if [[ ! $PREVIEW_URL =~ ^https://[0-9a-f]{8}\.ergogen-gui-preview\.pages\.dev$ ]]; then
-            echo "::error::The preview URL must be https://<8 hex digits>.ergogen-gui-preview.pages.dev."
+          if [[ ! $PREVIEW_URL =~ ^https://[0-9a-f]{8}\.ergogen-gui-preview(-[a-z0-9]+)?\.pages\.dev$ ]]; then
+            echo "::error::The preview URL must be https://<8 hex digits>.ergogen-gui-preview[-<suffix>].pages.dev."
             exit 1
           fi
       # A new deployment can answer 404 for a moment after Wrangler returns.

@@ -154,8 +154,12 @@ creates a commit on `gh-pages`, and the site serves its build ID at
 [Releases and rollback](DEVELOPMENT.md#releases-and-rollback).
 
 In a fork, the **Preview** workflow builds each pull request and passes without
-a preview, as [Pull request previews](DEVELOPMENT.md#pull-request-previews)
-describes.
+a preview, unless you add the Cloudflare secrets that
+[Pull request previews](DEVELOPMENT.md#pull-request-previews) lists. The nightly
+**Mutation testing** run is off unless you set the repository variable
+`ENABLE_MUTATION_TESTING=true`, as
+[Mutation testing](DEVELOPMENT.md#mutation-testing) describes. Dependabot
+version updates stay off in a fork until you enable them in the fork's settings.
 
 ## Configuration
 
