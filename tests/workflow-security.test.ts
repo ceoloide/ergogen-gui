@@ -686,17 +686,20 @@ describe('pull request title check', () => {
 });
 
 describe('pull request previews', () => {
+  const previewDecide = preview.jobs.decide;
   const previewBuild = preview.jobs.build;
   const previewDeploy = preview.jobs.deploy;
   const stepOf = (job: Job, name: string) =>
     job.steps.find((candidate) => candidate.name === name)!;
-  const decide = stepOf(previewBuild, 'Decide on a preview');
+  const decide = stepOf(previewDecide, 'Decide on a preview');
   const checkIds = stepOf(previewDeploy, 'Check the artifact IDs');
   const install = stepOf(previewDeploy, 'Install Wrangler');
   const deployPreview = stepOf(previewDeploy, 'Deploy the preview');
   const comment = stepOf(previewDeploy, 'Comment with the address');
   const runSteps = previewDeploy.steps.filter((step) => step.run !== undefined);
   const repository = 'ceoloide/ergogen-gui';
+  const hasSecrets =
+    "${{ secrets.CLOUDFLARE_API_TOKEN != '' && secrets.CLOUDFLARE_ACCOUNT_ID != '' }}";
   const marker = '<!-- ergogen-gui-preview -->';
   const deploymentUrl = 'https://0a1b2c3d.ergogen-gui-preview.pages.dev';
 
@@ -790,15 +793,28 @@ describe('pull request previews', () => {
     sender: { login: sender },
   });
 
-  const decideFor = (event: ReturnType<typeof pullRequestEvent>) =>
+  /**
+   * Runs the decision as GitHub would, where HAS_SECRETS is the result of
+   * the expression that the step reads, never the value of a secret.
+   */
+  const decideFor = (
+    event: ReturnType<typeof pullRequestEvent>,
+    secrets: 'true' | 'false'
+  ) =>
     runStep(decide.run!, {
       arrange: (write) => write('event.json', JSON.stringify(event)),
+      env: { HAS_SECRETS: secrets },
     });
 
   it('runs for each pull request in jobs of its own, which are not the required job', () => {
     // Assert: pull_request_target would run with the secrets for a fork.
     expect(preview.on).toEqual({ pull_request: null });
-    expect(Object.keys(preview.jobs)).toEqual(['build', 'deploy', 'journey']);
+    expect(Object.keys(preview.jobs)).toEqual([
+      'decide',
+      'build',
+      'deploy',
+      'journey',
+    ]);
     expect(Object.keys(ci.jobs)).toEqual([requiredJob]);
   });
 
@@ -810,38 +826,52 @@ describe('pull request previews', () => {
     });
   });
 
-  it('deploys a pull request from a branch of this repository', () => {
-    // Act
-    const run = decideFor(pullRequestEvent(repository, repository, 'ceoloide'));
+  it.each([
+    ['this repository', repository],
+    ['another repository, such as a fork', 'someone/ergogen-gui'],
+  ])(
+    'deploys a pull request from a branch of %s that has the Cloudflare secrets',
+    (_, base) => {
+      // Act
+      const run = decideFor(pullRequestEvent(base, base, 'someone'), 'true');
 
-    // Assert
-    expect(run.status).toBe(0);
-    expect(run.output).toBe('deploy=true\n');
-    expect(run.summary).toBe('');
-  });
+      // Assert
+      expect(run.status).toBe(0);
+      expect(run.output).toBe('deploy=true\n');
+      expect(run.summary).toBe('');
+    }
+  );
 
   it.each([
     [
       'a fork',
       pullRequestEvent(repository, 'someone/ergogen-gui', 'someone'),
+      'true',
       'fork',
     ],
-    ['a deleted fork', pullRequestEvent(repository, null, 'someone'), 'fork'],
+    [
+      'a deleted fork',
+      pullRequestEvent(repository, null, 'someone'),
+      'true',
+      'fork',
+    ],
     [
       'Dependabot',
       pullRequestEvent(repository, repository, 'dependabot[bot]'),
+      'false',
       'Dependabot',
     ],
     [
-      'a branch of another repository',
+      'a repository without the Cloudflare secrets',
       pullRequestEvent('someone/ergogen-gui', 'someone/ergogen-gui', 'someone'),
-      'Only ceoloide/ergogen-gui',
+      'false',
+      'CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID',
     ],
-  ])(
+  ] as const)(
     'passes without a preview for %s and says why in the summary',
-    (_, event, reason) => {
+    (_, event, secrets, reason) => {
       // Act
-      const run = decideFor(event);
+      const run = decideFor(event, secrets);
 
       // Assert
       expect(run.status).toBe(0);
@@ -850,6 +880,21 @@ describe('pull request previews', () => {
       expect(run.summary).toContain(reason);
     }
   );
+
+  it('decides in a job that runs no code of the pull request and sees no secret value', () => {
+    // Assert: a job-level if cannot read secrets, so the decide job turns
+    // the presence of both secrets into the output that deploy reads.
+    expect(previewDecide.permissions).toBeUndefined();
+    expect(previewDecide.needs).toBeUndefined();
+    expect(previewDecide.steps).toEqual([decide]);
+    expect(decide.id).toBe('decide');
+    expect(decide.shell).toBe('bash');
+    expect(decide.env).toEqual({ HAS_SECRETS: hasSecrets });
+    expect(decide.run).not.toContain('${{');
+    expect(previewDecide.outputs).toEqual({
+      deploy: '${{ steps.decide.outputs.deploy }}',
+    });
+  });
 
   it('builds with no secret, no variable and no analytics tag, at the root path', () => {
     // Assert: vite.config.mts uses the base path / and no tag ID without
@@ -892,10 +937,9 @@ describe('pull request previews', () => {
     );
 
     // Assert
-    expect(previewDeploy.needs).toBe('build');
-    expect(previewDeploy.if).toBe("needs.build.outputs.deploy == 'true'");
+    expect(previewDeploy.needs).toEqual(['decide', 'build']);
+    expect(previewDeploy.if).toBe("needs.decide.outputs.deploy == 'true'");
     expect(previewBuild.outputs).toEqual({
-      deploy: '${{ steps.decide.outputs.deploy }}',
       'site-artifact-id': '${{ steps.upload-site.outputs.artifact-id }}',
       'wrangler-artifact-id':
         '${{ steps.upload-wrangler.outputs.artifact-id }}',
@@ -1015,6 +1059,7 @@ describe('pull request previews', () => {
     // Assert
     expect(hasSecret({ ...preview, jobs: {} })).toBe(false);
     expect(withSecrets).toEqual([
+      'decide: Decide on a preview',
       'deploy: Deploy the preview',
       'deploy: Comment with the address',
     ]);
@@ -1213,6 +1258,39 @@ describe('pull request previews', () => {
       expect(run.output).toBe('');
     });
 
+    it('accepts the URL of a project whose subdomain has a suffix, as in a fork', () => {
+      // Arrange: pages.dev subdomains are global, so the project of another
+      // account gets ergogen-gui-preview-<suffix>.pages.dev.
+      const forkUrl = 'https://0a1b2c3d.ergogen-gui-preview-4xq.pages.dev';
+      const output = JSON.stringify({
+        type: 'pages-deploy-detailed',
+        version: 1,
+        url: forkUrl,
+      });
+
+      // Act
+      const run = deployWith(() => {}, output);
+
+      // Assert
+      expect(run.status).toBe(0);
+      expect(run.output).toBe(`url=${forkUrl}\n`);
+    });
+
+    it.each([
+      ['another project', 'https://0a1b2c3d.another-project.pages.dev'],
+      ['a longer name', 'https://0a1b2c3d.ergogen-gui-previewx.pages.dev'],
+    ])('fails when Wrangler reports a URL of %s', (_, url) => {
+      // Act
+      const run = deployWith(
+        () => {},
+        JSON.stringify({ type: 'pages-deploy-detailed', version: 1, url })
+      );
+
+      // Assert
+      expect(run.status).toBe(1);
+      expect(run.output).toBe('');
+    });
+
     it('fails when Wrangler reports no deployment URL', () => {
       // Act
       const run = deployWith(() => {}, '{"type":"pages-deploy","version":1}');
@@ -1306,11 +1384,12 @@ describe('pull request previews', () => {
       expect(journey.steps[0]).toBe(checkUrl);
     });
 
-    it('accepts the URL of a deployment', () => {
+    it.each([
+      ['this repository', deploymentUrl],
+      ['a fork', 'https://0a1b2c3d.ergogen-gui-preview-4xq.pages.dev'],
+    ])('accepts the URL of a deployment of %s', (_, url) => {
       // Act
-      const run = runStep(checkUrl.run!, {
-        env: { PREVIEW_URL: deploymentUrl },
-      });
+      const run = runStep(checkUrl.run!, { env: { PREVIEW_URL: url } });
 
       // Assert
       expect(run.status).toBe(0);
@@ -1323,6 +1402,7 @@ describe('pull request previews', () => {
         'https://feature.ergogen-gui-preview.pages.dev',
       ],
       ['plain HTTP', 'http://0a1b2c3d.ergogen-gui-preview.pages.dev'],
+      ['another project', 'https://0a1b2c3d.another-project.pages.dev'],
       ['a path', `${deploymentUrl}/`],
       ['a second line', `${deploymentUrl}\nhttps://example.com`],
       ['a command after ;', `${deploymentUrl}; touch pwned`],
@@ -1338,7 +1418,7 @@ describe('pull request previews', () => {
       // Assert
       expect(run.status).toBe(1);
       expect(run.stdout).toBe(
-        '::error::The preview URL must be https://<8 hex digits>.ergogen-gui-preview.pages.dev.\n'
+        '::error::The preview URL must be https://<8 hex digits>.ergogen-gui-preview[-<suffix>].pages.dev.\n'
       );
       expect(run.workFiles).not.toContain('pwned');
     });
@@ -1425,6 +1505,15 @@ describe('nightly mutation testing', () => {
       schedule: [{ cron: expect.any(String) }],
       workflow_dispatch: null,
     });
+  });
+
+  it('runs on the schedule only where the variable ENABLE_MUTATION_TESTING is true', () => {
+    // Assert: a manual run is always a choice, so it needs no variable. A
+    // repository without the variable, such as ergogen/ergogen-gui, skips the
+    // nightly run.
+    expect(job.if).toBe(
+      "github.event_name == 'workflow_dispatch' || vars.ENABLE_MUTATION_TESTING == 'true'"
+    );
   });
 
   it('reads no secret and runs no command that can push or write to GitHub', () => {

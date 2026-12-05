@@ -260,8 +260,12 @@ delete `reports/mutation/` before `pnpm metrics`.
 
 A run takes about 25 minutes on 4 CPU cores, so pull request CI does not run
 it. `mutation.yaml` runs `pnpm test:mutation` and then `pnpm metrics` each
-night on `main`, and on demand from the **Actions** tab. It has a read-only
-token and uses no secret. It uploads `reports/metrics.json` and
+night on `main`, and on demand from the **Actions** tab. The nightly run needs
+the repository variable `ENABLE_MUTATION_TESTING` set to `true` (**Settings >
+Secrets and variables > Actions > Variables**). Without it, GitHub skips the
+job, so a fork such as `ergogen/ergogen-gui` runs no nightly mutation testing
+unless it opts in. A manual run needs no variable. It has a read-only token and
+uses no secret. It uploads `reports/metrics.json` and
 `reports/mutation/` as an artifact of the run, which GitHub keeps for 30 days.
 
 ### Engine contract tests
@@ -651,13 +655,15 @@ GitHub Actions runs validation and deployment under these rules:
 - `gallery.yaml` runs on every pull request with a read-only token and no
   secret. Its `gallery` job is not a required check. It builds the screenshot
   gallery as [Screenshot gallery in CI](#screenshot-gallery-in-ci) describes.
-- `preview.yaml` runs on every pull request. Its `build` job has a read-only
-  token and no secret, its `deploy` job deploys a preview, and its `journey`
+- `preview.yaml` runs on every pull request. Its `decide` job checks that the
+  Cloudflare secrets exist, its `build` job has a read-only token and no
+  secret, its `deploy` job deploys a preview, and its `journey`
   job, with a read-only token and no secret, runs a journey against the
   preview, as [Pull request previews](#pull-request-previews) describes. None
   of its jobs is a required check.
-- `mutation.yaml` runs each night and on manual dispatch with a read-only
-  token, as [Mutation testing](#mutation-testing) describes.
+- `mutation.yaml` runs each night where the variable `ENABLE_MUTATION_TESTING`
+  is `true`, and on manual dispatch, with a read-only token, as
+  [Mutation testing](#mutation-testing) describes.
 - `title.yaml` runs on every pull request, and again when its title, body, or
   base changes, with a read-only token and no secret. Its
   `conventional-commits` job checks the title, as
@@ -856,15 +862,20 @@ apply, re-apply, or roll back the settings.
 ### Pull request previews
 
 `preview.yaml` deploys each pull request from a branch of this repository to
-the Cloudflare Pages project `ergogen-gui-preview`. The QA and production sites
-stay on GitHub Pages. The workflow has three jobs:
+the Cloudflare Pages project `ergogen-gui-preview`, when the repository has the
+secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. The QA and
+production sites stay on GitHub Pages. The workflow has four jobs:
 
-1. **Build (`build`, read-only token, no secret).** This job builds the merge
+1. **Decide (`decide`, read-only token).** This job checks out nothing. A
+   job-level `if` cannot read secrets, so its one step gets `HAS_SECRETS`, which
+   is `true` only when both Cloudflare secrets are set, and never the value of a
+   secret. It writes whether `deploy` runs as an output.
+2. **Build (`build`, read-only token, no secret).** This job builds the merge
    commit that GitHub makes of the pull request with `pnpm build`, at the base
    path `/` and without `VITE_GTAG_ID`, and fails when a file of the build holds
    an analytics tag ID. It uploads the build and the two files of
    `.github/preview` as artifacts.
-2. **Deploy (`deploy`, `pull-requests: write`).** This job checks out nothing.
+3. **Deploy (`deploy`, `pull-requests: write`).** This job checks out nothing.
    It refuses an artifact ID that is not one decimal number, so each artifact
    lands only in its own folder. It installs Wrangler with
    `npm ci --ignore-scripts` from the two files of `.github/preview`, only
@@ -873,9 +884,10 @@ stay on GitHub Pages. The workflow has three jobs:
    configuration file that the build job wrote. The repository secrets
    `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` are in the environment
    of that one step. The job then writes the address in a comment.
-3. **Journey (`journey`, read-only token, no secret).** This job runs after
+4. **Journey (`journey`, read-only token, no secret).** This job runs after
    `deploy` and reads the address from an output of that job. It refuses any
-   value that is not `https://<8 hex digits>.ergogen-gui-preview.pages.dev`,
+   value that is not
+   `https://<8 hex digits>.ergogen-gui-preview[-<suffix>].pages.dev`,
    and waits until the address answers with HTTP 200, for at most 7 tries in
    about a minute. It checks out the commit that `build` built and runs
    `pnpm verify --url <address> generate`, the editor and generation journey,
@@ -891,11 +903,19 @@ The pull request has one comment that starts with `<!-- ergogen-gui-preview -->`
 and each push edits it to show the newest address. Cloudflare deletes a
 deployment after 30 days and keeps the 100 newest.
 
-A pull request from a fork, a run that Dependabot starts, and a pull request in
-another repository get no preview, no comment, and no journey, because GitHub
-gives them no secret of this repository. The `build` job decides this from the
-event, passes, and says why in its summary. GitHub then skips `deploy` and
-`journey`.
+A pull request from a fork and a run that Dependabot starts get no preview, no
+comment, and no journey, because GitHub gives them no secret of Actions. Neither
+does any pull request in a repository without both secrets, such as
+`ergogen/ergogen-gui` today. The `decide` job passes and says why in its
+summary, and GitHub skips `deploy` and `journey`. The `build` job still builds
+the pull request.
+
+To get previews in a fork, create a Cloudflare Pages project named
+`ergogen-gui-preview` for direct upload in your Cloudflare account. Then add
+the repository secrets `CLOUDFLARE_API_TOKEN`, a token with the permission
+**Cloudflare Pages: Edit**, and `CLOUDFLARE_ACCOUNT_ID`. pages.dev subdomains
+are global, so a project in another account can get the subdomain
+`ergogen-gui-preview-<suffix>.pages.dev`, which both URL checks accept.
 
 Dependabot does not update Wrangler. To update it, set the version in
 `.github/preview/package.json`, then run:
