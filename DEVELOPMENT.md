@@ -612,8 +612,12 @@ non-canonical engine in a separate checkout before you select it.
 On every run, `node scripts/ci/deploy-engine.mts resolve` in the `build` job
 pins a branch or tag to one commit. The install step runs the
 [engine experiments](#engine-experiments) procedure with that pinned specifier,
-and `deploy-engine.mts verify` and `pnpm validate` use it too. The deploy
-workflow runs no browser tests or `pnpm test:reports`.
+and `deploy-engine.mts verify` and `pnpm validate` use it too. `pnpm validate`
+runs with `pnpm_config_verify_deps_before_run=false`. After an override,
+`package.json` names the canonical engine and the lockfile names the override,
+so pnpm 11 would otherwise install again before the script, patch
+`package.json`, and fail the unit tests. The deploy workflow runs no browser
+tests or `pnpm test:reports`.
 [Deployment engine background](docs/records/background.md#deployment-engine)
 describes each step.
 
