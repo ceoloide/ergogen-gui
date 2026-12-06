@@ -1669,6 +1669,18 @@ describe('deployment engine selection', () => {
     );
   });
 
+  it('validates without the install that pnpm runs before a script', () => {
+    // Arrange
+    const validate = build.steps.find((s) => s.run === 'pnpm validate');
+
+    // Assert: with an engine override, postinstall restores package.json
+    // while the lockfile keeps the override. pnpm 11 then installs again
+    // before pnpm validate: preinstall patches package.json, the frozen
+    // install fails, and the unit tests read the patched package.json and
+    // find packages.json.bak.
+    expect(validate?.env?.pnpm_config_verify_deps_before_run).toBe('false');
+  });
+
   it('installs from the frozen lockfile when no engine is configured', () => {
     // Act
     const calls = runInstall('');

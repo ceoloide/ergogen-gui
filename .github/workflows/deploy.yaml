@@ -88,9 +88,15 @@ jobs:
         run: |
           pnpm tools:install
           echo "$PWD/.tools/bin" >> "$GITHUB_PATH"
+      # With an engine override, postinstall restores package.json while the
+      # lockfile keeps the override, so pnpm 11 would install again before the
+      # script. That install reruns preinstall, which patches package.json,
+      # and then fails on the frozen lockfile, so the tests would read the
+      # patched package.json. The install step already installed everything.
       - name: Validate production build
         run: pnpm validate
         env:
+          pnpm_config_verify_deps_before_run: 'false'
           ERGOGEN_VERSION: ${{ steps.engine.outputs.specifier }}
           VITE_GTAG_ID: ${{ vars.VITE_GTAG_ID }}
           VITE_PUBLIC_URL: ${{ vars.PUBLIC_URL }}
