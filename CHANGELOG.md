@@ -1,5 +1,26 @@
 # Changelog
 
+## PCB Previews Open on the Board
+
+December 13, 2026
+
+A PCB preview opened on the whole KiCad drawing sheet, so a keyboard showed as
+a small shape in one corner, and you had to zoom in on it each time the
+configuration generated again.
+
+Now the preview frames the board outline as soon as it loads. A board without
+an outline still shows the whole sheet, and panning and zooming work as
+before.
+
+**What changed:**
+
+- **Board in view**: The PCB preview zooms to the outline of the board when it
+  opens and after each generation.
+- **Boards without an outline**: The preview shows the whole drawing sheet, as
+  before. So does the A. dux example, whose outline has a tiny arc that
+  KiCanvas measures as kilometres wide.
+- **Newer KiCanvas**: The preview uses the latest published build of KiCanvas.
+
 ## SVG Outlines Load as Ergogen Loads Them
 
 December 3, 2026

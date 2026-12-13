@@ -359,6 +359,42 @@ STL conversion. The build bundles Ergogen's dependencies, including Maker.js,
 Bezier, hull, and the KLE parser, into the Ergogen worker from installed
 packages. They need no separate browser-global scripts.
 
+### KiCanvas
+
+`public/dependencies/kicanvas.js` is the build that KiCanvas publishes at
+<https://kicanvas.org/kicanvas/kicanvas.js>, byte for byte, and
+`public/dependencies/kicanvas.LICENSE.md` is its license. KiCanvas has no npm
+package, release, or tag, and the published file can change at any time, so
+the repository keeps a copy. The copy has these values:
+
+- Upstream commit: `b031159eb74aaa7eef2b026fd85d35bc05ff2095` of
+  [theacodes/kicanvas](https://github.com/theacodes/kicanvas), the head of
+  `main` on 2026-04-28.
+- Downloaded: 2026-12-13, 477451 bytes.
+- SHA-256: `ca910f25276c3efb9aacb3a5d6341d4d9af4736d4c875fb0440d2cc856865ab7`.
+
+Do not edit the copy. The app changes KiCanvas only from outside it:
+
+- The global style of `src/index.tsx` makes the background of
+  `<kicanvas-embed>` transparent. A page style overrides the `:host` rule of
+  the element, which KiCanvas sets to aqua.
+- `src/atoms/PcbPreview.tsx` calls `zoom_to_board()` of the board viewer when
+  KiCanvas has loaded a board, unless the Edge.Cuts outline is empty or larger
+  than a KiCad board can be. `e2e/pcb-preview.spec.ts` reads the camera of the
+  viewer, so an update that breaks this fails the browser tests.
+
+To update KiCanvas:
+
+1. Download <https://kicanvas.org/kicanvas/kicanvas.js> to
+   `public/dependencies/kicanvas.js`, and
+   `https://raw.githubusercontent.com/theacodes/kicanvas/<commit>/LICENSE.md`
+   to `public/dependencies/kicanvas.LICENSE.md`, where `<commit>` is the head
+   of `main` of theacodes/kicanvas.
+2. Run `sha256sum public/dependencies/kicanvas.js`, and write the commit, the
+   date, the size, and the SHA-256 above.
+3. Run `pnpm validate` and `pnpm test:e2e`, and open a PCB preview with
+   `pnpm verify preview` or `pnpm dev`.
+
 ## Generation
 
 Configuration generation and preview updates work as follows:

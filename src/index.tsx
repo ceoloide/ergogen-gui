@@ -52,6 +52,11 @@ const GlobalStyle = createGlobalStyle`
     font-family: ${theme.fonts.code};
   }
 
+  /* KiCanvas paints an aqua :host background, which this rule overrides. */
+  kicanvas-embed {
+    background-color: transparent;
+  }
+
   @media (max-width: 639px) {
     .show-config > .gutter,
     .show-config > div:last-of-type {

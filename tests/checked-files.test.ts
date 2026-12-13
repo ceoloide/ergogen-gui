@@ -33,7 +33,10 @@ const UNCHECKED: Record<string, readonly string[]> = {
     'public/robots.txt',
   ],
   'pnpm writes it': ['pnpm-lock.yaml'],
-  'Vendored third-party bundles': ['public/dependencies/*.js'],
+  'Vendored third-party bundles': [
+    'public/dependencies/*.js',
+    'public/dependencies/*.LICENSE.md',
+  ],
   Images: [
     '.agents/skills/ergogen-gui-release-image/background.png',
     'e2e/release-image/*.png',
