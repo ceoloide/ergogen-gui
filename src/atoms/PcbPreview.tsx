@@ -2,19 +2,34 @@ import { useLayoutEffect, useRef } from 'react';
 
 /**
  * The part of the KiCanvas `BoardViewer` that the preview uses. KiCanvas has
- * no published types, so this names only what the zoom on load reads.
+ * no published types, so this names only what the zoom on load reads. A board
+ * whose layer table has no Edge.Cuts layer gives no layer by that name.
  */
 type BoardViewer = {
-  layers: { by_name: (name: string) => { bbox: { w: number; h: number } } };
+  layers: {
+    by_name: (name: string) => { bbox: { w: number; h: number } } | undefined;
+  };
   zoom_to_board: () => void;
   draw: () => void;
 };
 
-const isBoardViewer = (value: unknown): value is BoardViewer =>
-  typeof value === 'object' &&
-  value !== null &&
-  'zoom_to_board' in value &&
-  typeof value.zoom_to_board === 'function';
+/**
+ * Whether a viewer has every member of a `BoardViewer`. The schematic viewer
+ * has no `zoom_to_board()`.
+ *
+ * @param {unknown} value - The viewer of the element that loaded a document.
+ * @returns {boolean} Whether the viewer is a board viewer.
+ */
+const isBoardViewer = (value: unknown): value is BoardViewer => {
+  if (typeof value !== 'object' || value === null) return false;
+  const viewer = value as Partial<Record<keyof BoardViewer, unknown>>;
+  const layers = viewer.layers as { by_name?: unknown } | null | undefined;
+  return (
+    typeof viewer.zoom_to_board === 'function' &&
+    typeof viewer.draw === 'function' &&
+    typeof layers?.by_name === 'function'
+  );
+};
 
 /**
  * KiCad stores a coordinate as a 32-bit count of nanometres, so no board is
@@ -40,7 +55,8 @@ const canFrame = ({ w, h }: { w: number; h: number }) =>
 /**
  * Frames the board when KiCanvas has loaded it. KiCanvas itself frames the
  * whole drawing sheet, and its `zoom_to_board()` frames the Edge.Cuts outline.
- * A board whose outline cannot frame it keeps the sheet.
+ * A board without an Edge.Cuts layer, or whose outline cannot frame it, keeps
+ * the sheet.
  *
  * The viewer element inside the shadow roots of `<kicanvas-embed>` dispatches
  * `kicanvas:load`, a composed event that does not bubble, so it reaches a
@@ -53,7 +69,8 @@ const zoomToBoard = (event: Event) => {
   const viewer = (event.composedPath()[0] as { viewer?: unknown } | undefined)
     ?.viewer;
   if (!isBoardViewer(viewer)) return;
-  if (!canFrame(viewer.layers.by_name('Edge.Cuts').bbox)) return;
+  const outline = viewer.layers.by_name('Edge.Cuts')?.bbox;
+  if (!outline || !canFrame(outline)) return;
   viewer.zoom_to_board();
   viewer.draw();
 };
@@ -89,13 +106,14 @@ const PcbPreview = ({
 }: Props): JSX.Element => {
   const embedRef = useRef<HTMLElement>(null);
 
-  // A layout effect adds the listener before KiCanvas can load the board.
+  // A layout effect adds the listener before KiCanvas can load the board. A
+  // new previewKey remounts <kicanvas-embed>, so the effect listens again.
   useLayoutEffect(() => {
     const embed = embedRef.current;
     if (!embed) return;
     embed.addEventListener('kicanvas:load', zoomToBoard);
     return () => embed.removeEventListener('kicanvas:load', zoomToBoard);
-  }, []);
+  }, [previewKey]);
 
   return (
     <kicanvas-embed
