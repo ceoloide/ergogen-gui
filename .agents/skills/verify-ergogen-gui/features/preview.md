@@ -90,7 +90,9 @@ preview, and that the preview shows in place of the editor after
 `tiny20.kicad_pcb` of the Tiny20 example frames the board outline, and the
 previews of the Reviung41 example, which has no outline, and of the A. dux
 example, whose outline KiCanvas measures as kilometres wide, show the whole
-drawing sheet.
+drawing sheet. With a case added to Tiny20, it checks that the end of the STL
+conversion keeps the PCB preview and its zoom, and that an edit that moves the
+board loads the moved board and frames it.
 
 ## Gotchas
 

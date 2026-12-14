@@ -79,13 +79,11 @@ const zoomToBoard = (event: Event) => {
  * Props for the PcbPreview component.
  * @typedef {object} Props
  * @property {string} pcb - The KiCad PCB file content as a string.
- * @property {string} key - A unique key for the component, important for React's rendering logic.
  * @property {string} [aria-label] - An optional aria-label for the preview container.
  * @property {string} [data-testid] - An optional data-testid for testing purposes.
  */
 type Props = {
   pcb: string;
-  previewKey: string;
   'aria-label'?: string;
   'data-testid'?: string;
 };
@@ -95,30 +93,33 @@ type Props = {
  * This component takes the PCB data as a string and renders it within an interactive canvas,
  * framed on the board outline once KiCanvas has loaded it.
  *
+ * KiCanvas does not read a source that changes, so a new board replaces
+ * `<kicanvas-embed>`. The same board keeps it, with the pan and zoom of the
+ * user, when a new generation or the STL conversion gives the same text.
+ *
  * @param {Props} props - The props for the component.
  * @returns {JSX.Element} A `<kicanvas-embed>` element containing the PCB source.
  */
 const PcbPreview = ({
   pcb,
-  previewKey,
   'aria-label': ariaLabel,
   'data-testid': dataTestId,
 }: Props): JSX.Element => {
   const embedRef = useRef<HTMLElement>(null);
 
   // A layout effect adds the listener before KiCanvas can load the board. A
-  // new previewKey remounts <kicanvas-embed>, so the effect listens again.
+  // new board remounts <kicanvas-embed>, so the effect listens again.
   useLayoutEffect(() => {
     const embed = embedRef.current;
     if (!embed) return;
     embed.addEventListener('kicanvas:load', zoomToBoard);
     return () => embed.removeEventListener('kicanvas:load', zoomToBoard);
-  }, [previewKey]);
+  }, [pcb]);
 
   return (
     <kicanvas-embed
       ref={embedRef}
-      key={previewKey}
+      key={pcb}
       controls="full"
       controlslist="nodownload nooverlay"
       theme="kicad"
