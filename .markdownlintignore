@@ -8,3 +8,7 @@ dist
 .generated
 .tools
 reports
+# Builds of the browser tests, which copy public/.
+dist-*
+# Vendored third-party files, kept as published.
+public/dependencies

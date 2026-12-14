@@ -24,7 +24,8 @@ PCB, or as a 3D model.
   on, which is the default.
 - `preview-pcb` shows a PCB `<name>.kicad_pcb` in KiCanvas while
   `KiCad Preview` is on, which is the default, for a PCB in the format of
-  KiCad 8 or later.
+  KiCad 8 or later. It frames the board outline when it loads, and shows the
+  whole drawing sheet for a board without an outline.
 
 ## How to get to it (user POV)
 
@@ -85,6 +86,11 @@ the preview of `demo.svg` shows after `Empty Configuration`.
 `e2e/responsive.spec.ts` checks at 375 × 667 that the editor shows without the
 preview, and that the preview shows in place of the editor after
 `Show outputs panel` and the downloads toggle.
+`e2e/pcb-preview.spec.ts` checks `preview-pcb` in KiCanvas: the preview of
+`tiny20.kicad_pcb` of the Tiny20 example frames the board outline, and the
+previews of the Reviung41 example, which has no outline, and of the A. dux
+example, whose outline KiCanvas measures as kilometres wide, show the whole
+drawing sheet.
 
 ## Gotchas
 
