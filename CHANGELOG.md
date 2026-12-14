@@ -1,5 +1,25 @@
 # Changelog
 
+## PCB Previews Keep Your View
+
+December 13, 2026
+
+When a configuration had a case, the PCB preview reloaded as soon as the 3D
+model of the case was ready, a few seconds after each generation. Any pan or
+zoom you had made in the meantime was lost, although the board had not
+changed.
+
+Now the preview reloads only when the board itself changes. A generation that
+gives the same board keeps your view, and a changed board still opens framed
+on its outline.
+
+**What changed:**
+
+- **View kept**: Panning and zooming in the PCB preview survive the 3D
+  conversion of the cases and any generation that gives the same board.
+- **New boards framed**: An edit that changes the board loads the new board
+  and zooms to its outline, as before.
+
 ## PCB Previews Open on the Board
 
 December 13, 2026

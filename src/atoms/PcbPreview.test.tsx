@@ -27,9 +27,7 @@ const loadBoard = (embed: HTMLElement, outline?: { w: number; h: number }) => {
 describe('PcbPreview', () => {
   it('frames the board when KiCanvas loads it', () => {
     // Arrange
-    render(
-      <PcbPreview pcb="(kicad_pcb)" previewKey="board" aria-label="PCB" />
-    );
+    render(<PcbPreview pcb="(kicad_pcb)" aria-label="PCB" />);
     const embed = screen.getByLabelText('PCB');
 
     // Act
@@ -42,9 +40,7 @@ describe('PcbPreview', () => {
 
   it('keeps the page view of a board without an outline', () => {
     // Arrange
-    render(
-      <PcbPreview pcb="(kicad_pcb)" previewKey="board" aria-label="PCB" />
-    );
+    render(<PcbPreview pcb="(kicad_pcb)" aria-label="PCB" />);
     const embed = screen.getByLabelText('PCB');
 
     // Act
@@ -56,9 +52,7 @@ describe('PcbPreview', () => {
 
   it('keeps the page view of a board without an Edge.Cuts layer', () => {
     // Arrange
-    render(
-      <PcbPreview pcb="(kicad_pcb)" previewKey="board" aria-label="PCB" />
-    );
+    render(<PcbPreview pcb="(kicad_pcb)" aria-label="PCB" />);
     const embed = screen.getByLabelText('PCB');
     const errors: unknown[] = [];
     const recordError = (event: ErrorEvent) => errors.push(event.error);
@@ -73,14 +67,12 @@ describe('PcbPreview', () => {
     expect(viewer.zoom_to_board).not.toHaveBeenCalled();
   });
 
-  it('frames the board of a preview that remounts for a new generation', () => {
+  it('frames a new board that replaces the board of the preview', () => {
     // Arrange
     const { rerender } = render(
-      <PcbPreview pcb="(kicad_pcb)" previewKey="first" aria-label="PCB" />
+      <PcbPreview pcb="(kicad_pcb (version 1))" aria-label="PCB" />
     );
-    rerender(
-      <PcbPreview pcb="(kicad_pcb)" previewKey="second" aria-label="PCB" />
-    );
+    rerender(<PcbPreview pcb="(kicad_pcb (version 2))" aria-label="PCB" />);
     const embed = screen.getByLabelText('PCB');
 
     // Act
@@ -93,9 +85,7 @@ describe('PcbPreview', () => {
 
   it('keeps the page view of an outline larger than a KiCad board', () => {
     // Arrange
-    render(
-      <PcbPreview pcb="(kicad_pcb)" previewKey="board" aria-label="PCB" />
-    );
+    render(<PcbPreview pcb="(kicad_pcb)" aria-label="PCB" />);
     const embed = screen.getByLabelText('PCB');
 
     // Act: KiCanvas bounds the outline of A. dux by an arc about 13.9 km wide.
