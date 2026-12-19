@@ -9,7 +9,7 @@ Ergogen reads a single YAML configuration (JSON is also valid YAML; JavaScript c
 Top-level keys:
 
 - `meta` (optional): metadata and engine compatibility requirement.
-- `units` and `variables` (optional): numeric constants and math formulas.
+- `units` and `variables` (optional): numeric constants, boolean flags, and math formulas.
 - `points` (required): key positions, zones, rotations, and mirroring. Must produce at least one point.
 - `outlines` (optional): 2D shapes and boolean combinations exported as DXF/SVG.
 - `cases` (optional): 3D extruded shapes exported as OpenJSCAD (`.jscad`) and previewed/converted to STL in Ergogen Web UI.
@@ -28,7 +28,7 @@ Ergogen reads only three fields under `meta` (other fields such as `name` or `ur
 
 ### units and variables
 
-`units` and its alias `variables` define numeric constants and `mathjs` formulas evaluated top-to-bottom: built-in defaults first, then `units`, then `variables`. If both define the same key, `variables` wins. A formula can only reference names defined earlier; overriding a predefined unit (`U`, `u`, `cx`, `cy`, `$default_*`) keeps its predefined position (the order listed below), so it updates dependent internal defaults in place but cannot reference user-defined names or later predefined units (for example, `units: { pitch: 18, $default_spread: pitch }` and `units: { u: cx }` both fail). See https://docs.ergogen.xyz/units/.
+`units` and its alias `variables` define numeric constants, boolean flags (custom keys only, for ternaries such as `choc ? 18 : 19` or boolean footprint params), and `mathjs` formulas evaluated top-to-bottom: built-in defaults first, then `units`, then `variables`. If both define the same key, `variables` wins. A formula can only reference names defined earlier; overriding a predefined unit (`U`, `u`, `cx`, `cy`, `$default_*`) keeps its predefined position (the order listed below) and must stay numeric, so it updates dependent internal defaults in place but cannot reference user-defined names or later predefined units (for example, `units: { pitch: 18, $default_spread: pitch }` and `units: { u: cx }` both fail). See https://docs.ergogen.xyz/units/.
 
 - Predefined spacing units: `U: 19.05` (standard MX), `u: 19` (nominal MX), `cx: 18` (Choc X), `cy: 17` (Choc Y).
 - Internal default key variables: `$default_stagger: 0`, `$default_spread: u`, `$default_splay: 0`, `$default_height: u-1`, `$default_width: u-1`, `$default_padding: u`, `$default_autobind: 10`.
@@ -116,10 +116,10 @@ Common part attributes:
 - `where`, `asym` (default `'source'`), `adjust`: point selection and per-shape offset.
 - `operation`: `'add'` (union, default), `'subtract'`, `'intersect'`, or `'stack'` (draws on top without boolean union).
 - `bound`: boolean (default `false`); adds key `bind`/`autobind` bridges before combining.
-- `scale`: multiplier (default `1`).
-- `expand`: offset in mm (negative shrinks). Accepts joint suffix shorthand: `)` round, `>` pointy, `]` beveled (for example `expand: 3]`).
+- `scale`: multiplier (default `1`), applied to the outline built so far after this part's operation.
+- `expand`: offset in mm (negative shrinks), applied to the outline built so far after `scale`. Accepts joint suffix shorthand: `)` round, `>` pointy, `]` beveled (for example `expand: 3]`).
 - `joints`: `'round'` (`0`, default), `'pointy'` (`1`), or `'beveled'` (`2`).
-- `fillet`: corner radius in mm (corners whose adjacent segment is shorter than the radius are skipped).
+- `fillet`: corner radius in mm, applied to the outline built so far after `expand` (corners whose adjacent segment is shorter than the radius are skipped).
 
 String shorthands reference an earlier outline at `[0, 0, 0]`: `name` or `+name` (add), `-name` (subtract), `~name` (intersect), `^name` (stack).
 
@@ -622,16 +622,16 @@ pcbs:
 
 ### No `mathjs` constant names in `units` or `variables`
 
-`units` and `variables` reject any key named after the 19 built-in `mathjs` constants (`e`, `E`, `pi`, `PI`, `phi`, `tau`, `i`, `LN2`, `LN10`, `LOG2E`, `LOG10E`, `SQRT1_2`, `SQRT2`, `Infinity`, `NaN`, `efimovFactor`, `fineStructure`, `sackurTetrode`, `weakMixingAngle`), failing with `Field "units.<key>" cannot redefine mathjs constant "<key>"!` (or `variables.<key>`). Ordinary names such as `m`, `s`, or `size` remain valid.
+`units` and `variables` reject any key named after the 19 built-in `mathjs` constants (`e`, `E`, `pi`, `PI`, `phi`, `tau`, `i`, `LN2`, `LN10`, `LOG2E`, `LOG10E`, `SQRT1_2`, `SQRT2`, `Infinity`, `NaN`, `efimovFactor`, `fineStructure`, `sackurTetrode`, `weakMixingAngle`) or the 5 `mathjs` keywords (`true`, `false`, `null`, `undefined`, `end`), failing with `Field "units.<key>" cannot redefine mathjs constant "<key>"!` (or `variables.<key>`). Ordinary names such as `m`, `s`, or `size` remain valid.
 
-Every value in `units` and `variables` must also evaluate to a real number: arrays, objects, booleans, `null`, `$unset`, blank strings, complex numbers, and unit-suffixed strings (`'5 cm'`) fail at `units.<key>` or `variables.<key>`.
+Custom `units` and `variables` must evaluate to a real number or a boolean flag (literal `true`/`false` or a boolean `mathjs` expression such as `'u > 18'`, useful for ternaries like `'flag ? 5 : 3'`): arrays, objects, `null`, `$unset`, blank strings, complex numbers, and unit-suffixed strings (`'5 cm'`) fail with `Field "units.<key>" should be of type number or boolean!` (or `variables.<key>`). Predefined units (`U`, `u`, `cx`, `cy`, `$default_*`) must still evaluate to a real number, so booleans and all other non-numeric values fail with `Field "units.<key>" should be of type number!` (or `variables.<key>`).
 
 ### Unitless math in footprint `params`
 
 Every string footprint param runs through `{{...}}` templating and its declared type converter, even when it evaluates as math with no `units` references:
 
 - `number` params evaluate unitless math expressions (e.g. `hole_drill: 2 + 0.2` produces `2.2`).
-- `boolean` params written as strings evaluate `'true'` or math expressions equal to `1` (`'1'`, `'2 - 1'`) to `true`, and `'false'`, `'0'`, `'1 - 1'`, or other numeric expressions (such as `'2'`) to `false`.
+- `boolean` params written as strings evaluate math expressions equal to `true` or `1` (`'true'`, `'1'`, `'2 - 1'`, a boolean flag unit like `choc`, or a comparison like `w == 3`) to `true`, and `'false'`, `'0'`, `'1 - 1'`, other numeric expressions (such as `'2'`), or an empty string to `false`.
 - `string` and `net` params stay literal text (`text: 2 * 3` stays `'2 * 3'`).
 - `anchor` params keep numeric strings like `'1'` as point names.
 
