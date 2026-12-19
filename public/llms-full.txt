@@ -16,7 +16,7 @@ Top-level keys:
 - `pcbs` (optional): unrouted KiCad `.kicad_pcb` files with outlines, footprints, and nets.
 - Extra top-level keys are ignored by the engine and can hold reusable templates referenced via `$extends`.
 
-Prefixing any name under `outlines`, `cases`, or `pcbs` with `_` marks it private: it can still be referenced by later outlines, cases, or PCBs, and is omitted from normal outputs (shown only in debug mode).
+Prefixing any name under `outlines`, `cases`, or `pcbs` with `_` marks it private: it is omitted from normal outputs (shown only in debug mode), while private outlines can still be referenced by later outlines, cases, or PCBs, and private cases can still be referenced by later cases.
 
 ### meta
 
@@ -28,7 +28,7 @@ Ergogen reads only three fields under `meta` (other fields such as `name` or `ur
 
 ### units and variables
 
-`units` and its alias `variables` define numeric constants and `mathjs` formulas evaluated top-to-bottom: built-in defaults first, then `units`, then `variables`. If both define the same key, `variables` wins. A formula can only reference names defined earlier; overriding a predefined unit updates dependent internal defaults in place. See https://docs.ergogen.xyz/units/.
+`units` and its alias `variables` define numeric constants and `mathjs` formulas evaluated top-to-bottom: built-in defaults first, then `units`, then `variables`. If both define the same key, `variables` wins. A formula can only reference names defined earlier; overriding a predefined unit (`U`, `u`, `cx`, `cy`, `$default_*`) keeps its predefined position (the order listed below), so it updates dependent internal defaults in place but cannot reference user-defined names or later predefined units (for example, `units: { pitch: 18, $default_spread: pitch }` and `units: { u: cx }` both fail). See https://docs.ergogen.xyz/units/.
 
 - Predefined spacing units: `U: 19.05` (standard MX), `u: 19` (nominal MX), `cx: 18` (Choc X), `cy: 17` (Choc Y).
 - Internal default key variables: `$default_stagger: 0`, `$default_spread: u`, `$default_splay: 0`, `$default_height: u-1`, `$default_width: u-1`, `$default_padding: u`, `$default_autobind: 10`.
@@ -101,7 +101,7 @@ Used on outline parts and PCB footprints (see https://docs.ergogen.xyz/outlines/
 
 - Omitted (`undefined`): single origin point `[0, 0, 0]`.
 - Boolean: `true` matches all points; `false` matches none.
-- Object, or array containing an object at any depth: parsed as an anchor returning a single point (strict when `asym` asks for a missing mirror).
+- Object, or array containing an object at any depth: parsed as an anchor returning a single point, or both the anchor and its mirror when `asym: both` (deduplicated if identical; strict when `asym` asks for a missing mirror).
 - String: simple filter checking `meta.name` and `meta.tags` by default. Supports exact strings (`matrix_pinky_home`), regular expressions (`/pattern/flags`), `-` negation (`-/thumb/`), and full `<paths> ~ <value>` syntax checking comma-separated point paths (e.g. `meta.mirrored ~ true`, `meta.col.name ~ pinky`).
 - Array without objects: alternating OR/AND nesting: odd nesting depth is OR (`[a, b]`), even nesting depth is AND (`[[a, b]]`).
 - Companion `asym` on outline parts and PCB footprints defaults to `source` (not `both`).
@@ -720,7 +720,7 @@ pcbs:
 
 - `fillet` on a `bound: true` outline part simplifies collinear bridge segments before rounding corners, so inner stagger corners round on the first pass.
 - `bezier` segments in `path` outlines apply `accuracy` (must be a positive finite number).
-- Strings are evaluated as math only where a number is expected, so outline, case, and layer names like `e`, `u`, or `'1'` work cleanly.
+- Strings are evaluated as math only where a number is expected, so names like `e`, `u`, or `'1'` work in string fields (such as outline/case names `e` or `u`, and PCB `layer: '1'`); note that JavaScript enumerates integer-like object keys (such as `'1'`) before non-integer keys, so an integer-like key in `outlines` or `cases` is evaluated before non-integer keys declared above it and cannot reference them.
 - Custom footprints may omit `params` (treated as `{}`), and inherited JavaScript property names such as `toString` are ignored in config, point, and footprint lookups.
 
 ## Bundled footprint reference
