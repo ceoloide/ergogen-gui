@@ -77,7 +77,9 @@ not report them as verified by this journey.
 `pnpm test:e2e` covers part of the feature too. `e2e/service-worker.spec.ts`
 checks `offline-images`, the scope of the worker at the root and below a
 subpath, and that the server, not the worker, answers `llms.txt` and
-`llms-full.txt` with the public files as plain text.
+`llms-full.txt` as plain text: `llms-full.txt` with the bytes of the public
+file, and `llms.txt` with the public file apart from the item of
+`## Ergogen engine`, which links the engine of the build.
 `e2e/service-worker-update.spec.ts` checks the update below a subpath, that no
 third worker installs, and the next version offline.
 `src/serviceWorkerRegistration.test.ts` and `src/service-worker.test.ts` check

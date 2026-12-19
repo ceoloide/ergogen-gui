@@ -8,8 +8,19 @@ import {
   waitForServiceWorkerControl,
   welcomeImages,
 } from './utils/baseAssets';
+import {
+  withEngineLink,
+  type EngineLink,
+} from '../scripts/llms/engine-link.mts';
 
 const IMAGE_CACHE = 'public-images-v1';
+
+/** Stands in for the engine item of llms.txt when comparing the rest. */
+const anyEngine: EngineLink = {
+  title: 'engine',
+  url: 'engine',
+  note: 'engine',
+};
 
 /** Reads the runtime image cache without creating it. */
 const cachedImageUrls = (page: Page) =>
@@ -137,10 +148,17 @@ test.describe('Service worker', () => {
         /^text\/plain\b/
       );
       expect(response!.fromServiceWorker(), file).toBe(false);
-      expect(
-        (await response!.body()).equals(fs.readFileSync(`public/${file}`)),
-        file
-      ).toBe(true);
+      const served = await response!.body();
+      const committed = fs.readFileSync(`public/${file}`);
+      if (file === 'llms.txt') {
+        // The build links the engine that it runs, which ERGOGEN_VERSION can
+        // select, so only the rest of llms.txt matches the public file.
+        expect(withEngineLink(served.toString(), anyEngine), file).toBe(
+          withEngineLink(committed.toString(), anyEngine)
+        );
+      } else {
+        expect(served.equals(committed), file).toBe(true);
+      }
     }
   });
 });
