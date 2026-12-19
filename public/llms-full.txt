@@ -131,8 +131,9 @@ Built-in `what` shapes:
 - `hull`: `points` (array of anchors), optional `concavity` (default `50`), `extend` (default `true`, uses key `width`/`height` corners), `symmetric` (default `true`).
 - `path`: `segments` array of `{ type: 'line' | 'arc' | 's_curve' | 'bezier', points: [...] }` (`bezier` also accepts positive finite `accuracy`). Auto-closes first to last point; must form a single closed chain.
 - `outline`: `name` (existing outline), optional `origin` anchor.
-- `svg`: inline SVG `paths` (or an injected `.svg` outline from a bundle or Ergogen Web UI custom outlines).
-- Built-in library outlines: `alps`, `choc_hotswap_socket`, `choc_v1`, `choc_v2`, `debug`, `ergogen_logo`, `jstph`, `mx`, `mx_hotswap_socket`, `oled`, `promicro`, `rgb`, `rotary`, `scrollwheel`, `trrs`.
+- `svg`: `paths` (required: one closed SVG path `d` data string or an array of them, not `<svg>` XML markup), optional `accuracy` (positive finite Bezier accuracy), `flip_horizontally` (default `false`), `flip_vertically` (default `false`), `origin` (`[x, y]` offset, default `[0, 0]`), and `resist` (default `false`, keeps the shape from flipping horizontally on mirrored points).
+- Built-in library outlines (accept the same optional attributes as `svg`, without `paths`): `alps`, `choc_hotswap_socket`, `choc_v1`, `choc_v2`, `debug`, `ergogen_logo`, `jstph`, `mx`, `mx_hotswap_socket`, `oled`, `promicro`, `rgb`, `rotary`, `scrollwheel`, `trrs`.
+- Custom injected `.svg` or `.js` outlines (from a bundle's `outlines/` folder or Ergogen Web UI custom outlines in Settings): registered by name and placed directly with `what: <name>` (for example `what: brand/logo`), not `what: svg`. Injected `.svg` outlines also accept the optional attributes of `svg`.
 
 ### pcbs
 
