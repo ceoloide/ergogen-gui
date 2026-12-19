@@ -31,7 +31,8 @@ Use Ergogen GUI in your browser to edit, preview, and export Ergogen keyboards:
   [`llms.txt`](public/llms.txt) and [`llms-full.txt`](public/llms-full.txt) at
   its base path, such as `https://ergogen.xyz/llms.txt`. They tell a language
   model how to write a configuration for the app and list the params of each
-  bundled footprint of @ceoloide.
+  bundled footprint of @ceoloide. `llms.txt` links the engine that the site
+  runs, which an engine override changes.
 
 Use `infused-kim/diode` for the bundled `infused-kim` diode footprint. Replace
 the historical typo `infused-kimo/isde` in existing configurations. The app does

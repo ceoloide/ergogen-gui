@@ -665,7 +665,9 @@ and **Empty Configuration** starts the empty configuration with that engine's
 version in `meta.engine`. Tracked preview SVGs for hidden examples still
 deploy, but the UI does not show them. Leave `ERGOGEN_VERSION` unset on any
 repository that deploys the canonical engine so its deployment also runs the
-[engine contract tests](#engine-contract-tests).
+[engine contract tests](#engine-contract-tests). The `llms.txt` of the site
+links the engine that it runs, as
+[Reference for language models](#reference-for-language-models) describes.
 
 Version checks read the engine's `package.json` version, so a development branch
 reports whatever version its `package.json` holds. Bump an engine development
@@ -700,6 +702,21 @@ Markdown. `tests/llms-txt.test.ts` checks the format of both files, that each
 YAML example parses, and that each example with `meta.engine` asks for the
 engine that the text describes. The engine contract test
 `tests/engine-contract/llms-examples.test.ts` generates each such example.
+
+The section `## Ergogen engine` of `public/llms.txt` links the canonical engine
+of `package.json`. The plugin `llms-engine-link` of `vite.config.mts` serves
+`llms.txt` in the dev server, and writes it in the build, with the link of the
+engine that the site runs instead: the engine identity that the UI shows, which
+`VITE_ERGOGEN_VERSION`, `ERGOGEN_VERSION`, or `REACT_APP_ERGOGEN_VERSION`
+selects, and the version of the prepared engine. `scripts/llms/engine-link.mts`
+makes the link. A release tag of `ergogen/ergogen` links its release, a full
+commit SHA links the commit, another branch or tag links its tree, a repository
+without a ref links the repository, and an npm specifier links the release of
+the installed version, or its npm page for another package. A canonical build
+writes `llms.txt` unchanged, so keep the committed file canonical.
+`tests/llms-txt.test.ts` checks that it links the canonical engine, and
+`tests/llms-engine-link.test.ts` checks the link of each kind of specifier and
+that the dev server and the build link the engine of an override.
 
 ## CI and deployment
 

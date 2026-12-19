@@ -8,6 +8,11 @@ import yaml from 'js-yaml';
 import { check, resolveConfig } from 'prettier';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
+  ENGINE_HEADING,
+  engineLinkOf,
+  withEngineLink,
+} from '../scripts/llms/engine-link.mts';
+import {
   REFERENCE_HEADING,
   renderFootprintReference,
   withFootprintReference,
@@ -37,6 +42,13 @@ const isFormatted = async (text: string) =>
 
 const TARGET_ENGINE = '4.3.1';
 
+// The canonical engine. A release tag of ergogen/ergogen names its own
+// version, so the installed version does not change its link.
+const canonicalEngine = engineLinkOf(
+  JSON.parse(read('package.json')).dependencies.ergogen,
+  'unused'
+);
+
 describe('public/llms.txt', () => {
   const lines = read('public/llms.txt').trimEnd().split('\n');
 
@@ -64,7 +76,7 @@ describe('public/llms.txt', () => {
     expect(unexpected).toEqual([]);
   });
 
-  it('links only to llms-full.txt, the Ergogen docs, and the footprint library', () => {
+  it('links only to llms-full.txt, the Ergogen docs, the engine, and the footprint library', () => {
     // Act
     const targets = lines.flatMap((line) =>
       [...line.matchAll(/\]\(([^)\s]+)\)/g)].map((match) => match[1])
@@ -73,15 +85,29 @@ describe('public/llms.txt', () => {
     // Assert
     expect(targets).toContain('llms-full.txt');
     expect(targets).toContain('https://docs.ergogen.xyz/');
+    expect(targets).toContain(canonicalEngine.url);
     expect(targets).toContain('https://github.com/ceoloide/ergogen-footprints');
     expect(
       targets.filter(
         (target) =>
           target !== 'llms-full.txt' &&
           !target.startsWith('https://docs.ergogen.xyz/') &&
+          target !== canonicalEngine.url &&
           target !== 'https://github.com/ceoloide/ergogen-footprints'
       )
     ).toEqual([]);
+  });
+
+  it('links the canonical engine of package.json in the engine section', () => {
+    // Arrange
+    const text = read('public/llms.txt');
+
+    // Act
+    const canonical = withEngineLink(text, canonicalEngine);
+
+    // Assert: builds rewrite this section for another engine
+    expect(lines.filter((line) => line === ENGINE_HEADING)).toHaveLength(1);
+    expect(canonical).toBe(text);
   });
 });
 

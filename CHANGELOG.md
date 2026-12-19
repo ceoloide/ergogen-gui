@@ -17,7 +17,8 @@ footprint of @ceoloide with their types and defaults.
 **What changed:**
 
 - **`llms.txt`**: A short index of the Ergogen documentation and the full
-  reference, at the base path of the site.
+  reference, at the base path of the site. It links the Ergogen engine that the
+  site runs, so an assistant knows which engine it writes for.
 - **`llms-full.txt`**: How to place the bundled footprints on a KiCad 8 PCB,
   a complete example, and a reference of every bundled footprint.
 - **Always current**: The site never serves these files from its offline

@@ -6,6 +6,10 @@
 
 - [Full reference for language models](llms-full.txt): How to place the bundled footprints, a complete configuration, and the params of each footprint of @ceoloide.
 
+## Ergogen engine
+
+- [Ergogen v4.3.0](https://github.com/ergogen/ergogen/releases/tag/v4.3.0): The Ergogen engine that this site runs, installed from `github:ergogen/ergogen#v4.3.0`.
+
 ## Ergogen documentation
 
 - [Getting started](https://docs.ergogen.xyz/): Where to start, with a talk on the core concepts and links to the web deployments.
