@@ -18,6 +18,7 @@
     "scripts/ci/**/*.mts",
     "scripts/verify/**/*.mts",
     "scripts/release/**/*.mts",
+    "scripts/llms/**/*.mts",
     "e2e/**/*.ts",
     "e2e/**/*.mts",
     "*.config.ts",
