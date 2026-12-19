@@ -1,6 +1,6 @@
 {
   "name": "ergogen-gui",
-  "version": "0.20.2",
+  "version": "0.20.3",
   "description": "A web-based GUI for Ergogen, the ergonomic keyboard layout generator.",
   "license": "MIT",
   "private": false,
@@ -38,6 +38,7 @@
     "ga:setup": "node scripts/ga/ga-admin.mjs setup",
     "ga:teardown": "node scripts/ga/ga-admin.mjs teardown",
     "generate-previews": "node scripts/generate-previews.js",
+    "generate-llms": "node scripts/llms/footprint-reference.mts",
     "postinstall": "node scripts/postinstall.js && pnpm run build-ergogen",
     "prestart": "pnpm run build-ergogen",
     "start": "vite",

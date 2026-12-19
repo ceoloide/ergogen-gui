@@ -1,5 +1,28 @@
 # Changelog
 
+## A Reference for AI Assistants
+
+December 19, 2026
+
+An AI assistant that helped you write a configuration knew nothing about the
+footprints that the app bundles, so it guessed their names and params, and
+the configuration failed to generate.
+
+Now the site serves `llms.txt` and `llms-full.txt`, plain text files in the
+format that language models look for. Point an assistant at
+`https://ergogen.xyz/llms-full.txt`, and it learns how to place a bundled
+footprint, sees a complete configuration, and reads the params of each
+footprint of @ceoloide with their types and defaults.
+
+**What changed:**
+
+- **`llms.txt`**: A short index of the Ergogen documentation and the full
+  reference, at the base path of the site.
+- **`llms-full.txt`**: How to place the bundled footprints on a KiCad 8 PCB,
+  a complete example, and a reference of every bundled footprint.
+- **Always current**: The site never serves these files from its offline
+  cache, so an assistant always reads the deployed version.
+
 ## PCB Previews Keep Your View
 
 December 13, 2026

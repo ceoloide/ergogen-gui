@@ -677,6 +677,30 @@ Git tracks the example preview SVGs in `public/images/previews`. Regenerate them
 only with `pnpm generate-previews` and review the diff. Builds never rewrite
 them.
 
+### Reference for language models
+
+`public/llms.txt` follows the [llms.txt](https://llmstxt.org) format and links
+to `public/llms-full.txt`. Vite copies both files to the root of the build, so
+the site serves them at its base path. Write the text of `llms-full.txt` above
+the heading `## Bundled footprint reference` by hand. `pnpm generate-llms`
+writes everything from that heading to the end of the file, from the footprint
+index of the prepared engine and the default commit of @ceoloide's footprint
+library in `patch/patch_ergogen.sh`. Run it, and commit the result, whenever
+you change `patch/footprints_index.js` or a footprint pin. It formats what it
+writes with Prettier, fails when the heading is missing, and a second run
+changes nothing:
+
+```shell
+pnpm generate-llms
+git diff --exit-code public/llms-full.txt
+```
+
+An override in `.prettierrc` makes `pnpm format:check` check both files as
+Markdown. `tests/llms-txt.test.ts` checks the format of both files, that each
+YAML example parses, and that each example with `meta.engine` asks for the
+engine that the text describes. The engine contract test
+`tests/engine-contract/llms-examples.test.ts` generates each such example.
+
 ## CI and deployment
 
 GitHub Actions runs validation and deployment under these rules:
@@ -984,7 +1008,9 @@ follows:
   Images under `images/`, `ergogen.png`, `favicon.ico`, and any file under
   `dependencies/` missing from the precache use a cache-first strategy on first
   use. These routes match below the build's base path. Google Fonts use
-  stale-while-revalidate for CSS and cache-first for font files.
+  stale-while-revalidate for CSS and cache-first for font files. Requests for
+  `llms.txt` and `llms-full.txt` match no route and no precache entry, so they
+  always reach the server.
 - **Analytics cleanup.** The service worker does not intercept analytics
   requests. On activation, it deletes the `workbox-background-sync` database
   that older builds used to queue hits.

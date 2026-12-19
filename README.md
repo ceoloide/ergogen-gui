@@ -27,6 +27,11 @@ Use Ergogen GUI in your browser to edit, preview, and export Ergogen keyboards:
   shows no example. **Empty Configuration** there asks for that older engine.
 - **Local storage and offline startup.** Save multiple configurations in browser
   storage and install the site as a Progressive Web App (PWA).
+- **Reference for language models.** The site serves
+  [`llms.txt`](public/llms.txt) and [`llms-full.txt`](public/llms-full.txt) at
+  its base path, such as `https://ergogen.xyz/llms.txt`. They tell a language
+  model how to write a configuration for the app and list the params of each
+  bundled footprint of @ceoloide.
 
 Use `infused-kim/diode` for the bundled `infused-kim` diode footprint. Replace
 the historical typo `infused-kimo/isde` in existing configurations. The app does
@@ -130,6 +135,8 @@ Check these hosting requirements before you deploy:
   logo when they first appear so later visits work offline. After you deploy a
   new build, the app shows an **Update Available** button that reloads the page
   into the new build.
+- **Plain text files.** Serve `llms.txt` and `llms-full.txt` as `text/plain`.
+  The service worker does not cache them, so each request reaches your host.
 
 ### GitHub Pages from a fork
 
