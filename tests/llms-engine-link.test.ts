@@ -172,7 +172,11 @@ describe('withEngineLink', () => {
   });
 });
 
-describe('the llms.txt of vite.config.mts', () => {
+// Each test loads vite.config.mts and runs a Vite build or dev server, which
+// can take longer than the default timeout when other test files run alongside.
+const viteTimeout = 20_000;
+
+describe('the llms.txt of vite.config.mts', { timeout: viteTimeout }, () => {
   const versionKeys = [
     'VITE_ERGOGEN_VERSION',
     'ERGOGEN_VERSION',
