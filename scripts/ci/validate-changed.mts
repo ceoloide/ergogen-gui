@@ -9,7 +9,8 @@
 // not ignore. A renamed file counts as a deleted file and an added file. The
 // command compares with the local origin/main and fails with exit status 2
 // when origin/main or the merge base is missing. When no file changed, it says
-// so and passes.
+// so and passes. VALIDATE_MAX_PARALLEL limits the stages that run at once, as
+// it does for `scripts/ci/validate.mts`.
 //
 // scripts/ci/validate.mts runs the stages. They have the names and the order
 // of the stages of `pnpm validate:fast`:
@@ -49,6 +50,7 @@ import { pathToFileURL } from 'node:url';
 import ts from 'typescript';
 import { isShellScript } from './lint-shell.mts';
 import {
+  parseMaxParallel,
   passed,
   runStages,
   validationStages,
@@ -621,6 +623,7 @@ export function planStages(
 }
 
 async function main() {
+  const maxParallel = parseMaxParallel(process.env.VALIDATE_MAX_PARALLEL);
   const print = (text: string) =>
     process.stdout.write(`[validate:changed] ${text}\n`);
   let comparison: ReturnType<typeof listChanges>;
@@ -650,8 +653,10 @@ async function main() {
     changedFileReader(process.cwd(), base)
   );
   plan.lines.forEach(print);
-  print('A pass here does not replace pnpm precommit before a commit.');
-  const run = await runStages(plan.stages);
+  print(
+    'A pull request still runs every check in full. Run pnpm precommit to run them all here.'
+  );
+  const run = await runStages(plan.stages, { maxParallel });
   process.exitCode = passed(run) ? 0 : 1;
 }
 
