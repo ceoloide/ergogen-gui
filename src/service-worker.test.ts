@@ -257,4 +257,21 @@ describe.each([
       `${base}index.html`
     );
   });
+
+  it('leaves navigations to llms.txt and llms-full.txt to the server', () => {
+    // Arrange
+    const [navigationMatcher] = mockRegisterRoute.mock.calls.find(
+      ([, handler]) => handler === 'bound-index-handler'
+    )!;
+    const navigate = (path: string) =>
+      navigationMatcher({
+        request: { mode: 'navigate' } as Request,
+        url: new URL(path, app),
+      });
+
+    // Act / Assert
+    expect(navigate('new')).toBe(true);
+    expect(navigate('llms.txt')).toBe(false);
+    expect(navigate('llms-full.txt')).toBe(false);
+  });
 });

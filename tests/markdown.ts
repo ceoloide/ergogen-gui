@@ -78,3 +78,40 @@ export const headingsOf = (
 
 export const anchorsOf = (text: string): Set<string> =>
   new Set(headingsOf(text).map(({ anchor }) => anchor));
+
+/**
+ * The content, and the line of the opening fence, of each fenced code block
+ * whose language is `yaml`, such as the examples of public/llms-full.txt.
+ */
+export const yamlBlocksOf = (
+  text: string
+): { text: string; line: number }[] => {
+  const blocks: { text: string; line: number }[] = [];
+  let open: { fence: string; yaml: boolean; line: number } | undefined;
+  let content: string[] = [];
+  text.split('\n').forEach((line, index) => {
+    const opening = /^ {0,3}(`{3,}|~{3,})\s*([^\s`]*)/.exec(line);
+    if (open === undefined) {
+      if (opening === null) return;
+      open = {
+        fence: opening[1],
+        yaml: opening[2] === 'yaml',
+        line: index + 1,
+      };
+      content = [];
+      return;
+    }
+    const closing = /^ {0,3}(`{3,}|~{3,})\s*$/.exec(line);
+    if (
+      closing !== null &&
+      closing[1][0] === open.fence[0] &&
+      closing[1].length >= open.fence.length
+    ) {
+      if (open.yaml) blocks.push({ text: content.join('\n'), line: open.line });
+      open = undefined;
+      return;
+    }
+    content.push(line);
+  });
+  return blocks;
+};

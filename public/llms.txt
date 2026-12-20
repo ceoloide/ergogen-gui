@@ -1,0 +1,30 @@
+# Ergogen Web UI
+
+> Ergogen Web UI runs Ergogen in the browser. Ergogen turns a YAML configuration into the points, outlines, cases, and KiCad PCBs of an ergonomic keyboard. The site bundles the footprint libraries of @ceoloide and @infused-kim, so a configuration can place their footprints without a download.
+
+## Ergogen Web UI
+
+- [Full reference for language models](llms-full.txt): How to place the bundled footprints, a complete configuration, and the params of each footprint of @ceoloide.
+
+## Ergogen engine
+
+- [Ergogen v4.3.0](https://github.com/ergogen/ergogen/releases/tag/v4.3.0): The Ergogen engine that this site runs, installed from `github:ergogen/ergogen#v4.3.0`.
+
+## Ergogen documentation
+
+- [Getting started](https://docs.ergogen.xyz/): Where to start, with a talk on the core concepts and links to the web deployments.
+- [Config overview](https://docs.ergogen.xyz/config-overview/): The top-level sections of a configuration and what each one builds on.
+- [Preprocessing](https://docs.ergogen.xyz/preprocessing/): The passes over a configuration before Ergogen reads it, such as dot notation and inheritance with `$extends`.
+- [Metadata](https://docs.ergogen.xyz/metadata/): The `meta` section, with the engine version that a configuration needs in `meta.engine`.
+- [Units](https://docs.ergogen.xyz/units/): The predefined units `U`, `u`, `cx`, and `cy`, and custom units and variables.
+- [Points](https://docs.ergogen.xyz/points/): Zones, columns, rows, anchors, and the attributes of each key.
+- [Outlines](https://docs.ergogen.xyz/outlines/): 2D shapes placed at points, and how to combine them.
+- [Cases](https://docs.ergogen.xyz/cases/): 3D case parts extruded from outlines.
+- [PCBs](https://docs.ergogen.xyz/pcbs/): Edge cuts, footprints, nets, params, and PCB templates.
+- [File formats](https://docs.ergogen.xyz/formats/): The input formats, including bundles with custom footprints, and the outputs.
+- [Usage](https://docs.ergogen.xyz/usage/): Ergogen on the web and on the command line.
+- [Next steps](https://docs.ergogen.xyz/next-steps/): Example configurations and tutorials by others.
+
+## Footprints
+
+- [ergogen-footprints](https://github.com/ceoloide/ergogen-footprints): The source of the footprints of @ceoloide that the site bundles as `ceoloide/<name>`.

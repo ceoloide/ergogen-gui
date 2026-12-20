@@ -8,8 +8,19 @@ import {
   waitForServiceWorkerControl,
   welcomeImages,
 } from './utils/baseAssets';
+import {
+  withEngineLink,
+  type EngineLink,
+} from '../scripts/llms/engine-link.mts';
 
 const IMAGE_CACHE = 'public-images-v1';
+
+/** Stands in for the engine item of llms.txt when comparing the rest. */
+const anyEngine: EngineLink = {
+  title: 'engine',
+  url: 'engine',
+  note: 'engine',
+};
 
 /** Reads the runtime image cache without creating it. */
 const cachedImageUrls = (page: Page) =>
@@ -112,5 +123,42 @@ test.describe('Service worker', () => {
     );
     await previews.first().scrollIntoViewIfNeeded();
     await shoot(`${test.info().project.name}-offline-welcome`);
+  });
+
+  test('serves llms.txt and llms-full.txt from the server as plain text', async ({
+    page,
+    baseURL,
+  }) => {
+    // Arrange: a service worker controls the app
+    const base = appBase(baseURL);
+    await page.goto('new');
+    expect(await waitForServiceWorkerControl(page)).toEqual({
+      scope: base,
+      script: `${base}service-worker.js`,
+    });
+
+    for (const file of ['llms.txt', 'llms-full.txt']) {
+      // Act: a navigation inside the scope of the worker
+      const response = await page.goto(`${base}${file}`);
+
+      // Assert: the server answers with the public file, not the app shell
+      expect(response, file).not.toBeNull();
+      expect(response!.status(), file).toBe(200);
+      expect(response!.headers()['content-type'], file).toMatch(
+        /^text\/plain\b/
+      );
+      expect(response!.fromServiceWorker(), file).toBe(false);
+      const served = await response!.body();
+      const committed = fs.readFileSync(`public/${file}`);
+      if (file === 'llms.txt') {
+        // The build links the engine that it runs, which ERGOGEN_VERSION can
+        // select, so only the rest of llms.txt matches the public file.
+        expect(withEngineLink(served.toString(), anyEngine), file).toBe(
+          withEngineLink(committed.toString(), anyEngine)
+        );
+      } else {
+        expect(served.equals(committed), file).toBe(true);
+      }
+    }
   });
 });

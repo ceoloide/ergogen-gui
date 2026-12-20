@@ -1,10 +1,12 @@
 import packageJson from './package.json';
 import { viteStaticCopy } from 'vite-plugin-static-copy';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, loadEnv, Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
+import { engineLinkOf, withEngineLink } from './scripts/llms/engine-link.mts';
 
 /**
  * Engine modules that the app imports and that Ergogen 4.2.1, the release
@@ -37,6 +39,44 @@ export const engineAliases = [
   { find: /^ergogen(?=\/|$)/, replacement: engineFolder },
 ];
 
+/**
+ * Serves and builds llms.txt with the link of the engine that the site runs.
+ * public/llms.txt links the canonical engine; this plugin links `specifier`
+ * and the version of the prepared engine instead (see DEVELOPMENT.md,
+ * "Reference for language models"). The dev server answers for the file
+ * before it serves the public folder, and the build writes it over the copy
+ * of the public folder.
+ */
+const llmsEngineLink = (specifier: string): Plugin => {
+  let publicDir = '';
+  const render = () => {
+    const engine = JSON.parse(
+      readFileSync(join(engineFolder, 'package.json'), 'utf8')
+    ) as { version: string };
+    return withEngineLink(
+      readFileSync(join(publicDir, 'llms.txt'), 'utf8'),
+      engineLinkOf(specifier, engine.version)
+    );
+  };
+  return {
+    name: 'llms-engine-link',
+    configResolved(config) {
+      publicDir = config.publicDir;
+    },
+    configureServer(server) {
+      const path = `${server.config.base}llms.txt`;
+      server.middlewares.use((request, response, next) => {
+        if (request.url?.split('?')[0] !== path) return next();
+        response.setHeader('Content-Type', 'text/plain; charset=utf-8');
+        response.end(render());
+      });
+    },
+    generateBundle() {
+      this.emitFile({ type: 'asset', fileName: 'llms.txt', source: render() });
+    },
+  };
+};
+
 // We will use standard React plugin and PWA plugin in injectManifest mode
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
@@ -48,6 +88,11 @@ export default defineConfig(({ mode }) => {
   )
     ? engineSpecifier
     : '';
+  const engineVersion =
+    env.VITE_ERGOGEN_VERSION ||
+    env.ERGOGEN_VERSION ||
+    env.REACT_APP_ERGOGEN_VERSION ||
+    defaultEngineVersion;
 
   return {
     resolve: { alias: engineAliases },
@@ -89,6 +134,7 @@ export default defineConfig(({ mode }) => {
           }
         },
       },
+      llmsEngineLink(engineVersion || engineSpecifier),
       // Copy the pinned prebuilt editor instead of rebuilding its compiler.
       viteStaticCopy({
         targets: [{ src: 'node_modules/monaco-editor/min/vs', dest: 'monaco' }],
@@ -142,12 +188,7 @@ export default defineConfig(({ mode }) => {
     ],
     base: env.VITE_PUBLIC_URL || env.PUBLIC_URL || '/',
     define: {
-      'import.meta.env.VITE_ERGOGEN_VERSION': JSON.stringify(
-        env.VITE_ERGOGEN_VERSION ||
-          env.ERGOGEN_VERSION ||
-          env.REACT_APP_ERGOGEN_VERSION ||
-          defaultEngineVersion
-      ),
+      'import.meta.env.VITE_ERGOGEN_VERSION': JSON.stringify(engineVersion),
       'import.meta.env.VITE_GTAG_ID': JSON.stringify(env.VITE_GTAG_ID || ''),
       'import.meta.env.VITE_FEATURE_TEMPLATES': JSON.stringify(
         env.VITE_FEATURE_TEMPLATES || env.REACT_APP_FEATURE_TEMPLATES || ''

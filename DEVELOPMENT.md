@@ -665,7 +665,9 @@ and **Empty Configuration** starts the empty configuration with that engine's
 version in `meta.engine`. Tracked preview SVGs for hidden examples still
 deploy, but the UI does not show them. Leave `ERGOGEN_VERSION` unset on any
 repository that deploys the canonical engine so its deployment also runs the
-[engine contract tests](#engine-contract-tests).
+[engine contract tests](#engine-contract-tests). The `llms.txt` of the site
+links the engine that it runs, as
+[Reference for language models](#reference-for-language-models) describes.
 
 Version checks read the engine's `package.json` version, so a development branch
 reports whatever version its `package.json` holds. Bump an engine development
@@ -676,6 +678,45 @@ GUI treats the branch as supporting every feature registered for that version.
 Git tracks the example preview SVGs in `public/images/previews`. Regenerate them
 only with `pnpm generate-previews` and review the diff. Builds never rewrite
 them.
+
+### Reference for language models
+
+`public/llms.txt` follows the [llms.txt](https://llmstxt.org) format and links
+to `public/llms-full.txt`. Vite copies both files to the root of the build, so
+the site serves them at its base path. Write the text of `llms-full.txt` above
+the heading `## Bundled footprint reference` by hand. `pnpm generate-llms`
+writes everything from that heading to the end of the file, from the footprint
+index of the prepared engine and the default commit of @ceoloide's footprint
+library in `patch/patch_ergogen.sh`. Run it, and commit the result, whenever
+you change `patch/footprints_index.js` or a footprint pin. It formats what it
+writes with Prettier, fails when the heading is missing, and a second run
+changes nothing:
+
+```shell
+pnpm generate-llms
+git diff --exit-code public/llms-full.txt
+```
+
+An override in `.prettierrc` makes `pnpm format:check` check both files as
+Markdown. `tests/llms-txt.test.ts` checks the format of both files, that each
+YAML example parses, and that each example with `meta.engine` asks for the
+engine that the text describes. The engine contract test
+`tests/engine-contract/llms-examples.test.ts` generates each such example.
+
+The section `## Ergogen engine` of `public/llms.txt` links the canonical engine
+of `package.json`. The plugin `llms-engine-link` of `vite.config.mts` serves
+`llms.txt` in the dev server, and writes it in the build, with the link of the
+engine that the site runs instead: the engine identity that the UI shows, which
+`VITE_ERGOGEN_VERSION`, `ERGOGEN_VERSION`, or `REACT_APP_ERGOGEN_VERSION`
+selects, and the version of the prepared engine. `scripts/llms/engine-link.mts`
+makes the link. A release tag of `ergogen/ergogen` links its release, a full
+commit SHA links the commit, another branch or tag links its tree, a repository
+without a ref links the repository, and an npm specifier links the release of
+the installed version, or its npm page for another package. A canonical build
+writes `llms.txt` unchanged, so keep the committed file canonical.
+`tests/llms-txt.test.ts` checks that it links the canonical engine, and
+`tests/llms-engine-link.test.ts` checks the link of each kind of specifier and
+that the dev server and the build link the engine of an override.
 
 ## CI and deployment
 
@@ -984,7 +1025,9 @@ follows:
   Images under `images/`, `ergogen.png`, `favicon.ico`, and any file under
   `dependencies/` missing from the precache use a cache-first strategy on first
   use. These routes match below the build's base path. Google Fonts use
-  stale-while-revalidate for CSS and cache-first for font files.
+  stale-while-revalidate for CSS and cache-first for font files. Requests for
+  `llms.txt` and `llms-full.txt` match no route and no precache entry, so they
+  always reach the server.
 - **Analytics cleanup.** The service worker does not intercept analytics
   requests. On activation, it deletes the `workbox-background-sync` database
   that older builds used to queue hits.
