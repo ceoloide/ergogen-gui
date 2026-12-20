@@ -17,7 +17,7 @@ import {
   renderFootprintReference,
   withFootprintReference,
 } from '../scripts/llms/footprint-reference.mts';
-import { yamlBlocksOf } from './markdown';
+import { withoutCodeBlocks, yamlBlocksOf } from './markdown';
 
 /**
  * Checks public/llms.txt and public/llms-full.txt, which the site serves for
@@ -136,7 +136,27 @@ describe('public/llms-full.txt', () => {
     expect(text).toMatch(/\n### ceoloide\/switch_choc_v1_v2\n/);
   });
 
-  it(`has YAML examples that parse and ask for engine ${TARGET_ENGINE}`, () => {
+  it('places the guide, recipes, 4.3.1 rules, and footprint reference H2 sections in order', () => {
+    // Arrange
+    const required = [
+      '## Configuration structure',
+      '## Recipes',
+      `## Ergogen ${TARGET_ENGINE} rules`,
+      REFERENCE_HEADING,
+    ];
+
+    // Act
+    const headings = withoutCodeBlocks(text)
+      .split('\n')
+      .filter((line) => line.startsWith('## '));
+
+    // Assert
+    expect(headings.filter((heading) => required.includes(heading))).toEqual(
+      required
+    );
+  });
+
+  it(`has at least six complete YAML examples that parse and ask for engine ${TARGET_ENGINE}`, () => {
     // Arrange
     const blocks = yamlBlocksOf(text);
 
@@ -156,7 +176,7 @@ describe('public/llms-full.txt', () => {
     const engines = configs
       .filter((config) => config?.meta?.engine !== undefined)
       .map((config) => config?.meta?.engine);
-    expect(engines.length).toBeGreaterThan(0);
+    expect(engines.length).toBeGreaterThanOrEqual(6);
     expect(engines.every((engine) => engine === TARGET_ENGINE)).toBe(true);
   });
 });

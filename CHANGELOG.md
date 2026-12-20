@@ -10,17 +10,18 @@ the configuration failed to generate.
 
 Now the site serves `llms.txt` and `llms-full.txt`, plain text files in the
 format that language models look for. Point an assistant at
-`https://ergogen.xyz/llms-full.txt`, and it learns how to place a bundled
-footprint, sees a complete configuration, and reads the params of each
-footprint of @ceoloide with their types and defaults.
+`https://ergogen.xyz/llms-full.txt`, and it gets a self-contained Ergogen 4.3.1
+configuration guide, complete recipes, 4.3.1 rules, and the params of each
+bundled footprint of @ceoloide with their types and defaults.
 
 **What changed:**
 
 - **`llms.txt`**: A short index of the Ergogen documentation and the full
   reference, at the base path of the site. It links the Ergogen engine that the
   site runs, so an assistant knows which engine it writes for.
-- **`llms-full.txt`**: How to place the bundled footprints on a KiCad 8 PCB,
-  a complete example, and a reference of every bundled footprint.
+- **`llms-full.txt`**: Configuration structure, six complete recipes (from
+  columnar stagger and thumb clusters to reversible KiCad 8 PCBs and 3D cases),
+  Ergogen 4.3.1 rules, and a reference of every bundled footprint.
 - **Always current**: The site never serves these files from its offline
   cache, so an assistant always reads the deployed version.
 

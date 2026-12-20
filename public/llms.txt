@@ -4,7 +4,7 @@
 
 ## Ergogen Web UI
 
-- [Full reference for language models](llms-full.txt): How to place the bundled footprints, a complete configuration, and the params of each footprint of @ceoloide.
+- [Full reference for language models](llms-full.txt): Ergogen 4.3.1 configuration structure, complete recipes, 4.3.1 rules, how to place bundled footprints on KiCad 8 PCBs, and the params of each footprint of @ceoloide.
 
 ## Ergogen engine
 
