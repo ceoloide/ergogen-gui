@@ -6,6 +6,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
+  parseMaxParallel,
   passed,
   renderTable,
   runStages,
@@ -60,15 +61,35 @@ const stage = (name: string, script: string, after: string[] = []): Stage => ({
 });
 
 /** Runs the stages and keeps what the runner writes. */
-async function run(stages: Stage[], stop?: AbortSignal) {
+async function run(stages: Stage[], stop?: AbortSignal, maxParallel?: number) {
   let output = '';
   const result = await runStages(stages, {
     write: (text) => {
       output += text;
     },
     stop,
+    maxParallel,
   });
   return { result, output };
+}
+
+/** The stages in the order the runner started them. */
+const startOrder = (output: string) =>
+  [...output.matchAll(/^\[validate\] (\S+) started$/gm)].map(
+    ([, name]) => name
+  );
+
+/** The most stages that the runner had running at once. */
+function mostRunningAtOnce(output: string) {
+  let running = 0;
+  let most = 0;
+  for (const [, event] of output.matchAll(
+    /^\[validate\] \S+ (started|passed|FAILED)/gm
+  )) {
+    running += event === 'started' ? 1 : -1;
+    most = Math.max(most, running);
+  }
+  return most;
 }
 
 const resultOf = ({ result }: Awaited<ReturnType<typeof run>>, name: string) =>
@@ -156,6 +177,25 @@ describe('the stages of pnpm validate', () => {
     expect(select).toThrow(/Unknown stage "tests"/);
   });
 
+  it('fail the runner from the command line on an invalid VALIDATE_MAX_PARALLEL before any stage starts', () => {
+    // Act
+    const result = spawnSync(
+      process.execPath,
+      [join(projectRoot, 'scripts/ci/validate.mts')],
+      {
+        encoding: 'utf8',
+        env: { ...process.env, VALIDATE_MAX_PARALLEL: '0' },
+      }
+    );
+
+    // Assert
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain(
+      'VALIDATE_MAX_PARALLEL must be a positive whole number, such as 2, not "0".'
+    );
+    expect(result.stdout).not.toContain('started');
+  });
+
   it('fail the runner from the command line on an unknown stage', () => {
     // Act
     const result = spawnSync(
@@ -170,7 +210,114 @@ describe('the stages of pnpm validate', () => {
   });
 });
 
+describe('parseMaxParallel', () => {
+  it('sets no limit when VALIDATE_MAX_PARALLEL is unset or empty', () => {
+    // Act and assert
+    expect(parseMaxParallel(undefined)).toBeUndefined();
+    expect(parseMaxParallel('')).toBeUndefined();
+  });
+
+  it('reads a positive whole number', () => {
+    // Act and assert
+    expect(parseMaxParallel('1')).toBe(1);
+    expect(parseMaxParallel('2')).toBe(2);
+    expect(parseMaxParallel('16')).toBe(16);
+  });
+
+  it.each(['0', '-1', '1.5', '2e0', ' 2', 'two', '99999999999999999999'])(
+    'rejects %j',
+    (value) => {
+      // Act
+      const parse = () => parseMaxParallel(value);
+
+      // Assert
+      expect(parse).toThrow(
+        `VALIDATE_MAX_PARALLEL must be a positive whole number, such as 2, not "${value}".`
+      );
+    }
+  );
+});
+
 describe('runStages', () => {
+  it('starts every ready stage at once without a limit', async () => {
+    // Arrange: each stage passes only if both others are running.
+    const stages = ['a', 'b', 'c'].map((name, _, names) =>
+      stage(
+        name,
+        `touch('${name}'); ${names
+          .filter((other) => other !== name)
+          .map((other) => `await waitFor('${other}');`)
+          .join(' ')}`
+      )
+    );
+
+    // Act
+    const outcome = await run(stages);
+
+    // Assert
+    expect(passed(outcome.result)).toBe(true);
+    expect(mostRunningAtOnce(outcome.output)).toBe(3);
+  });
+
+  it('runs at most maxParallel stages at once, starting ready stages in their order', async () => {
+    // Arrange: a runs long, so b, c and d share the second slot.
+    const stages = [
+      stage('a', 'await new Promise((done) => setTimeout(done, 500));'),
+      stage('b', 'await new Promise((done) => setTimeout(done, 50));'),
+      stage('c', 'await new Promise((done) => setTimeout(done, 50));'),
+      stage('d', 'await new Promise((done) => setTimeout(done, 50));'),
+    ];
+
+    // Act
+    const outcome = await run(stages, undefined, 2);
+
+    // Assert
+    expect(passed(outcome.result)).toBe(true);
+    expect(startOrder(outcome.output)).toEqual(['a', 'b', 'c', 'd']);
+    expect(mostRunningAtOnce(outcome.output)).toBe(2);
+  });
+
+  it('starts the next ready stage in order when a slot frees', async () => {
+    // Arrange: unit waits for engine, so the slot that lint frees goes to
+    // format, and unit takes the slot that engine frees.
+    const stages = [
+      stage(
+        'engine',
+        "await new Promise((done) => setTimeout(done, 400)); touch('engine');"
+      ),
+      stage('lint', ''),
+      stage('unit', "if (!fs.existsSync(at('engine'))) process.exit(1);", [
+        'engine',
+      ]),
+      stage('format', 'await new Promise((done) => setTimeout(done, 50));'),
+    ];
+
+    // Act
+    const outcome = await run(stages, undefined, 2);
+
+    // Assert
+    expect(passed(outcome.result)).toBe(true);
+    expect(startOrder(outcome.output)).toEqual([
+      'engine',
+      'lint',
+      'format',
+      'unit',
+    ]);
+    expect(mostRunningAtOnce(outcome.output)).toBe(2);
+  });
+
+  it('rejects a maxParallel below 1 before any stage starts', async () => {
+    // Arrange
+    const stages = [stage('a', "touch('a');")];
+
+    // Act
+    const running = run(stages, undefined, 0);
+
+    // Assert
+    await expect(running).rejects.toThrow('maxParallel must be at least 1');
+    expect(existsSync(file('a'))).toBe(false);
+  });
+
   it('starts stages that wait for nothing at the same time', async () => {
     // Arrange: each stage passes only if the other is running.
     const stages = [

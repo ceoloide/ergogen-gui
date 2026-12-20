@@ -3,7 +3,11 @@
 //   node scripts/ci/validate.mts [stage...]
 //
 // Without arguments it runs every stage, as `pnpm validate` does. With stage
-// names it runs those stages and the stages they wait for. Each stage runs
+// names it runs those stages and the stages they wait for. When the
+// environment variable VALIDATE_MAX_PARALLEL holds a positive whole number N,
+// at most N stages run at once, and a stage that is ready waits for a free
+// slot; ready stages start in their listed order. Without it, every ready
+// stage starts at once. Each stage runs
 // `pnpm run <stage>`. The runner keeps the output of each stage and prints it
 // whole when the stage ends, so the output of two stages never mixes. Then it
 // prints a table of start times, durations and results. The exit status is 0
@@ -109,6 +113,23 @@ export function selectStages(
   return stages.filter((stage) => selected.has(stage.name));
 }
 
+/**
+ * The most stages that may run at once, read from VALIDATE_MAX_PARALLEL.
+ * Undefined, for no limit, when the variable is unset or empty.
+ */
+export function parseMaxParallel(
+  value: string | undefined
+): number | undefined {
+  if (value === undefined || value === '') return undefined;
+  const count = /^\d+$/.test(value) ? Number(value) : Number.NaN;
+  if (!Number.isSafeInteger(count) || count < 1) {
+    throw new Error(
+      `VALIDATE_MAX_PARALLEL must be a positive whole number, such as 2, not "${value}".`
+    );
+  }
+  return count;
+}
+
 const seconds = (milliseconds: number) => (milliseconds / 1000).toFixed(1);
 
 const describe = (stage: StageRun) => {
@@ -154,17 +175,27 @@ interface RunOptions {
   write?: (text: string) => void;
   /** Stops the run. By default SIGINT and SIGTERM stop it. */
   stop?: AbortSignal;
+  /** The most stages that run at once. By default there is no limit. */
+  maxParallel?: number;
 }
 
 /**
- * Starts each stage as soon as the stages it waits for have passed, prints
+ * Starts each stage as soon as the stages it waits for have passed and fewer
+ * than `maxParallel` stages are running, in the order of the stages, prints
  * each stage's output when it ends and the table at the end, and resolves
  * when every stage has ended.
  */
 export async function runStages(
   stages: readonly Stage[],
-  { write = (text) => process.stdout.write(text), stop }: RunOptions = {}
+  {
+    write = (text) => process.stdout.write(text),
+    stop,
+    maxParallel = Number.POSITIVE_INFINITY,
+  }: RunOptions = {}
 ): Promise<ValidationRun> {
+  if (Number.isNaN(maxParallel) || maxParallel < 1) {
+    throw new Error(`maxParallel must be at least 1, not ${maxParallel}.`);
+  }
   stages.forEach(({ name, after }, index) => {
     const earlier = new Set(stages.slice(0, index).map((stage) => stage.name));
     const missing = after.find((prerequisite) => !earlier.has(prerequisite));
@@ -203,7 +234,12 @@ export async function runStages(
             });
           if (stopSignal.aborted) notRun('the run was stopped');
           else if (blocker !== undefined) notRun(`${blocker} did not pass`);
-          else if (stage.after.every((name) => ended.has(name))) start(stage);
+          else if (
+            stage.after.every((name) => ended.has(name)) &&
+            running.size < maxParallel
+          ) {
+            start(stage);
+          }
         }
         if (running.size === 0) allEnded();
       };
@@ -278,8 +314,9 @@ export async function runStages(
 }
 
 async function main() {
+  const maxParallel = parseMaxParallel(process.env.VALIDATE_MAX_PARALLEL);
   const stages = selectStages(validationStages, process.argv.slice(2));
-  const run = await runStages(stages);
+  const run = await runStages(stages, { maxParallel });
   process.exitCode = passed(run) ? 0 : 1;
 }
 
