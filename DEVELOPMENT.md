@@ -767,14 +767,25 @@ that the dev server and the build link the engine of an override.
 GitHub Actions runs validation and deployment under these rules:
 
 - `ci.yaml` runs on every pull request, including stacked ones, with a
-  read-only token and unpersisted checkout credentials. It runs
-  `pnpm check:version` as [Version](#version) describes, then `pnpm metrics`,
-  then Playwright, then `pnpm verify analytics` as
-  [Verification](#verification) describes, then `pnpm test:reports`, and
-  uploads `reports/` and Playwright output. See
-  [Pull request evidence](#pull-request-evidence). A newer push to the pull
-  request cancels the run of the older push, so a cancelled `lint-and-test`
-  check on an older commit is expected.
+  read-only token and unpersisted checkout credentials. Its `lint-and-test`
+  job, which branch rules require, waits for the validation jobs, checks out
+  nothing, and fails unless each one succeeded, also when the run was
+  cancelled. A newer push to the pull request cancels the run of the older
+  push, so a failed `lint-and-test` check on an older commit is expected. The
+  validation jobs run at the same time, each on a fresh checkout and install,
+  and each runs `pnpm test:reports --job <id>` and uploads `reports/` and
+  Playwright output, as [Pull request evidence](#pull-request-evidence)
+  describes. The browser jobs install only the headless Chromium shell.
+  - `checks` runs `pnpm check:version` as [Version](#version) describes, then
+    `pnpm metrics` with every stage of `pnpm validate` except `test:unit`.
+  - `unit (1)` and `unit (2)` each run half of the Vitest files with
+    `pnpm test:unit --shard`.
+  - `e2e-root (1)` to `e2e-root (6)` each run a sixth of the tests of the
+    `chromium` project with `PLAYWRIGHT_PROJECTS=root` and `--shard`.
+  - `e2e-extras` runs the other three Playwright projects with
+    `PLAYWRIGHT_PROJECTS=extras`.
+  - `journey` runs `pnpm verify analytics` as [Verification](#verification)
+    describes.
 - `deploy.yaml` runs on pushes to `main`, manual dispatch, and
   `repository_dispatch`, and never on pull requests. Its `build`, `deploy`, and
   `smoke` jobs build once and publish that exact build, as
@@ -909,10 +920,13 @@ expired.
 ### Pull request evidence
 
 `scripts/ci/contract.mts` defines a passing pull request run as a list of
-jobs, `validationJobs`, with the steps and reports of each. It requires the
-`lint-and-test` job of `ci.yaml`, all five of its named steps, and two JUnit
-reports that each hold at least one test and no failures, errors, or skipped
-tests. The browser report must include every Playwright project.
+jobs, `validationJobs`, with the shards, steps, and reports of each, and the
+required `lint-and-test` job, which passes only when they all succeeded. Every
+shard of a job must pass its named steps. Each unit shard must write
+`reports/unit.xml`, and each browser shard `reports/browser.xml`, that holds
+at least one test and no failures, errors, or skipped tests. The browser
+reports of `e2e-root` must include the `chromium` project, and the browser
+report of `e2e-extras` each of the other three projects.
 
 In CI, `pnpm test:reports` runs even after a failed step. It fails the job when
 the reports break the contract or when the validation, browser, or analytics
@@ -922,8 +936,9 @@ counts the analytics journey by the outcome of its step and does not read
 `reports/verify/`. Without an argument it checks every report of the contract,
 as after `pnpm validate:extended`. `pnpm test:reports --job <id>` checks only
 the reports of that job, records the job in the evidence, and fails at once for
-an id that the contract does not name. The uploaded artifact is named
-`validation-<PR head>-attempt-<n>` and holds that proof too.
+an id that the contract does not name. Each job and shard uploads an artifact
+named `validation-<PR head>-attempt-<n>-<job>`, or
+`validation-<PR head>-attempt-<n>-<job>-<shard>`, that holds that proof too.
 
 Always assess a pull request from an up-to-date `main` checkout, never from the
 pull request branch:
@@ -1242,7 +1257,7 @@ files are the `*.test.ts` and `*.test.tsx` files and `src/setupTests.tsx`.
 A change that users notice also gets a [changelog](#changelog) entry. A raise
 creates no tag and no release.
 
-`pnpm check:version` checks this rule. The `lint-and-test` job of `ci.yaml`
+`pnpm check:version` checks this rule. The `checks` job of `ci.yaml`
 runs it for every pull request against the base branch of that pull request,
 so each pull request of a stack raises the version once from its parent. The
 check merges the pull request into its base, as GitHub does, and compares the
@@ -1307,9 +1322,9 @@ Google Tag Manager. `result.json` lists those hosts in
 `observed.analyticsHosts`. The `offline` journey serves builds of its own, so
 it cannot run with `--url`.
 
-The required `lint-and-test` job runs one journey. It runs
-`pnpm verify analytics` after the browser tests and fails when the journey
-fails or does not run. The build of the journey uses the tag ID
+The `journey` job of `ci.yaml` runs one journey, `pnpm verify analytics`, and
+fails when the journey fails or does not run, which fails the required
+`lint-and-test` job too. The build of the journey uses the tag ID
 `G-TESTJOURNEY`, and the journey answers each request to Google itself, so the
 step reaches no analytics property. The `gallery` job runs every journey, as
 the next section describes.

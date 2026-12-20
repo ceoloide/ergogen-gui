@@ -183,13 +183,17 @@ This section lists what `tests/workflow-security.test.ts` checks, as
 [CI and deployment](../../DEVELOPMENT.md#ci-and-deployment) mentions.
 
 `tests/workflow-security.test.ts` checks permissions, triggers, credentials, the
-artifact handoff, the shared validation step, the version check, what the
+artifact handoff, the shared validation steps, the version check, what the
 write-scoped jobs may run, and agreement between `ci.yaml`, the ruleset
-proposal, and the evidence contract. It also runs the script of the gallery
-step of `gallery.yaml`, and the scripts of the steps of `preview.yaml` that
-decide, check, install, deploy, and comment, with pull request events and stub
-commands, and the title check step of `title.yaml` with titles that hold shell
-syntax.
+proposal, and the evidence contract: the jobs, their shards, the shard totals
+and Playwright project groups in their commands, their steps, and their
+artifact names. It also checks that the `checks` and `unit` jobs together run
+every stage of `pnpm validate`. It runs the script of the `lint-and-test` job
+with the job results `success`, `failure`, `cancelled`, `skipped`, and none,
+the script of the gallery step of `gallery.yaml`, and the scripts of the steps
+of `preview.yaml` that decide, check, install, deploy, and comment, with pull
+request events and stub commands, and the title check step of `title.yaml` with
+titles that hold shell syntax.
 
 ## Release tests
 
@@ -263,20 +267,26 @@ Everything a pull request run produces comes from code that the pull request can
 change, so assess a pull request from an up-to-date `main` checkout, never from
 the pull request branch.
 
+The `lint-and-test` job runs with `always()`, so a failed or cancelled
+validation job makes it fail instead of skipping it, because GitHub accepts a
+skipped required check. A pull request can still change that job, so the
+assessor checks every validation job itself and reads the `lint-and-test`
+result only as the check that branch rules see.
+
 `pnpm assess:pr` exits 0 only if all of these conditions hold:
 
 - The pull request is open and targets `main`, and its state, target branch,
   head, and base did not change while it was assessed.
 - The newest `ci.yaml` `pull_request` run for that exact head completed with
-  success, every job of its latest attempt succeeded, each job that
+  success, every job of its latest attempt succeeded, each job and shard that
   `validationJobs` in `scripts/ci/contract.mts` names ran exactly once with
   each of its required steps, and no newer run or re-run started during the
   assessment.
 - The `lint-and-test` job is the only latest `lint-and-test` check on the head
   and was created by the GitHub Actions app (ID 15368), so a same-named check
   from another workflow or app fails the assessment.
-- The artifact of each contract job for that run and attempt exists, was
-  created during the attempt, matches its published SHA-256 digest, and its
+- The artifact of each contract job and shard for that run and attempt exists,
+  was created during the attempt, matches its published SHA-256 digest, and its
   reports satisfy that job's contract when checked again with `main`'s code.
 - Each artifact's evidence names this pull request, head, run, and attempt, and
   either names its job or no job. Every job tested the same commit, and that

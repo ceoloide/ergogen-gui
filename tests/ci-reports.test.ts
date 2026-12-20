@@ -12,10 +12,11 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   mergeReports,
   requiredReports,
+  validationJobs,
   validationRuns,
   type ValidationJob,
 } from '../scripts/ci/contract.mts';
@@ -341,32 +342,32 @@ describe('pnpm test:reports', { timeout: processTimeout }, () => {
   });
 
   it('checks one job of the contract with --job and records it', async () => {
-    // Act
-    const result = await runCheck(
-      {
-        'reports/unit.xml': report('unit.xml'),
-        'reports/browser.xml': report('browser.xml'),
-      },
-      ['--job', 'lint-and-test']
-    );
+    // Act: a unit shard writes no browser report.
+    const result = await runCheck({ 'reports/unit.xml': report('unit.xml') }, [
+      '--job',
+      'unit',
+    ]);
 
     // Assert
     expect(result.exitCode).toBe(0);
     expect(result.evidence).toMatchObject({
       schema: 2,
-      job: 'lint-and-test',
+      job: 'unit',
       passed: true,
     });
     expect(result.evidence?.reports.map((checked) => checked.path)).toEqual([
       'reports/unit.xml',
-      'reports/browser.xml',
     ]);
   });
 
   it.each([
     ['an unknown job', ['--job', 'unknown']],
+    [
+      'the required job, which is not a validation job',
+      ['--job', 'lint-and-test'],
+    ],
     ['a missing job id', ['--job']],
-    ['an unknown argument', ['--jobs', 'lint-and-test']],
+    ['an unknown argument', ['--jobs', 'unit']],
   ])('fails before checking anything for %s', async (_case, args) => {
     // Act
     const result = await runCheck(
@@ -380,7 +381,7 @@ describe('pnpm test:reports', { timeout: processTimeout }, () => {
     // Assert
     expect(result.exitCode).toBe(2);
     expect(result.stderr).toContain(
-      'Usage: pnpm test:reports [--job <id>], where <id> is one of: lint-and-test'
+      'Usage: pnpm test:reports [--job <id>], where <id> is one of: checks, unit, e2e-root, e2e-extras, journey'
     );
     expect(result.evidence).toBeUndefined();
     expect(result.summary).toBe('');
@@ -470,25 +471,64 @@ describe('validation jobs', () => {
     ]);
   });
 
-  it('keeps the artifact name without a job for a single unsharded job', () => {
+  it('requires a check run and an artifact for each job and shard of the contract', () => {
     // Act
     const runs = validationRuns('abc', 1);
 
     // Assert
     expect(runs.map(({ name, artifact }) => ({ name, artifact }))).toEqual([
-      { name: 'lint-and-test', artifact: 'validation-abc-attempt-1' },
+      { name: 'checks', artifact: 'validation-abc-attempt-1-checks' },
+      { name: 'unit (1)', artifact: 'validation-abc-attempt-1-unit-1' },
+      { name: 'unit (2)', artifact: 'validation-abc-attempt-1-unit-2' },
+      { name: 'e2e-root (1)', artifact: 'validation-abc-attempt-1-e2e-root-1' },
+      { name: 'e2e-root (2)', artifact: 'validation-abc-attempt-1-e2e-root-2' },
+      { name: 'e2e-root (3)', artifact: 'validation-abc-attempt-1-e2e-root-3' },
+      { name: 'e2e-root (4)', artifact: 'validation-abc-attempt-1-e2e-root-4' },
+      { name: 'e2e-root (5)', artifact: 'validation-abc-attempt-1-e2e-root-5' },
+      { name: 'e2e-root (6)', artifact: 'validation-abc-attempt-1-e2e-root-6' },
+      { name: 'e2e-extras', artifact: 'validation-abc-attempt-1-e2e-extras' },
+      { name: 'journey', artifact: 'validation-abc-attempt-1-journey' },
     ]);
   });
 });
 
 describe('browser report contract', { timeout: processTimeout }, () => {
-  it('requires exactly the Playwright projects that the config defines', async () => {
-    // Arrange
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  });
+
+  /** The project names of playwright.config.mts for PLAYWRIGHT_PROJECTS. */
+  const projectsOf = async (group: string) => {
+    vi.resetModules();
+    vi.stubEnv('PLAYWRIGHT_PROJECTS', group);
     const config = (await import('../playwright.config.mts')).default;
+    return config.projects?.map((project) => project.name).sort();
+  };
+
+  it('requires exactly the Playwright projects that the config defines', async () => {
+    // Act
+    const projects = await projectsOf('');
 
     // Assert
-    expect(config.projects?.map((project) => project.name).sort()).toEqual(
-      [...browser.projects].sort()
-    );
+    expect(projects).toEqual([...browser.projects].sort());
   });
+
+  it.each(
+    validationJobs.flatMap((job) =>
+      job.projectGroup === undefined ? [] : [[job.id, job] as const]
+    )
+  )(
+    'requires of %s exactly the projects that its PLAYWRIGHT_PROJECTS group runs',
+    async (_id, job) => {
+      // Arrange
+      const report = job.reports.find(({ path }) => path === browser.path);
+
+      // Act
+      const projects = await projectsOf(job.projectGroup!);
+
+      // Assert
+      expect(projects).toEqual([...report!.projects].sort());
+    }
+  );
 });

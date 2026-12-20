@@ -6,7 +6,10 @@
 /** The only workflow whose runs count as pull request validation. */
 export const workflowPath = '.github/workflows/ci.yaml';
 
-/** The job, and therefore the check run name, that branch rules require. */
+/**
+ * The job, and therefore the check run name, that branch rules require. It is
+ * not a validation job: it passes only when every validation job succeeded.
+ */
 export const requiredJob = 'lint-and-test';
 
 /** The GitHub Actions app, which creates the check run for each job. */
@@ -40,29 +43,65 @@ export interface ValidationJob {
   projectGroup?: 'root' | 'extras';
 }
 
+/** The validation jobs of ci.yaml, which run at the same time. */
 export const validationJobs: readonly ValidationJob[] = [
   {
-    id: 'lint-and-test',
+    id: 'checks',
     steps: [
+      'Check version',
       'Validate',
+      'Check test reports',
+      'Upload validation reports',
+    ],
+    reports: [],
+  },
+  {
+    id: 'unit',
+    shards: 2,
+    steps: ['Unit tests', 'Check test reports', 'Upload validation reports'],
+    reports: [{ name: 'unit', path: 'reports/unit.xml', projects: [] }],
+  },
+  {
+    id: 'e2e-root',
+    shards: 6,
+    steps: [
       'Browser acceptance',
-      'Analytics journey',
       'Check test reports',
       'Upload validation reports',
     ],
     reports: [
-      { name: 'unit', path: 'reports/unit.xml', projects: [] },
+      { name: 'browser', path: 'reports/browser.xml', projects: ['chromium'] },
+    ],
+    projectGroup: 'root',
+  },
+  {
+    id: 'e2e-extras',
+    steps: [
+      'Browser acceptance',
+      'Check test reports',
+      'Upload validation reports',
+    ],
+    reports: [
       {
         name: 'browser',
         path: 'reports/browser.xml',
         projects: [
-          'chromium',
           'chromium-subpath',
           'chromium-subpath-update',
           'chromium-dev',
         ],
       },
     ],
+    projectGroup: 'extras',
+  },
+  {
+    id: 'journey',
+    steps: [
+      'Analytics journey',
+      'Check test reports',
+      'Upload validation reports',
+    ],
+    reports: [],
   },
 ];
 
@@ -91,12 +130,12 @@ export const requiredReports: readonly RequiredReport[] =
 /**
  * Names a reports artifact after the PR head that was tested and the run
  * attempt that produced it, so a rerun never reuses an older attempt's files,
- * and after the job and shard that uploaded it, if given.
+ * and after the job and, if it has one, the shard that uploaded it.
  */
 export const artifactName = (
   headSha: string,
   runAttempt: number | string,
-  job?: string,
+  job: string,
   shard?: number | string
 ) =>
   [`validation-${headSha}-attempt-${runAttempt}`, job, shard]
@@ -113,27 +152,19 @@ export interface ValidationRun {
   artifact: string;
 }
 
-/**
- * Every check run that validation must produce for a PR head and attempt. A
- * single unsharded job keeps the artifact name without the job.
- */
+/** Every check run that validation must produce for a PR head and attempt. */
 export const validationRuns = (
   headSha: string,
   runAttempt: number | string,
   jobs: readonly ValidationJob[] = validationJobs
-): ValidationRun[] => {
-  const lone = jobs.length === 1 && jobs[0].shards === undefined;
-  return jobs.flatMap((job) =>
+): ValidationRun[] =>
+  jobs.flatMap((job) =>
     job.shards === undefined
       ? [
           {
             job,
             name: job.id,
-            artifact: artifactName(
-              headSha,
-              runAttempt,
-              lone ? undefined : job.id
-            ),
+            artifact: artifactName(headSha, runAttempt, job.id),
           },
         ]
       : Array.from({ length: job.shards }, (_, index) => ({
@@ -143,4 +174,3 @@ export const validationRuns = (
           artifact: artifactName(headSha, runAttempt, job.id, index + 1),
         }))
   );
-};

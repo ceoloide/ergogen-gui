@@ -17,11 +17,12 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import yaml from 'js-yaml';
 import {
+  artifactName,
   githubActionsAppId,
   requiredJob,
   validationJobs,
-  validationRuns,
 } from '../scripts/ci/contract.mts';
+import { selectStages, validationStages } from '../scripts/ci/validate.mts';
 import { DEPENDENCY_INPUTS } from '../scripts/verify/verify.mts';
 
 interface Step {
@@ -38,7 +39,9 @@ interface Step {
 }
 
 interface Job {
+  name?: string;
   'runs-on': string;
+  strategy?: unknown;
   outputs?: Record<string, string>;
   permissions?: Record<string, string>;
   needs?: string | string[];
@@ -83,6 +86,42 @@ const widerAccess = new Map<Job, Record<string, string>>([
 ]);
 const action = (job: Job, name: string) =>
   job.steps.find((step) => step.uses?.startsWith(name + '@'));
+// The validation jobs of the contract, then the required job.
+const validationIds = validationJobs.map(({ id }) => id);
+const ciJobIds = [...validationIds, requiredJob];
+const contractJob = (id: string) =>
+  validationJobs.find((job) => job.id === id)!;
+const checksValidation =
+  'pnpm metrics format:check lint typecheck:app typecheck:tooling typecheck:declarations build';
+// The step of each validation job that validates: its name, the id whose
+// outcome the report check reads, and its command, with the shard totals and
+// the Playwright project groups of the contract.
+const validationSteps: Record<
+  string,
+  { name: string; id: string; run: string }
+> = {
+  checks: { name: 'Validate', id: 'validate', run: checksValidation },
+  unit: {
+    name: 'Unit tests',
+    id: 'unit',
+    run: `pnpm test:unit --shard="$SHARD/${contractJob('unit').shards}"`,
+  },
+  'e2e-root': {
+    name: 'Browser acceptance',
+    id: 'browser',
+    run: `PLAYWRIGHT_PROJECTS=${contractJob('e2e-root').projectGroup} pnpm test:e2e --shard="$SHARD/${contractJob('e2e-root').shards}"`,
+  },
+  'e2e-extras': {
+    name: 'Browser acceptance',
+    id: 'browser',
+    run: `PLAYWRIGHT_PROJECTS=${contractJob('e2e-extras').projectGroup} pnpm test:e2e`,
+  },
+  journey: {
+    name: 'Analytics journey',
+    id: 'analytics',
+    run: 'pnpm verify analytics',
+  },
+};
 
 describe('workflow validation tools', () => {
   it('runs actionlint from the shared lint command', () => {
@@ -199,21 +238,22 @@ describe('HC-013a deployment policy', () => {
 
   it('requires shared PR validation without conditional skips', () => {
     // Arrange
-    const job = ci.jobs['lint-and-test'];
+    const commands = Object.entries(validationSteps).map(
+      ([id, { run }]) => [id, run] as const
+    );
 
     // Assert
-    expect(job.if).toBeUndefined();
-    expect(job['continue-on-error']).not.toBe(true);
-    // pnpm metrics runs every stage of scripts/ci/validate.mts, and
+    // pnpm metrics runs the named stages of scripts/ci/validate.mts, and
     // tests/validate.test.ts checks that pnpm validate runs the same stages.
     expect(packageJson.scripts.metrics).toBe('node scripts/ci/metrics.mts');
     // pnpm verify exits with 1 when a journey fails or does not run.
     expect(packageJson.scripts.verify).toBe('node scripts/verify/verify.mts');
-    for (const command of [
-      'pnpm metrics',
-      'pnpm test:e2e',
-      'pnpm verify analytics',
-    ]) {
+    expect(commands.map(([id]) => id)).toEqual(validationIds);
+    for (const [id, command] of commands) {
+      const job = ci.jobs[id];
+      expect(job.if).toBeUndefined();
+      expect(job.needs).toBeUndefined();
+      expect(job['continue-on-error']).toBeUndefined();
       const step = job.steps.find((candidate) => candidate.run === command);
       expect(step).toBeDefined();
       expect(step?.if).toBeUndefined();
@@ -221,9 +261,24 @@ describe('HC-013a deployment policy', () => {
     }
   });
 
+  it('runs every stage of pnpm validate in the checks and unit jobs', () => {
+    // Arrange: the checks job names its stages after pnpm metrics, and
+    // validate.mts adds the stages that they wait for.
+    const named = checksValidation.split(' ').slice(2);
+    const checks = selectStages(validationStages, named).map(
+      ({ name }) => name
+    );
+
+    // Assert: test:unit runs in the unit job, through the same script.
+    expect(checks).not.toContain('test:unit');
+    expect([...checks, 'test:unit'].sort()).toEqual(
+      validationStages.map(({ name }) => name).sort()
+    );
+  });
+
   it('checks the version against the base before validation, and the check can fail the job', () => {
     // Arrange
-    const job = ci.jobs['lint-and-test'];
+    const job = ci.jobs.checks;
     const commands = job.steps.map((step) => step.run);
     const command = 'pnpm check:version HEAD^1';
     const step = job.steps.find((candidate) => candidate.run === command);
@@ -237,7 +292,7 @@ describe('HC-013a deployment policy', () => {
     expect(step?.if).toBeUndefined();
     expect(step?.['continue-on-error']).not.toBe(true);
     expect(commands.indexOf(command)).toBeLessThan(
-      commands.indexOf('pnpm metrics')
+      commands.indexOf(checksValidation)
     );
     expect(action(job, 'actions/checkout')?.with).toEqual({
       'fetch-depth': 2,
@@ -248,20 +303,25 @@ describe('HC-013a deployment policy', () => {
   it('builds with VITE_GTAG_ID as the only analytics tag variable', () => {
     // Arrange: vite.config.mts reads only VITE_GTAG_ID, so GitHub builds must
     // pass only the matching repository variable.
+    const checks = ci.jobs.checks.steps.find(
+      (step) => step.run === checksValidation
+    );
     const validations = [
-      ci.jobs['lint-and-test'].steps.find(
-        (step) => step.run === 'pnpm metrics'
-      ),
+      checks,
       build.steps.find((step) => step.run === 'pnpm validate'),
     ];
-    const journey = ci.jobs['lint-and-test'].steps.find(
+    const journey = ci.jobs.journey.steps.find(
       (step) => step.run === 'pnpm verify analytics'
     );
+    const ciStepsWithTag = Object.values(ci.jobs)
+      .flatMap((job) => job.steps)
+      .filter((step) => JSON.stringify(step).includes('VITE_GTAG_ID'));
 
     // Assert
     for (const step of validations) {
       expect(step?.env?.VITE_GTAG_ID).toBe('${{ vars.VITE_GTAG_ID }}');
     }
+    expect(ciStepsWithTag).toEqual([checks]);
     // scripts/verify/playwright.config.mts builds the journey with the tag ID
     // G-TESTJOURNEY, so the step needs no variable and no secret.
     expect(journey?.env).toBeUndefined();
@@ -514,7 +574,7 @@ describe('pull request screenshot gallery', () => {
     // Assert
     expect(gallery.on).toEqual({ pull_request: null });
     expect(Object.keys(gallery.jobs)).toEqual(['gallery']);
-    expect(Object.keys(ci.jobs)).toEqual([requiredJob]);
+    expect(Object.keys(ci.jobs)).toEqual(ciJobIds);
   });
 
   it('reads no secret, writes nothing to GitHub, and passes no expression into a script', () => {
@@ -614,7 +674,7 @@ describe('pull request title check', () => {
   it('runs in a job of its own, apart from the validation job, and leaves the triggers of ci.yaml alone', () => {
     // Assert: a body edit fires "edited", so it reruns only this job.
     expect(Object.keys(title.jobs)).toEqual(['conventional-commits']);
-    expect(Object.keys(ci.jobs)).toEqual([requiredJob]);
+    expect(Object.keys(ci.jobs)).toEqual(ciJobIds);
     expect(ci.on).toEqual({ pull_request: null });
   });
 
@@ -818,7 +878,7 @@ describe('pull request previews', () => {
       'deploy',
       'journey',
     ]);
-    expect(Object.keys(ci.jobs)).toEqual([requiredJob]);
+    expect(Object.keys(ci.jobs)).toEqual(ciJobIds);
   });
 
   it('cancels the preview of an older push to the same pull request', () => {
@@ -1629,11 +1689,12 @@ describe('deployment engine selection', () => {
       'utf8'
     );
     expect(text).not.toContain('ERGOGEN_VERSION');
-    expect(
-      ci.jobs['lint-and-test'].steps.find(
-        (s) => s.name === 'Install locked dependencies'
-      )?.run
-    ).toBe(frozenInstall);
+    for (const id of validationIds) {
+      expect(
+        ci.jobs[id].steps.find((s) => s.name === 'Install locked dependencies')
+          ?.run
+      ).toBe(frozenInstall);
+    }
   });
 
   it('reads the repository variable only in the resolve step, through env', () => {
@@ -1705,73 +1766,195 @@ describe('deployment engine selection', () => {
 });
 
 describe('HC-014 validation evidence contract', () => {
-  const runs = validationRuns(
-    '${{ github.event.pull_request.head.sha }}',
-    '${{ github.run_attempt }}'
-  );
+  const head = '${{ github.event.pull_request.head.sha }}';
+  const attempt = '${{ github.run_attempt }}';
+  const shard = '${{ matrix.shard }}';
   const steps = (id: string) => ci.jobs[id]?.steps ?? [];
   const step = (id: string, name: string) =>
     steps(id).find((s) => s.name === name);
+  const jobs = validationJobs.map((job) => [job.id, job] as const);
+  const shardedJobs = jobs.filter(([, job]) => job.shards !== undefined);
+  const singleJobs = jobs.filter(([, job]) => job.shards === undefined);
+  const browserJobs = ['e2e-root', 'e2e-extras', 'journey'];
+  const gate = ci.jobs[requiredJob];
 
-  it('runs pull request validation as the jobs of the contract', () => {
-    // Assert: the job id is the check name that branch rules require.
-    expect(Object.keys(ci.jobs)).toEqual(validationJobs.map(({ id }) => id));
-    expect(Object.keys(ci.jobs)).toContain(requiredJob);
+  it('runs the jobs of the contract and then the required job', () => {
+    // Assert: the required job is the check name that branch rules require.
+    expect(Object.keys(ci.jobs)).toEqual(ciJobIds);
+    expect(validationIds).not.toContain(requiredJob);
+    expect(Object.keys(validationSteps)).toEqual(validationIds);
   });
 
-  it.each(runs.map((run) => [run.name, run] as const))(
-    'runs every required step of %s in order and unconditionally where needed',
-    (_name, { job }) => {
+  it.each(jobs)('checks out the merge commit and its parents in %s', (id) => {
+    // Assert
+    expect(action(ci.jobs[id], 'actions/checkout')?.with).toEqual({
+      'fetch-depth': 2,
+      'persist-credentials': false,
+    });
+  });
+
+  it.each(shardedJobs)(
+    'runs %s as one check run for each shard of the contract, all to the end',
+    (id, { shards }) => {
       // Arrange
-      const names = steps(job.id).map((s) => s.name);
+      const job = ci.jobs[id];
+
+      // Assert
+      expect(job.name).toBe(`${id} (${shard})`);
+      expect(job.strategy).toEqual({
+        'fail-fast': false,
+        matrix: { shard: Array.from({ length: shards! }, (_, i) => i + 1) },
+      });
+      expect(step(id, validationSteps[id].name)?.env).toEqual({ SHARD: shard });
+    }
+  );
+
+  it.each(singleJobs)('runs %s as a single check run', (id) => {
+    // Assert: the job id is then the check run name.
+    expect(ci.jobs[id].name).toBeUndefined();
+    expect(ci.jobs[id].strategy).toBeUndefined();
+  });
+
+  it.each(jobs)(
+    'runs every required step of %s in order and unconditionally where needed',
+    (id, job) => {
+      // Arrange
+      const names = steps(id).map((s) => s.name);
       const positions = job.steps.map((name) => names.indexOf(name));
 
       // Assert
+      expect(job.steps).toContain(validationSteps[id].name);
       expect(positions.every((position) => position >= 0)).toBe(true);
       expect([...positions].sort((a, b) => a - b)).toEqual(positions);
       for (const name of job.steps) {
-        expect(step(job.id, name)?.['continue-on-error']).not.toBe(true);
+        expect(step(id, name)?.['continue-on-error']).not.toBe(true);
       }
     }
   );
 
-  it('identifies the steps whose outcomes the report check reads', () => {
-    // Assert
-    expect(step(requiredJob, 'Validate')?.id).toBe('validate');
-    expect(step(requiredJob, 'Browser acceptance')?.id).toBe('browser');
-    expect(step(requiredJob, 'Analytics journey')?.id).toBe('analytics');
-  });
-
-  it('checks reports after failures too and passes the real step outcomes', () => {
-    // Arrange
-    const check = step(requiredJob, 'Check test reports');
-
-    // Assert
-    expect(check?.if).toBe('${{ !cancelled() }}');
-    expect(check?.run).toBe('pnpm test:reports');
-    expect(packageJson.scripts['test:reports']).toBe(
-      'node scripts/ci/check-reports.mts'
-    );
-    expect(check?.env).toEqual({
-      STEP_OUTCOME_VALIDATE: '${{ steps.validate.outcome }}',
-      STEP_OUTCOME_BROWSER: '${{ steps.browser.outcome }}',
-      STEP_OUTCOME_ANALYTICS: '${{ steps.analytics.outcome }}',
-    });
-  });
-
-  it.each(runs.map((run) => [run.name, run] as const))(
-    'names the reports artifact of %s after the PR head and the attempt',
-    (_name, { job, artifact }) => {
+  it.each(jobs)(
+    'names the validation step of %s and the id that the report check reads',
+    (id) => {
       // Arrange
-      const upload = step(job.id, 'Upload validation reports');
+      const { name, id: stepId, run } = validationSteps[id];
+
+      // Assert
+      expect(step(id, name)?.run).toBe(run);
+      expect(step(id, name)?.id).toBe(stepId);
+    }
+  );
+
+  it.each(browserJobs)(
+    'installs only the headless Chromium shell before the browser runs in %s',
+    (id) => {
+      // Arrange
+      const names = steps(id).map((s) => s.name);
+
+      // Assert
+      expect(step(id, 'Install browser')?.run).toBe(
+        'pnpm exec playwright install --only-shell chromium'
+      );
+      expect(names.indexOf('Install browser')).toBeLessThan(
+        names.indexOf(validationSteps[id].name)
+      );
+    }
+  );
+
+  it('installs a browser only in the jobs that run one', () => {
+    // Assert
+    expect(
+      validationIds.filter((id) => step(id, 'Install browser') !== undefined)
+    ).toEqual(browserJobs);
+  });
+
+  it.each(jobs)(
+    'checks the reports of %s after failures too and passes the real step outcome',
+    (id) => {
+      // Arrange
+      const check = step(id, 'Check test reports');
+      const stepId = validationSteps[id].id;
+
+      // Assert
+      expect(check?.if).toBe('${{ !cancelled() }}');
+      expect(check?.run).toBe(`pnpm test:reports --job ${id}`);
+      expect(packageJson.scripts['test:reports']).toBe(
+        'node scripts/ci/check-reports.mts'
+      );
+      expect(check?.env).toEqual({
+        [`STEP_OUTCOME_${stepId.toUpperCase()}`]: `\${{ steps.${stepId}.outcome }}`,
+      });
+    }
+  );
+
+  it.each(jobs)(
+    'names the reports artifact of %s after the PR head, the attempt, the job and the shard',
+    (id, job) => {
+      // Arrange
+      const upload = step(id, 'Upload validation reports');
 
       // Assert: github.sha would be the temporary merge commit instead.
       expect(upload?.uses?.startsWith('actions/upload-artifact@')).toBe(true);
       expect(upload?.if).toBe('${{ !cancelled() }}');
-      expect(upload?.with?.name).toBe(artifact);
-      expect(String(upload?.with?.path).split('\n')).toContain('reports/');
+      expect(upload?.with?.name).toBe(
+        artifactName(
+          head,
+          attempt,
+          id,
+          job.shards === undefined ? undefined : shard
+        )
+      );
+      expect(String(upload?.with?.path).trim().split('\n')).toEqual([
+        'reports/',
+        'playwright-report/',
+        'test-results/',
+      ]);
     }
   );
+
+  it('passes the required job only when every validation job succeeded, also after a failure or a cancel', () => {
+    // Assert: always() runs the job also when a validation job failed or the
+    // run was cancelled, so it fails instead of being skipped. GitHub reports
+    // a skipped required check as passing.
+    expect(gate.needs).toEqual(validationIds);
+    expect(gate.if).toBe('${{ always() }}');
+    expect(gate.strategy).toBeUndefined();
+    expect(gate.steps).toHaveLength(1);
+    expect(gate.steps[0].uses).toBeUndefined();
+    expect(gate.steps[0].env).toEqual({
+      RESULTS: "${{ join(needs.*.result, ' ') }}",
+    });
+  });
+
+  describe('required job script', () => {
+    /** Runs the script as GitHub runs a step without a shell, `bash -e`. */
+    const runGate = (results: string) =>
+      spawnSync('bash', ['-e', '-c', gate.steps[0].run!], {
+        env: { PATH: process.env.PATH, RESULTS: results },
+        encoding: 'utf8',
+      });
+
+    it('passes when every validation job succeeded', () => {
+      // Act
+      const result = runGate('success success success success success');
+
+      // Assert
+      expect(result.status, result.stderr).toBe(0);
+      expect(result.stdout).toContain('Every validation job succeeded');
+    });
+
+    it.each([
+      ['a failed job', 'success failure success success success'],
+      ['a cancelled job', 'success success success cancelled success'],
+      ['a skipped job', 'skipped success success success success'],
+      ['no result at all', ''],
+    ])('fails for %s', (_case, results) => {
+      // Act
+      const result = runGate(results);
+
+      // Assert
+      expect(result.status).toBe(1);
+    });
+  });
 });
 
 describe('HC-015 branch ruleset proposal', () => {
