@@ -1,58 +1,449 @@
 # Ergogen Web UI: full reference
 
-> This file explains how to write an Ergogen configuration for Ergogen Web UI and lists every footprint that the site bundles. It targets Ergogen 4.3.1. For points, outlines, cases, and PCBs in full, read the documentation of the engine at https://docs.ergogen.xyz.
+> This file explains how to write an Ergogen configuration for Ergogen Web UI, provides complete recipes and Ergogen 4.3.1 rules, and lists every footprint that the site bundles. It targets Ergogen 4.3.1. For full engine documentation, read https://docs.ergogen.xyz/.
 
-## Place a bundled footprint
+## Configuration structure
 
-Ergogen Web UI adds two footprint libraries to the built-in footprints of Ergogen. A footprint of a library has the name of the library before a slash:
+Ergogen reads a single YAML configuration (JSON is also valid YAML; JavaScript configs returning a config object and KLE exports also work). All lengths are in millimeters and all angles are in degrees. The coordinate system has `+x` to the right, `+y` upward, and counter-clockwise positive rotation `r` (`0` points up along `+y`; `+90` points left; `-90` points right). See https://docs.ergogen.xyz/config-overview/.
 
-- `what: ceoloide/<name>` places a footprint of @ceoloide, such as `ceoloide/switch_choc_v1_v2`.
-- `what: infused-kim/<name>` places a footprint of @infused-kim.
-- `what: <name>` places a built-in footprint of Ergogen, such as `mx`.
+Top-level keys:
 
-The footprints of @ceoloide write KiCad 8 syntax, so set `template: kicad8` on each PCB that places them. Without `template`, Ergogen uses `kicad5`.
+- `meta` (optional): metadata and engine compatibility requirement.
+- `units` and `variables` (optional): numeric constants, boolean flags, and math formulas.
+- `points` (required): key positions, zones, rotations, and mirroring. Must produce at least one point.
+- `outlines` (optional): 2D shapes and boolean combinations exported as DXF/SVG.
+- `cases` (optional): 3D extruded shapes exported as OpenJSCAD (`.jscad`) and previewed/converted to STL in Ergogen Web UI.
+- `pcbs` (optional): unrouted KiCad `.kicad_pcb` files with outlines, footprints, and nets.
+- Extra top-level keys are ignored by the engine and can hold reusable templates referenced via `$extends`.
 
-Set the params of a footprint under `params`. A param of type `net` takes the name of a net, and footprints with the same net name connect. A param whose default is `required` has no default, so the configuration must set it. A param value can read an attribute of the key that the footprint sits on, such as `"{{colrow}}"` or `"{{column_net}}"`, so one footprint declaration can place a part on every key.
+Prefixing any name under `outlines`, `cases`, or `pcbs` with `_` marks it private: it is omitted from normal outputs (shown only in debug mode), while private outlines can still be referenced by later outlines, cases, or PCBs, and private cases can still be referenced by later cases.
 
-## Complete example
+### meta
 
-This configuration places three columns and two rows of Choc switches, a diode below each switch, and a nice!nano beside the keys, and outputs one KiCad 8 PCB. `meta.engine` asks for Ergogen 4.3.1 or a later 4.x version. Quote it, because YAML reads an unquoted `4.3` as a number.
+Ergogen reads only three fields under `meta` (other fields such as `name` or `url` are ignored). See https://docs.ergogen.xyz/metadata/.
+
+- `engine`: semver string such as `'4.3.1'`. Ergogen checks compatibility (same major version, minor/patch at least as high: `'4.3.1'` requires `>=4.3.1 <5.0.0`). Leading `v`, prerelease suffixes (`-beta`), and short forms (`'4.3'`, `'4'`) are allowed when quoted as strings. Omitting `engine`, or setting `null` or `''`, skips the check.
+- `version`: string placed in the KiCad PCB title-block `rev` field (default `'v1.0.0'`).
+- `author`: string placed in the KiCad PCB title-block `company` field (default `'Unknown'`).
+
+### units and variables
+
+`units` and its alias `variables` define numeric constants, boolean flags (custom keys only, for ternaries such as `choc ? 18 : 19` or boolean footprint params), and `mathjs` formulas evaluated top-to-bottom: built-in defaults first, then `units`, then `variables`. If both define the same key, `variables` wins. A formula can only reference names defined earlier; overriding a predefined unit (`U`, `u`, `cx`, `cy`, `$default_*`) keeps its predefined position (the order listed below) and must stay numeric, so it updates dependent internal defaults in place but cannot reference user-defined names or later predefined units (for example, `units: { pitch: 18, $default_spread: pitch }` and `units: { u: cx }` both fail). See https://docs.ergogen.xyz/units/.
+
+- Predefined spacing units: `U: 19.05` (standard MX), `u: 19` (nominal MX), `cx: 18` (Choc X), `cy: 17` (Choc Y).
+- Internal default key variables: `$default_stagger: 0`, `$default_spread: u`, `$default_splay: 0`, `$default_height: u-1`, `$default_width: u-1`, `$default_padding: u`, `$default_autobind: 10`.
+- Built-in triangle solvers (available in any math expression; all 3 arguments must be positive finite numbers, angles in degrees):
+  - `triangle_sss(opposite_side, side, other_side)` returns the angle opposite `opposite_side`.
+  - `triangle_asa(opposite_angle, side, other_angle)` returns the side length opposite `opposite_angle`.
+  - Quote calls containing commas inside YAML flow arrays: `shift: ['triangle_asa(75, 30, 75)', 0]`.
+
+### points
+
+`points` defines key positions (`[x, y, r]` plus key metadata). Allowed keys under `points` are `zones` (required), `key` (global key-level attributes), `rotate` (global rotation in degrees around `[0, 0]`), and `mirror` (global mirror axis). See https://docs.ergogen.xyz/points/.
+
+#### Zones, columns, rows, and key inheritance
+
+Each entry under `points.zones.<zone>` accepts `anchor` (starting point, default `[0, 0, 0]`), `columns`, `rows`, `key`, `rotate` (zone rotation around `[0, 0]`), and `mirror` (zone mirror axis). Columns build left-to-right; rows within a column build bottom-to-top. Omitting `columns` or `rows` creates a single `default` entry, and trailing `_default` suffixes are trimmed from generated point names (a single-point zone `mcu` produces point `mcu`).
+
+Key-level attributes inherit in six levels (later overrides earlier; `$unset` removes an inherited field or removes a row from a column, e.g. `pinky.rows.top: $unset`):
+
+1. Built-in defaults
+2. `points.key`
+3. `points.zones.<zone>.key`
+4. `points.zones.<zone>.columns.<col>.key`
+5. `points.zones.<zone>.rows.<row>` (no `.key`)
+6. `points.zones.<zone>.columns.<col>.rows.<row>` (no `.key`)
+
+Reserved structural names (`key`, `zones`, `columns`, `rows`) and engine-managed metadata (`zone`, `col`, `row`) cannot be declared as custom key-level fields.
+
+Layout and metadata attributes on keys:
+
+- `spread`: horizontal step before starting this column (ignored on the first column of a zone; default `$default_spread`).
+- `stagger`: vertical column shift, cumulative across columns (default `$default_stagger`).
+- `splay`: cumulative column rotation in degrees applied around `origin` (default `$default_splay`; `origin` defaults to `[0, 0]` relative to the column's first key).
+- `padding`: vertical step from this row to the next row in the same column (default `$default_padding`).
+- `orient`, `shift`, `rotate`: cumulative per-key pre-rotation, translation along current orientation, and post-rotation within a column (defaults `0`, `[0, 0]`, `0`).
+- `adjust`: independent anchor applied only to this key without moving subsequent rows in the column.
+- `width`, `height`: keycap dimensions used in `demo` previews and `hull` (`extend: true`) (default `u - 1`).
+- `bind`, `autobind`: neighbor binding reach for `bound: true` outlines. `bind` accepts `num`, `[x, y]`, or `[top, right, bottom, left]`; `autobind` defaults to `$default_autobind` (`10`).
+- `tags`: array of strings or object (its keys act as tags), matched by `where` filters.
+- `skip`: boolean (default `false`). Helper points remain referenceable during zone/mirror construction, then are removed from the final points set.
+- `asym`: `both` (default), `source` (aliases `origin`, `base`, `primary`, `left`), or `clone` (aliases `image`, `derived`, `secondary`, `right`). Controls whether a key appears on both halves, source half only, or mirrored half only.
+- `mirror`: key-level override object merged into the mirrored point's metadata (for example, right-half `column_net` or `tags`).
+- `colrow` (default `'{{col.name}}_{{row}}'`) and `name` (default `'{{zone.name}}_{{colrow}}'`). Any extra key attributes (such as `column_net`, `row_net`) are stored in `point.meta` and can be interpolated in strings via `{{attr}}` (including dotted paths like `{{col.name}}`).
+
+#### Rotation and mirroring
+
+- `rotate` on a zone rotates that zone's points around `[0, 0]`; `points.rotate` rotates all points around `[0, 0]`.
+- `mirror` on a zone mirrors that zone immediately; `points.mirror` mirrors all points not already mirrored. Each mirrored copy gets name `mirror_<name>`, `colrow: mirror_<colrow>`, and `meta.mirrored: true` (the original gets `meta.mirrored: false`).
+- Mirror axis forms:
+  - A number or math expression: X coordinate of the vertical mirror axis.
+  - A point name string or multi-step anchor array (Ergogen 4.3.1): mirrors across that anchor's X coordinate.
+  - An anchor object with optional `distance`: places the mirror axis at `anchor.x + distance / 2`, separating the reference point and its mirror by `distance` mm.
+
+#### Anchors
+
+Anchors position zones (`anchor`), keys (`adjust`), outline/PCB parts (`where` when an object or array containing an object, plus `adjust`), polygon/hull/path vertices, mirror axes, and `anchor`-typed footprint params.
+
+Forms: a point name string (`matrix_pinky_home`), a multi-step array (`[step1, step2]`, where each step starts from the previous result), or an object with:
+
+- `ref`: starting point name or nested anchor (mutually exclusive with `aggregate`).
+- `aggregate`: `{ parts: [...], method: 'average' | 'intersect' }`. `average` (default) averages `x`, `y`, and `r`; `intersect` takes exactly two parts and finds where their rotated Y axes intersect (`r = 0`).
+- `orient`: pre-rotation before `shift` (angle in degrees, or a sub-anchor / point name to turn toward).
+- `shift`: `[x, y]` (or single number `n` = `[n, n]`), applied in the point's current orientation (`+y` is forward, `+x` is right).
+- `rotate`: post-rotation after `shift` (angle in degrees, or sub-anchor / point name to turn toward).
+- `affect`: string or array subset of `x`, `y`, `r` restricting which coordinates are updated.
+- `resist`: boolean (default `false`); disables mirrored X-flip and reversed rotation when starting from a mirrored point.
+
+#### where filters
+
+Used on outline parts and PCB footprints (see https://docs.ergogen.xyz/outlines/#filtering):
+
+- Omitted (`undefined`): single origin point `[0, 0, 0]`.
+- Boolean: `true` matches all points; `false` matches none.
+- Object, or array containing an object at any depth: parsed as an anchor returning a single point, or both the anchor and its mirror when `asym: both` (deduplicated if identical; strict when `asym` asks for a missing mirror).
+- String: simple filter checking `meta.name` and `meta.tags` by default. Supports exact strings (`matrix_pinky_home`), regular expressions (`/pattern/flags`), `-` negation (`-/thumb/`), and full `<paths> ~ <value>` syntax checking comma-separated point paths (e.g. `meta.mirrored ~ true`, `meta.col.name ~ pinky`).
+- Array without objects: alternating OR/AND nesting: odd nesting depth is OR (`[a, b]`), even nesting depth is AND (`[[a, b]]`).
+- Companion `asym` on outline parts and PCB footprints defaults to `source` (not `both`).
+
+### outlines
+
+Each entry under `outlines.<name>` is an array or object of parts applied sequentially. See https://docs.ergogen.xyz/outlines/.
+
+Common part attributes:
+
+- `what`: shape type (default `'outline'`).
+- `where`, `asym` (default `'source'`), `adjust`: point selection and per-shape offset.
+- `operation`: `'add'` (union, default), `'subtract'`, `'intersect'`, or `'stack'` (draws on top without boolean union).
+- `bound`: boolean (default `false`); adds key `bind`/`autobind` bridges before combining.
+- `scale`: multiplier (default `1`), applied to the outline built so far after this part's operation.
+- `expand`: offset in mm (negative shrinks), applied to the outline built so far after `scale`. Accepts joint suffix shorthand: `)` round, `>` pointy, `]` beveled (for example `expand: 3]`).
+- `joints`: `'round'` (`0`, default), `'pointy'` (`1`), or `'beveled'` (`2`).
+- `fillet`: corner radius in mm, applied to the outline built so far after `expand` (corners whose adjacent segment is shorter than the radius are skipped).
+
+String shorthands reference an earlier outline at `[0, 0, 0]`: `name` or `+name` (add), `-name` (subtract), `~name` (intersect), `^name` (stack).
+
+Built-in `what` shapes:
+
+- `rectangle`: `size` (`n` or `[w, h]`, required; exposes `sx` and `sy` units to `adjust`, `where`, `corner`, `bevel`), optional `corner`, `bevel`.
+- `circle`: `radius` (required; exposes `r` unit).
+- `polygon`: `points` (array of anchors; omitting `ref` chains from the previous vertex, starting at `[0, 0, 0]`).
+- `hull`: `points` (array of anchors), optional `concavity` (default `50`), `extend` (default `true`, uses key `width`/`height` corners), `symmetric` (default `true`).
+- `path`: `segments` array of `{ type: 'line' | 'arc' | 's_curve' | 'bezier', points: [...] }` (`bezier` also accepts positive finite `accuracy`). Auto-closes first to last point; must form a single closed chain.
+- `outline`: `name` (existing outline), optional `origin` anchor.
+- `svg`: `paths` (required: one closed SVG path `d` data string or an array of them, not `<svg>` XML markup), optional `accuracy` (positive finite Bezier accuracy), `flip_horizontally` (default `false`), `flip_vertically` (default `false`), `origin` (`[x, y]` offset, default `[0, 0]`), and `resist` (default `false`, keeps the shape from flipping horizontally on mirrored points).
+- Built-in library outlines (accept the same optional attributes as `svg`, without `paths`): `alps`, `choc_hotswap_socket`, `choc_v1`, `choc_v2`, `debug`, `ergogen_logo`, `jstph`, `mx`, `mx_hotswap_socket`, `oled`, `promicro`, `rgb`, `rotary`, `scrollwheel`, `trrs`.
+- Custom injected `.svg` or `.js` outlines (from a bundle's `outlines/` folder or Ergogen Web UI custom outlines in Settings): registered by name and placed directly with `what: <name>` (for example `what: brand/logo`), not `what: svg`. Injected `.svg` outlines also accept the optional attributes of `svg`.
+
+### pcbs
+
+Each entry under `pcbs.<name>` scaffolds an unrouted KiCad PCB. See https://docs.ergogen.xyz/pcbs/.
+
+- `template`: `'kicad5'` (default) or `'kicad8'` (or a custom injected template).
+- `references`: boolean (default `false`); whether to display component reference designators on silkscreen.
+- `outlines`: array or object of `{ outline: <outline_name>, layer: <KiCad layer> }` (`layer` defaults to `'Edge.Cuts'`).
+- `footprints`: array or object of `{ what, where, asym, adjust, params }` (`asym` defaults to `'source'`).
+- `params`: optional PCB-level custom parameters passed to the template.
+
+Bundled footprints in Ergogen Web UI:
+
+- `what: ceoloide/<name>` places a bundled footprint of @ceoloide (such as `ceoloide/switch_choc_v1_v2`). These emit KiCad 8 syntax, so **always set `template: kicad8`** on any PCB that places them.
+- `what: infused-kim/<name>` places a bundled footprint of @infused-kim.
+- `what: <name>` places a built-in Ergogen footprint (such as `mx`, `choc`, `diode`, `pad`).
+
+Footprint `params` rules:
+
+- Each param has a type (`string`, `number`, `boolean`, `array`, `object`, `net`, or `anchor`). Params marked `required` in `## Bundled footprint reference` below have no default and must be set.
+- `net` params take a net name string; pads with the same net name connect in KiCad.
+- String param values interpolate key metadata via `{{attr}}` (such as `'{{column_net}}'`, `'{{colrow}}'`, `'{{row_net}}'`), letting one footprint declaration wire an entire matrix.
+- `params.mirror` (optional object inside `params`) overrides specific params only on mirrored points (`meta.mirrored === true`).
+- For reversible single-PCB split designs, most `@ceoloide` footprints accept `reversible: true` (and `side: F` or `B` for single-sided boards). Check each footprint's parameter table below.
+
+### cases
+
+Each entry under `cases.<name>` is an array or object of 3D parts exported as OpenJSCAD (`.jscad`). See https://docs.ergogen.xyz/cases/.
+
+- `what`: `'outline'` (default) or `'case'`.
+- `name`: name of an existing outline (including `_private` outlines) or previously defined case.
+- `extrude`: non-zero extrusion height in mm along `+z` (default `1` when omitted; valid only for `what: outline`).
+- `shift`: `[x, y, z]` translation in mm (default `[0, 0, 0]`).
+- `rotate`: `[rx, ry, rz]` rotation in degrees around the part's XY center (default `[0, 0, 0]`).
+- `operation`: `'add'` (default), `'subtract'`, or `'intersect'` (`stack` is not valid in cases).
+- String shorthand: `name` or `+name` (add), `-name` (subtract), `~name` (intersect); resolves existing cases before outlines.
+
+### Preprocessing
+
+Four preprocessing passes run in order before Ergogen interprets the config (see https://docs.ergogen.xyz/preprocessing/):
+
+1. **Dot notation (unnesting)**: keys containing `.` expand into nested objects (e.g. `points.zones.matrix.columns.pinky:`).
+2. **Inheritance (`$extends`, `$unset`)**: `$extends` takes a full dotted path (or list of paths applied left-to-right; local fields apply last). Missing or `null` values preserve inherited values; `$unset` deletes an inherited key (or leaves an empty slot in an array); objects merge by key and arrays merge by index (never append). Numeric segments index array elements (`some.list.0`).
+3. **Parameterization (`$params`, `$args`, `$skip`)**: `$params` is an array of regex strings substituted across the JSON-serialized block with the corresponding `$args` entries (use distinctive tokens like `__width__` so regexes do not hit keys or other words). `$params` without `$args` marks an unused template and is dropped; `$args` without `$params` or mismatched array lengths fail. `$skip: true` drops the declaration; a child that `$extends` it sets `$skip: false` to be built.
+4. **Concatenation (`$concat(...)`)**: joins quoted literals (`'...'` or `"..."`) and dotted paths to string, number, or boolean fields into one string. Must occupy the entire field value; quote the whole call inside YAML flow lists or maps.
+
+## Recipes
+
+Every recipe below is a complete, runnable Ergogen 4.3.1 configuration.
+
+### Columnar stagger and splay
+
+Sets Choc spacing through `$default_*` units, tilts the matrix zone, applies per-column `stagger` and `splay` with a corner hinge `origin`, and removes one key with `$unset`.
 
 ```yaml
 meta:
   engine: '4.3.1'
-  name: tiny_matrix
-  version: '1.0'
+units:
+  $default_spread: cx
+  $default_padding: cy
+  $default_width: cx - 1
+  $default_height: cy - 1
 points:
   zones:
     matrix:
+      anchor:
+        rotate: 5
+      columns:
+        pinky:
+          rows:
+            top: $unset
+        ring:
+          key:
+            splay: -5
+            stagger: 10
+            origin: [-cx / 2, -cy / 2]
+        middle:
+          key:
+            stagger: 5
+        index:
+          key:
+            stagger: -5
+        inner:
+          key:
+            stagger: -2
+      rows:
+        bottom:
+        home:
+        top:
+outlines:
+  keys:
+    - what: rectangle
+      where: true
+      size: [cx - 1, cy - 1]
+```
+
+### Thumb cluster
+
+Anchors a `thumbs` zone to the bottom of the `index` column and computes the fan step angle with `triangle_sss` so three thumb keys sit on an arc of fixed radius and pitch.
+
+```yaml
+meta:
+  engine: '4.3.1'
+units:
+  $default_spread: cx
+  $default_padding: cy
+  thumb_pitch: 20
+  thumb_radius: 80
+  thumb_step: triangle_sss(thumb_pitch, thumb_radius, thumb_radius)
+points:
+  zones:
+    matrix:
+      columns:
+        ring:
+        middle:
+          key.stagger: 5
+        index:
+          key.stagger: -5
+        inner:
+          key.stagger: -2
+      rows:
+        bottom:
+        home:
+        top:
+    thumbs:
+      anchor:
+        ref: matrix_index_bottom
+        shift: [-cx / 2, -cy - 4]
+        rotate: -10
       key:
-        spread: cx
-        padding: cy
+        spread: 0
+        origin: [0, -thumb_radius]
+      columns:
+        tucky:
+        home:
+          key.splay: -thumb_step
+        reachy:
+          key:
+            splay: -thumb_step
+            height: 1.5 * cy
+outlines:
+  keys:
+    - what: rectangle
+      where: [/^matrix_/, thumbs_tucky, thumbs_home]
+      size: [cx - 1, cy - 1]
+    - what: rectangle
+      where: thumbs_reachy
+      size: [cx - 1, 1.5 * cy - 1]
+```
+
+### Mirrored split board
+
+Mirrors a tilted half across a reference anchor with `distance`, marks a one-sided helper point `asym: source`, overrides right-half metadata with key-level `mirror`, and targets only the mirrored half with `where: meta.mirrored ~ true`.
+
+```yaml
+meta:
+  engine: '4.3.1'
+units:
+  $default_spread: cx
+  $default_padding: cy
+points:
+  zones:
+    matrix:
+      columns:
+        outer:
+          key:
+            column_net: P21
+            mirror.column_net: P18
+        middle:
+          key:
+            stagger: 5
+            column_net: P20
+            mirror.column_net: P19
+        inner:
+          key:
+            stagger: -3
+            column_net: P19
+            mirror.column_net: P20
+      rows:
+        bottom:
+          row_net: P5
+        home:
+          row_net: P6
+    mcu_bay:
+      anchor:
+        ref: matrix_inner_bottom
+        shift: [cx + 2, cy / 2]
+      key:
+        asym: source
+  rotate: -12
+  mirror:
+    ref: matrix_inner_home
+    distance: 48
+outlines:
+  all_keys:
+    - what: rectangle
+      where: /^matrix_|^mirror_matrix_/
+      size: [cx - 1, cy - 1]
+  right_only:
+    - what: rectangle
+      where: meta.mirrored ~ true
+      size: [cx - 1, cy - 1]
+```
+
+### Outline with expand and fillet
+
+Builds a private `_raw` silhouette from `bound: true` key rectangles plus a controller bay, expands it outward with pointy joints, rounds corners with `fillet`, and subtracts mounting holes.
+
+```yaml
+meta:
+  engine: '4.3.1'
+units:
+  $default_spread: cx
+  $default_padding: cy
+points:
+  zones:
+    matrix:
+      columns:
+        outer:
+        middle:
+          key.stagger: 6
+        inner:
+          key.stagger: -3
+      rows:
+        bottom:
+        home:
+    mcu:
+      anchor:
+        ref: matrix_inner_bottom
+        shift: [cx, cy / 2]
+outlines:
+  _raw:
+    - what: rectangle
+      where: /^matrix_/
+      size: [cx - 1, cy - 1]
+      bound: true
+    - what: rectangle
+      where: mcu
+      size: [22, 2 * cy - 1]
+  _holes:
+    - what: circle
+      where: matrix_outer_bottom
+      adjust.shift: [-cx / 2 + 2, -cy / 2 + 2]
+      radius: 1.1
+    - what: circle
+      where: mcu
+      adjust.shift: [8, cy - 3]
+      radius: 1.1
+  board:
+    - what: outline
+      name: _raw
+      expand: 2
+      joints: pointy
+      fillet: 1.5
+    - what: outline
+      name: _holes
+      operation: subtract
+```
+
+### PCB with footprints, nets, and a reversible board
+
+Creates a reversible KiCad 8 PCB (`template: kicad8`) using bundled `@ceoloide` footprints: Choc v1/v2 hotswap switches, SOD-123 diodes wired by key-level `column_net`/`row_net`/`colrow` templates, a reversible nice!nano MCU, a side-mounted power switch, and a side-mounted reset switch.
+
+```yaml
+meta:
+  engine: '4.3.1'
+  version: '1.0'
+  author: Ergogen Web UI
+units:
+  $default_spread: cx
+  $default_padding: cy
+points:
+  zones:
+    matrix:
       columns:
         outer:
           key.column_net: P21
         middle:
-          key.column_net: P20
+          key:
+            stagger: 6
+            column_net: P20
         inner:
-          key.column_net: P19
+          key:
+            stagger: -3
+            column_net: P19
       rows:
         bottom:
           row_net: P5
         top:
           row_net: P6
+    mcu:
+      anchor:
+        ref: matrix_inner_bottom
+        shift: [cx + 3, cy / 2]
 outlines:
+  _raw:
+    - what: rectangle
+      where: /^matrix_/
+      size: [cx - 1, cy - 1]
+      bound: true
+    - what: rectangle
+      where: mcu
+      size: [28, 2 * cy - 1]
   board:
-    - what: rectangle
-      where: true
-      size: [cx, cy]
-    - what: rectangle
-      where: matrix_inner_bottom
-      adjust:
-        shift: [cx + 1, cy / 2]
-      size: [cx + 4, 2 * cy]
+    - what: outline
+      name: _raw
+      expand: 2
+      joints: round
 pcbs:
-  tiny_matrix:
+  reversible_pad:
     template: kicad8
     outlines:
       edge:
@@ -60,24 +451,278 @@ pcbs:
     footprints:
       switches:
         what: ceoloide/switch_choc_v1_v2
-        where: true
+        where: /^matrix_/
         params:
+          hotswap: true
+          reversible: true
           from: '{{column_net}}'
           to: '{{colrow}}'
       diodes:
         what: ceoloide/diode_tht_sod123
-        where: true
+        where: /^matrix_/
         adjust:
           shift: [0, -4.5]
         params:
+          reversible: true
+          include_traces_vias: true
           from: '{{colrow}}'
           to: '{{row_net}}'
       mcu:
         what: ceoloide/mcu_nice_nano
-        where: matrix_inner_bottom
+        where: mcu
         adjust:
-          shift: [cx + 1, cy / 2]
+          shift: [-3, 0]
+        params:
+          reversible: true
+          only_required_jumpers: true
+      power:
+        what: ceoloide/power_switch_smd_side
+        where: mcu
+        adjust:
+          shift: [11, 6]
+        params:
+          reversible: true
+          from: BAT_P
+          to: RAW
+      reset:
+        what: ceoloide/reset_switch_smd_side
+        where: mcu
+        adjust:
+          shift: [11, -6]
+        params:
+          reversible: true
+          from: GND
+          to: RST
 ```
+
+### 3D case
+
+Extrudes private `_` outlines into a tray bottom, raised walls, and a separate switch plate with Choc cutouts, combining sub-cases with `what: case`.
+
+```yaml
+meta:
+  engine: '4.3.1'
+units:
+  $default_spread: cx
+  $default_padding: cy
+  wall_thickness: 2
+  bottom_thickness: 2
+  wall_height: 6
+  plate_thickness: 1.5
+points:
+  zones:
+    matrix:
+      columns:
+        outer:
+        middle:
+          key.stagger: 6
+        inner:
+          key.stagger: -3
+      rows:
+        bottom:
+        top:
+outlines:
+  _board:
+    - what: rectangle
+      where: true
+      size: [cx - 1, cy - 1]
+      bound: true
+  _inner:
+    - what: outline
+      name: _board
+      expand: 1
+      joints: round
+  _outer:
+    - what: outline
+      name: _inner
+      expand: wall_thickness
+      joints: round
+  _switch_holes:
+    - what: rectangle
+      where: true
+      size: 13.8
+  _plate:
+    - what: outline
+      name: _board
+      expand: 0.5
+      joints: round
+    - what: outline
+      name: _switch_holes
+      operation: subtract
+cases:
+  _bottom:
+    - what: outline
+      name: _outer
+      extrude: bottom_thickness
+  _wall:
+    - what: outline
+      name: _outer
+      extrude: wall_height
+    - what: outline
+      name: _inner
+      extrude: wall_height
+      operation: subtract
+  tray:
+    - what: case
+      name: _bottom
+    - what: case
+      name: _wall
+      shift: [0, 0, bottom_thickness]
+  plate:
+    - what: outline
+      name: _plate
+      extrude: plate_thickness
+```
+
+## Ergogen 4.3.1 rules
+
+Ergogen 4.3.1 enforces strict validation and fixes several edge cases from 4.3.0. Follow these rules when authoring configurations for 4.3.1.
+
+### String `meta.engine`
+
+`meta.engine` must be a string unless omitted, `null`, or `''`. Unquoted YAML numbers (`4.3`, `5`, `0`), booleans (`false`, `true`), arrays, or objects fail with `Field "config.meta.engine" should be of type string!`. Always quote the version string (for example, `engine: '4.3.1'` or `engine: '4.3'`), especially since YAML parses unquoted `4.10` as `4.1`.
+
+### Non-zero `extrude`
+
+In `cases`, `extrude` defaults to `1` only when the key is omitted. Any `extrude` that evaluates to `0` (literal `0` or a unit/expression evaluating to `0`) fails with `Field "cases.<name>.<part>.extrude" should not be 0!`. An empty `extrude:` (`null`) fails as a non-number. Omit `extrude` on `what: case` parts, and remove an unused part with `$skip: true` instead of `extrude: 0`.
+
+### `asym: clone` per match and `where: meta.mirrored ~ true`
+
+In condition filters (strings, booleans, or arrays without objects), `asym: clone` maps **every** matched point to its mirror counterpart (`matrix_pinky` maps to `mirror_matrix_pinky`, and `mirror_matrix_pinky` maps back to `matrix_pinky`). Therefore `where: /pinky/` with `asym: clone` selects **both** sides.
+
+To select only the mirrored side, omit `asym` (default `source`) and filter on `meta.mirrored`:
+
+```yaml
+outlines:
+  right_half:
+    - what: rectangle
+      where: meta.mirrored ~ true
+      size: [cx, cy]
+  right_pinky:
+    - what: circle
+      where: [[/pinky/, meta.mirrored ~ true]]
+      radius: 2
+```
+
+### Numeric-looking net names as strings
+
+Footprint `net` params accept any string, including quoted numbers or math-like text such as `'1'`, `'0'`, `'2 * 3'`, or `'{{column_net}}'` when `column_net` is `'1'`. Unquoted numbers (`from: 1`), booleans, `null`, arrays, and objects still fail with `should be of type string!`. Always quote numeric net names in YAML:
+
+```yaml
+pcbs:
+  main:
+    template: kicad8
+    footprints:
+      diodes:
+        what: ceoloide/diode_tht_sod123
+        where: true
+        params:
+          from: '1'
+          to: '2'
+```
+
+### No `mathjs` constant names in `units` or `variables`
+
+`units` and `variables` reject any key named after the 19 built-in `mathjs` constants (`e`, `E`, `pi`, `PI`, `phi`, `tau`, `i`, `LN2`, `LN10`, `LOG2E`, `LOG10E`, `SQRT1_2`, `SQRT2`, `Infinity`, `NaN`, `efimovFactor`, `fineStructure`, `sackurTetrode`, `weakMixingAngle`) or the 5 `mathjs` keywords (`true`, `false`, `null`, `undefined`, `end`), failing with `Field "units.<key>" cannot redefine mathjs constant "<key>"!` (or `variables.<key>`). Ordinary names such as `m`, `s`, or `size` remain valid.
+
+Custom `units` and `variables` must evaluate to a real number or a boolean flag (literal `true`/`false` or a boolean `mathjs` expression such as `'u > 18'`, useful for ternaries like `'flag ? 5 : 3'`): arrays, objects, `null`, `$unset`, blank strings, complex numbers, and unit-suffixed strings (`'5 cm'`) fail with `Field "units.<key>" should be of type number or boolean!` (or `variables.<key>`). Predefined units (`U`, `u`, `cx`, `cy`, `$default_*`) must still evaluate to a real number, so booleans and all other non-numeric values fail with `Field "units.<key>" should be of type number!` (or `variables.<key>`).
+
+### Unitless math in footprint `params`
+
+Every string footprint param runs through `{{...}}` templating and its declared type converter, even when it evaluates as math with no `units` references:
+
+- `number` params evaluate unitless math expressions (e.g. `hole_drill: 2 + 0.2` produces `2.2`).
+- `boolean` params written as strings evaluate math expressions equal to `true` or `1` (`'true'`, `'1'`, `'2 - 1'`, a boolean flag unit like `choc`, or a comparison like `w == 3`) to `true`, and `'false'`, `'0'`, `'1 - 1'`, other numeric expressions (such as `'2'`), or an empty string to `false`.
+- `string` and `net` params stay literal text (`text: 2 * 3` stays `'2 * 3'`).
+- `anchor` params keep numeric strings like `'1'` as point names.
+
+```yaml
+pcbs:
+  main:
+    template: kicad8
+    footprints:
+      hole:
+        what: ceoloide/mounting_hole_npth
+        where: true
+        params:
+          hole_size: 2 * 1.1
+          hole_drill: 2 + 0.2
+```
+
+### Strict typing of non-text `params`
+
+Non-string values written in `params` or `params.mirror` must match the param's declared type, or Ergogen stops with `Field "...params.<name>" should be of type <type>!`:
+
+- `number`: number (or math string) only; booleans like `width: true` are rejected.
+- `array`: array (or YAML string) only.
+- `object`: object (or YAML string) only.
+- `boolean`: boolean or number (or string converted as above); arrays, objects, and `null` are rejected.
+- `string`: string, number, or boolean; arrays, objects, and `null` (such as an empty `text:`) are rejected.
+- `net`: string only.
+
+### Point names and anchor lists as a mirror axis
+
+Both `points.mirror` and `points.zones.<zone>.mirror` accept a point name string or a multi-step anchor list in addition to a number or an anchor object with `distance`:
+
+```yaml
+points:
+  zones:
+    matrix:
+      columns:
+        pinky:
+        ring:
+  mirror: matrix_ring
+```
+
+```yaml
+points:
+  zones:
+    matrix:
+      columns:
+        pinky:
+        ring:
+  mirror:
+    - ref: matrix_ring
+    - shift: [20, 0]
+```
+
+In `mirror`, `orient`, and `rotate`, a string naming an existing point takes precedence over a unit or variable of the same name. If a point and a variable share a name and you want the numeric value, write a literal number or an expression such as `+axis`.
+
+### `$skip` and unused templates
+
+`$skip: true` omits a declaration cleanly from both objects and arrays without leaving `undefined` entries or duplicating neighboring array items. A child that `$extends` a `$skip: true` parent and sets `$skip: false` is built, and `$skip` is stripped from the preprocessed config (no `Unexpected key "$skip"` error). Unused templates (`$params` without `$args`) are also omitted cleanly from objects and arrays. Note that `$extends` array indices refer to the list as written, whereas `$concat` runs after skipped items and unused templates are removed.
+
+```yaml
+pcbs:
+  base:
+    $skip: true
+    template: kicad8
+    footprints:
+      switches:
+        what: ceoloide/switch_choc_v1_v2
+        where: true
+        params:
+          from: '{{column_net}}'
+          to: '{{colrow}}'
+  hotswap:
+    $extends: pcbs.base
+    $skip: false
+  solder:
+    $extends: pcbs.base
+    $skip: false
+    footprints:
+      switches:
+        params:
+          hotswap: false
+          solder: true
+```
+
+### Other 4.3.1 behaviors
+
+- `fillet` on a `bound: true` outline part simplifies collinear bridge segments before rounding corners, so inner stagger corners round on the first pass.
+- `bezier` segments in `path` outlines apply `accuracy` (must be a positive finite number).
+- Strings are evaluated as math only where a number is expected, so names like `e`, `u`, or `'1'` work in string fields (such as outline/case names `e` or `u`, and PCB `layer: '1'`); note that JavaScript enumerates integer-like object keys (such as `'1'`) before non-integer keys, so an integer-like key in `outlines` or `cases` is evaluated before non-integer keys declared above it and cannot reference them.
+- Custom footprints may omit `params` (treated as `{}`), and inherited JavaScript property names such as `toString` are ignored in config, point, and footprint lookups.
 
 ## Bundled footprint reference
 
