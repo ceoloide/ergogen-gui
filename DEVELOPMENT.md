@@ -35,6 +35,11 @@ These commands run validation and tests:
   bundle size, and pattern counts to `reports/metrics.json`, with the
   [mutation score](#mutation-testing) when a mutation report exists. The
   file has schema 3, which times each type check as a stage of its own.
+  `pnpm metrics <stage>...` times only the named stages and the stages they
+  wait for, as `scripts/ci/validate.mts` selects them, and fails on an unknown
+  name. The test counts are `null` unless `test:unit` runs, and the bundle
+  size is `null` unless `build` runs. `--repeat <n>` runs the stages `n` times
+  and keeps the median time of each.
 - `pnpm validate:extended` runs `pnpm validate:fast`, a fresh production build,
   all Playwright tests, and `pnpm test:reports`.
 - `pnpm test:reports` checks the JUnit reports against the
