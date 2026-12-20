@@ -47,8 +47,8 @@ These commands run validation and tests:
 - `pnpm test:e2e` runs Playwright across root, subpath, and service-worker
   update builds, and against the dev server. Install Chromium once with
   `pnpm exec playwright install chromium`.
-- `pnpm test:e2e:root` sets `PLAYWRIGHT_ROOT_ONLY=1`, so only the root `dist/`
-  builds and runs, unless `CI` is set.
+- `pnpm test:e2e:root` sets `PLAYWRIGHT_PROJECTS=root`, so only the root
+  `dist/` builds and runs, as [Browser tests](#browser-tests) describes.
 - `pnpm test:contract` runs only the
   [engine contract tests](#engine-contract-tests) with the installed engine and
   writes `reports/contract.xml`.
@@ -199,9 +199,20 @@ each request. It verifies that the real service worker waits, shows
 drill modifies `dist-subpath-served/`, so run it in a fresh `pnpm test:e2e`
 invocation, without `--repeat-each` or retries.
 
+`PLAYWRIGHT_PROJECTS` chooses the projects and so the servers that Playwright
+builds and starts, also when `CI` is set:
+
+- unset or empty runs all four projects and starts every server.
+- `root` runs only `chromium` and starts only the root server.
+- `extras` runs `chromium-subpath`, `chromium-subpath-update`, and
+  `chromium-dev`, and starts only their servers. It never builds `dist/`, so
+  the subpath server runs `pnpm run build-ergogen` first to prepare the engine.
+
+Any other value fails when Playwright loads `playwright.config.mts`.
 `pnpm exec playwright test --project chromium-subpath` runs only that project's
-tests but still builds every server. The `PLAYWRIGHT_*` variables in
-`playwright.config.mts` pin ports and build IDs.
+tests but still builds every server that `PLAYWRIGHT_PROJECTS` selects. The
+other `PLAYWRIGHT_*` variables in `playwright.config.mts` pin ports and build
+IDs.
 
 When `CI` is set, Playwright forbids `.only` and runs two workers. The shared
 fixture blocks external network requests, including those from service workers

@@ -3,21 +3,31 @@ import { createServer, type Server } from 'node:net';
 import { randomUUID } from 'node:crypto';
 import { reachNoHostName } from './e2e/utils/hostNames';
 
-const isRootOnly = process.env.PLAYWRIGHT_ROOT_ONLY === '1' && !process.env.CI;
+// PLAYWRIGHT_PROJECTS chooses the projects to run, and so the servers to build
+// and start: `root` for the root build only, `extras` for the subpath, update,
+// and dev projects only, or every project when it is unset or empty.
+const selection = process.env.PLAYWRIGHT_PROJECTS ?? '';
+if (!['', 'root', 'extras'].includes(selection)) {
+  throw new Error(
+    `PLAYWRIGHT_PROJECTS must be root, extras, or empty, got '${selection}'`
+  );
+}
+const runsRoot = selection !== 'extras';
+const runsExtras = selection !== 'root';
 
 // Reserve distinct available loopback ports. strictPort makes a subsequent
 // collision fail explicitly; Playwright must never silently reuse a different
 // checkout. All sockets stay open until every port is chosen so none repeats.
-const portVariables = (
-  isRootOnly
-    ? ['PLAYWRIGHT_TEST_PORT']
-    : [
-        'PLAYWRIGHT_TEST_PORT',
+const portVariables = [
+  ...(runsRoot ? ['PLAYWRIGHT_TEST_PORT'] : []),
+  ...(runsExtras
+    ? [
         'PLAYWRIGHT_SUBPATH_PORT',
         'PLAYWRIGHT_UPDATE_PORT',
         'PLAYWRIGHT_DEV_PORT',
       ]
-).filter((name) => !process.env[name]);
+    : []),
+].filter((name) => !process.env[name]);
 const listen = () =>
   new Promise<Server>((resolve, reject) => {
     const server = createServer();
@@ -130,8 +140,9 @@ const subpathProjectsAndServers = () => {
   };
 };
 
-// The dev server of `pnpm dev`. Playwright starts it after the root build,
-// which prepares the engine that it serves.
+// The dev server of `pnpm dev`. Playwright starts it after the root build, or
+// after the subpath build when the root build does not run, either of which
+// prepares the engine that it serves.
 const devProjectsAndServers = () => {
   const devBuildId = identity('PLAYWRIGHT_DEV_BUILD_ID');
   const devURL = urlOf('PLAYWRIGHT_DEV_PORT', '');
@@ -162,9 +173,18 @@ const devProjectsAndServers = () => {
   };
 };
 
-const extras = isRootOnly
-  ? []
-  : [subpathProjectsAndServers(), devProjectsAndServers()];
+const extras = runsExtras
+  ? [subpathProjectsAndServers(), devProjectsAndServers()]
+  : [];
+const extraServers = extras.flatMap(({ webServer }) => webServer);
+// Without the root build, whose `pnpm build` runs prebuild, the first subpath
+// build prepares the engine itself.
+if (!runsRoot) {
+  extraServers[0] = {
+    ...extraServers[0],
+    command: `pnpm run build-ergogen && ${extraServers[0].command}`,
+  };
+}
 
 export default defineConfig({
   testDir: './e2e',
@@ -184,9 +204,9 @@ export default defineConfig({
     screenshot: 'only-on-failure',
   },
   projects: [
-    rootProject,
+    ...(runsRoot ? [rootProject] : []),
     ...extras.flatMap(({ projects }): Project[] => projects),
   ],
-  // Playwright starts these in order: the root build also prepares the engine.
-  webServer: [rootServer, ...extras.flatMap(({ webServer }) => webServer)],
+  // Playwright starts these in order: the first build also prepares the engine.
+  webServer: [...(runsRoot ? [rootServer] : []), ...extraServers],
 });
