@@ -407,8 +407,11 @@ export interface Bundle {
 }
 
 export interface Metrics {
-  /** 2 since stages run at the same time and build-ergogen is a stage. */
-  schema: 2;
+  /**
+   * 2 since stages run at the same time and build-ergogen is a stage. 3 since
+   * each type check is a stage of its own.
+   */
+  schema: 3;
   commit: string;
   /** True when files differ from the commit, so the counts may too. */
   dirty: boolean;
@@ -537,7 +540,7 @@ async function main() {
   const passed = (name: string) =>
     stages.find((stage) => stage.name === name)?.passed === true;
   const metrics: Metrics = {
-    schema: 2,
+    schema: 3,
     commit,
     dirty,
     counts,

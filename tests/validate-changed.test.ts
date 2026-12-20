@@ -256,7 +256,7 @@ const commandOf = (changes: ChangedFile[], name: string) =>
 const full = (name: string) => ['pnpm', 'run', name];
 
 describe('planStages', () => {
-  it('runs the stages of validate:fast in their order, with each step of typecheck as a stage', () => {
+  it('runs the stages of validate:fast in their order', () => {
     // Act: a changed declaration file runs the declaration check.
     const { stages } = plan(
       modified('src/utils/object.ts'),
@@ -268,7 +268,7 @@ describe('planStages', () => {
       { name: 'build-ergogen', after: [] },
       { name: 'format:check', after: [] },
       { name: 'lint', after: ['build-ergogen'] },
-      { name: 'typecheck', after: [] },
+      { name: 'typecheck:app', after: [] },
       { name: 'typecheck:tooling', after: [] },
       { name: 'typecheck:declarations', after: [] },
       { name: 'test:unit', after: ['build-ergogen'] },
@@ -294,14 +294,10 @@ describe('planStages', () => {
       'sh',
       './src/utils/object.ts',
     ]);
-    expect(
-      commandOf(changes, 'typecheck')?.concat(
-        commandOf(changes, 'typecheck:tooling')!
-      )
-    ).toEqual([
-      ...['pnpm', 'exec', 'tsc', '--project', 'tsconfig.json'],
-      ...full('typecheck:tooling'),
-    ]);
+    expect(commandOf(changes, 'typecheck:app')).toEqual(full('typecheck:app'));
+    expect(commandOf(changes, 'typecheck:tooling')).toEqual(
+      full('typecheck:tooling')
+    );
     expect(stages.map(({ name }) => name)).not.toContain(
       'typecheck:declarations'
     );
@@ -317,7 +313,7 @@ describe('planStages', () => {
       'lint runs ESLint on 1 changed file.',
       'lint runs knip and lint:budgets in full: they read the whole project.',
       'lint skips lint:md, lint:workflows, lint:security and lint:shell: no changed file is one that they read.',
-      'typecheck and typecheck:tooling run the first two steps of pnpm typecheck in full: a change in one file can break the types of every file that uses it.',
+      'typecheck:app and typecheck:tooling run in full: a change in one file can break the types of every file that uses it.',
       'typecheck:declarations does not run: no changed file is a declaration file or one of its inputs, and no changed module has a triple-slash directive or adds to the global scope or to a module, now or at the merge base.',
       'test:unit runs the tests that import 1 changed file.',
       'test:unit runs scripts/ga/ga-config.test.mjs: it reads src/utils/object.ts without importing it.',
@@ -858,9 +854,6 @@ describe('the commands of validate:changed', () => {
     expect(scripts['format:check']).toBe('prettier --check .');
     expect(scripts['lint:js']).toBe('eslint --max-warnings 0 .');
     expect(scripts['test:unit']).toBe('vitest run');
-    expect(scripts.typecheck).toBe(
-      'tsc --project tsconfig.json && pnpm typecheck:tooling && pnpm typecheck:declarations'
-    );
   });
 
   it('know the files that the scoped steps read', () => {

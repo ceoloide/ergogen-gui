@@ -12,8 +12,7 @@
 // so and passes.
 //
 // scripts/ci/validate.mts runs the stages. They have the names and the order
-// of the stages of `pnpm validate:fast`, and each step of `pnpm typecheck` is
-// a stage of its own:
+// of the stages of `pnpm validate:fast`:
 //
 // - build-ergogen runs as in `pnpm validate:fast`.
 // - format:check runs Prettier on the changed files that exist.
@@ -21,9 +20,8 @@
 //   lint:budgets on the whole repository. `scopedLintSteps` lists the files
 //   that each other step of `pnpm lint` reads. Such a step runs when one of
 //   its files changed and is skipped otherwise.
-// - typecheck and typecheck:tooling run the first two steps of
-//   `pnpm typecheck` in full, because a change in one file can break the
-//   types of every file that uses it. They run as two stages at the same time.
+// - typecheck:app and typecheck:tooling run in full, because a change in one
+//   file can break the types of every file that uses it.
 // - typecheck:declarations runs when a change can alter its result, as
 //   `declarationCheckInputs` and `touchesGlobalScope` say, and is skipped
 //   otherwise.
@@ -543,33 +541,17 @@ export function planStages(
     plan.lines.push(...lines);
   }
 
-  // Each step of `pnpm typecheck` takes one core. As one stage, they run one
-  // after another and take longer than every other stage.
   plan.stages.push(
-    {
-      name: 'typecheck',
-      command: ['pnpm', 'exec', 'tsc', '--project', 'tsconfig.json'],
-      after: [],
-    },
-    {
-      name: 'typecheck:tooling',
-      command: ['pnpm', 'run', 'typecheck:tooling'],
-      after: [],
-    }
+    validationStage('typecheck:app'),
+    validationStage('typecheck:tooling')
   );
   plan.lines.push(
-    'typecheck and typecheck:tooling run the first two steps of pnpm typecheck in full: a change in one file can break the types of every file that uses it.'
+    'typecheck:app and typecheck:tooling run in full: a change in one file can break the types of every file that uses it.'
   );
   const declarations =
     triggered(declarationCheckInputs) ?? touchesGlobalScope(changes, read);
-  if (declarations) {
-    plan.stages.push({
-      name: 'typecheck:declarations',
-      command: ['pnpm', 'run', 'typecheck:declarations'],
-      after: [],
-    });
-    plan.lines.push(`typecheck:declarations runs in full: ${declarations}.`);
-  } else {
+  if (declarations) runInFull('typecheck:declarations', declarations);
+  else {
     plan.lines.push(
       'typecheck:declarations does not run: no changed file is a declaration file or one of its inputs, and no changed module has a triple-slash directive or adds to the global scope or to a module, now or at the merge base.'
     );
