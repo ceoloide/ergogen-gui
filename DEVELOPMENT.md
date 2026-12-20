@@ -72,7 +72,12 @@ untracked files. Without `origin/main`, the command fails. Run
 the changed files. knip and the budget check run in full. markdownlint,
 actionlint, zizmor, and ShellCheck run only when a file that they read changed.
 `pnpm typecheck:app` and `pnpm typecheck:tooling` check both TypeScript
-projects in full.
+projects in full. They pass `--incremental` to `tsc` and keep its results in
+`node_modules/.cache/tsc`, so a later run checks again only the files that
+changed and the files that depend on them. Git ignores that folder. To check
+from scratch, delete it with `rm -rf node_modules/.cache/tsc`. The scripts of
+`package.json`, such as `pnpm typecheck`, and CI keep no such results and always
+check from scratch.
 The declaration check, `pnpm typecheck:declarations`, runs only when a
 declaration file, a `tsconfig*.json`, a package file, a `.gitignore`, or the
 check itself changed, or when a changed module is gone, or when it has no import

@@ -254,6 +254,13 @@ const plan = (...changes: ChangedFile[]) =>
 const commandOf = (changes: ChangedFile[], name: string) =>
   plan(...changes).stages.find((stage) => stage.name === name)?.command;
 const full = (name: string) => ['pnpm', 'run', name];
+/** A type check that reuses the results of its last run. */
+const incremental = (project: string) => [
+  ...full(`typecheck:${project}`),
+  '--incremental',
+  '--tsBuildInfoFile',
+  `node_modules/.cache/tsc/${project}.tsbuildinfo`,
+];
 
 describe('planStages', () => {
   it('runs the stages of validate:fast in their order', () => {
@@ -294,9 +301,9 @@ describe('planStages', () => {
       'sh',
       './src/utils/object.ts',
     ]);
-    expect(commandOf(changes, 'typecheck:app')).toEqual(full('typecheck:app'));
+    expect(commandOf(changes, 'typecheck:app')).toEqual(incremental('app'));
     expect(commandOf(changes, 'typecheck:tooling')).toEqual(
-      full('typecheck:tooling')
+      incremental('tooling')
     );
     expect(stages.map(({ name }) => name)).not.toContain(
       'typecheck:declarations'
@@ -313,7 +320,7 @@ describe('planStages', () => {
       'lint runs ESLint on 1 changed file.',
       'lint runs knip and lint:budgets in full: they read the whole project.',
       'lint skips lint:md, lint:workflows, lint:security and lint:shell: no changed file is one that they read.',
-      'typecheck:app and typecheck:tooling run in full: a change in one file can break the types of every file that uses it.',
+      'typecheck:app and typecheck:tooling run in full: a change in one file can break the types of every file that uses it. They reuse the results of their last run in node_modules/.cache/tsc.',
       'typecheck:declarations does not run: no changed file is a declaration file or one of its inputs, and no changed module has a triple-slash directive or adds to the global scope or to a module, now or at the merge base.',
       'test:unit runs the tests that import 1 changed file.',
       'test:unit runs scripts/ga/ga-config.test.mjs: it reads src/utils/object.ts without importing it.',
@@ -680,7 +687,7 @@ describe('planStages', () => {
     // Assert
     expect(commandOf(changes, 'test:unit')).toEqual(full('test:unit'));
     expect(commandOf(changes, 'typecheck:tooling')).toEqual(
-      full('typecheck:tooling')
+      incremental('tooling')
     );
     expect(lines).toContain(
       'test:unit runs in full: scripts/ci/check-budgets.mts is neither a TypeScript module in src/ nor a test file, and a test can read a file or run a script without importing it, which vitest related does not follow.'
@@ -854,6 +861,15 @@ describe('the commands of validate:changed', () => {
     expect(scripts['format:check']).toBe('prettier --check .');
     expect(scripts['lint:js']).toBe('eslint --max-warnings 0 .');
     expect(scripts['test:unit']).toBe('vitest run');
+  });
+
+  it('append the incremental flags to type checks that run tsc from scratch', () => {
+    // Assert: pnpm passes the flags to tsc, and every other run of these
+    // scripts, such as pnpm typecheck and CI, keeps no build info.
+    expect(scripts['typecheck:app']).toBe('tsc --project tsconfig.json');
+    expect(scripts['typecheck:tooling']).toBe(
+      'tsc --project tsconfig.tooling.json'
+    );
   });
 
   it('know the files that the scoped steps read', () => {
