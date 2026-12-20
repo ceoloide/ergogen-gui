@@ -24,6 +24,8 @@ These commands run validation and tests:
   modifies files.
 - `pnpm validate` also runs the production build. Deployment requires it.
   Both run `scripts/ci/validate.mts`, which runs independent checks at once.
+  On a machine with little memory, cap the stages and test workers as
+  [Limits for small machines](#limits-for-small-machines) describes.
 - `pnpm validate:changed` runs the stages of `pnpm validate:fast` on the files
   that differ from `origin/main`, as the paragraph after this list describes.
   It does not replace `pnpm precommit`.
@@ -140,6 +142,28 @@ Follow this sequence while you develop and before handoff:
 4. Before handoff, run `pnpm validate` to check the production build. Run
    `pnpm validate:extended` or `pnpm test:e2e` to check the root, subpath,
    service-worker update, and dev server browser tests.
+
+### Limits for small machines
+
+By default `pnpm validate` and `pnpm precommit` start every stage whose
+prerequisites passed, and Vitest starts a worker process for each core but one.
+On a machine with little memory, these processes can run out of memory
+together. Three environment variables limit them, and CI sets none of them:
+
+- `VALIDATE_MAX_PARALLEL=<N>` runs at most `N` stages at once. A ready stage
+  waits for a free slot, and ready stages start in the order that
+  `scripts/ci/validate.mts` lists them. The value must be a positive whole
+  number. Any other value fails the run before a stage starts. An empty value
+  sets no limit.
+- `VITEST_MIN_FORKS=1 VITEST_MAX_FORKS=<N>` runs at most `N` Vitest workers.
+  Vitest reads both variables. Set them together, because Vitest 2 fails when
+  the maximum is below its default minimum.
+
+For example, on a machine with 4 cores and 5 GB of memory:
+
+```sh
+VALIDATE_MAX_PARALLEL=2 VITEST_MIN_FORKS=1 VITEST_MAX_FORKS=2 pnpm validate
+```
 
 ### Browser tests
 
