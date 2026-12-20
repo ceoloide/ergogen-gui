@@ -146,9 +146,9 @@ Follow this sequence while you develop and before handoff:
 ### Limits for small machines
 
 By default `pnpm validate` and `pnpm precommit` start every stage whose
-prerequisites passed, and Vitest starts a worker process for each core. On a
-machine with little memory, these processes can run out of memory together. Two
-environment variables limit them, and CI sets neither:
+prerequisites passed, and Vitest starts a worker process for each core but one.
+On a machine with little memory, these processes can run out of memory
+together. Three environment variables limit them, and CI sets none of them:
 
 - `VALIDATE_MAX_PARALLEL=<N>` runs at most `N` stages at once. A ready stage
   waits for a free slot, and ready stages start in the order that
