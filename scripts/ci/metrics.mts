@@ -1,17 +1,23 @@
-// Records the baseline that later changes compare against. `pnpm metrics`
-// runs the stages of `pnpm validate` through scripts/ci/validate.mts, which
-// starts independent stages at the same time, and times each stage. It reads
-// the unit test report and the bundle that those stages produce, and the
-// mutation report of an earlier `pnpm test:mutation` when one exists. It counts
-// patterns in the source, writes reports/metrics.json and prints a table.
+// Records the baseline that later changes compare against:
+//
+//   node scripts/ci/metrics.mts [--repeat <n>] [stage...]
+//
+// `pnpm metrics` runs the stages of `pnpm validate` through
+// scripts/ci/validate.mts, which starts independent stages at the same time,
+// and times each stage. With stage names it runs and times those stages and
+// the stages they wait for, as validate.mts selects them. It reads the unit
+// test report and the bundle that test:unit and build produce when they run,
+// and the mutation report of an earlier `pnpm test:mutation` when one exists.
+// It counts patterns in the source, writes reports/metrics.json and prints a
+// table.
 //
 // The counts port an earlier measurement script and keep its names, so both
 // give the same numbers on one commit. They read only the files that Git
 // tracks or would track, so they do not depend on the machine.
 //
 // Stage times do depend on the machine, and on the stages that run at the same
-// time. With --repeat <n>, the script runs all stages n times, one round after
-// another, and records the median of each.
+// time. With --repeat <n>, the script runs the selected stages n times, one
+// round after another, and records the median of each.
 import { execFileSync } from 'node:child_process';
 import {
   appendFileSync,
@@ -30,7 +36,9 @@ import { parseArgs } from 'node:util';
 import { summarizeJUnit } from './junit.mts';
 import {
   runStages,
+  selectStages,
   validationStages,
+  type Stage,
   type ValidationRun,
 } from './validate.mts';
 
@@ -377,11 +385,14 @@ const median = (values: readonly number[]) => {
 
 /**
  * Keeps the median time of each stage and of the whole round. Every round
- * runs all stages, so that a slow period on the machine affects all stages
- * alike.
+ * runs the same stages, so that a slow period on the machine affects all
+ * stages alike.
  */
-export function summarizeRounds(rounds: readonly ValidationRun[]) {
-  const stages: StageResult[] = validationStages.map(({ name }) => {
+export function summarizeRounds(
+  selected: readonly Stage[],
+  rounds: readonly ValidationRun[]
+) {
+  const stages: StageResult[] = selected.map(({ name }) => {
     const runs = rounds.map(
       (round) => round.stages.find((stage) => stage.name === name)!
     );
@@ -416,12 +427,13 @@ export interface Metrics {
   /** True when files differ from the commit, so the counts may too. */
   dirty: boolean;
   counts: Counts;
-  /** Null unless test:unit passed in every round. */
+  /** Null unless test:unit ran and passed in every round. */
   unitTests: UnitTests | null;
-  /** The files in dist. Null unless build passed in every round. */
+  /** The files in dist. Null unless build ran and passed in every round. */
   bundle: Bundle | null;
   /** Null unless pnpm test:mutation wrote its report before this run. */
   mutation: Mutation | null;
+  /** The stages that ran, in their order. */
   stages: StageResult[];
   /** The median time of a round, in which stages run at the same time. */
   totalMilliseconds: number;
@@ -506,9 +518,32 @@ function measureBundle(): Bundle {
   };
 }
 
-function parseRounds(argv: string[]): number {
-  const { values } = parseArgs({
-    args: argv,
+/**
+ * The test counts and the bundle size, read only from stages that ran and
+ * passed in every round, so that a report from an earlier run never counts.
+ */
+export function readStageOutputs(
+  stages: readonly StageResult[]
+): Pick<Metrics, 'unitTests' | 'bundle'> {
+  const passed = (name: string) =>
+    stages.find((stage) => stage.name === name)?.passed === true;
+  return {
+    unitTests:
+      passed('test:unit') && existsSync(unitReportPath)
+        ? summarizeUnitTests(readFileSync(unitReportPath, 'utf8'))
+        : null,
+    bundle: passed('build') ? measureBundle() : null,
+  };
+}
+
+/** The number of rounds and the stages to time, from the arguments. */
+export function parseArguments(argv: readonly string[]): {
+  rounds: number;
+  stages: Stage[];
+} {
+  const { values, positionals } = parseArgs({
+    args: [...argv],
+    allowPositionals: true,
     options: { repeat: { type: 'string', default: '1' } },
   });
   const rounds = Number(values.repeat);
@@ -517,11 +552,11 @@ function parseRounds(argv: string[]): number {
       `--repeat must be a positive integer, got ${values.repeat}`
     );
   }
-  return rounds;
+  return { rounds, stages: selectStages(validationStages, positionals) };
 }
 
 async function main() {
-  const rounds = parseRounds(process.argv.slice(2));
+  const { rounds, stages: selected } = parseArguments(process.argv.slice(2));
   const commit = git('rev-parse', 'HEAD').trim();
   const dirty = git('status', '--porcelain').trim() !== '';
   const counts = countPatterns(readSourceFiles());
@@ -529,26 +564,20 @@ async function main() {
   const runs: ValidationRun[] = [];
   for (let round = 1; round <= rounds; round++) {
     process.stderr.write(`\n[metrics] Round ${round} of ${rounds}\n`);
-    const run = await runStages(validationStages);
+    const run = await runStages(selected);
     if (run.stopped) {
       process.exitCode = 1;
       return;
     }
     runs.push(run);
   }
-  const { stages, totalMilliseconds } = summarizeRounds(runs);
-  const passed = (name: string) =>
-    stages.find((stage) => stage.name === name)?.passed === true;
+  const { stages, totalMilliseconds } = summarizeRounds(selected, runs);
   const metrics: Metrics = {
     schema: 3,
     commit,
     dirty,
     counts,
-    unitTests:
-      passed('test:unit') && existsSync(unitReportPath)
-        ? summarizeUnitTests(readFileSync(unitReportPath, 'utf8'))
-        : null,
-    bundle: passed('build') ? measureBundle() : null,
+    ...readStageOutputs(stages),
     mutation: existsSync(mutationReportPath)
       ? summarizeMutation(readFileSync(mutationReportPath, 'utf8'))
       : null,

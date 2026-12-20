@@ -5,6 +5,8 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
   countPatterns,
+  parseArguments,
+  readStageOutputs,
   renderTable,
   summarizeMutation,
   summarizeRounds,
@@ -13,6 +15,7 @@ import {
   type SourceFile,
 } from '../scripts/ci/metrics.mts';
 import {
+  selectStages,
   validationStages,
   type StageRun,
   type ValidationRun,
@@ -140,7 +143,10 @@ describe('stage times', () => {
     });
 
     // Act
-    const { stages, totalMilliseconds } = summarizeRounds([0, 1, 2].map(round));
+    const { stages, totalMilliseconds } = summarizeRounds(
+      validationStages,
+      [0, 1, 2].map(round)
+    );
 
     // Assert
     const stage = (name: string) => stages.find((each) => each.name === name);
@@ -161,6 +167,97 @@ describe('stage times', () => {
       passed: false,
     });
     expect(totalMilliseconds).toBe(500);
+  });
+
+  it('summarizes only the stages that were selected', () => {
+    // Arrange: two rounds of lint and the stage it waits for.
+    const selected = selectStages(validationStages, ['lint']);
+    const round = (milliseconds: number): ValidationRun => ({
+      stages: selected.map(({ name }) => ({
+        name,
+        result: 'passed',
+        startMilliseconds: 0,
+        milliseconds,
+      })),
+      milliseconds,
+      stopped: false,
+    });
+
+    // Act
+    const { stages, totalMilliseconds } = summarizeRounds(selected, [
+      round(100),
+      round(300),
+    ]);
+
+    // Assert
+    expect(stages).toEqual([
+      {
+        name: 'build-ergogen',
+        milliseconds: 200,
+        samples: [100, 300],
+        passed: true,
+      },
+      { name: 'lint', milliseconds: 200, samples: [100, 300], passed: true },
+    ]);
+    expect(totalMilliseconds).toBe(200);
+  });
+});
+
+describe('arguments', () => {
+  it('times every stage once without arguments', () => {
+    // Act
+    const { rounds, stages } = parseArguments([]);
+
+    // Assert
+    expect(rounds).toBe(1);
+    expect(stages).toEqual(validationStages);
+  });
+
+  it('times the named stages and the stages they wait for', () => {
+    // Act
+    const { rounds, stages } = parseArguments([
+      'test:unit',
+      '--repeat',
+      '3',
+      'format:check',
+    ]);
+
+    // Assert
+    expect(rounds).toBe(3);
+    expect(stages.map(({ name }) => name)).toEqual([
+      'build-ergogen',
+      'format:check',
+      'test:unit',
+    ]);
+  });
+
+  it('fails on a stage that does not exist', () => {
+    // Act and assert
+    expect(() => parseArguments(['lint', 'tests'])).toThrow(
+      'Unknown stage "tests".'
+    );
+  });
+
+  it('fails on a number of rounds that is not a positive integer', () => {
+    // Act and assert
+    expect(() => parseArguments(['--repeat', '0'])).toThrow(
+      '--repeat must be a positive integer, got 0'
+    );
+  });
+});
+
+describe('stage outputs', () => {
+  it('records no unit tests and no bundle when test:unit and build did not run', () => {
+    // Arrange: an earlier run may have left reports/unit.xml and dist behind.
+    const stages = [
+      { name: 'format:check', milliseconds: 10, samples: [10], passed: true },
+    ];
+
+    // Act
+    const outputs = readStageOutputs(stages);
+
+    // Assert
+    expect(outputs).toEqual({ unitTests: null, bundle: null });
   });
 });
 
