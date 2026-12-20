@@ -37,7 +37,7 @@ One run does these steps:
 1. It removes the old proof of the features that it runs.
 2. It builds the app with `pnpm build`, which also prepares the engine, with a
    new build ID and the analytics tag ID `G-TESTJOURNEY`, into a new folder
-   `ergogen-gui-verify-<build ID>` in the temporary folder of the system.
+   `ergogen-gui-verify-<random>` in the temporary folder of the system.
 3. It serves the build with `vite preview` on a free loopback port.
 4. When the `offline` journey runs, it also builds the next version of the app
    with another build ID into the same folder, and serves a copy of the first
@@ -46,7 +46,7 @@ One run does these steps:
 5. It checks that each server answers `/build-id.txt` with the build ID of the
    run, before any journey. `e2e/global-setup.ts` makes this check.
 6. It runs each journey in a new Chromium context at 1280 × 720, one at a
-   time, without retries.
+   time, or two at a time when `CI` is set, without retries.
 7. It stops the servers and removes the builds.
 
 The app is ready when Playwright prints `Running 1 test using 1 worker`. A
@@ -260,17 +260,25 @@ pnpm verify --gallery --base-proof <folder>
 One run does these steps:
 
 1. It removes `reports/gallery/` and runs the journeys of this checkout, as
-   `pnpm verify` does. It then runs them again at the phone size, with a build
-   of its own, and keeps that proof in `reports/verify/phone/<feature>/`.
+   `pnpm verify` does. It then runs them again at the phone size, with a
+   server of its own, and keeps that proof in `reports/verify/phone/<feature>/`.
+   Both sizes serve the same builds: the desktop run builds the app and the
+   next version into a folder `ergogen-gui-verify-builds-<random>` in the
+   temporary folder of the system, and the phone run reuses each build that
+   finished with status 0. The copy that the `offline` journey writes to stays
+   in the folder of each run. The command removes the builds folder after the
+   last size, also when a run fails or you stop it.
 2. It checks out the base, `main` or the commit that `--base` names, as a
    detached Git worktree in a new folder `ergogen-gui-gallery-<random>` in the
    temporary folder of the system. The worktree uses the packages, shims, and
    engine in `node_modules` of this checkout through links, but not the state
    of pnpm or a cache. Each run turns off the dependency check of pnpm, also
    when node starts the script, so the base installs nothing. It runs there
-   each chosen journey that the base has, the same way, at both sizes. A base
-   from before the phone size runs only at the desktop size, and the page
-   says that it has no proof at the phone size.
+   each chosen journey that the base has, the same way, at both sizes, with
+   builds of its own. A base whose Playwright configuration does not read
+   `VERIFY_BUILDS_DIR` builds again at the phone size. A base from before the
+   phone size runs only at the desktop size, and the page says that it has no
+   proof at the phone size.
 3. It writes `reports/gallery/` and removes the worktree, also when a journey
    fails or you stop the run.
 
@@ -292,10 +300,11 @@ The exit status is 0 when every journey of this checkout passed at both
 sizes, and 1 when one failed or did not run at either size, or when you stop
 the run before it writes the gallery. A journey that fails at one size still
 runs at the other. A changed screenshot or a failed journey of the base does
-not change the exit status. On the CI runner, which has 4 CPUs, a run of every
-journey at one size takes about 3 minutes with its builds, so a gallery with
-both sizes on both sides takes about 12 minutes. A base from before the phone
-size saves one run.
+not change the exit status. On the CI runner, which has 4 CPUs and runs two
+journeys at a time, each side builds once, in about 30 seconds, so a gallery
+of every journey with both sizes on both sides takes about 5 minutes. A base
+that builds again at the phone size adds about 30 seconds, and a base from
+before the phone size saves one run.
 
 CI builds the gallery of each pull request and uploads it as an artifact.
 [Screenshot gallery in CI](../../../DEVELOPMENT.md#screenshot-gallery-in-ci)
@@ -348,10 +357,11 @@ rm -rf reports/verify
 When something killed a run with SIGKILL, its server can still run. The
 `baseURL` in `result.json` gives its port. Stop only the `vite preview`
 process with that `--port`, and remove the folder
-`ergogen-gui-verify-<build ID>` from the temporary folder of the system. Never
+`ergogen-gui-verify-<random>` from the temporary folder of the system. Never
 stop processes by name. When something killed a gallery run with SIGKILL,
-also remove its folder `ergogen-gui-gallery-<random>` from the temporary
-folder of the system, then run `git worktree prune`.
+also remove its folders `ergogen-gui-verify-builds-<random>` and
+`ergogen-gui-gallery-<random>` from the temporary folder of the system, then
+run `git worktree prune`.
 
 ## Helpers
 

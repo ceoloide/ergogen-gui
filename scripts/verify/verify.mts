@@ -16,7 +16,8 @@
 // app with a new build ID into a new folder in the temporary folder of the
 // system, serves the build on a free loopback port, checks that the server
 // answers with that build ID, runs the journeys in Chromium one at a time,
-// and stops the server. The script then removes the build.
+// or two at a time when CI is set, and stops the server. The script then
+// removes the build.
 //
 // Each journey writes its proof to reports/verify/<feature>/: a screenshot
 // and an ARIA snapshot after each step, a screenshot and an ARIA snapshot of
@@ -33,8 +34,11 @@
 // serves builds of its own, so it cannot run with --url.
 //
 // --gallery runs the journeys at each size of SIZES in proof.mts: first at
-// the desktop size, then in a second run, with its own build and server, at
-// the phone size, which keeps its proof in reports/verify/phone/<feature>/.
+// the desktop size, then in a second run, with its own server, at the phone
+// size, which keeps its proof in reports/verify/phone/<feature>/. Every size
+// of one side serves the same builds, which the first size makes in a folder
+// of their own and the gallery removes after the last size. A base whose
+// Playwright configuration predates that folder builds again at each size.
 // It then writes reports/gallery/index.html, which shows each screenshot of
 // this checkout beside the screenshot of the same step at the same size from
 // a base (see gallery.mts). After the runs of this checkout, it checks out the
@@ -133,6 +137,16 @@ export const DEPENDENCY_INPUTS = [
 /** Where the gallery takes the proof of the base from. */
 type Base = { ref: string; commit: string } | { proofDir: string };
 
+/**
+ * The builds that every size of one side of a gallery serves: their build IDs
+ * and the folder that holds them.
+ */
+interface SideBuilds {
+  buildId: string;
+  nextBuildId: string;
+  buildsDir: string;
+}
+
 /** Runs Playwright with the variables and returns its exit status. */
 export type RunPlaywright = (options: {
   root: string;
@@ -218,7 +232,11 @@ function missingResult(
 async function verify(
   chosen: string[],
   context: Context,
-  { url, size = 'desktop' }: { url?: string; size?: Size } = {}
+  {
+    url,
+    size = 'desktop',
+    builds,
+  }: { url?: string; size?: Size; builds?: SideBuilds } = {}
 ): Promise<number> {
   const { root, print } = context;
   const proofDir = join(root, proofPath(size));
@@ -227,8 +245,9 @@ async function verify(
   }
   mkdirSync(proofDir, { recursive: true });
   const log = join(proofDir, 'playwright.log');
-  const buildId = randomUUID();
-  const buildDir = join(tmpdir(), `ergogen-gui-verify-${buildId}`);
+  const buildId = builds?.buildId ?? randomUUID();
+  // The folder of the run is new for each run, also when the builds are not.
+  const buildDir = join(tmpdir(), `ergogen-gui-verify-${randomUUID()}`);
 
   let status: number;
   try {
@@ -243,6 +262,12 @@ async function verify(
         pnpm_config_verify_deps_before_run: 'false',
         VERIFY_BUILD_ID: buildId,
         VERIFY_BUILD_DIR: buildDir,
+        ...(builds === undefined
+          ? {}
+          : {
+              VERIFY_NEXT_BUILD_ID: builds.nextBuildId,
+              VERIFY_BUILDS_DIR: builds.buildsDir,
+            }),
         VERIFY_FEATURES: chosen.join(','),
         VERIFY_SIZE: size,
         ...(url === undefined ? {} : { VERIFY_URL: url }),
@@ -324,6 +349,23 @@ async function withCheckout<T>(
   }
 }
 
+// Passes new builds for one side to `use`, and then removes their folder,
+// also when `use` throws.
+async function withSideBuilds<T>(
+  use: (builds: SideBuilds) => Promise<T>
+): Promise<T> {
+  const builds = {
+    buildId: randomUUID(),
+    nextBuildId: randomUUID(),
+    buildsDir: join(tmpdir(), `ergogen-gui-verify-builds-${randomUUID()}`),
+  };
+  try {
+    return await use(builds);
+  } finally {
+    rmSync(builds.buildsDir, { recursive: true, force: true });
+  }
+}
+
 // The sizes that the Playwright configuration of the checkout can run. A
 // checkout from before the phone size ignores VERIFY_SIZE and writes the
 // proof of every run to the folder of the desktop size.
@@ -355,10 +397,14 @@ async function gallery(
     // A journey that fails at one size still runs, and keeps its proof, at
     // the other sizes.
     let failed = false;
-    for (const size of SIZE_NAMES) {
-      if (stopped) break;
-      if ((await verify(chosen, context, { size })) !== 0) failed = true;
-    }
+    await withSideBuilds(async (builds) => {
+      for (const size of SIZE_NAMES) {
+        if (stopped) break;
+        if ((await verify(chosen, context, { size, builds })) !== 0) {
+          failed = true;
+        }
+      }
+    });
     const write = (baseDir: string, baseName: string) =>
       writeGallery({
         headDir: join(root, PROOF_PATH),
@@ -372,14 +418,16 @@ async function gallery(
         const shared = features(checkout).filter((feature) =>
           chosen.includes(feature)
         );
-        for (const size of shared.length > 0 ? sizesOf(checkout) : []) {
-          if (stopped) break;
-          await verify(
-            shared,
-            { ...context, root: checkout, print: () => {} },
-            { size }
-          );
-        }
+        await withSideBuilds(async (builds) => {
+          for (const size of shared.length > 0 ? sizesOf(checkout) : []) {
+            if (stopped) break;
+            await verify(
+              shared,
+              { ...context, root: checkout, print: () => {} },
+              { size, builds }
+            );
+          }
+        });
         return stopped ? null : write(join(checkout, PROOF_PATH), ref);
       });
     let galleries = null;

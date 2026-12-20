@@ -245,8 +245,10 @@ describe('pnpm verify', () => {
     expect(env.VERIFY_FEATURES).toBe('generate');
     expect(env.VERIFY_SIZE).toBe('desktop');
     expect(env.VERIFY_URL).toBeUndefined();
-    expect(env.VERIFY_BUILD_DIR).toContain(env.VERIFY_BUILD_ID);
+    expect(dirname(env.VERIFY_BUILD_DIR)).toBe(tmpdir());
     expect(existsSync(env.VERIFY_BUILD_DIR)).toBe(false);
+    expect(env.VERIFY_BUILDS_DIR).toBeUndefined();
+    expect(env.VERIFY_NEXT_BUILD_ID).toBeUndefined();
     expect(log).toBe(join(root, 'reports', 'verify', 'playwright.log'));
     expect(readProof(root, 'generate').status).toBe('passed');
     expect(printed).toEqual([
@@ -532,6 +534,86 @@ describe('pnpm verify', () => {
       'Gallery in reports/gallery/index.html.',
     ]);
   });
+
+  // Playwright that, like a configuration with a builds folder, builds into
+  // VERIFY_BUILDS_DIR, serves from a copy in VERIFY_BUILD_DIR, and throws at
+  // the run with the index `throwAt`.
+  const buildingPlaywright =
+    (runFolderExisted: boolean[], throwAt = -1): RunPlaywright =>
+    async (options) => {
+      const { env } = options;
+      runs.push(options);
+      runFolderExisted.push(existsSync(env.VERIFY_BUILD_DIR));
+      mkdirSync(join(env.VERIFY_BUILDS_DIR, 'app'), { recursive: true });
+      mkdirSync(join(env.VERIFY_BUILD_DIR, 'served'), { recursive: true });
+      writeFileSync(
+        join(env.VERIFY_BUILD_DIR, 'served', 'build-id.txt'),
+        env.VERIFY_BUILD_ID
+      );
+      if (runs.length - 1 === throwAt) throw new Error('Playwright crashed');
+      picturesByCheckout(env, options.root);
+      return 0;
+    };
+
+  it('serves the same builds at every size of one side, from a new run folder in each run, and removes them after', async () => {
+    // Arrange
+    const runFolderExisted: boolean[] = [];
+
+    // Act
+    const status = await main(['--gallery'], {
+      ...context(0),
+      runPlaywright: buildingPlaywright(runFolderExisted),
+    });
+
+    // Assert
+    expect(status).toBe(0);
+    expect(runSizes()).toEqual([
+      ['this checkout', 'desktop'],
+      ['this checkout', 'phone'],
+      ['base', 'desktop'],
+      ['base', 'phone'],
+    ]);
+    expect(runFolderExisted).toEqual([false, false, false, false]);
+    const runFolders = runs.map((run) => run.env.VERIFY_BUILD_DIR);
+    expect(new Set(runFolders).size).toBe(4);
+    const [head, headPhone, base, basePhone] = runs.map(({ env }) => [
+      env.VERIFY_BUILD_ID,
+      env.VERIFY_NEXT_BUILD_ID,
+      env.VERIFY_BUILDS_DIR,
+    ]);
+    expect(headPhone).toEqual(head);
+    expect(basePhone).toEqual(base);
+    head.forEach((value, index) => expect(base[index]).not.toBe(value));
+    for (const { env } of runs) {
+      expect(existsSync(env.VERIFY_BUILD_DIR)).toBe(false);
+      expect(existsSync(env.VERIFY_BUILDS_DIR)).toBe(false);
+    }
+  });
+
+  it.each([
+    ['this checkout', 1],
+    ['the base', 3],
+  ])(
+    'removes the builds of each side when a run of %s throws',
+    async (_side, throwAt) => {
+      // Arrange
+      const runFolderExisted: boolean[] = [];
+
+      // Act
+      const run = main(['--gallery'], {
+        ...context(0),
+        runPlaywright: buildingPlaywright(runFolderExisted, throwAt),
+      });
+
+      // Assert
+      await expect(run).rejects.toThrow('Playwright crashed');
+      expect(runs).toHaveLength(throwAt + 1);
+      for (const { env } of runs) {
+        expect(existsSync(env.VERIFY_BUILD_DIR)).toBe(false);
+        expect(existsSync(env.VERIFY_BUILDS_DIR)).toBe(false);
+      }
+    }
+  );
 
   it('runs a base from before the phone size only at the desktop size', async () => {
     // Arrange: a base whose Playwright configuration does not read
@@ -850,6 +932,171 @@ describe('pnpm verify configuration modes', () => {
     expect(project.metadata).toMatchObject({
       buildId: process.env.VERIFY_BUILD_ID,
       deployed: false,
+    });
+  });
+
+  it('runs two journeys at a time only when CI is set', async () => {
+    // Act
+    delete process.env.CI;
+    const local = await loadConfig({});
+    process.env.CI = 'true';
+    const ci = await loadConfig({});
+
+    // Assert
+    expect(local.workers).toBe(1);
+    expect(ci.workers).toBe(2);
+    expect(ci.fullyParallel).toBe(false);
+  });
+
+  describe('server commands', () => {
+    let folder: string;
+    let pnpmLog: string;
+
+    beforeEach(() => {
+      folder = mkdtempSync(join(tmpdir(), 'verify-config-test-'));
+      pnpmLog = join(folder, 'pnpm.log');
+      // A pnpm that logs its arguments, builds by writing the build ID to the
+      // folder of --outDir, and serves by exiting.
+      mkdirSync(join(folder, 'bin'));
+      writeFileSync(
+        join(folder, 'bin', 'pnpm'),
+        [
+          '#!/bin/sh',
+          'echo "$*" >> "$PNPM_LOG"',
+          'case " $* " in *" preview "*) exit 0;; esac',
+          'while [ $# -gt 0 ]; do',
+          '  if [ "$1" = --outDir ]; then out="$2"; fi',
+          '  shift',
+          'done',
+          'mkdir -p "$out" && echo "$VITE_BUILD_ID" > "$out/build-id.txt"',
+          'exit "${PNPM_STATUS:-0}"',
+          '',
+        ].join('\n'),
+        { mode: 0o755 }
+      );
+    });
+
+    afterEach(() => {
+      rmSync(folder, { recursive: true, force: true });
+    });
+
+    // Runs the command of each server in turn, as Playwright does, with the
+    // pnpm above, and returns what that pnpm logged.
+    const runServers = async (
+      variables: Record<string, string>,
+      pnpmStatus = 0
+    ) => {
+      const config = await loadConfig({
+        VERIFY_FEATURES: 'generate,offline',
+        ...variables,
+      });
+      const servers = [config.webServer ?? []].flat();
+      for (const server of servers) {
+        execFileSync('sh', ['-c', server.command], {
+          cwd: server.cwd,
+          stdio: 'pipe',
+          env: {
+            ...process.env,
+            ...server.env,
+            PATH: `${join(folder, 'bin')}:${process.env.PATH}`,
+            PNPM_LOG: pnpmLog,
+            PNPM_STATUS: String(pnpmStatus),
+          },
+        });
+      }
+      return readFileSync(pnpmLog, 'utf8').trim().split('\n');
+    };
+
+    it('builds the app and the next version into the builds folder, marks each build, and serves a copy from the run folder', async () => {
+      // Arrange
+      const buildsDir = join(folder, 'builds');
+      const buildDir = join(folder, 'run');
+
+      // Act
+      const calls = await runServers({
+        VERIFY_BUILD_ID: 'app-id',
+        VERIFY_NEXT_BUILD_ID: 'next-id',
+        VERIFY_BUILDS_DIR: buildsDir,
+        VERIFY_BUILD_DIR: buildDir,
+      });
+
+      // Assert
+      expect(calls.map((call) => call.split(' --')[0])).toEqual([
+        'build',
+        'exec vite preview',
+        'exec vite build',
+        'exec vite preview',
+      ]);
+      expect(existsSync(join(buildsDir, 'app.built'))).toBe(true);
+      expect(existsSync(join(buildsDir, 'next.built'))).toBe(true);
+      expect(
+        readFileSync(join(buildsDir, 'next', 'build-id.txt'), 'utf8')
+      ).toBe('next-id\n');
+      expect(
+        readFileSync(join(buildDir, 'served', 'build-id.txt'), 'utf8')
+      ).toBe('app-id\n');
+      expect(existsSync(join(buildDir, 'app'))).toBe(false);
+    });
+
+    it('builds nothing when both markers exist, and still copies the app from the builds folder to the run folder', async () => {
+      // Arrange
+      const buildsDir = join(folder, 'builds');
+      const buildDir = join(folder, 'run');
+      mkdirSync(join(buildsDir, 'app'), { recursive: true });
+      writeFileSync(join(buildsDir, 'app', 'build-id.txt'), 'app-id\n');
+      writeFileSync(join(buildsDir, 'app.built'), '');
+      writeFileSync(join(buildsDir, 'next.built'), '');
+
+      // Act
+      const calls = await runServers({
+        VERIFY_BUILD_ID: 'app-id',
+        VERIFY_BUILDS_DIR: buildsDir,
+        VERIFY_BUILD_DIR: buildDir,
+      });
+
+      // Assert
+      expect(calls.map((call) => call.split(' --')[0])).toEqual([
+        'exec vite preview',
+        'exec vite preview',
+      ]);
+      expect(calls[0]).toContain(`--outDir ${join(buildsDir, 'app')} `);
+      expect(calls[1]).toContain(`--outDir ${join(buildDir, 'served')} `);
+      expect(
+        readFileSync(join(buildDir, 'served', 'build-id.txt'), 'utf8')
+      ).toBe('app-id\n');
+    });
+
+    it('marks no build that failed', async () => {
+      // Arrange
+      const buildsDir = join(folder, 'builds');
+
+      // Act
+      const run = runServers(
+        { VERIFY_BUILDS_DIR: buildsDir, VERIFY_BUILD_DIR: join(folder, 'run') },
+        1
+      );
+
+      // Assert
+      await expect(run).rejects.toThrow();
+      expect(existsSync(join(buildsDir, 'app.built'))).toBe(false);
+      expect(readFileSync(pnpmLog, 'utf8').trim().split('\n')).toHaveLength(1);
+    });
+
+    it('builds and serves in the run folder without VERIFY_BUILDS_DIR', async () => {
+      // Arrange
+      const buildDir = join(folder, 'run');
+
+      // Act
+      await runServers({ VERIFY_BUILD_DIR: buildDir });
+
+      // Assert
+      expect(readdirSync(buildDir).sort()).toEqual([
+        'app',
+        'app.built',
+        'next',
+        'next.built',
+        'served',
+      ]);
     });
   });
 
