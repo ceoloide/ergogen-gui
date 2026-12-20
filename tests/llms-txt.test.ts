@@ -9,7 +9,6 @@ import { check, resolveConfig } from 'prettier';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   ENGINE_HEADING,
-  engineLinkOf,
   withEngineLink,
 } from '../scripts/llms/engine-link.mts';
 import {
@@ -17,14 +16,19 @@ import {
   renderFootprintReference,
   withFootprintReference,
 } from '../scripts/llms/footprint-reference.mts';
+import {
+  canonicalEngineLink,
+  engineOverridden,
+  installedEngineVersion,
+} from './llms-engine';
 import { withoutCodeBlocks, yamlBlocksOf } from './markdown';
 
 /**
  * Checks public/llms.txt and public/llms-full.txt, which the site serves for
  * language models, and the generator of the footprint reference at the end of
- * llms-full.txt. Nothing here depends on the version of the engine: the
- * engine contract test tests/engine-contract/llms-examples.test.ts generates
- * the examples.
+ * llms-full.txt. Only the link to the canonical engine reads the version of
+ * the installed engine: the engine contract test
+ * tests/engine-contract/llms-examples.test.ts generates the examples.
  */
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -42,12 +46,14 @@ const isFormatted = async (text: string) =>
 
 const TARGET_ENGINE = '4.3.1';
 
-// The canonical engine. A release tag of ergogen/ergogen names its own
-// version, so the installed version does not change its link.
-const canonicalEngine = engineLinkOf(
-  JSON.parse(read('package.json')).dependencies.ergogen,
-  'unused'
-);
+// The canonical engine of package.json, with the version of the installed
+// engine unless an engine override installed another engine.
+const canonicalEngine = canonicalEngineLink({
+  document: read('public/llms.txt'),
+  specifier: JSON.parse(read('package.json')).dependencies.ergogen,
+  installedVersion: installedEngineVersion(),
+  overridden: engineOverridden(),
+});
 
 describe('public/llms.txt', () => {
   const lines = read('public/llms.txt').trimEnd().split('\n');
