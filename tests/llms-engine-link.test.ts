@@ -19,17 +19,30 @@ import {
   engineLinkOf,
   withEngineLink,
 } from '../scripts/llms/engine-link.mts';
+import {
+  ENGINE_OVERRIDE_KEYS,
+  canonicalEngineLink,
+  engineOverridden,
+  installedEngineVersion,
+} from './llms-engine';
 
 /**
  * Checks the link to the Ergogen engine in llms.txt: the link of each kind of
  * engine specifier, and that the dev server and the build of vite.config.mts
  * serve llms.txt with the link of the engine that ERGOGEN_VERSION selects.
- * Nothing here depends on the version of the installed engine.
+ * Only the build for the canonical engine reads the version of the installed
+ * engine, which is the version of the override's engine when the tests run
+ * with an engine override, as the deploy workflow runs them.
  */
 
 const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const committed = readFileSync(join(projectRoot, 'public/llms.txt'), 'utf8');
 const commit = '0123456789abcdef0123456789abcdef01234567';
+const canonicalSpecifier: string = JSON.parse(
+  readFileSync(join(projectRoot, 'package.json'), 'utf8')
+).dependencies.ergogen;
+// Read before the tests below stub the override variables.
+const overridden = engineOverridden();
 
 describe('engineLinkOf', () => {
   it.each([
@@ -172,16 +185,128 @@ describe('withEngineLink', () => {
   });
 });
 
+describe('engineOverridden', () => {
+  it.each(ENGINE_OVERRIDE_KEYS)('is true when %s selects an engine', (key) => {
+    // Act / Assert
+    expect(
+      engineOverridden({ [key]: `github:ceoloide/ergogen#${commit}` })
+    ).toBe(true);
+  });
+
+  it('is false when no variable selects an engine', () => {
+    // Act / Assert
+    expect(
+      engineOverridden({ ERGOGEN_VERSION: '', VITE_ERGOGEN_VERSION: '' })
+    ).toBe(false);
+  });
+});
+
+describe('canonicalEngineLink', () => {
+  // A document whose engine section links `specifier` at version 4.3.1, as
+  // public/llms.txt does when 4.3.1 is the canonical engine.
+  const committedFor = (specifier: string) =>
+    withEngineLink(
+      `# Title\n\n${ENGINE_HEADING}\n\n- [Old](https://example.com/old)\n`,
+      engineLinkOf(specifier, '4.3.1')
+    );
+
+  describe.each([
+    ['a release tag of ergogen/ergogen', 'github:ergogen/ergogen#v4.3.0'],
+    ['a tag of a fork', 'github:ceoloide/ergogen#v4.3.1'],
+    ['a branch of a fork', 'github:ceoloide/ergogen#develop'],
+    ['a commit of a fork', `github:ceoloide/ergogen#${commit}`],
+    ['an npm range', '^4.3.0'],
+  ])('for %s', (_label, specifier) => {
+    const document = committedFor(specifier);
+
+    it('links the installed engine without an override', () => {
+      // Act
+      const link = canonicalEngineLink({
+        document,
+        specifier,
+        installedVersion: '4.3.1',
+        overridden: false,
+      });
+
+      // Assert
+      expect(link).toEqual(engineLinkOf(specifier, '4.3.1'));
+      expect(withEngineLink(document, link)).toBe(document);
+    });
+
+    it('keeps the committed version when an override installs another engine', () => {
+      // Act: the override's engine has another version
+      const link = canonicalEngineLink({
+        document,
+        specifier,
+        installedVersion: '9.9.9',
+        overridden: true,
+      });
+
+      // Assert
+      expect(withEngineLink(document, link)).toBe(document);
+    });
+
+    it('rejects a document that links another repository under an override', () => {
+      // Arrange
+      const other = withEngineLink(
+        document,
+        engineLinkOf('github:someone/ergogen#main', '4.3.1')
+      );
+
+      // Act
+      const link = canonicalEngineLink({
+        document: other,
+        specifier,
+        installedVersion: '9.9.9',
+        overridden: true,
+      });
+
+      // Assert
+      expect(withEngineLink(other, link)).not.toBe(other);
+    });
+  });
+
+  it.each([
+    ['a fork', `github:ceoloide/ergogen#${commit}`],
+    ['an npm range', '^4.3.0'],
+  ])(
+    'rejects the link of an older engine of %s without an override',
+    (_label, specifier) => {
+      // Arrange: the committed link names 4.3.1, the installed engine is newer
+      const document = committedFor(specifier);
+
+      // Act
+      const link = canonicalEngineLink({
+        document,
+        specifier,
+        installedVersion: '4.4.0',
+        overridden: false,
+      });
+
+      // Assert
+      expect(withEngineLink(document, link)).not.toBe(document);
+    }
+  );
+
+  it('fails when the engine section has no Ergogen link', () => {
+    // Act / Assert
+    expect(() =>
+      canonicalEngineLink({
+        document: `# Title\n\n${ENGINE_HEADING}\n\n## After\n`,
+        specifier: '^4.3.0',
+        installedVersion: '4.3.1',
+        overridden: true,
+      })
+    ).toThrow(ENGINE_HEADING);
+  });
+});
+
 // Each test loads vite.config.mts and runs a Vite build or dev server, which
 // can take longer than the default timeout when other test files run alongside.
 const viteTimeout = 20_000;
 
 describe('the llms.txt of vite.config.mts', { timeout: viteTimeout }, () => {
-  const versionKeys = [
-    'VITE_ERGOGEN_VERSION',
-    'ERGOGEN_VERSION',
-    'REACT_APP_ERGOGEN_VERSION',
-  ];
+  const versionKeys = ENGINE_OVERRIDE_KEYS;
   const release = 'github:ergogen/ergogen#v4.2.1';
   const releaseItem =
     '- [Ergogen v4.2.1](https://github.com/ergogen/ergogen/releases/tag/v4.2.1): The Ergogen engine that this site runs, installed from `github:ergogen/ergogen#v4.2.1`.';
@@ -239,11 +364,20 @@ describe('the llms.txt of vite.config.mts', { timeout: viteTimeout }, () => {
   });
 
   it('builds the committed llms.txt unchanged for the canonical engine', async () => {
+    // Arrange: under an override, the installed engine is the override's
+    // engine, so the canonical link names its version
+    const expected = overridden
+      ? withEngineLink(
+          committed,
+          engineLinkOf(canonicalSpecifier, installedEngineVersion())
+        )
+      : committed;
+
     // Act
     const built = await buildLlms();
 
     // Assert
-    expect(built).toBe(committed);
+    expect(built).toBe(expected);
   });
 
   it.each(versionKeys)(
