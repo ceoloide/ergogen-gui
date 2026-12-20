@@ -13,12 +13,10 @@ import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 import JSZip from 'jszip';
 import {
-  artifactName,
   evidencePath,
   githubActionsAppId,
   requiredJob,
-  requiredReports,
-  requiredSteps,
+  validationRuns,
   workflowPath,
 } from './contract.mts';
 import { checkReport, type JUnitSummary } from './junit.mts';
@@ -45,9 +43,11 @@ export interface Assessment {
   testedSha?: string;
   testedBaseSha?: string;
   run?: { id: number; attempt: number; url: string };
-  job?: { id: number; url: string };
-  artifact?: { id: number; name: string; digest: string };
-  reports: { path: string; summary?: JUnitSummary }[];
+  /** The jobs of the contract, by check run name. */
+  jobs: { name: string; id: number; url: string }[];
+  artifacts: { id: number; name: string; digest: string }[];
+  /** The reports of each job, by check run name. */
+  reports: { job: string; path: string; summary?: JUnitSummary }[];
   problems: string[];
 }
 
@@ -119,6 +119,8 @@ export async function assessPullRequest(
     passed: false,
     repo,
     pullRequest,
+    jobs: [],
+    artifacts: [],
     reports: [],
     problems: [],
   };
@@ -216,27 +218,45 @@ export async function assessPullRequest(
       problem(`job ${name} concluded ${String(job.conclusion ?? job.status)}`);
     }
   }
+  // Exactly one job for each check run that the contract names, with its
+  // steps. Without them the run is not of this contract, so nothing else of
+  // it is checked.
+  const expected = validationRuns(head, attempt);
+  for (const contractRun of expected) {
+    const found = jobs.filter((job) => job.name === contractRun.name);
+    if (found.length !== 1) {
+      problem(
+        `attempt ${attempt} has ${found.length} ${contractRun.name} jobs`
+      );
+      continue;
+    }
+    const job = found[0];
+    result.jobs.push({
+      name: contractRun.name,
+      id: field(job, 'id', 'number', 'job'),
+      url: field(job, 'html_url', 'string', 'job'),
+    });
+    const steps = list(job, 'steps', 'job');
+    for (const step of contractRun.job.steps) {
+      const matching = steps.filter((candidate) => candidate.name === step);
+      if (matching.length !== 1) {
+        problem(`${contractRun.name} has ${matching.length} "${step}" steps`);
+      } else if (matching[0].conclusion !== 'success') {
+        problem(`step "${step}" concluded ${String(matching[0].conclusion)}`);
+      }
+    }
+  }
+  if (result.jobs.length !== expected.length) return finish(result);
+
+  // 4. The check run that branch rules would see for this name. A job's id
+  // is its check run id, so a same-named check from any other workflow,
+  // app or attempt makes the result ambiguous.
   const required = jobs.filter((job) => job.name === requiredJob);
   if (required.length !== 1) {
     problem(`attempt ${attempt} has ${required.length} ${requiredJob} jobs`);
     return finish(result);
   }
-  const job = required[0];
-  const jobId = field(job, 'id', 'number', 'job');
-  result.job = { id: jobId, url: field(job, 'html_url', 'string', 'job') };
-  const steps = list(job, 'steps', 'job');
-  for (const step of requiredSteps) {
-    const found = steps.filter((candidate) => candidate.name === step);
-    if (found.length !== 1) {
-      problem(`${requiredJob} has ${found.length} "${step}" steps`);
-    } else if (found[0].conclusion !== 'success') {
-      problem(`step "${step}" concluded ${String(found[0].conclusion)}`);
-    }
-  }
-
-  // 4. The check run that branch rules would see for this name. A job's id
-  // is its check run id, so a same-named check from any other workflow,
-  // app or attempt makes the result ambiguous.
+  const jobId = field(required[0], 'id', 'number', 'job');
   const checks = list(
     await github.json(
       `${api}/commits/${head}/check-runs?check_name=${requiredJob}&filter=latest&per_page=100`
@@ -259,64 +279,73 @@ export async function assessPullRequest(
     problem(`check ${jobId} concluded ${String(check.conclusion)}`);
   }
 
-  // 5. This attempt's reports artifact, bound by run, head, time and digest.
-  const name = artifactName(head, attempt);
-  const artifacts = list(
-    await github.json(
-      `${api}/actions/runs/${runId}/artifacts?name=${name}&per_page=100`
-    ),
-    'artifacts',
-    'artifacts'
-  ).filter((artifact) => artifact.name === name);
-  if (artifacts.length !== 1) {
-    problem(`run ${runId} has ${artifacts.length} artifacts named ${name}`);
-    return finish(result);
-  }
-  const artifact = artifacts[0];
-  const artifactId = field(artifact, 'id', 'number', 'artifact');
-  const digest = optionalString(artifact, 'digest') ?? '';
-  result.artifact = { id: artifactId, name, digest };
-  const origin = object(artifact.workflow_run, 'artifact.workflow_run');
-  if (origin.id !== runId || origin.head_sha !== head) {
-    problem(`artifact ${artifactId} is not from run ${runId} of ${head}`);
-  }
-  if (field(artifact, 'created_at', 'string', 'artifact') < runStartedAt) {
-    problem(`artifact ${artifactId} predates attempt ${attempt}`);
-  }
-  if (artifact.expired !== false) {
-    problem(`artifact ${artifactId} has expired; rerun the workflow`);
-    return finish(result);
-  }
-  if (
-    field(artifact, 'size_in_bytes', 'number', 'artifact') > maxArtifactBytes
-  ) {
-    problem(`artifact ${artifactId} exceeds ${maxArtifactBytes} bytes`);
-    return finish(result);
-  }
-  const zip = await github.bytes(`${api}/actions/artifacts/${artifactId}/zip`);
-  const actual = `sha256:${createHash('sha256').update(zip).digest('hex')}`;
-  if (actual !== digest) {
-    problem(
-      `artifact ${artifactId} digest ${actual} does not match ${digest || 'none'}`
+  // 5. Each job's reports artifact, bound by run, head, time and digest.
+  const testedShas = new Set<string>();
+  for (const contractRun of expected) {
+    const name = contractRun.artifact;
+    const artifacts = list(
+      await github.json(
+        `${api}/actions/runs/${runId}/artifacts?name=${name}&per_page=100`
+      ),
+      'artifacts',
+      'artifacts'
+    ).filter((artifact) => artifact.name === name);
+    if (artifacts.length !== 1) {
+      problem(`run ${runId} has ${artifacts.length} artifacts named ${name}`);
+      continue;
+    }
+    const artifact = artifacts[0];
+    const artifactId = field(artifact, 'id', 'number', 'artifact');
+    const digest = optionalString(artifact, 'digest') ?? '';
+    result.artifacts.push({ id: artifactId, name, digest });
+    const origin = object(artifact.workflow_run, 'artifact.workflow_run');
+    if (origin.id !== runId || origin.head_sha !== head) {
+      problem(`artifact ${artifactId} is not from run ${runId} of ${head}`);
+    }
+    if (field(artifact, 'created_at', 'string', 'artifact') < runStartedAt) {
+      problem(`artifact ${artifactId} predates attempt ${attempt}`);
+    }
+    if (artifact.expired !== false) {
+      problem(`artifact ${artifactId} has expired; rerun the workflow`);
+      continue;
+    }
+    if (
+      field(artifact, 'size_in_bytes', 'number', 'artifact') > maxArtifactBytes
+    ) {
+      problem(`artifact ${artifactId} exceeds ${maxArtifactBytes} bytes`);
+      continue;
+    }
+    const zip = await github.bytes(
+      `${api}/actions/artifacts/${artifactId}/zip`
     );
-    return finish(result);
-  }
-  const archive = await JSZip.loadAsync(zip);
-  const entry = (path: string) => archive.file(path)?.async('string');
+    const actual = `sha256:${createHash('sha256').update(zip).digest('hex')}`;
+    if (actual !== digest) {
+      problem(
+        `artifact ${artifactId} digest ${actual} does not match ${digest || 'none'}`
+      );
+      continue;
+    }
+    const archive = await JSZip.loadAsync(zip);
+    const entry = (path: string) => archive.file(path)?.async('string');
 
-  // 6. Reports, checked again with this checkout's code.
-  for (const report of requiredReports) {
-    const checked = checkReport(report, await entry(report.path));
-    result.reports.push({ path: report.path, summary: checked.summary });
-    checked.problems.forEach(problem);
-  }
+    // 6. The job's reports, checked again with this checkout's code.
+    for (const report of contractRun.job.reports) {
+      const checked = checkReport(report, await entry(report.path));
+      result.reports.push({
+        job: contractRun.name,
+        path: report.path,
+        summary: checked.summary,
+      });
+      checked.problems.forEach(problem);
+    }
 
-  // 7. The tested commit: the run's own record, verified as a merge of this
-  // head into the PR's current base.
-  const evidenceText = await entry(evidencePath);
-  if (evidenceText === undefined) {
-    problem(`artifact ${artifactId} has no ${evidencePath}`);
-  } else {
+    // The run's own record of what it tested. Evidence of schema 1, or of a
+    // check of every report, names no job.
+    const evidenceText = await entry(evidencePath);
+    if (evidenceText === undefined) {
+      problem(`artifact ${artifactId} has no ${evidencePath}`);
+      continue;
+    }
     let evidence: Json;
     try {
       evidence = object(JSON.parse(evidenceText), 'evidence');
@@ -332,29 +361,45 @@ export async function assessPullRequest(
     ) {
       problem(`${evidencePath} describes another PR, head, run or attempt`);
     }
+    if (
+      evidence.job !== undefined &&
+      evidence.job !== null &&
+      evidence.job !== contractRun.job.id
+    ) {
+      problem(
+        `${evidencePath} of ${name} describes job ${String(evidence.job)}`
+      );
+    }
     if (typeof evidence.testedSha === 'string') {
-      const tested = object(
-        await github.json(`${api}/commits/${evidence.testedSha}`),
-        'tested commit'
-      );
-      const parents = list(tested, 'parents', 'tested commit').map(
-        (parent) => parent.sha
-      );
-      result.testedSha = evidence.testedSha;
-      if (parents.length !== 2 || parents[1] !== head) {
-        problem(
-          `tested commit ${evidence.testedSha} is not a merge of ${head}`
-        );
-      } else {
-        result.testedBaseSha = String(parents[0]);
-        if (parents[0] !== pr.baseSha) {
-          problem(
-            `CI tested against base ${String(parents[0])}, but the PR base is now ${pr.baseSha}; update the branch`
-          );
-        }
-      }
+      testedShas.add(evidence.testedSha);
     } else {
       problem(`${evidencePath} does not name the tested commit`);
+    }
+  }
+
+  // 7. The tested commit, verified as a merge of this head into the PR's
+  // current base. Every job must have tested the same one.
+  if (testedShas.size > 1) {
+    problem(`the jobs tested different commits: ${[...testedShas].join(', ')}`);
+  } else if (testedShas.size === 1) {
+    const [testedSha] = testedShas;
+    const tested = object(
+      await github.json(`${api}/commits/${testedSha}`),
+      'tested commit'
+    );
+    const parents = list(tested, 'parents', 'tested commit').map(
+      (parent) => parent.sha
+    );
+    result.testedSha = testedSha;
+    if (parents.length !== 2 || parents[1] !== head) {
+      problem(`tested commit ${testedSha} is not a merge of ${head}`);
+    } else {
+      result.testedBaseSha = String(parents[0]);
+      if (parents[0] !== pr.baseSha) {
+        problem(
+          `CI tested against base ${String(parents[0])}, but the PR base is now ${pr.baseSha}; update the branch`
+        );
+      }
     }
   }
 
@@ -398,11 +443,13 @@ export function renderAssessment(result: Assessment): string {
     `  PR base:        ${result.baseSha ?? '-'}`,
     `  Tested merge:   ${result.testedSha ?? '-'} (base ${result.testedBaseSha ?? '-'})`,
     `  Run:            ${result.run ? `${result.run.url} attempt ${result.run.attempt}` : '-'}`,
-    `  Job:            ${result.job?.url ?? '-'}`,
-    `  Artifact:       ${result.artifact ? `${result.artifact.name} (${result.artifact.id}, ${result.artifact.digest})` : '-'}`,
+    ...result.jobs.map(({ name, url }) => `  Job:            ${name} ${url}`),
+    ...result.artifacts.map(
+      ({ id, name, digest }) => `  Artifact:       ${name} (${id}, ${digest})`
+    ),
     ...result.reports.map(
-      ({ path, summary }) =>
-        `  ${path}: ${summary ? `${summary.tests} tests, ${summary.failures} failed, ${summary.errors} errors, ${summary.skipped} skipped` : 'unreadable'}`
+      ({ job, path, summary }) =>
+        `  ${path} (${job}): ${summary ? `${summary.tests} tests, ${summary.failures} failed, ${summary.errors} errors, ${summary.skipped} skipped` : 'unreadable'}`
     ),
   ];
   if (result.problems.length > 0) {

@@ -268,15 +268,18 @@ the pull request branch.
 - The pull request is open and targets `main`, and its state, target branch,
   head, and base did not change while it was assessed.
 - The newest `ci.yaml` `pull_request` run for that exact head completed with
-  success, every job of its latest attempt succeeded with each required step,
-  and no newer run or re-run started during the assessment.
-- That job is the only latest `lint-and-test` check on the head and was created
-  by the GitHub Actions app (ID 15368), so a same-named check from another
-  workflow or app fails the assessment.
-- The artifact of that run and attempt exists, was created during the attempt,
-  matches its published SHA-256 digest, and satisfies the contract when checked
-  again with `main`'s code.
-- The evidence names this pull request, head, run, and attempt, and the tested
+  success, every job of its latest attempt succeeded, each job that
+  `validationJobs` in `scripts/ci/contract.mts` names ran exactly once with
+  each of its required steps, and no newer run or re-run started during the
+  assessment.
+- The `lint-and-test` job is the only latest `lint-and-test` check on the head
+  and was created by the GitHub Actions app (ID 15368), so a same-named check
+  from another workflow or app fails the assessment.
+- The artifact of each contract job for that run and attempt exists, was
+  created during the attempt, matches its published SHA-256 digest, and its
+  reports satisfy that job's contract when checked again with `main`'s code.
+- Each artifact's evidence names this pull request, head, run, and attempt, and
+  either names its job or no job. Every job tested the same commit, and that
   commit is a merge of the head into the pull request's current base. If the
   base has moved, update the branch.
 

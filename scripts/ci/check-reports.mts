@@ -1,6 +1,7 @@
 // Checks the test reports against the validation contract and records what
 // this run tested. CI runs it after the tests (`pnpm test:reports`); it also
-// works locally after `pnpm validate:extended`.
+// works locally after `pnpm validate:extended`. `--job <id>` checks only the
+// reports of that job of the contract; without it, every report is checked.
 //
 // Its output describes the run it executes in. Pull request code can change
 // this script and the workflow, so the evidence is a convenience for triage,
@@ -15,11 +16,18 @@ import {
 } from 'node:fs';
 import { dirname } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { evidencePath, requiredReports } from './contract.mts';
+import {
+  evidencePath,
+  requiredReports,
+  validationJobs,
+  type ValidationJob,
+} from './contract.mts';
 import { checkReport, type ReportResult } from './junit.mts';
 
 export interface Evidence {
-  schema: 1;
+  schema: 2;
+  /** The contract job whose reports were checked; null for all of them. */
+  job: string | null;
   repository: string | null;
   pullRequest: number | null;
   /** The PR head commit (github.event.pull_request.head.sha). */
@@ -51,9 +59,10 @@ const stepPrefix = 'STEP_OUTCOME_';
 export function collectEvidence(
   env: Record<string, string | undefined>,
   event: PullRequestEvent | undefined,
-  readReport: (path: string) => string | undefined
+  readReport: (path: string) => string | undefined,
+  job?: ValidationJob
 ): Evidence {
-  const reports = requiredReports.map((report) =>
+  const reports = (job?.reports ?? requiredReports).map((report) =>
     checkReport(report, readReport(report.path))
   );
   const steps: Record<string, string> = {};
@@ -72,7 +81,8 @@ export function collectEvidence(
   const number = (value: string | undefined) =>
     value === undefined ? null : Number(value);
   return {
-    schema: 1,
+    schema: 2,
+    job: job?.id ?? null,
     repository: env.GITHUB_REPOSITORY ?? null,
     pullRequest: pullRequest?.number ?? null,
     headSha: pullRequest?.head.sha ?? null,
@@ -96,15 +106,20 @@ export function renderSummary(evidence: Evidence): string {
     `- PR head: ${evidence.headSha ?? 'not a pull request'}`,
     `- Tested commit (PR merged into base): ${evidence.testedSha ?? 'unknown'}`,
     `- Run: ${evidence.runId ?? 'local'} attempt ${evidence.runAttempt ?? '-'}`,
-    '',
-    '| Report | Tests | Failed | Errors | Skipped |',
-    '| ------ | ----- | ------ | ------ | ------- |',
-    ...evidence.reports.map(({ path, summary }) =>
-      summary
-        ? `| ${path} | ${summary.tests} | ${summary.failures} | ${summary.errors} | ${summary.skipped} |`
-        : `| ${path} | missing or unreadable | | | |`
-    ),
+    `- Job: ${evidence.job ?? 'all jobs of the contract'}`,
   ];
+  if (evidence.reports.length > 0) {
+    lines.push(
+      '',
+      '| Report | Tests | Failed | Errors | Skipped |',
+      '| ------ | ----- | ------ | ------ | ------- |',
+      ...evidence.reports.map(({ path, summary }) =>
+        summary
+          ? `| ${path} | ${summary.tests} | ${summary.failures} | ${summary.errors} | ${summary.skipped} |`
+          : `| ${path} | missing or unreadable | | | |`
+      )
+    );
+  }
   if (Object.keys(evidence.steps).length > 0) {
     lines.push('', '| Step | Outcome |', '| ---- | ------- |');
     for (const [step, outcome] of Object.entries(evidence.steps)) {
@@ -136,14 +151,33 @@ export function renderSummary(evidence: Evidence): string {
   return lines.join('\n') + '\n';
 }
 
-function main() {
+/** Reads `--job <id>`; undefined means every job, null an invalid argument. */
+function parseJob(argv: string[]): ValidationJob | undefined | null {
+  const index = argv.indexOf('--job');
+  if (index < 0) return argv.length === 0 ? undefined : null;
+  if (argv.length !== 2 || index !== 0) return null;
+  return validationJobs.find((job) => job.id === argv[1]) ?? null;
+}
+
+function main(argv: string[]) {
+  const job = parseJob(argv);
+  if (job === null) {
+    process.stderr.write(
+      `Usage: pnpm test:reports [--job <id>], where <id> is one of: ${validationJobs.map(({ id }) => id).join(', ')}\n`
+    );
+    process.exitCode = 2;
+    return;
+  }
   const eventPath = process.env.GITHUB_EVENT_PATH;
   const event =
     eventPath && existsSync(eventPath)
       ? (JSON.parse(readFileSync(eventPath, 'utf8')) as PullRequestEvent)
       : undefined;
-  const evidence = collectEvidence(process.env, event, (path) =>
-    existsSync(path) ? readFileSync(path, 'utf8') : undefined
+  const evidence = collectEvidence(
+    process.env,
+    event,
+    (path) => (existsSync(path) ? readFileSync(path, 'utf8') : undefined),
+    job
   );
   const summary = renderSummary(evidence);
   mkdirSync(dirname(evidencePath), { recursive: true });
@@ -155,4 +189,6 @@ function main() {
   process.exitCode = evidence.passed ? 0 : 1;
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) main();
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+  main(process.argv.slice(2));
+}
