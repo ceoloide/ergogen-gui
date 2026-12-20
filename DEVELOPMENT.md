@@ -1356,6 +1356,18 @@ fails at either size fails the job, but the job is not a required check. A newer
 request cancels the job of the older push. The artifact expires after seven
 days.
 
+GitHub starts no gallery for a pull request that changes only files that no
+journey renders. The `paths-ignore` list of `gallery.yaml` names them:
+`tests/**`, `docs/**`, `.agents/**`, `*.md`, `src/**/*.test.ts`,
+`src/**/*.test.tsx`, `src/setupTests.tsx`, and `e2e/*.spec.ts`. `*.md` matches
+only Markdown at the root, so a change to the served
+`public/dependencies/kicanvas.LICENSE.md` still starts a gallery. A pull
+request that also changes any other file gets the whole gallery.
+`tests/workflow-security.test.ts` pins the list and fails when a pattern
+matches a file in `public/`, `e2e/journeys/`, `scripts/verify/`, or the app
+code in `src/`. Add a pattern only for files that no build and no journey
+reads.
+
 To open the gallery of a pull request:
 
 1. Find the run of the **Gallery** workflow for the head of the pull request:

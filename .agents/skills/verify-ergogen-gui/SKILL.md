@@ -306,9 +306,12 @@ of every journey with both sizes on both sides takes about 5 minutes. A base
 that builds again at the phone size adds about 30 seconds, and a base from
 before the phone size saves one run.
 
-CI builds the gallery of each pull request and uploads it as an artifact.
+CI builds the gallery of each pull request and uploads it as an artifact. A
+pull request that changes only tests, documentation, agent skills, or Markdown
+at the root gets no gallery in CI, so run `pnpm verify --gallery` on your
+machine when you need one.
 [Screenshot gallery in CI](../../../DEVELOPMENT.md#screenshot-gallery-in-ci)
-says how to download it.
+names the files that start no gallery and says how to download it.
 
 Open `reports/gallery/index.html` in a browser. The page needs no server and
 makes no request. It names the commit of each side and the count of marked
