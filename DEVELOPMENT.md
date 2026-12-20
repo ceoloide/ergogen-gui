@@ -24,6 +24,8 @@ These commands run validation and tests:
   modifies files.
 - `pnpm validate` also runs the production build. Deployment requires it.
   Both run `scripts/ci/validate.mts`, which runs independent checks at once.
+  Each of the three type checks, `typecheck:app`, `typecheck:tooling`, and
+  `typecheck:declarations`, is a stage of its own.
   On a machine with little memory, cap the stages and test workers as
   [Limits for small machines](#limits-for-small-machines) describes.
 - `pnpm validate:changed` runs the stages of `pnpm validate:fast` on the files
@@ -31,7 +33,8 @@ These commands run validation and tests:
   It does not replace `pnpm precommit`.
 - `pnpm metrics` runs the same checks and writes their times, test counts,
   bundle size, and pattern counts to `reports/metrics.json`, with the
-  [mutation score](#mutation-testing) when a mutation report exists.
+  [mutation score](#mutation-testing) when a mutation report exists. The
+  file has schema 3, which times each type check as a stage of its own.
 - `pnpm validate:extended` runs `pnpm validate:fast`, a fresh production build,
   all Playwright tests, and `pnpm test:reports`.
 - `pnpm test:reports` checks the JUnit reports against the
@@ -63,7 +66,8 @@ untracked files. Without `origin/main`, the command fails. Run
 `git fetch origin main` to create or update it. Prettier and ESLint check only
 the changed files. knip and the budget check run in full. markdownlint,
 actionlint, zizmor, and ShellCheck run only when a file that they read changed.
-`tsc` checks both TypeScript projects in full, as two stages at the same time.
+`pnpm typecheck:app` and `pnpm typecheck:tooling` check both TypeScript
+projects in full.
 The declaration check, `pnpm typecheck:declarations`, runs only when a
 declaration file, a `tsconfig*.json`, a package file, a `.gitignore`, or the
 check itself changed, or when a changed module is gone, or when it has no import
@@ -91,11 +95,11 @@ changed file that a tool reads for every file it checks, when the rules in the
 script do not list that file. Run `pnpm precommit` before every commit, as
 `AGENTS.md` requires.
 
-A Vite build does not check types. Only `pnpm typecheck` checks types, and
-`pnpm validate:fast` runs it. Husky and `lint-staged` run quick fixes on staged
-files before a commit, Husky checks the commit message as
-[Commit messages](#commit-messages) describes, and GitHub enforces full
-validation on pull requests.
+A Vite build does not check types. Only the three steps of `pnpm typecheck`
+check types, and `pnpm validate:fast` runs each of them as a stage. Husky and
+`lint-staged` run quick fixes on staged files before a commit, Husky checks the
+commit message as [Commit messages](#commit-messages) describes, and GitHub
+enforces full validation on pull requests.
 
 Prettier checks every file it can parse, except those that `.gitignore` and
 `.prettierignore` list. ESLint checks every JavaScript and TypeScript file,

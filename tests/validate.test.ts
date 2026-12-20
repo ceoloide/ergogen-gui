@@ -138,7 +138,9 @@ describe('the stages of pnpm validate', () => {
       'pnpm run build-ergogen',
       'pnpm run format:check',
       'pnpm run lint',
-      'pnpm run typecheck',
+      'pnpm run typecheck:app',
+      'pnpm run typecheck:tooling',
+      'pnpm run typecheck:declarations',
       'pnpm run test:unit',
       'pnpm run build',
     ]);
@@ -146,10 +148,16 @@ describe('the stages of pnpm validate', () => {
       'build-ergogen',
       'format:check',
       'lint',
-      'typecheck',
+      'typecheck:app',
+      'typecheck:tooling',
+      'typecheck:declarations',
       'test:unit',
     ]);
     expect(scripts.precommit).toBe('pnpm validate:fast');
+    expect(scripts.typecheck).toBe(
+      'pnpm typecheck:app && pnpm typecheck:tooling && pnpm typecheck:declarations'
+    );
+    expect(scripts['typecheck:app']).toBe('tsc --project tsconfig.json');
   });
 
   it('make the stages that read the engine wait for build-ergogen', () => {
@@ -163,7 +171,9 @@ describe('the stages of pnpm validate', () => {
       'build-ergogen': [],
       'format:check': [],
       lint: ['build-ergogen'],
-      typecheck: [],
+      'typecheck:app': [],
+      'typecheck:tooling': [],
+      'typecheck:declarations': [],
       'test:unit': ['build-ergogen'],
       build: ['build-ergogen'],
     });

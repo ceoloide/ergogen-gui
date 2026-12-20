@@ -61,7 +61,9 @@ export const validationStages: readonly Stage[] = [
   pnpmRun('build-ergogen'),
   pnpmRun('format:check'),
   pnpmRun('lint', ['build-ergogen']),
-  pnpmRun('typecheck'),
+  pnpmRun('typecheck:app'),
+  pnpmRun('typecheck:tooling'),
+  pnpmRun('typecheck:declarations'),
   pnpmRun('test:unit', ['build-ergogen']),
   pnpmRun('build', ['build-ergogen']),
 ];

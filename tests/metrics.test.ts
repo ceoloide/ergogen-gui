@@ -254,7 +254,7 @@ describe('mutation score', () => {
   it('prints the score in the table, or that none was recorded', () => {
     // Arrange
     const metrics: Metrics = {
-      schema: 2,
+      schema: 3,
       commit: 'a'.repeat(40),
       dirty: false,
       counts: countPatterns(files),
