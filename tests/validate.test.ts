@@ -279,17 +279,16 @@ describe('runStages', () => {
 
   it('starts the next ready stage in order when a slot frees', async () => {
     // Arrange: unit waits for engine, so the slot that lint frees goes to
-    // format, and unit takes the slot that engine frees.
+    // format, and unit takes the slot that engine frees. Engine ends only
+    // after format has run, so a runner that kept lint's slot for unit
+    // would never start format, and engine would time out.
     const stages = [
-      stage(
-        'engine',
-        "await new Promise((done) => setTimeout(done, 400)); touch('engine');"
-      ),
+      stage('engine', "await waitFor('format'); touch('engine');"),
       stage('lint', ''),
       stage('unit', "if (!fs.existsSync(at('engine'))) process.exit(1);", [
         'engine',
       ]),
-      stage('format', 'await new Promise((done) => setTimeout(done, 50));'),
+      stage('format', "touch('format');"),
     ];
 
     // Act
