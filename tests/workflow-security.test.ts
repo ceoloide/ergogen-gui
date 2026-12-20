@@ -457,7 +457,10 @@ describe('HC-013a deployment policy', () => {
 
   it('keeps PRs and non-main builds outside production serialization', () => {
     // Assert
-    expect(ci.concurrency).toBeUndefined();
+    expect(ci.concurrency).toEqual({
+      group: 'ci-${{ github.event.pull_request.number }}',
+      'cancel-in-progress': true,
+    });
     for (const job of Object.values(ci.jobs)) {
       expect(job.concurrency).toBeUndefined();
     }

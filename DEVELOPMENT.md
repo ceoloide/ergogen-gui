@@ -728,7 +728,9 @@ GitHub Actions runs validation and deployment under these rules:
   then Playwright, then `pnpm verify analytics` as
   [Verification](#verification) describes, then `pnpm test:reports`, and
   uploads `reports/` and Playwright output. See
-  [Pull request evidence](#pull-request-evidence).
+  [Pull request evidence](#pull-request-evidence). A newer push to the pull
+  request cancels the run of the older push, so a cancelled `lint-and-test`
+  check on an older commit is expected.
 - `deploy.yaml` runs on pushes to `main`, manual dispatch, and
   `repository_dispatch`, and never on pull requests. Its `build`, `deploy`, and
   `smoke` jobs build once and publish that exact build, as
