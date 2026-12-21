@@ -20,7 +20,11 @@ across reloads and configuration switches.
   `Autoroute <name>.kicad_pcb`. The row `<name>_routed.kicad_pcb` shows at
   once, with its progress, `Routing <name>_routed.kicad_pcb`, and
   `Cancel autorouting <name>_routed.kicad_pcb`, until the routed board is
-  ready. More boards wait in a queue, one routing at a time.
+  ready. The progress reads `Queued`, `Preparing`, the nets routed in the
+  first pass, such as `12/65 nets`, the pass and the conflicts left in each
+  later pass, such as `Pass 3 · 4 conflicts`, with the nets while some are
+  unrouted, and then `Finalizing`. More boards wait in a queue, one routing at
+  a time.
 - `autorouting-cancel` removes the row of a routing that the user cancels, and
   keeps the routed board of an earlier routing.
 - `autorouting-ineligible` disables Autoroute, with the title

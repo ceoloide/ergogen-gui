@@ -88,11 +88,30 @@ type DownloadObj = {
   progressLabel?: string;
 };
 
-/** How far a routing job is: queued, or the nets that are routed so far. */
+// A narrow Outputs panel wraps a long label only between its parts.
+const keepTogether = (part: string): string => part.replaceAll(' ', '\u00a0');
+
+const conflictsLabelOf = (conflicts: number): string => {
+  if (conflicts === 0) return 'no conflicts';
+  return conflicts === 1 ? '1 conflict' : `${conflicts} conflicts`;
+};
+
+/**
+ * How far a routing job is. The first pass shows the nets that are routed so
+ * far. Each later pass negotiates the conflicts between nets, so it shows the
+ * pass and the conflicts left, and the nets only while some are unrouted.
+ */
 const progressLabelOf = (job: RoutingJob): string => {
   if (job.state === 'queued') return 'Queued';
-  if (job.netsTotal === undefined) return 'Routing';
-  return `${job.netsRouted ?? 0}/${job.netsTotal} nets`;
+  const { phase, pass = 0, conflicts = 0, netsRouted = 0, netsTotal } = job;
+  if (phase === 'prepare') return 'Preparing';
+  if (phase === 'finalize') return 'Finalizing';
+  if (netsTotal === undefined) return 'Routing';
+  const nets = `${netsRouted}/${netsTotal} nets`;
+  if (pass <= 1) return nets;
+  const parts = [`Pass ${pass}`, conflictsLabelOf(conflicts)];
+  if (netsRouted < netsTotal) parts.push(nets);
+  return parts.map(keepTogether).join(' · ');
 };
 
 /**

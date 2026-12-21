@@ -51,6 +51,9 @@ export const theme = {
     semiBold: 600,
     bold: 700,
   },
+  spacing: {
+    buttonGap: '10px',
+  },
   buttonSizes: {
     large: {
       padding: '1rem 2rem',

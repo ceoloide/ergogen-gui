@@ -4,6 +4,7 @@
  * generated results, and whether a routed board is still current.
  */
 
+import type { RouteProgress } from '@ceoloide/ergogen-autorouter';
 import type { Results } from '../types/results';
 import type { AutoroutingSettings } from './jlcpcbRules';
 
@@ -32,7 +33,11 @@ export type RoutedEntry = {
   durationMs: number;
 };
 
-/** A board waiting for the router, or being routed. */
+/**
+ * A board waiting for the router, or being routed. The fields of the last
+ * `RouteProgress` that the label of the job shows are absent until the router
+ * reports its first progress.
+ */
 export type RoutingJob = {
   sourceName: string;
   routedName: string;
@@ -40,9 +45,12 @@ export type RoutingJob = {
   settings: AutoroutingSettings;
   settingsKey: string;
   state: 'queued' | 'routing';
-  netsRouted?: number;
-  netsTotal?: number;
-};
+} & Partial<
+  Pick<
+    RouteProgress,
+    'phase' | 'pass' | 'conflicts' | 'netsRouted' | 'netsTotal'
+  >
+>;
 
 /**
  * Whether a routed board still matches its source: `stale` when the source

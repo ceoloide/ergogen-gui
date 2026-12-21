@@ -3274,6 +3274,90 @@ pcbs:
       expect(current().routingWarning).toBeNull();
     });
 
+    it('keeps the phase, pass and conflicts of a job, and skips progress that only expands more nodes', async () => {
+      // Arrange
+      const { autorouter, current } = renderRouting();
+      act(() => current().setAutorouting(true));
+      replyWithPcbs({ board: BOARD });
+      act(() => current().startAutoroute('board'));
+      await settle();
+      const report = (progress: {
+        phase: 'prepare' | 'route' | 'finalize';
+        pass: number;
+        netsRouted: number;
+        conflicts: number;
+        expansions: number;
+      }) =>
+        act(() =>
+          autorouter.calls[0].options.onProgress?.({
+            netsTotal: 65,
+            ...progress,
+          })
+        );
+      const job = () => current().routingJobs.board_routed;
+
+      // Act
+      report({
+        phase: 'route',
+        pass: 1,
+        netsRouted: 65,
+        conflicts: 0,
+        expansions: 10,
+      });
+      const firstPass = job();
+      report({
+        phase: 'route',
+        pass: 1,
+        netsRouted: 65,
+        conflicts: 0,
+        expansions: 20,
+      });
+      const moreExpansions = job();
+      report({
+        phase: 'route',
+        pass: 2,
+        netsRouted: 65,
+        conflicts: 0,
+        expansions: 30,
+      });
+      const secondPass = job();
+      report({
+        phase: 'route',
+        pass: 2,
+        netsRouted: 65,
+        conflicts: 3,
+        expansions: 40,
+      });
+      const conflicts = job();
+      report({
+        phase: 'finalize',
+        pass: 2,
+        netsRouted: 65,
+        conflicts: 0,
+        expansions: 40,
+      });
+      const finalize = job();
+
+      // Assert
+      expect(firstPass).toMatchObject({
+        state: 'routing',
+        phase: 'route',
+        pass: 1,
+        netsRouted: 65,
+        netsTotal: 65,
+        conflicts: 0,
+      });
+      expect(firstPass).not.toHaveProperty('expansions');
+      expect(moreExpansions).toBe(firstPass);
+      expect(secondPass).toMatchObject({ phase: 'route', pass: 2 });
+      expect(conflicts).toMatchObject({ pass: 2, conflicts: 3 });
+      expect(finalize).toMatchObject({
+        phase: 'finalize',
+        pass: 2,
+        conflicts: 0,
+      });
+    });
+
     it('routes one board at a time, first in first out, and ignores a board that is already queued', async () => {
       // Arrange
       const { autorouter, current } = renderRouting();
