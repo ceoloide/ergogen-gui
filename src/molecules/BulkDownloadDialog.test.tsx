@@ -5,6 +5,8 @@ import BulkDownloadDialog from './BulkDownloadDialog';
 import { exportConfigsProgressively } from '../workers/bulkExport';
 import { trackEvent } from '../utils/analytics';
 import { DiagnosticError } from '../diagnostics/diagnostic';
+import type { RoutedEntry } from '../utils/autorouting';
+import { DEFAULT_AUTOROUTING_SETTINGS } from '../utils/jlcpcbRules';
 
 vi.mock('../workers/bulkExport', () => ({
   exportConfigsProgressively: vi.fn(),
@@ -143,7 +145,8 @@ describe('BulkDownloadDialog', () => {
       false,
       true, // onlyConfigs
       expect.any(Function),
-      expect.any(Function)
+      expect.any(Function),
+      expect.objectContaining({ autorouteUnrouted: false })
     );
   });
 
@@ -391,5 +394,159 @@ describe('BulkDownloadDialog', () => {
       'bulk_download_cancelled',
       expect.anything()
     );
+  });
+
+  describe('with Autorouting on', () => {
+    const routedPcbs: Record<string, RoutedEntry> = {
+      board_routed: {
+        sourceName: 'board',
+        routedName: 'board_routed',
+        pcb: '(kicad_pcb (segment))',
+        dsn: '(pcb board)',
+        ses: '(session board)',
+        sourcePcb: '(kicad_pcb)',
+        settingsKey: '{}',
+        status: 'complete',
+        unrouted: 0,
+        stoppedBy: 'converged',
+        durationMs: 1000,
+      },
+    };
+
+    const renderDialog = (autorouting: boolean, { isPreview = false } = {}) =>
+      render(
+        <BulkDownloadDialog
+          isOpen={true}
+          configs={mockConfigs}
+          injections={[]}
+          debug={false}
+          stlPreview={false}
+          onClose={mockOnClose}
+          autorouting={autorouting}
+          isPreview={isPreview}
+          activeConfigId="2"
+          routedPcbs={routedPcbs}
+          autoroutingSettings={DEFAULT_AUTOROUTING_SETTINGS}
+        />
+      );
+
+    const turnOffOnlyConfigs = () =>
+      fireEvent.click(
+        screen.getByLabelText('', {
+          selector: 'input[type="checkbox"]#only-configs-switch',
+        })
+      );
+
+    it('shows an Autoroute PCBs switch, off, only while outputs are downloaded', () => {
+      // Arrange
+      renderDialog(true);
+      expect(
+        screen.queryByRole('switch', { name: 'Autoroute PCBs' })
+      ).not.toBeInTheDocument();
+
+      // Act
+      turnOffOnlyConfigs();
+
+      // Assert
+      expect(
+        screen.getByRole('switch', { name: 'Autoroute PCBs' })
+      ).not.toBeChecked();
+    });
+
+    it('shows no Autoroute PCBs switch while Autorouting is off', () => {
+      // Arrange
+      renderDialog(false);
+
+      // Act
+      turnOffOnlyConfigs();
+
+      // Assert
+      expect(
+        screen.queryByRole('switch', { name: 'Autoroute PCBs' })
+      ).not.toBeInTheDocument();
+    });
+
+    it('passes the routed boards of the active config, and routes the others once Autoroute PCBs is on', async () => {
+      // Arrange
+      (exportConfigsProgressively as Mock).mockResolvedValue(undefined);
+      renderDialog(true);
+      turnOffOnlyConfigs();
+
+      // Act
+      fireEvent.click(screen.getByRole('switch', { name: 'Autoroute PCBs' }));
+      expect(
+        screen.getByText(/Autorouting can take several minutes per board/)
+      ).toBeInTheDocument();
+      await act(async () => {
+        fireEvent.click(
+          screen.getByRole('button', { name: /Download \(2\)/i })
+        );
+      });
+
+      // Assert
+      expect(exportConfigsProgressively).toHaveBeenCalledWith(
+        mockConfigs,
+        [],
+        false,
+        false,
+        false,
+        expect.any(Function),
+        expect.any(Function),
+        {
+          existingRoutedByConfigId: { '2': routedPcbs },
+          autorouteUnrouted: true,
+          settings: DEFAULT_AUTOROUTING_SETTINGS,
+          signal: expect.any(AbortSignal),
+        }
+      );
+    });
+
+    it('passes no routed boards while a shared configuration is open, because they belong to no stored config', async () => {
+      // Arrange
+      (exportConfigsProgressively as Mock).mockResolvedValue(undefined);
+      renderDialog(true, { isPreview: true });
+      turnOffOnlyConfigs();
+
+      // Act
+      await act(async () => {
+        fireEvent.click(
+          screen.getByRole('button', { name: /Download \(2\)/i })
+        );
+      });
+
+      // Assert
+      expect(exportConfigsProgressively).toHaveBeenCalledWith(
+        mockConfigs,
+        [],
+        false,
+        false,
+        false,
+        expect.any(Function),
+        expect.any(Function),
+        expect.objectContaining({ existingRoutedByConfigId: undefined })
+      );
+    });
+
+    it('aborts the routing of a running export when the user cancels', () => {
+      // Arrange
+      let signal: AbortSignal | undefined;
+      (exportConfigsProgressively as Mock).mockImplementation(
+        (...args: unknown[]) => {
+          signal = (args[7] as { signal: AbortSignal }).signal;
+          return new Promise(() => {});
+        }
+      );
+      renderDialog(true);
+      turnOffOnlyConfigs();
+      fireEvent.click(screen.getByRole('switch', { name: 'Autoroute PCBs' }));
+      fireEvent.click(screen.getByRole('button', { name: /Download \(2\)/i }));
+      expect(signal?.aborted).toBe(false);
+
+      // Act
+      fireEvent.click(screen.getByRole('button', { name: /cancel/i }));
+
+      // Assert
+      expect(signal?.aborted).toBe(true);
+    });
   });
 });

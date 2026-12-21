@@ -22,6 +22,9 @@ file. No file goes to a server.
 - `bulk-outputs` generates each selected configuration again and saves
   `ergogen-export-all-<date>.zip`, with one folder for each configuration that
   holds `config.yaml` and `outputs/`, while `Only download configs` is off.
+  With `Autorouting` on, the routed boards of the active configuration, and
+  the boards that `Autoroute PCBs` routes, are in its `outputs/pcbs/`, as
+  [Autorouting](./autorouting.md) describes.
 - `download-narrow` moves the download controls to the bar above the panels.
   At widths below 640 px, the bar has `Download configuration` while the
   editor shows, in place of the button under the editor. At a width of

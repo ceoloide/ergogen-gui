@@ -29,6 +29,10 @@ check each routed board in KiCad before you order it.
 - **In the archive**: The archive of all outputs includes each routed board.
   With **Debug** on, Outputs and the archive also include the `.dsn` and
   `.ses` files of the router, which you can preview as text.
+- **In Download All**: The archive of your stored configurations includes the
+  boards you routed. Turn on **Autoroute PCBs** to route the other boards
+  too, one at a time. A board that fails gets a short error file, and the rest
+  of its outputs stay.
 
 ## A Reference for AI Assistants
 

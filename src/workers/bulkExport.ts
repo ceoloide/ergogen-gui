@@ -1,13 +1,26 @@
 import JSZip from 'jszip';
 import yaml from 'js-yaml';
 import { Results } from '../types/results';
+import {
+  computeRoutedName,
+  isAutoroutable,
+  mergeRoutedPcbs,
+  routedFreshness,
+  type RoutedEntry,
+} from '../utils/autorouting';
 import { filterInjectionsByFeatureFlags } from '../utils/generationHelpers';
+import {
+  sanitizeAutoroutingSettings,
+  serializeAutoroutingSettings,
+  type AutoroutingSettings,
+} from '../utils/jlcpcbRules';
 import {
   addResultsToZip,
   generateAndSaveZip,
   getUniqueName,
   writeInjections,
 } from '../utils/zip';
+import { AutorouteFailure, createAutorouter } from './autorouter';
 import { WorkerRequest } from './ergogen.worker.types';
 import { createErgogenWorker, createJscadWorker } from './workerFactory';
 
@@ -150,21 +163,108 @@ interface ProgressiveExportSummary {
   failedCount: number;
 }
 
+/** How the routed boards join an export of the generated outputs. */
+type AutoroutingExportOptions = {
+  /** The routed boards of each configuration, by the configuration's ID. */
+  existingRoutedByConfigId?: Record<string, Record<string, RoutedEntry>>;
+  /** Routes each board that has no fresh routed board, one at a time. */
+  autorouteUnrouted?: boolean;
+  settings?: AutoroutingSettings;
+  /** Cancels the export: the routing that runs stops at once. */
+  signal?: AbortSignal;
+};
+
+type Autorouter = ReturnType<typeof createAutorouter>;
+type RoutePcb = (pcb: string) => ReturnType<Autorouter['routePcb']>;
+
+/** A board that the router could not route, and why. */
+type RoutingFailure = { routedName: string; message: string };
+
+/**
+ * Routes the boards of `rawPcbs` that have no fresh routed board in
+ * `existing`, one at a time through `routeOne`. A fresh routed board is kept
+ * as it is. Returns the routed boards, new and kept, and the failures. A
+ * board without connections to route gets neither.
+ */
+const routeUnroutedPcbs = async (
+  rawPcbs: Record<string, string>,
+  existing: Record<string, RoutedEntry>,
+  settings: AutoroutingSettings,
+  routeOne: RoutePcb,
+  isAborted: () => boolean
+): Promise<{
+  entries: Record<string, RoutedEntry>;
+  failures: RoutingFailure[];
+}> => {
+  const settingsKey = serializeAutoroutingSettings(settings);
+  const entries = { ...existing };
+  const failures: RoutingFailure[] = [];
+  for (const [sourceName, sourcePcb] of Object.entries(rawPcbs)) {
+    if (isAborted()) break;
+    const current = Object.values(entries).find(
+      (entry) => entry.sourceName === sourceName
+    );
+    if (current && routedFreshness(current, rawPcbs, settingsKey) === 'fresh') {
+      continue;
+    }
+    if (!isAutoroutable(sourceName, entries, sourcePcb)) continue;
+    // A stale routed board is routed again under its own name.
+    const routedName = computeRoutedName(
+      sourceName,
+      Object.keys(rawPcbs),
+      entries,
+      {}
+    );
+    try {
+      const result = await routeOne(sourcePcb);
+      // A board without connections to route comes back unchanged.
+      if (result.pcb === sourcePcb) continue;
+      entries[routedName] = {
+        sourceName,
+        routedName,
+        pcb: result.pcb,
+        dsn: result.dsn,
+        ses: result.ses,
+        sourcePcb,
+        settingsKey,
+        status: result.status,
+        unrouted: result.unrouted,
+        stoppedBy: result.stoppedBy,
+        durationMs: result.durationMs,
+      };
+    } catch (error) {
+      if (isAborted()) break;
+      if (error instanceof AutorouteFailure && error.reason === 'no_nets') {
+        continue;
+      }
+      failures.push({
+        routedName,
+        message: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+  return { entries, failures };
+};
+
 export const exportConfigsProgressively = async (
-  configs: { name: string; config: string }[],
+  configs: { id?: string; name: string; config: string }[],
   injections: string[][] | undefined,
   debug: boolean,
   stlPreview: boolean,
   onlyConfigs: boolean,
   onProgress: (current: number, total: number, name: string) => void,
-  isAborted: () => boolean
+  isAborted: () => boolean,
+  autoroutingOptions: AutoroutingExportOptions = {}
 ): Promise<ProgressiveExportSummary | undefined> => {
   const zip = new JSZip();
   const usedNames = new Set<string>();
+  // The caller cancels the export through `isAborted` or through the signal.
+  const isExportAborted = () =>
+    isAborted() || autoroutingOptions.signal?.aborted === true;
 
   if (onlyConfigs) {
     for (let i = 0; i < configs.length; i++) {
-      if (isAborted()) return;
+      if (isExportAborted()) return;
       const configRecord = configs[i];
       onProgress(i, configs.length, configRecord.name);
 
@@ -173,11 +273,11 @@ export const exportConfigsProgressively = async (
     }
 
     if (injections && injections.length > 0) {
-      if (isAborted()) return;
+      if (isExportAborted()) return;
       writeInjections(zip, injections);
     }
 
-    if (isAborted()) return;
+    if (isExportAborted()) return;
     onProgress(configs.length, configs.length, 'Creating ZIP...');
 
     await generateAndSaveZip(zip, 'ergogen-config-all');
@@ -191,6 +291,33 @@ export const exportConfigsProgressively = async (
   }));
 
   const activeWorkers = new Set<Worker>();
+  // Cancels the routing that runs when the export is cancelled or ends.
+  const routing = new AbortController();
+  const stopRouting = () => routing.abort();
+  autoroutingOptions.signal?.addEventListener('abort', stopRouting, {
+    once: true,
+  });
+  const autoroutingSettings = sanitizeAutoroutingSettings(
+    autoroutingOptions.settings
+  );
+  let autorouter: Autorouter | undefined;
+  // Each board waits for the board before it, so that one board routes at a
+  // time across every configuration.
+  let routingTurn: Promise<unknown> = Promise.resolve();
+  const routeOne: RoutePcb = (pcb) => {
+    const turn = routingTurn.then(() => {
+      // A board that waited for its turn starts no router once the export is
+      // cancelled.
+      if (isExportAborted()) throw new Error('Aborted');
+      autorouter ??= createAutorouter();
+      return autorouter.routePcb(pcb, {
+        settings: autoroutingSettings,
+        signal: routing.signal,
+      });
+    });
+    routingTurn = turn.catch(() => undefined);
+    return turn;
+  };
   const activeConfigs = new Set<string>();
   let completedCount = 0;
   let succeededCount = 0;
@@ -201,7 +328,7 @@ export const exportConfigsProgressively = async (
     configRecord,
     folderName,
   }: (typeof tasks)[number]) => {
-    if (isAborted()) return;
+    if (isExportAborted()) return;
     activeConfigs.add(configRecord.name);
     onProgress(
       completedCount,
@@ -227,7 +354,7 @@ export const exportConfigsProgressively = async (
         filteredInjections,
         debug,
         activeWorkers,
-        isAborted
+        isExportAborted
       );
       let finalResults = results;
       if (
@@ -238,11 +365,27 @@ export const exportConfigsProgressively = async (
         finalResults = await compileJscadToStlAbortable(
           results,
           activeWorkers,
-          isAborted
+          isExportAborted
         );
       }
 
-      if (isAborted()) return;
+      if (isExportAborted()) return;
+
+      const existing =
+        (configRecord.id !== undefined &&
+          autoroutingOptions.existingRoutedByConfigId?.[configRecord.id]) ||
+        {};
+      const { entries, failures } = autoroutingOptions.autorouteUnrouted
+        ? await routeUnroutedPcbs(
+            finalResults.pcbs ?? {},
+            existing,
+            autoroutingSettings,
+            routeOne,
+            isExportAborted
+          )
+        : { entries: existing, failures: [] };
+
+      if (isExportAborted()) return;
 
       configFolder.file('config.yaml', configRecord.config);
 
@@ -251,10 +394,15 @@ export const exportConfigsProgressively = async (
         addResultsToZip(
           outputsFolder,
           configRecord.config,
-          finalResults,
+          mergeRoutedPcbs(finalResults, entries).results ?? finalResults,
           debug,
           stlPreview
         );
+        for (const { routedName, message } of failures) {
+          outputsFolder
+            .folder('pcbs')
+            ?.file(`${routedName}.error.txt`, `Autorouting failed: ${message}`);
+        }
       }
 
       if (injections && injections.length > 0) {
@@ -285,7 +433,7 @@ export const exportConfigsProgressively = async (
     const promises: Promise<void>[] = [];
 
     const next = async (): Promise<void> => {
-      if (isAborted() || queue.length === 0) return;
+      if (isExportAborted() || queue.length === 0) return;
       const task = queue.shift()!;
       await processTask(task);
       await next();
@@ -297,7 +445,7 @@ export const exportConfigsProgressively = async (
 
     await Promise.all(promises);
 
-    if (isAborted()) {
+    if (isExportAborted()) {
       activeWorkers.forEach((w) => w.terminate());
       activeWorkers.clear();
       return;
@@ -307,6 +455,8 @@ export const exportConfigsProgressively = async (
     await generateAndSaveZip(zip, 'ergogen-export-all');
     return { succeededCount, failedCount };
   } finally {
+    stopRouting();
+    autoroutingOptions.signal?.removeEventListener('abort', stopRouting);
     activeWorkers.forEach((w) => w.terminate());
     activeWorkers.clear();
   }

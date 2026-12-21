@@ -2,6 +2,15 @@ import type { Mock } from 'vitest';
 import JSZip from 'jszip';
 import { saveAs } from 'file-saver';
 import { exportConfigsProgressively } from './bulkExport';
+import type { RoutedEntry } from '../utils/autorouting';
+import {
+  DEFAULT_AUTOROUTING_SETTINGS,
+  serializeAutoroutingSettings,
+} from '../utils/jlcpcbRules';
+import type {
+  AutorouterWorkerRequest,
+  AutorouterWorkerResponse,
+} from './autorouter.worker.types';
 vi.mock('jszip', () => ({
   default: vi.fn(),
 }));
@@ -10,9 +19,11 @@ vi.mock('file-saver', () => ({
 }));
 const mockCreateErgogenWorker = vi.fn<() => Worker | null>(() => null);
 const mockCreateJscadWorker = vi.fn<() => Worker | null>(() => null);
+const mockCreateAutorouterWorker = vi.fn<() => Worker | null>(() => null);
 vi.mock('./workerFactory', () => ({
   createErgogenWorker: () => mockCreateErgogenWorker(),
   createJscadWorker: () => mockCreateJscadWorker(),
+  createAutorouterWorker: () => mockCreateAutorouterWorker(),
 }));
 
 const mockIsFeatureEnabled = vi.fn<(feature: string) => boolean>(() => true);
@@ -63,6 +74,7 @@ describe('exportConfigsProgressively', () => {
     (JSZip as unknown as Mock).mockImplementation(() => mockZip);
     mockCreateErgogenWorker.mockReset().mockReturnValue(null);
     mockCreateJscadWorker.mockReset().mockReturnValue(null);
+    mockCreateAutorouterWorker.mockReset().mockReturnValue(null);
     mockIsFeatureEnabled.mockReset().mockReturnValue(true);
   });
 
@@ -333,5 +345,480 @@ describe('exportConfigsProgressively', () => {
       'config.yaml',
       'points: { second: {} }'
     );
+  });
+  describe('with routed boards', () => {
+    const BOARD = '(kicad_pcb (version 20240108) (net 1 "A"))';
+    const settingsKey = serializeAutoroutingSettings(
+      DEFAULT_AUTOROUTING_SETTINGS
+    );
+    const routedEntry = (
+      overrides: Partial<RoutedEntry> = {}
+    ): RoutedEntry => ({
+      sourceName: 'board',
+      routedName: 'board_routed',
+      pcb: '(kicad_pcb (segment))',
+      dsn: '(pcb board)',
+      ses: '(session board)',
+      sourcePcb: BOARD,
+      settingsKey,
+      status: 'complete',
+      unrouted: 0,
+      stoppedBy: 'converged',
+      durationMs: 1000,
+      ...overrides,
+    });
+
+    /** Ergogen workers that generate the board `BOARD` for each config. */
+    const generateBoard = () => {
+      mockCreateErgogenWorker.mockImplementation(() => {
+        const worker: any = {
+          onmessage: null,
+          onerror: null,
+          terminate: vi.fn(),
+          postMessage: vi.fn((req: any) => {
+            queueMicrotask(() => {
+              worker.onmessage?.({
+                data: {
+                  type: 'success',
+                  requestId: req.requestId,
+                  results: { pcbs: { board: BOARD } },
+                  warnings: [],
+                },
+              });
+            });
+          }),
+        };
+        return worker;
+      });
+    };
+
+    /**
+     * Autorouter workers that record their requests and answer each with
+     * `reply`, or never when `reply` is undefined.
+     */
+    const autorouterWorkers = (
+      reply?: (
+        request: AutorouterWorkerRequest
+      ) => Omit<AutorouterWorkerResponse, 'id'>
+    ) => {
+      const workers: any[] = [];
+      mockCreateAutorouterWorker.mockImplementation(() => {
+        const worker: any = new EventTarget();
+        worker.requests = [] as AutorouterWorkerRequest[];
+        worker.terminate = vi.fn();
+        worker.reply = (response: Omit<AutorouterWorkerResponse, 'id'>) => {
+          worker.dispatchEvent(
+            new MessageEvent('message', {
+              data: { ...response, id: worker.requests[0].id },
+            })
+          );
+        };
+        worker.postMessage = vi.fn((request: AutorouterWorkerRequest) => {
+          worker.requests.push(request);
+          if (!reply) return;
+          queueMicrotask(() => worker.reply(reply(request)));
+        });
+        workers.push(worker);
+        return worker;
+      });
+      return workers;
+    };
+
+    const routedReply = () =>
+      ({
+        type: 'success',
+        result: {
+          pcb: '(kicad_pcb (segment new))',
+          dsn: '(pcb new)',
+          ses: '(session new)',
+          status: 'complete',
+          unrouted: 0,
+          stoppedBy: 'converged',
+          netsTotal: 1,
+        },
+      }) as const;
+
+    it('adds the routed boards of each config by its ID, without the DSN and SES while debug is off', async () => {
+      // Arrange
+      generateBoard();
+
+      // Act
+      await exportConfigsProgressively(
+        [{ id: 'cfg-1', name: 'Board', config: 'points: {}' }],
+        undefined,
+        false,
+        false,
+        false,
+        vi.fn(),
+        () => false,
+        {
+          existingRoutedByConfigId: {
+            'cfg-1': { board_routed: routedEntry() },
+            'cfg-2': {
+              other_routed: routedEntry({
+                sourceName: 'other',
+                routedName: 'other_routed',
+              }),
+            },
+          },
+        }
+      );
+
+      // Assert
+      const pcbs = mockFolders['pcbs'].file;
+      expect(pcbs).toHaveBeenCalledWith('board.kicad_pcb', BOARD);
+      expect(pcbs).toHaveBeenCalledWith(
+        'board_routed.kicad_pcb',
+        '(kicad_pcb (segment))'
+      );
+      expect(pcbs).not.toHaveBeenCalledWith(
+        'other_routed.kicad_pcb',
+        expect.anything()
+      );
+      expect(pcbs).not.toHaveBeenCalledWith('board.dsn', expect.anything());
+      expect(pcbs).not.toHaveBeenCalledWith('board.ses', expect.anything());
+      expect(mockCreateAutorouterWorker).not.toHaveBeenCalled();
+    });
+
+    it('adds the DSN and SES of each routed board, named after its source, while debug is on', async () => {
+      // Arrange
+      generateBoard();
+
+      // Act
+      await exportConfigsProgressively(
+        [{ id: 'cfg-1', name: 'Board', config: 'points: {}' }],
+        undefined,
+        true,
+        false,
+        false,
+        vi.fn(),
+        () => false,
+        {
+          existingRoutedByConfigId: {
+            'cfg-1': { board_routed: routedEntry() },
+          },
+        }
+      );
+
+      // Assert
+      const pcbs = mockFolders['pcbs'].file;
+      expect(pcbs).toHaveBeenCalledWith('board.dsn', '(pcb board)');
+      expect(pcbs).toHaveBeenCalledWith('board.ses', '(session board)');
+    });
+
+    it('routes no board while Autoroute PCBs is off', async () => {
+      // Arrange
+      generateBoard();
+      autorouterWorkers(routedReply);
+
+      // Act
+      await exportConfigsProgressively(
+        [{ id: 'cfg-1', name: 'Board', config: 'points: {}' }],
+        undefined,
+        false,
+        false,
+        false,
+        vi.fn(),
+        () => false,
+        { autorouteUnrouted: false, settings: DEFAULT_AUTOROUTING_SETTINGS }
+      );
+
+      // Assert
+      expect(mockCreateAutorouterWorker).not.toHaveBeenCalled();
+      expect(mockFolders['pcbs'].file).not.toHaveBeenCalledWith(
+        'board_routed.kicad_pcb',
+        expect.anything()
+      );
+    });
+
+    it('keeps a fresh routed board instead of routing it again', async () => {
+      // Arrange
+      generateBoard();
+      autorouterWorkers(routedReply);
+
+      // Act
+      await exportConfigsProgressively(
+        [{ id: 'cfg-1', name: 'Board', config: 'points: {}' }],
+        undefined,
+        false,
+        false,
+        false,
+        vi.fn(),
+        () => false,
+        {
+          existingRoutedByConfigId: {
+            'cfg-1': { board_routed: routedEntry() },
+          },
+          autorouteUnrouted: true,
+          settings: DEFAULT_AUTOROUTING_SETTINGS,
+        }
+      );
+
+      // Assert
+      expect(mockCreateAutorouterWorker).not.toHaveBeenCalled();
+      expect(mockFolders['pcbs'].file).toHaveBeenCalledWith(
+        'board_routed.kicad_pcb',
+        '(kicad_pcb (segment))'
+      );
+    });
+
+    it('routes the boards of each config one at a time, and a stale routed board again under its name', async () => {
+      // Arrange
+      generateBoard();
+      const workers = autorouterWorkers();
+      const cpus = vi
+        .spyOn(navigator, 'hardwareConcurrency', 'get')
+        .mockReturnValue(4);
+      onTestFinished(() => cpus.mockRestore());
+      const settings = {
+        ...DEFAULT_AUTOROUTING_SETTINGS,
+        timeLimitSeconds: 600,
+      };
+      const freshKey = serializeAutoroutingSettings(settings);
+
+      // Act
+      const exporting = exportConfigsProgressively(
+        [
+          { id: 'cfg-1', name: 'Stale', config: 'points: {}' },
+          { id: 'cfg-2', name: 'Unrouted', config: 'points: {}' },
+          { id: 'cfg-3', name: 'Fresh', config: 'points: {}' },
+        ],
+        undefined,
+        false,
+        false,
+        false,
+        vi.fn(),
+        () => false,
+        {
+          existingRoutedByConfigId: {
+            'cfg-1': { board_routed: routedEntry({ sourcePcb: 'old board' }) },
+            'cfg-3': { board_routed: routedEntry({ settingsKey: freshKey }) },
+          },
+          autorouteUnrouted: true,
+          settings,
+        }
+      );
+      // Both configs are generated while the first board routes.
+      await vi.waitFor(() => expect(workers).toHaveLength(1));
+      await vi.waitFor(() =>
+        expect(mockCreateErgogenWorker).toHaveBeenCalledTimes(2)
+      );
+      for (let turn = 0; turn < 20; turn++) await Promise.resolve();
+      expect(workers).toHaveLength(1);
+      workers[0].reply(routedReply());
+      await vi.waitFor(() => expect(workers).toHaveLength(2));
+      workers[1].reply(routedReply());
+      const summary = await exporting;
+
+      // Assert
+      expect(summary).toEqual({ succeededCount: 3, failedCount: 0 });
+      expect(workers).toHaveLength(2);
+      expect(workers.map((worker) => worker.requests[0].pcb)).toEqual([
+        BOARD,
+        BOARD,
+      ]);
+      expect(workers[0].requests[0].settings).toEqual(settings);
+      // The three configs share the mock folder `pcbs`.
+      const pcbs = mockFolders['pcbs'].file;
+      const routedBoards = pcbs.mock.calls
+        .filter(([name]: string[]) => name === 'board_routed.kicad_pcb')
+        .map(([, pcb]: string[]) => pcb);
+      expect(routedBoards.sort()).toEqual([
+        '(kicad_pcb (segment new))',
+        '(kicad_pcb (segment new))',
+        '(kicad_pcb (segment))',
+      ]);
+      expect(pcbs).not.toHaveBeenCalledWith(
+        'board_routed.error.txt',
+        expect.anything()
+      );
+    });
+
+    it('writes why a board failed to route, and the other outputs of its config', async () => {
+      // Arrange
+      generateBoard();
+      autorouterWorkers(() => ({
+        type: 'error',
+        error: { name: 'DsnParseError', message: 'Bad board.' },
+      }));
+
+      // Act
+      const summary = await exportConfigsProgressively(
+        [{ id: 'cfg-1', name: 'Board', config: 'points: {}' }],
+        undefined,
+        false,
+        false,
+        false,
+        vi.fn(),
+        () => false,
+        { autorouteUnrouted: true, settings: DEFAULT_AUTOROUTING_SETTINGS }
+      );
+
+      // Assert
+      expect(summary).toEqual({ succeededCount: 1, failedCount: 0 });
+      expect(mockFolders['Board'].file).toHaveBeenCalledWith(
+        'config.yaml',
+        'points: {}'
+      );
+      const pcbs = mockFolders['pcbs'].file;
+      expect(pcbs).toHaveBeenCalledWith('board.kicad_pcb', BOARD);
+      expect(pcbs).toHaveBeenCalledWith(
+        'board_routed.error.txt',
+        'Autorouting failed: Bad board.'
+      );
+    });
+
+    it('terminates the running autorouter worker at once when the export is cancelled', async () => {
+      // Arrange
+      generateBoard();
+      const workers = autorouterWorkers();
+      const cancel = new AbortController();
+      let aborted = false;
+      const exporting = exportConfigsProgressively(
+        [{ id: 'cfg-1', name: 'Board', config: 'points: {}' }],
+        undefined,
+        false,
+        false,
+        false,
+        vi.fn(),
+        () => aborted,
+        {
+          autorouteUnrouted: true,
+          settings: DEFAULT_AUTOROUTING_SETTINGS,
+          signal: cancel.signal,
+        }
+      );
+      await vi.waitFor(() => expect(workers).toHaveLength(1));
+
+      // Act
+      aborted = true;
+      cancel.abort();
+      const summary = await exporting;
+
+      // Assert
+      expect(workers[0].terminate).toHaveBeenCalled();
+      expect(summary).toBeUndefined();
+      expect(saveAs).not.toHaveBeenCalled();
+    });
+
+    it('cancels the whole export when only the signal aborts, and saves no archive', async () => {
+      // Arrange
+      generateBoard();
+      const workers = autorouterWorkers();
+      const cpus = vi
+        .spyOn(navigator, 'hardwareConcurrency', 'get')
+        .mockReturnValue(1);
+      onTestFinished(() => cpus.mockRestore());
+      const cancel = new AbortController();
+      const exporting = exportConfigsProgressively(
+        [
+          { id: 'cfg-1', name: 'First', config: 'points: {}' },
+          { id: 'cfg-2', name: 'Second', config: 'points: {}' },
+        ],
+        undefined,
+        false,
+        false,
+        false,
+        vi.fn(),
+        () => false,
+        {
+          autorouteUnrouted: true,
+          settings: DEFAULT_AUTOROUTING_SETTINGS,
+          signal: cancel.signal,
+        }
+      );
+      await vi.waitFor(() => expect(workers).toHaveLength(1));
+
+      // Act
+      cancel.abort();
+      const summary = await exporting;
+
+      // Assert
+      expect(workers[0].terminate).toHaveBeenCalled();
+      expect(mockCreateErgogenWorker).toHaveBeenCalledTimes(1);
+      expect(summary).toBeUndefined();
+      expect(saveAs).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      { onlyConfigs: true, archive: 'the configs' },
+      { onlyConfigs: false, archive: 'the outputs' },
+    ])(
+      'starts no work and saves no archive of $archive when the signal is aborted before the export',
+      async ({ onlyConfigs }) => {
+        // Arrange
+        generateBoard();
+        autorouterWorkers(routedReply);
+        const cancel = new AbortController();
+        cancel.abort();
+
+        // Act
+        const summary = await exportConfigsProgressively(
+          [{ id: 'cfg-1', name: 'Board', config: 'points: {}' }],
+          undefined,
+          false,
+          false,
+          onlyConfigs,
+          vi.fn(),
+          () => false,
+          {
+            autorouteUnrouted: true,
+            settings: DEFAULT_AUTOROUTING_SETTINGS,
+            signal: cancel.signal,
+          }
+        );
+
+        // Assert
+        expect(summary).toBeUndefined();
+        expect(mockCreateErgogenWorker).not.toHaveBeenCalled();
+        expect(mockCreateAutorouterWorker).not.toHaveBeenCalled();
+        expect(saveAs).not.toHaveBeenCalled();
+      }
+    );
+
+    it('starts no board that waits for its turn once the export is cancelled', async () => {
+      // Arrange
+      generateBoard();
+      const workers = autorouterWorkers();
+      const cpus = vi
+        .spyOn(navigator, 'hardwareConcurrency', 'get')
+        .mockReturnValue(4);
+      onTestFinished(() => cpus.mockRestore());
+      let aborted = false;
+      let settled = false;
+      const exporting = exportConfigsProgressively(
+        [
+          { id: 'cfg-1', name: 'First', config: 'points: {}' },
+          { id: 'cfg-2', name: 'Second', config: 'points: {}' },
+          { id: 'cfg-3', name: 'Third', config: 'points: {}' },
+        ],
+        undefined,
+        false,
+        false,
+        false,
+        vi.fn(),
+        () => aborted,
+        { autorouteUnrouted: true, settings: DEFAULT_AUTOROUTING_SETTINGS }
+      ).finally(() => {
+        settled = true;
+      });
+      // The board of the second config waits while the first board routes.
+      await vi.waitFor(() => expect(workers).toHaveLength(1));
+      await vi.waitFor(() =>
+        expect(mockCreateErgogenWorker).toHaveBeenCalledTimes(2)
+      );
+      for (let turn = 0; turn < 20; turn++) await Promise.resolve();
+
+      // Act
+      aborted = true;
+      workers[0].reply(routedReply());
+      // Either the export ends, or the waiting board starts a second worker.
+      await vi.waitFor(() => expect(settled || workers.length > 1).toBe(true));
+
+      // Assert
+      expect(workers).toHaveLength(1);
+      expect(await exporting).toBeUndefined();
+      expect(saveAs).not.toHaveBeenCalled();
+    });
   });
 });
