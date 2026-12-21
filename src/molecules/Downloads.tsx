@@ -65,9 +65,14 @@ type Props = {
  * @property {string} content - The content of the file.
  * @property {string} [previewKey] - An optional key for identifying the preview.
  * @property {Preview} [preview] - An optional preview object.
+ * @property {string} rowKey - The React key of the row. It names the section
+ * of the row and its file, such as `outline:demo.dxf`, because two sections
+ * can show files of the same name. A routed board keeps the key of its pending
+ * row, so the row updates in place when the routing completes.
  * The other properties show the routing of a PCB, as DownloadRow describes them.
  */
 type DownloadObj = {
+  rowKey: string;
   fileName: string;
   extension: string;
   content: string | ArrayBuffer | Uint8Array;
@@ -116,6 +121,7 @@ const Downloads = ({
   if (results?.demo) {
     downloads.push(
       {
+        rowKey: 'meta:raw.txt',
         fileName: 'raw',
         extension: 'txt',
         content: configInput ?? '',
@@ -127,6 +133,7 @@ const Downloads = ({
         },
       },
       {
+        rowKey: 'meta:canonical.yaml',
         fileName: 'canonical',
         extension: 'yaml',
         content: yaml.dump(results.canonical),
@@ -138,6 +145,7 @@ const Downloads = ({
         },
       },
       {
+        rowKey: 'demo:demo.dxf',
         fileName: 'demo',
         extension: 'dxf',
         content: results.demo?.dxf ?? '',
@@ -149,6 +157,7 @@ const Downloads = ({
         },
       },
       {
+        rowKey: 'meta:points.yaml',
         fileName: 'points',
         extension: 'yaml',
         content: yaml.dump(results.points),
@@ -160,6 +169,7 @@ const Downloads = ({
         },
       },
       {
+        rowKey: 'meta:units.yaml',
         fileName: 'units',
         extension: 'yaml',
         content: yaml.dump(results.units),
@@ -176,6 +186,7 @@ const Downloads = ({
   if (results?.outlines) {
     for (const [name, outline] of Object.entries(results.outlines)) {
       downloads.push({
+        rowKey: `outline:${name}.dxf`,
         fileName: name,
         extension: 'dxf',
         content: outline.dxf ?? '',
@@ -192,6 +203,7 @@ const Downloads = ({
   if (results?.cases) {
     for (const [name, caseObj] of Object.entries(results.cases)) {
       downloads.push({
+        rowKey: `case:${name}.jscad`,
         fileName: name,
         extension: 'jscad',
         content: caseObj.jscad ?? '',
@@ -207,6 +219,7 @@ const Downloads = ({
       if (configContext.stlPreview && caseObj.jscad) {
         const stlReady = !!caseObj.stl;
         downloads.push({
+          rowKey: `case:${name}.stl`,
           fileName: name,
           extension: 'stl',
           content: caseObj.stl ?? '',
@@ -228,6 +241,7 @@ const Downloads = ({
     const match = pcbString.match(/version "?([0-9]+)"?/);
     const version = match && match.length > 1 ? Number(match[1]) : -1;
     return {
+      rowKey: `pcb:${name}.kicad_pcb`,
       fileName: name,
       extension: 'kicad_pcb',
       content: pcb,
@@ -279,13 +293,13 @@ const Downloads = ({
     <DownloadsContainer data-testid={dataTestId}>
       <Title>Outputs</Title>
       {visibleDownloads.length > 0 ? (
-        visibleDownloads.map((download) => (
+        keyedRows(visibleDownloads).map(({ key, row }) => (
           <DownloadRow
-            key={`${download.fileName}.${download.extension}`}
-            {...download}
+            key={key}
+            {...row}
             setPreview={setPreview}
             previewKey={previewKey}
-            data-testid={dataTestId && `${dataTestId}-${download.fileName}`}
+            data-testid={dataTestId && `${dataTestId}-${row.fileName}`}
           />
         ))
       ) : (
@@ -294,6 +308,23 @@ const Downloads = ({
     </DownloadsContainer>
   );
 };
+
+/**
+ * Pairs each row with its React key, its `rowKey`. If an earlier row has the
+ * same `rowKey`, the key gets `#2`, `#3` and so on, so that no two rows share
+ * a key and React never keeps a row that is gone.
+ */
+const keyedRows = (downloads: DownloadArr) => {
+  const counts = new Map<string, number>();
+  return downloads.map(({ rowKey, ...row }) => {
+    const count = (counts.get(rowKey) ?? 0) + 1;
+    counts.set(rowKey, count);
+    return { key: count === 1 ? rowKey : `${rowKey}#${count}`, row };
+  });
+};
+
+/** The key of the row of a routed board, which its pending row shares. */
+const routedRowKey = (routedName: string) => `routed:${routedName}.kicad_pcb`;
 
 /**
  * The PCB rows while autorouting is on. Each generated board that can route
@@ -337,6 +368,7 @@ const routingDownloads = (
   });
   // A job for a board that has no routed board yet shows as a row of its own.
   const placeholder = (job: RoutingJob): DownloadObj => ({
+    rowKey: routedRowKey(job.routedName),
     fileName: job.routedName,
     extension: 'kicad_pcb',
     content: '',
@@ -375,14 +407,18 @@ const routingDownloads = (
 
     const entry = routedPcbs[routedName];
     const job = routingJobs[routedName];
+    const routedRow = {
+      ...pcbDownload(name, pcb),
+      rowKey: routedRowKey(routedName),
+    };
     if (job) {
-      downloads.push({ ...pcbDownload(name, pcb), ...pendingFields(job) });
+      downloads.push({ ...routedRow, ...pendingFields(job) });
       continue;
     }
     const freshness = routedFreshness(entry, rawPcbs, settingsKey);
     const outOfDate = freshness === 'fresh' ? undefined : freshness;
     downloads.push({
-      ...pcbDownload(name, pcb),
+      ...routedRow,
       freshness: outOfDate,
       onRefresh:
         freshness === 'stale'
@@ -399,6 +435,7 @@ const routingDownloads = (
         ['ses', entry.ses, `pcbSess.${entry.sourceName}`],
       ]) {
         downloads.push({
+          rowKey: `companion:${entry.sourceName}.${extension}`,
           fileName: entry.sourceName,
           extension,
           content: text,
