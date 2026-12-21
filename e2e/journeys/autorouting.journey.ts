@@ -181,6 +181,18 @@ test('routes a PCB on demand and keeps the routed board with its sources', async
     }
   );
 
+  await journey.step('Reload and reopen the routed PCB', async () => {
+    await page.reload();
+    await openOutputs(page);
+    await expect(downloadOutput(page, 'board_routed.kicad_pcb')).toBeVisible({
+      timeout: 30_000,
+    });
+    await expect(downloadOutput(page, 'board.kicad_pcb')).toBeVisible({
+      timeout: 30_000,
+    });
+    await expect(outOfDate(page)).toBeHidden();
+  });
+
   await journey.step('Download the routed PCB', async () => {
     const routed = await download(
       page,
@@ -244,6 +256,7 @@ test('routes a PCB on demand and keeps the routed board with its sources', async
     await openOutputs(page);
     await expect(outOfDate(page)).toBeVisible({ timeout: 30_000 });
     await expect(errorBanner).toBeHidden();
+    await expect(outOfDate(page)).toHaveText('warning');
     await outOfDate(page).click();
     const reason = page.getByRole('tooltip');
     await expect(reason).toBeVisible();
@@ -292,5 +305,54 @@ test('routes a PCB on demand and keeps the routed board with its sources', async
       'the tracks of the routed PCB in the archive'
     ).toBeGreaterThan(0);
     journey.observe('archive', { name: file.name, pcbFiles, ...tracks });
+  });
+
+  await journey.step('Turn off Auto-generate PCB & 3D', async () => {
+    await page.getByRole('button', { name: 'Show settings panel' }).click();
+    await page.getByText('Auto-generate PCB & 3D', { exact: true }).click();
+    await page.getByRole('button', { name: 'Hide settings panel' }).click();
+    await openOutputs(page);
+    await expect(downloadOutput(page, 'board.kicad_pcb')).toBeHidden({
+      timeout: 30_000,
+    });
+    await expect(outOfDate(page)).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Refresh board_routed.kicad_pcb' })
+    ).toBeHidden();
+  });
+
+  await journey.step('Generate the changed board manually', async () => {
+    await openConfigEditor(page);
+    await pasteIntoEditor(page, wiredBoard('[8, 4]'));
+    await page.getByRole('button', { name: 'Generate configuration' }).click();
+    await openOutputs(page);
+    await expect(downloadOutput(page, 'board.kicad_pcb')).toBeVisible({
+      timeout: 30_000,
+    });
+    await expect(outOfDate(page)).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Refresh board_routed.kicad_pcb' })
+    ).toBeVisible();
+  });
+
+  await journey.step('Delete the stale board and its debug files', async () => {
+    await page.getByText('board_routed.kicad_pcb', { exact: true }).click();
+    await expect(
+      page.getByLabel(/^PCB preview for pcbs\.board_routed-/)
+    ).toBeAttached();
+    await openOutputs(page);
+    await page
+      .getByRole('button', { name: 'Delete board_routed.kicad_pcb' })
+      .click();
+    for (const file of ['board_routed.kicad_pcb', 'board.dsn', 'board.ses']) {
+      await expect(downloadOutput(page, file)).toBeHidden();
+    }
+    await expect(downloadOutput(page, 'board.kicad_pcb')).toBeVisible();
+    await expect(
+      page.getByRole('img', {
+        name: 'Ergogen SVG Output preview',
+        includeHidden: true,
+      })
+    ).toBeAttached();
   });
 });

@@ -29,8 +29,11 @@ Use Ergogen GUI in your browser to edit, preview, and export Ergogen keyboards:
   a PCB from the `kicad8` template gets an **Autoroute** button in Outputs.
   Your browser routes its tracks with the two-layer rules of JLCPCB, which you
   can change, and adds `<name>_routed.kicad_pcb` beside it. The app routes only
-  when you ask, and keeps routed boards until you open another configuration
-  or reload the page.
+  when you ask. IndexedDB keeps routed boards with each saved configuration
+  across reloads. **Delete** removes a routed board and its debug files.
+  If the generated PCB or routing rules change, **Refresh** routes it again.
+  Saving or editing a shared preview saves its routes with the new configuration.
+  Browsers that block IndexedDB keep routes in memory only.
 - **Local storage and offline startup.** Save multiple configurations in browser
   storage and install the site as a Progressive Web App (PWA).
 - **Reference for language models.** The site serves

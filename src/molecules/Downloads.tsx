@@ -415,19 +415,20 @@ const routingDownloads = (
       downloads.push({ ...routedRow, ...pendingFields(job) });
       continue;
     }
-    const freshness = routedFreshness(entry, rawPcbs, settingsKey);
+    const freshness = routedFreshness(
+      entry,
+      configContext.hasRawResults ? rawPcbs : undefined,
+      settingsKey
+    );
     const outOfDate = freshness === 'fresh' ? undefined : freshness;
     downloads.push({
       ...routedRow,
       freshness: outOfDate,
       onRefresh:
-        freshness === 'stale'
+        freshness === 'stale' && rawPcbs[entry.sourceName]
           ? () => startAutoroute(entry.sourceName)
           : undefined,
-      onDelete:
-        freshness === 'orphaned'
-          ? () => deleteRoutedPcb(routedName)
-          : undefined,
+      onDelete: () => deleteRoutedPcb(routedName),
     });
     if (debug) {
       for (const [extension, text, key] of [

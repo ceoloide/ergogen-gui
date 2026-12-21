@@ -538,15 +538,28 @@ the experimental setting **Autorouting** on.
   autorouter client on the first job. Each job has its own `AbortController`,
   so **Cancel** stops only its job. A routing epoch drops the reply of a job
   that a new configuration, a turned-off setting, or an unmount cancelled.
-- **Results.** Routed boards live in memory, apart from the results of
-  Ergogen, and `mergeRoutedPcbs` in `src/utils/autorouting.ts` adds them to
+- **Storage.** `src/utils/routedStorage.ts` stores each configuration's routed
+  boards under its ID in the `byConfig` store of the IndexedDB database
+  `ergogen:routed-pcbs`. A completed job or a deletion updates that record.
+  Deleting the last board or the configuration removes it, even while
+  a shared preview is open. A preview keeps its routes in memory until
+  saving or editing it creates a configuration with its own ID. Turning off
+  **Autorouting** clears that copy. Turning it on or selecting a configuration
+  loads its boards. The routing epoch and configuration ID guard against
+  late reads. Jobs that finish during a read wait for the other boards before
+  saving the updated set. Reads skip invalid entries. The app waits up to
+  three seconds for storage before continuing with in-memory boards.
+- **Results.** `mergeRoutedPcbs` in `src/utils/autorouting.ts` adds boards to
   `results.pcbs` as `<name>_routed`, or `<name>_routed_2` when a PCB of the
   configuration has that name. `results.pcbDsns` and `results.pcbSess` hold
   the `.dsn` and `.ses` of each source board, which Outputs and the archive
   show only with **Debug** on. A new generation keeps the routed boards, and
   `routedFreshness` marks one `stale` when its source board or settings
-  changed, or `orphaned` when its source board is gone. A new configuration
-  or a reload drops them.
+  changed, ignoring regenerated KiCad `uuid`, `tstamp` and title block date
+  values. It caches the last comparison per routed board. Before the first
+  generation, stored boards appear with only their settings checked.
+  After generation a missing source means `orphaned`, including when
+  **Auto-generate PCB & 3D** omitted PCBs. **Generate** checks them again.
 - **Eligibility.** `autorouteEligibility` accepts a `.kicad_pcb` whose
   `(version` is 20240108 or later, which the template `kicad8` writes, and
   never a routed board or a private PCB whose name starts with `_`.
@@ -561,12 +574,11 @@ the experimental setting **Autorouting** on.
 Bulk export in `src/workers/bulkExport.ts` adds routed boards too, while
 **Only download configs** is off:
 
-- **Routed boards.** `BulkDownloadDialog` passes the routed boards of the
-  active configuration under its ID, and `exportConfigsProgressively` merges
-  them with `mergeRoutedPcbs` into the configuration of that ID only. While a
-  shared configuration is open, it passes none, because those boards belong to
-  no stored configuration. Without routed boards, the archive is the same as
-  before.
+- **Routed boards.** With **Autorouting** on, `BulkDownloadDialog` reads
+  the boards of all selected configurations in one transaction. The active
+  configuration's in-memory boards take precedence. Each configuration
+  gets only its own boards. A shared preview skips this read and passes no
+  boards to the export.
 - **Autoroute PCBs.** With the switch on, each eligible board of each selected
   configuration that has no `fresh` routed board routes with one
   `createAutorouter`, one board at a time across the worker pool, under the

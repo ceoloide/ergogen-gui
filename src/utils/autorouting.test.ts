@@ -190,12 +190,20 @@ describe('computeRoutedName', () => {
 });
 
 describe('mergeRoutedPcbs', () => {
-  it('returns no results without generated results', () => {
+  it('shows stored boards and debug files before the first generation', () => {
     // Act
     const merged = mergeRoutedPcbs(null, { board_routed: entry() });
 
     // Assert
-    expect(merged).toEqual({ results: null, routedExposedNames: {} });
+    expect(merged).toEqual({
+      results: {
+        pcbs: { board_routed: entry().pcb },
+        pcbDsns: { board: entry().dsn },
+        pcbSess: { board: entry().ses },
+      },
+      routedExposedNames: { board_routed: 'board_routed' },
+    });
+    expect(mergeRoutedPcbs(null, {}).results).toBeNull();
   });
 
   it('returns the generated results themselves without routed boards', () => {
@@ -364,7 +372,68 @@ describe('routedFreshness', () => {
 
     // Assert
     expect(withoutBoard).toBe('orphaned');
-    expect(withoutPcbs).toBe('orphaned');
+    expect(withoutPcbs).toBe('fresh');
+    expect(routedFreshness(entry(), undefined, 'new rules')).toBe('stale');
+    expect(routedFreshness(entry(), {}, 'new rules')).toBe('orphaned');
+  });
+
+  it('ignores regenerated UUIDs and timestamps but detects track changes', () => {
+    const source = entry({
+      sourcePcb: '(segment (end 1 2) (uuid "abcd-1234") (tstamp abcd))',
+    });
+    const regenerated = '(segment (end 1 2) (uuid 0123-4567) (tstamp "4567"))';
+    const moved = regenerated.replace('end 1 2', 'end 2 2');
+
+    expect(routedFreshness(source, { board: regenerated }, 'settings-1')).toBe(
+      'fresh'
+    );
+    expect(routedFreshness(source, { board: moved }, 'settings-1')).toBe(
+      'stale'
+    );
+  });
+
+  it('ignores the generated title block date across midnight but detects a changed board', () => {
+    const yesterday =
+      '(kicad_pcb (title_block (title "Demo") (date "2026-12-21")) (segment (end 1 2)))';
+    const today = yesterday.replace('2026-12-21', '2026-12-22');
+    const source = entry({ sourcePcb: yesterday });
+
+    expect(routedFreshness(source, { board: today }, 'settings-1')).toBe(
+      'fresh'
+    );
+    expect(
+      routedFreshness(
+        source,
+        { board: today.replace('end 1 2', 'end 2 2') },
+        'settings-1'
+      )
+    ).toBe('stale');
+    expect(
+      routedFreshness(
+        source,
+        { board: today.replace('Demo', 'New title') },
+        'settings-1'
+      )
+    ).toBe('stale');
+  });
+
+  it('detects changes to date text on the silkscreen', () => {
+    const pcb = String.raw`(gr_text "(date \"2026-12-21\")")`;
+    const source = entry({ sourcePcb: pcb });
+    expect(
+      routedFreshness(source, { board: pcb.replace('21', '22') }, 'settings-1')
+    ).toBe('stale');
+  });
+
+  it('keeps identifier-like text in a silkscreen label significant', () => {
+    const source = entry({ sourcePcb: '(gr_text "(uuid abcd)")' });
+    expect(
+      routedFreshness(
+        source,
+        { board: '(gr_text "(uuid dcba)")' },
+        'settings-1'
+      )
+    ).toBe('stale');
   });
 });
 

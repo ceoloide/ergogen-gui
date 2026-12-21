@@ -1,3 +1,4 @@
+import * as routedStorage from '../utils/routedStorage';
 import type { Mock } from 'vitest';
 import React from 'react';
 import { render, screen, fireEvent, act } from '@testing-library/react';
@@ -466,7 +467,18 @@ describe('BulkDownloadDialog', () => {
       ).not.toBeInTheDocument();
     });
 
-    it('passes the routed boards of the active config, and routes the others once Autoroute PCBs is on', async () => {
+    const loadStored = () =>
+      vi.spyOn(routedStorage, 'loadRoutedPcbsForConfigs').mockResolvedValue({
+        '1': routedPcbs,
+        '2': { board_routed: { ...routedPcbs.board_routed, pcb: 'older' } },
+      });
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    it('loads every selected config and prefers the live board of the active config', async () => {
+      const load = loadStored();
       // Arrange
       (exportConfigsProgressively as Mock).mockResolvedValue(undefined);
       renderDialog(true);
@@ -484,6 +496,7 @@ describe('BulkDownloadDialog', () => {
       });
 
       // Assert
+      expect(load).toHaveBeenCalledWith(['1', '2']);
       expect(exportConfigsProgressively).toHaveBeenCalledWith(
         mockConfigs,
         [],
@@ -493,7 +506,7 @@ describe('BulkDownloadDialog', () => {
         expect.any(Function),
         expect.any(Function),
         {
-          existingRoutedByConfigId: { '2': routedPcbs },
+          existingRoutedByConfigId: { '1': routedPcbs, '2': routedPcbs },
           autorouteUnrouted: true,
           settings: DEFAULT_AUTOROUTING_SETTINGS,
           signal: expect.any(AbortSignal),
@@ -504,6 +517,7 @@ describe('BulkDownloadDialog', () => {
     it('passes no routed boards while a shared configuration is open, because they belong to no stored config', async () => {
       // Arrange
       (exportConfigsProgressively as Mock).mockResolvedValue(undefined);
+      const load = loadStored();
       renderDialog(true, { isPreview: true });
       turnOffOnlyConfigs();
 
@@ -525,9 +539,30 @@ describe('BulkDownloadDialog', () => {
         expect.any(Function),
         expect.objectContaining({ existingRoutedByConfigId: undefined })
       );
+      expect(load).not.toHaveBeenCalled();
     });
 
-    it('aborts the routing of a running export when the user cancels', () => {
+    it('does not start an export cancelled while loading saved boards', async () => {
+      let finish!: () => void;
+      const load = vi
+        .spyOn(routedStorage, 'loadRoutedPcbsForConfigs')
+        .mockReturnValueOnce(
+          new Promise((resolve) => {
+            finish = () => resolve({});
+          })
+        );
+      renderDialog(true);
+      turnOffOnlyConfigs();
+      fireEvent.click(screen.getByRole('button', { name: /Download \(2\)/i }));
+
+      fireEvent.click(screen.getByRole('button', { name: /cancel/i }));
+      await act(async () => finish());
+
+      expect(load).toHaveBeenCalledWith(['1', '2']);
+      expect(exportConfigsProgressively).not.toHaveBeenCalled();
+    });
+
+    it('aborts the routing of a running export when the user cancels', async () => {
       // Arrange
       let signal: AbortSignal | undefined;
       (exportConfigsProgressively as Mock).mockImplementation(
@@ -540,7 +575,7 @@ describe('BulkDownloadDialog', () => {
       turnOffOnlyConfigs();
       fireEvent.click(screen.getByRole('switch', { name: 'Autoroute PCBs' }));
       fireEvent.click(screen.getByRole('button', { name: /Download \(2\)/i }));
-      expect(signal?.aborted).toBe(false);
+      await vi.waitFor(() => expect(signal?.aborted).toBe(false));
 
       // Act
       fireEvent.click(screen.getByRole('button', { name: /cancel/i }));

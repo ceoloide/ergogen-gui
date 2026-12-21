@@ -145,11 +145,11 @@ export const mergeRoutedPcbs = (
   routedPcbs: Record<string, RoutedEntry>
 ): MergedResults => {
   const entries = Object.values(routedPcbs);
-  if (rawResults === null || entries.length === 0) {
+  if (entries.length === 0) {
     return { results: rawResults, routedExposedNames: {} };
   }
 
-  const rawPcbs = rawResults.pcbs ?? {};
+  const rawPcbs = rawResults?.pcbs ?? {};
   const taken = new Set([
     ...Object.keys(rawPcbs),
     ...entries.map((entry) => entry.routedName),
@@ -195,18 +195,44 @@ export const mergeRoutedPcbs = (
   };
 };
 
-/**
- * Whether `entry` was routed from the current board `rawPcbs[sourceName]`
- * with the current settings.
- */
+// Skip quoted text such as silkscreen labels. KiCad 8 writes the UTC day
+// of generation in the title block's date field.
+const normalizeKicadPcbForComparison = (pcb: string) =>
+  pcb.replace(
+    /"(?:[^"\\]|\\.)*"|\((uuid|tstamp)\s+(?:"[^"]*"|[^\s()"]+)\s*\)|\((date)\s+"\d{4}-\d{2}-\d{2}"\s*\)/g,
+    (token, identifier, date) =>
+      identifier || date ? `(${identifier ?? date})` : token
+  );
+
+// Keep just the last comparison for each live route. Editor renders reuse
+// the result without retaining normalized copies of large boards.
+const comparisons = new WeakMap<
+  RoutedEntry,
+  { current: string; source: string; matches: boolean }
+>();
+
+const matchesSource = (entry: RoutedEntry, current: string) => {
+  const source = entry.sourcePcb;
+  if (current === source) return true;
+  const last = comparisons.get(entry);
+  if (last?.current === current && last.source === source) return last.matches;
+  const matches =
+    normalizeKicadPcbForComparison(current) ===
+    normalizeKicadPcbForComparison(source);
+  comparisons.set(entry, { current, source, matches });
+  return matches;
+};
+
+/** An undefined PCB map means the first generation has yet to finish. */
 export const routedFreshness = (
   entry: RoutedEntry,
   rawPcbs: Record<string, string> | undefined,
   currentSettingsKey: string
 ): RoutedFreshness => {
+  if (rawPcbs && !Object.hasOwn(rawPcbs, entry.sourceName)) return 'orphaned';
+  if (currentSettingsKey !== entry.settingsKey) return 'stale';
   const current = rawPcbs?.[entry.sourceName];
-  if (current === undefined) return 'orphaned';
-  return current === entry.sourcePcb && currentSettingsKey === entry.settingsKey
+  return current === undefined || matchesSource(entry, current)
     ? 'fresh'
     : 'stale';
 };

@@ -1,3 +1,5 @@
+import { IDBFactory } from 'fake-indexeddb';
+import * as routedStorage from '../utils/routedStorage';
 import type { Mock } from 'vitest';
 import React from 'react';
 import { render, waitFor } from '@testing-library/react';
@@ -2869,6 +2871,225 @@ pcbs:
 
     beforeEach(() => {
       (trackEvent as Mock).mockClear();
+    });
+
+    describe('stored boards', () => {
+      beforeEach(() => {
+        vi.stubGlobal('indexedDB', new IDBFactory());
+      });
+
+      afterEach(() => {
+        vi.unstubAllGlobals();
+        vi.restoreAllMocks();
+      });
+
+      const routeBoard = async () => {
+        const routing = renderRouting();
+        const { current, autorouter } = routing;
+        act(() => current().setAutorouting(true));
+        replyWithPcbs({ board: BOARD });
+        act(() => current().startAutoroute('board'));
+        act(() => autorouter.calls[0].resolve(routed()));
+        await waitFor(() =>
+          expect(current().routedPcbs.board_routed).toBeDefined()
+        );
+        return routing;
+      };
+
+      it('restores a board and its debug files before generation and persists its deletion', async () => {
+        const first = await routeBoard();
+        first.view.unmount();
+
+        const { current } = renderRouting();
+        await waitFor(() =>
+          expect(current().results?.pcbs).toEqual({
+            board_routed: routed().pcb,
+          })
+        );
+        expect(current().hasRawResults).toBe(false);
+        expect(current().results.pcbDsns.board).toBe(routed().dsn);
+        expect(current().results.pcbSess.board).toBe(routed().ses);
+        replyWithPcbs({});
+        expect(current().hasRawResults).toBe(true);
+
+        act(() => current().deleteRoutedPcb('board_routed'));
+
+        expect(current().results.pcbs).toEqual({});
+        expect(current().results.pcbDsns).toBeUndefined();
+        expect(current().results.pcbSess).toBeUndefined();
+        expect(await routedStorage.loadRoutedPcbs('test-active-id')).toEqual(
+          {}
+        );
+      });
+
+      it('keeps boards across switches and clears storage for a deleted inactive config', async () => {
+        const { current } = await routeBoard();
+        const original = current().routedPcbs;
+        act(() => {
+          current().createNewConfig('points: {other: {}}');
+        });
+        const otherId = current().activeConfigId;
+        expect(current().routedPcbs).toEqual({});
+
+        act(() => current().selectConfig('test-active-id'));
+        await waitFor(() => expect(current().routedPcbs).toEqual(original));
+        act(() => current().selectConfig(otherId));
+        act(() => current().deleteConfig('test-active-id'));
+
+        expect(await routedStorage.loadRoutedPcbs('test-active-id')).toEqual(
+          {}
+        );
+        expect(current().routedPcbs).toEqual({});
+      });
+
+      it('hides routed boards while autorouting is off without erasing them', async () => {
+        const { current } = await routeBoard();
+        const original = current().routedPcbs;
+
+        act(() => current().setAutorouting(false));
+        expect(current().routedPcbs).toEqual({});
+        expect(await routedStorage.loadRoutedPcbs('test-active-id')).toEqual(
+          original
+        );
+        act(() => current().setAutorouting(true));
+
+        await waitFor(() => expect(current().routedPcbs).toEqual(original));
+      });
+
+      it('discards a late read even after switching back to the same config and deleting a board', async () => {
+        const { current } = await routeBoard();
+        const original = current().routedPcbs;
+        act(() => current().setAutorouting(false));
+        let finish!: (boards: typeof original) => void;
+        vi.spyOn(routedStorage, 'loadRoutedPcbs').mockReturnValueOnce(
+          new Promise((resolve) => {
+            finish = resolve;
+          })
+        );
+        act(() => current().setAutorouting(true));
+        act(() => current().selectConfig(null));
+        act(() => current().selectConfig('test-active-id'));
+        await waitFor(() => expect(current().routedPcbs).toEqual(original));
+
+        act(() => current().deleteRoutedPcb('board_routed'));
+        await act(async () => finish(original));
+
+        expect(current().routedPcbs).toEqual({});
+      });
+
+      it('continues the queue when opening the saved boards times out', async () => {
+        const { current, autorouter } = renderRouting();
+        const timeout = new AbortController();
+        vi.spyOn(AbortSignal, 'timeout').mockReturnValueOnce(timeout.signal);
+        vi.stubGlobal('indexedDB', { open: () => new EventTarget() });
+        act(() => current().setAutorouting(true));
+        replyWithPcbs({ board: BOARD, other: OTHER_BOARD });
+        act(() => current().startAutoroute('board'));
+        act(() => current().startAutoroute('other'));
+        act(() => autorouter.calls[0].resolve(routed()));
+        await settle();
+        expect(autorouter.calls).toHaveLength(1);
+
+        await act(async () => timeout.abort());
+
+        expect(current().routedPcbs.board_routed.pcb).toBe(routed().pcb);
+        expect(autorouter.calls[1].pcb).toBe(OTHER_BOARD);
+      });
+
+      it('keeps other saved boards when a routing finishes during a read', async () => {
+        const { current, autorouter } = await routeBoard();
+        const saved = current().routedPcbs;
+        act(() => current().setAutorouting(false));
+        let finish!: (boards: typeof saved) => void;
+        vi.spyOn(routedStorage, 'loadRoutedPcbs').mockReturnValueOnce(
+          new Promise((resolve) => {
+            finish = resolve;
+          })
+        );
+        act(() => current().setAutorouting(true));
+        act(() => {
+          current().generateNow(mockConfig, [], {
+            pointsonly: false,
+            isManual: true,
+          });
+        });
+        replyWithPcbs({ board: BOARD, other: OTHER_BOARD });
+
+        act(() => current().startAutoroute('other'));
+        act(() => autorouter.calls[1].resolve(routed({ pcb: 'other tracks' })));
+        await settle();
+        await act(async () => finish(saved));
+
+        expect(current().routedPcbs).toMatchObject({
+          board_routed: saved.board_routed,
+          other_routed: { pcb: 'other tracks' },
+        });
+        act(() => current().deleteRoutedPcb('other_routed'));
+        expect(await routedStorage.loadRoutedPcbs('test-active-id')).toEqual(
+          saved
+        );
+      });
+
+      it('deletes the saved configuration’s boards while a shared preview is open', async () => {
+        const { current } = await routeBoard();
+        expect(await routedStorage.loadRoutedPcbs('test-active-id')).toEqual(
+          current().routedPcbs
+        );
+
+        act(() => current().loadPreview('points: {shared: {}}'));
+        act(() => current().deleteConfig('test-active-id'));
+
+        expect(await routedStorage.loadRoutedPcbs('test-active-id')).toEqual(
+          {}
+        );
+      });
+
+      const routePreview = async () => {
+        const { current, autorouter } = renderRouting();
+        act(() => current().loadPreview(mockConfig));
+        act(() => current().setAutorouting(true));
+        act(() => {
+          current().generateNow(mockConfig, [], {
+            pointsonly: false,
+            isManual: true,
+          });
+        });
+        replyWithPcbs({ board: BOARD });
+
+        act(() => current().startAutoroute('board'));
+        act(() => autorouter.calls[0].resolve(routed()));
+        await settle();
+        expect(current().routedPcbs.board_routed).toBeDefined();
+        return current;
+      };
+
+      it.each(['save', 'edit'])(
+        'keeps routes under the new ID after a shared preview %s',
+        async (action) => {
+          const current = await routePreview();
+          const routedPcbs = current().routedPcbs;
+
+          act(() => {
+            if (action === 'save') current().savePreviewConfig();
+            else current().setConfigInput(mockConfig + '\n# changed');
+          });
+
+          const newId = current().activeConfigId;
+          expect(newId).not.toBe('test-active-id');
+          expect(await routedStorage.loadRoutedPcbs(newId)).toEqual(routedPcbs);
+          expect(await routedStorage.loadRoutedPcbs('test-active-id')).toEqual(
+            {}
+          );
+        }
+      );
+
+      it('neither reads nor writes boards while routing a shared preview', async () => {
+        const open = vi.spyOn(indexedDB, 'open');
+        const current = await routePreview();
+        act(() => current().deleteRoutedPcb('board_routed'));
+
+        expect(open).not.toHaveBeenCalled();
+      });
     });
 
     it('is off by default, and then starts nothing and creates no autorouter', async () => {
