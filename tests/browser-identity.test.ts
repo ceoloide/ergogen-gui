@@ -98,7 +98,7 @@ describe('playwright configuration modes', () => {
 
   const loadConfig = async (overrides: Record<string, string | undefined>) => {
     vi.resetModules();
-    delete process.env.PLAYWRIGHT_ROOT_ONLY;
+    delete process.env.PLAYWRIGHT_PROJECTS;
     delete process.env.PLAYWRIGHT_TEST_PORT;
     delete process.env.PLAYWRIGHT_SUBPATH_PORT;
     delete process.env.PLAYWRIGHT_UPDATE_PORT;
@@ -115,31 +115,75 @@ describe('playwright configuration modes', () => {
     return mod.default;
   };
 
-  it('builds all four projects and servers by default', async () => {
-    const cfg = await loadConfig({});
-    expect(cfg.projects?.map((p) => p.name)).toEqual([
-      'chromium',
-      'chromium-subpath',
-      'chromium-subpath-update',
-      'chromium-dev',
-    ]);
-    expect(cfg.webServer).toHaveLength(4);
-  });
+  const allProjects = [
+    'chromium',
+    'chromium-subpath',
+    'chromium-subpath-update',
+    'chromium-dev',
+  ];
+  const commandsOf = (cfg: Awaited<ReturnType<typeof loadConfig>>) =>
+    [cfg.webServer ?? []].flat().map(({ command }) => command);
 
-  it('limits to the root chromium project and server when PLAYWRIGHT_ROOT_ONLY=1 locally', async () => {
-    const cfg = await loadConfig({ PLAYWRIGHT_ROOT_ONLY: '1' });
-    expect(cfg.projects?.map((p) => p.name)).toEqual(['chromium']);
-    expect(cfg.webServer).toHaveLength(1);
-  });
+  it.each([
+    ['unset', undefined],
+    ['empty', ''],
+  ])(
+    'runs all four projects and starts all servers when PLAYWRIGHT_PROJECTS is %s',
+    async (_label, value) => {
+      // Act
+      const cfg = await loadConfig({ PLAYWRIGHT_PROJECTS: value });
+      // Assert
+      expect(cfg.projects?.map((p) => p.name)).toEqual(allProjects);
+      const commands = commandsOf(cfg);
+      expect(commands).toHaveLength(4);
+      expect(commands[0]).toMatch(/^pnpm build && /);
+      expect(commands.slice(1).join('\n')).not.toContain('build-ergogen');
+    }
+  );
 
-  it('ignores PLAYWRIGHT_ROOT_ONLY=1 when CI is set', async () => {
-    const cfg = await loadConfig({ PLAYWRIGHT_ROOT_ONLY: '1', CI: 'true' });
-    expect(cfg.projects?.map((p) => p.name)).toEqual([
-      'chromium',
-      'chromium-subpath',
-      'chromium-subpath-update',
-      'chromium-dev',
-    ]);
-    expect(cfg.webServer).toHaveLength(4);
+  it.each([
+    ['locally', undefined],
+    ['under CI', 'true'],
+  ])(
+    'runs only the root project and server with PLAYWRIGHT_PROJECTS=root %s',
+    async (_label, ci) => {
+      // Act
+      const cfg = await loadConfig({ PLAYWRIGHT_PROJECTS: 'root', CI: ci });
+      // Assert
+      expect(cfg.projects?.map((p) => p.name)).toEqual(['chromium']);
+      const commands = commandsOf(cfg);
+      expect(commands).toHaveLength(1);
+      expect(commands[0]).toMatch(/^pnpm build && .* --outDir dist /);
+      expect(process.env.PLAYWRIGHT_SUBPATH_PORT).toBeUndefined();
+    }
+  );
+
+  it.each([
+    ['locally', undefined],
+    ['under CI', 'true'],
+  ])(
+    'runs only the extra projects and servers with PLAYWRIGHT_PROJECTS=extras %s',
+    async (_label, ci) => {
+      // Act
+      const cfg = await loadConfig({ PLAYWRIGHT_PROJECTS: 'extras', CI: ci });
+      // Assert
+      expect(cfg.projects?.map((p) => p.name)).toEqual(allProjects.slice(1));
+      const commands = commandsOf(cfg);
+      expect(commands).toHaveLength(3);
+      expect(commands[0]).toMatch(
+        /^pnpm run build-ergogen && pnpm exec vite build --outDir dist-subpath /
+      );
+      expect(commands.join('\n')).not.toMatch(/pnpm build|--outDir dist /);
+      expect(process.env.PLAYWRIGHT_TEST_PORT).toBeUndefined();
+    }
+  );
+
+  it('rejects an unknown PLAYWRIGHT_PROJECTS value when the config loads', async () => {
+    // Act / Assert
+    await expect(
+      loadConfig({ PLAYWRIGHT_PROJECTS: 'subpath' })
+    ).rejects.toThrow(
+      "PLAYWRIGHT_PROJECTS must be root, extras, or empty, got 'subpath'"
+    );
   });
 });
