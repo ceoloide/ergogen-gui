@@ -541,20 +541,23 @@ the experimental setting **Autorouting** on.
 - **Storage.** `src/utils/routedStorage.ts` stores each configuration's routed
   boards under its ID in the `byConfig` store of the IndexedDB database
   `ergogen:routed-pcbs`. A completed job or a deletion updates that record.
-  Deleting the last board or the configuration removes it. Shared previews
-  and browsers without IndexedDB use only the in-memory copy. Turning off
+  Deleting the last board or the configuration removes it, even while
+  a shared preview is open. A preview keeps its routes in memory until
+  saving or editing it creates a configuration with its own ID. Turning off
   **Autorouting** clears that copy. Turning it on or selecting a configuration
   loads its boards. The routing epoch and configuration ID guard against
   late reads. Jobs that finish during a read wait for the other boards before
-  saving the updated set.
+  saving the updated set. Reads skip invalid entries. The app waits up to
+  three seconds for storage before continuing with in-memory boards.
 - **Results.** `mergeRoutedPcbs` in `src/utils/autorouting.ts` adds boards to
   `results.pcbs` as `<name>_routed`, or `<name>_routed_2` when a PCB of the
   configuration has that name. `results.pcbDsns` and `results.pcbSess` hold
   the `.dsn` and `.ses` of each source board, which Outputs and the archive
   show only with **Debug** on. A new generation keeps the routed boards, and
   `routedFreshness` marks one `stale` when its source board or settings
-  changed, ignoring regenerated KiCad `uuid` and `tstamp` values. Before the
-  first generation, stored boards appear with only their settings checked.
+  changed, ignoring regenerated KiCad `uuid`, `tstamp` and title block date
+  values. It caches the last comparison per routed board. Before the first
+  generation, stored boards appear with only their settings checked.
   After generation a missing source means `orphaned`, including when
   **Auto-generate PCB & 3D** omitted PCBs. **Generate** checks them again.
 - **Eligibility.** `autorouteEligibility` accepts a `.kicad_pcb` whose

@@ -30,9 +30,9 @@ across reloads and configuration switches.
   The other outputs stay.
 - `autorouting-freshness` marks a routed board out of date, with
   `Why <name>_routed.kicad_pcb is out of date` and `Refresh`, when the PCB or
-  the rules changed after routing. A change to KiCad UUIDs or timestamps
-  alone leaves the board current. Before generation the app checks only
-  the rules. Refresh requires a generated source board. Every finished
+  the rules changed after routing. Changes to KiCad UUIDs, timestamps or the
+  title block date alone leave the board current. Before generation the app
+  checks only the rules. Refresh requires a generated source board. Every finished
   board has `Delete`, which also removes its debug files.
 - `autorouting-debug` adds the files `<name>.dsn` and `<name>.ses` that the
   router read and wrote, while `Debug` is on. The preview shows them as text.

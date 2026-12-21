@@ -392,6 +392,39 @@ describe('routedFreshness', () => {
     );
   });
 
+  it('ignores the generated title block date across midnight but detects a changed board', () => {
+    const yesterday =
+      '(kicad_pcb (title_block (title "Demo") (date "2026-12-21")) (segment (end 1 2)))';
+    const today = yesterday.replace('2026-12-21', '2026-12-22');
+    const source = entry({ sourcePcb: yesterday });
+
+    expect(routedFreshness(source, { board: today }, 'settings-1')).toBe(
+      'fresh'
+    );
+    expect(
+      routedFreshness(
+        source,
+        { board: today.replace('end 1 2', 'end 2 2') },
+        'settings-1'
+      )
+    ).toBe('stale');
+    expect(
+      routedFreshness(
+        source,
+        { board: today.replace('Demo', 'New title') },
+        'settings-1'
+      )
+    ).toBe('stale');
+  });
+
+  it('detects changes to date text on the silkscreen', () => {
+    const pcb = String.raw`(gr_text "(date \"2026-12-21\")")`;
+    const source = entry({ sourcePcb: pcb });
+    expect(
+      routedFreshness(source, { board: pcb.replace('21', '22') }, 'settings-1')
+    ).toBe('stale');
+  });
+
   it('keeps identifier-like text in a silkscreen label significant', () => {
     const source = entry({ sourcePcb: '(gr_text "(uuid abcd)")' });
     expect(

@@ -531,9 +531,14 @@ describe('exportConfigsProgressively', () => {
       );
     });
 
-    it('keeps a fresh routed board even if the generator assigns new UUIDs', async () => {
+    it('keeps a routed board when only the generation date and UUIDs change', async () => {
       // Arrange
-      generateBoard(BOARD.replace('(net', '(uuid "abc-123") (net'));
+      generateBoard(
+        BOARD.replace(
+          '(net',
+          '(title_block (date "2026-12-22")) (uuid "abc-123") (net'
+        )
+      );
       autorouterWorkers(routedReply);
 
       // Act
@@ -549,7 +554,10 @@ describe('exportConfigsProgressively', () => {
           existingRoutedByConfigId: {
             'cfg-1': {
               board_routed: routedEntry({
-                sourcePcb: BOARD.replace('(net', '(uuid "abc-456") (net'),
+                sourcePcb: BOARD.replace(
+                  '(net',
+                  '(title_block (date "2026-12-21")) (uuid "abc-456") (net'
+                ),
               }),
             },
           },

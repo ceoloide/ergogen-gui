@@ -27,9 +27,9 @@ check each routed board in KiCad before you order it.
   browser keeps the boards you routed. Turning off **Autorouting** hides
   them. **Delete** removes a routed board and its debug files.
 - **When to refresh**: A warning appears when the generated PCB or the
-  routing rules change. **Refresh** routes the board again. New KiCad IDs
-  alone leave the board current. A partially routed board tells you how
-  many connections to finish in KiCad.
+  routing rules change. **Refresh** routes the board again. A new generation
+  date or new KiCad IDs alone leave the board current. A partially routed
+  board tells you how many connections to finish in KiCad.
 - **In the archive**: The archive of all outputs includes each routed board.
   With **Debug** on, Outputs and the archive also include the `.dsn` and
   `.ses` files of the router, which you can preview as text.

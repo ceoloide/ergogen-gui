@@ -32,7 +32,8 @@ Use Ergogen GUI in your browser to edit, preview, and export Ergogen keyboards:
   when you ask. IndexedDB keeps routed boards with each saved configuration
   across reloads. **Delete** removes a routed board and its debug files.
   If the generated PCB or routing rules change, **Refresh** routes it again.
-  Shared previews and browsers that block IndexedDB keep routes in memory only.
+  Saving or editing a shared preview saves its routes with the new configuration.
+  Browsers that block IndexedDB keep routes in memory only.
 - **Local storage and offline startup.** Save multiple configurations in browser
   storage and install the site as a Progressive Web App (PWA).
 - **Reference for language models.** The site serves

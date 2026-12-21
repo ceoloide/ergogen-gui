@@ -2977,6 +2977,25 @@ pcbs:
         expect(current().routedPcbs).toEqual({});
       });
 
+      it('continues the queue when opening the saved boards times out', async () => {
+        const { current, autorouter } = renderRouting();
+        const timeout = new AbortController();
+        vi.spyOn(AbortSignal, 'timeout').mockReturnValueOnce(timeout.signal);
+        vi.stubGlobal('indexedDB', { open: () => new EventTarget() });
+        act(() => current().setAutorouting(true));
+        replyWithPcbs({ board: BOARD, other: OTHER_BOARD });
+        act(() => current().startAutoroute('board'));
+        act(() => current().startAutoroute('other'));
+        act(() => autorouter.calls[0].resolve(routed()));
+        await settle();
+        expect(autorouter.calls).toHaveLength(1);
+
+        await act(async () => timeout.abort());
+
+        expect(current().routedPcbs.board_routed.pcb).toBe(routed().pcb);
+        expect(autorouter.calls[1].pcb).toBe(OTHER_BOARD);
+      });
+
       it('keeps other saved boards when a routing finishes during a read', async () => {
         const { current, autorouter } = await routeBoard();
         const saved = current().routedPcbs;
@@ -3011,9 +3030,22 @@ pcbs:
         );
       });
 
-      it('neither reads nor writes boards while routing a shared preview', async () => {
+      it('deletes the saved configuration’s boards while a shared preview is open', async () => {
+        const { current } = await routeBoard();
+        expect(await routedStorage.loadRoutedPcbs('test-active-id')).toEqual(
+          current().routedPcbs
+        );
+
+        act(() => current().loadPreview('points: {shared: {}}'));
+        act(() => current().deleteConfig('test-active-id'));
+
+        expect(await routedStorage.loadRoutedPcbs('test-active-id')).toEqual(
+          {}
+        );
+      });
+
+      const routePreview = async () => {
         const { current, autorouter } = renderRouting();
-        const open = vi.spyOn(indexedDB, 'open');
         act(() => current().loadPreview(mockConfig));
         act(() => current().setAutorouting(true));
         act(() => {
@@ -3028,6 +3060,32 @@ pcbs:
         act(() => autorouter.calls[0].resolve(routed()));
         await settle();
         expect(current().routedPcbs.board_routed).toBeDefined();
+        return current;
+      };
+
+      it.each(['save', 'edit'])(
+        'keeps routes under the new ID after a shared preview %s',
+        async (action) => {
+          const current = await routePreview();
+          const routedPcbs = current().routedPcbs;
+
+          act(() => {
+            if (action === 'save') current().savePreviewConfig();
+            else current().setConfigInput(mockConfig + '\n# changed');
+          });
+
+          const newId = current().activeConfigId;
+          expect(newId).not.toBe('test-active-id');
+          expect(await routedStorage.loadRoutedPcbs(newId)).toEqual(routedPcbs);
+          expect(await routedStorage.loadRoutedPcbs('test-active-id')).toEqual(
+            {}
+          );
+        }
+      );
+
+      it('neither reads nor writes boards while routing a shared preview', async () => {
+        const open = vi.spyOn(indexedDB, 'open');
+        const current = await routePreview();
         act(() => current().deleteRoutedPcb('board_routed'));
 
         expect(open).not.toHaveBeenCalled();

@@ -797,6 +797,8 @@ const ConfigContextProvider = ({
   useEffect(() => {
     if (!autorouting || isPreview || !activeConfigId) return;
     const beforeLoad = routedPcbsRef.current;
+    // A newly saved preview already has its routes and a write in progress.
+    if (Object.keys(beforeLoad).length) return;
     const loading = loadRoutedPcbs(activeConfigId).then((entries) => {
       if (
         routingEpoch !== routingEpochRef.current ||
@@ -1756,6 +1758,36 @@ const ConfigContextProvider = ({
     [processInput, runGeneration]
   );
 
+  const storePreview = useCallback((config: string) => {
+    const nextSharedNum = getNextIndexForPattern(
+      configsRef.current,
+      /^Shared\s+Config\s+(\d+)$/
+    );
+    const name = `Shared Config ${nextSharedNum}`;
+    const newId = generateUUID();
+    const now = new Date().toISOString();
+    const newConfig: SavedConfig = {
+      id: newId,
+      name,
+      config,
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    const updatedConfigs = [...configsRef.current, newConfig];
+    setConfigs(updatedConfigs);
+    configsRef.current = updatedConfigs;
+    setActiveConfigId(newId);
+    activeConfigIdRef.current = newId;
+    isPreviewRef.current = false;
+    setIsPreview(false);
+    setPreviewConfig(null);
+    saveMultiConfigToStorage(updatedConfigs, newId);
+    if (Object.keys(routedPcbsRef.current).length) {
+      void saveRoutedPcbs(newId, routedPcbsRef.current);
+    }
+  }, []);
+
   const setConfigInput = useCallback(
     (valueOrFunc: SetStateAction<string | undefined>) => {
       const prevVal = configInputRef.current;
@@ -1772,27 +1804,7 @@ const ConfigContextProvider = ({
 
       if (isPreviewRef.current) {
         if (newVal !== previewConfigRef.current) {
-          const nextSharedNum = getNextIndexForPattern(
-            configsRef.current,
-            /^Shared\s+Config\s+(\d+)$/
-          );
-          const name = `Shared Config ${nextSharedNum}`;
-          const newId = generateUUID();
-          const now = new Date().toISOString();
-          const newConfig: SavedConfig = {
-            id: newId,
-            name,
-            config: newVal || '',
-            createdAt: now,
-            updatedAt: now,
-          };
-
-          const updatedConfigs = [...configsRef.current, newConfig];
-          setConfigs(updatedConfigs);
-          setActiveConfigId(newId);
-          setIsPreview(false);
-          setPreviewConfig(null);
-          saveMultiConfigToStorage(updatedConfigs, newId);
+          storePreview(newVal || '');
         }
       } else {
         const currentActiveId = activeConfigIdRef.current;
@@ -1830,7 +1842,7 @@ const ConfigContextProvider = ({
         }
       }
     },
-    []
+    [storePreview]
   );
 
   const selectConfig = useCallback(
@@ -2002,7 +2014,7 @@ const ConfigContextProvider = ({
 
       if (deletedConfigObj) {
         saveToDeletedStorage(deletedConfigObj);
-        if (!isPreviewRef.current) void deleteConfigRoutedPcbs(id);
+        void deleteConfigRoutedPcbs(id);
       }
 
       trackEvent('config_deleted', {
@@ -2024,31 +2036,8 @@ const ConfigContextProvider = ({
   );
 
   const savePreviewConfig = useCallback(() => {
-    if (!isPreviewRef.current) return;
-    const nextSharedNum = getNextIndexForPattern(
-      configsRef.current,
-      /^Shared\s+Config\s+(\d+)$/
-    );
-    const name = `Shared Config ${nextSharedNum}`;
-    const newId = generateUUID();
-    const now = new Date().toISOString();
-    const newConfig: SavedConfig = {
-      id: newId,
-      name,
-      config: configInputRef.current || '',
-      createdAt: now,
-      updatedAt: now,
-    };
-
-    const updatedConfigs = [...configsRef.current, newConfig];
-    setConfigs(updatedConfigs);
-    configsRef.current = updatedConfigs;
-    setActiveConfigId(newId);
-    activeConfigIdRef.current = newId;
-    setIsPreview(false);
-    setPreviewConfig(null);
-    saveMultiConfigToStorage(updatedConfigs, newId);
-  }, []);
+    if (isPreviewRef.current) storePreview(configInputRef.current || '');
+  }, [storePreview]);
 
   const handlePruneDeletedConfigs = useCallback(() => {
     pruneDeletedConfigs();
