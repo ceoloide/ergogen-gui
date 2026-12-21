@@ -17,6 +17,7 @@ export const theme = {
     errorDark: '#a31111',
     warning: 'hsl(45, 100%, 90%)',
     warningDark: 'hsl(32, 79%, 40%)',
+    warningIcon: 'hsl(45, 100%, 55%)',
     info: 'hsl(206, 94%, 92%)',
     infoDark: 'hsl(206, 100%, 30%)',
     success: 'hsl(120, 73%, 92%)',

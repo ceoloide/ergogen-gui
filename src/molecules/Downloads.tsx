@@ -5,6 +5,12 @@ import styled from 'styled-components';
 import { useConfigContext } from '../context/ConfigContext';
 import { Dispatch, SetStateAction } from 'react';
 import { theme } from '../theme/theme';
+import {
+  autorouteEligibility,
+  routedFreshness,
+  type RoutingJob,
+} from '../utils/autorouting';
+import { serializeAutoroutingSettings } from '../utils/jlcpcbRules';
 
 const Title = styled.h3`
   font-size: ${theme.fontSizes.base};
@@ -59,6 +65,7 @@ type Props = {
  * @property {string} content - The content of the file.
  * @property {string} [previewKey] - An optional key for identifying the preview.
  * @property {Preview} [preview] - An optional preview object.
+ * The other properties show the routing of a PCB, as DownloadRow describes them.
  */
 type DownloadObj = {
   fileName: string;
@@ -66,6 +73,21 @@ type DownloadObj = {
   content: string | ArrayBuffer | Uint8Array;
   previewKey?: string;
   preview?: Preview;
+  pending?: boolean;
+  freshness?: 'stale' | 'orphaned';
+  onAutoroute?: () => void;
+  autorouteDisabled?: 'busy' | 'unsupported';
+  onRefresh?: () => void;
+  onDelete?: () => void;
+  onCancel?: () => void;
+  progressLabel?: string;
+};
+
+/** How far a routing job is: queued, or the nets that are routed so far. */
+const progressLabelOf = (job: RoutingJob): string => {
+  if (job.state === 'queued') return 'Queued';
+  if (job.netsTotal === undefined) return 'Routing';
+  return `${job.netsRouted ?? 0}/${job.netsTotal} nets`;
 };
 
 /**
@@ -201,29 +223,35 @@ const Downloads = ({
     }
   }
 
-  if (results?.pcbs) {
-    for (const [name, pcb] of Object.entries(results.pcbs)) {
-      const pcbString = String(pcb);
-      const match = pcbString.match(/version "?([0-9]+)"?/);
-      const version = match && match.length > 1 ? Number(match[1]) : -1;
-      downloads.push({
-        fileName: name,
-        extension: 'kicad_pcb',
-        content: pcb,
-        previewKey:
-          configContext.kicanvasPreview && version > 20240101
-            ? `pcbs.${name}`
-            : '',
-        preview:
-          configContext.kicanvasPreview && version > 20240101
-            ? {
-                key: `pcbs.${name}`,
-                extension: 'kicad_pcb',
-                content: pcb,
-              }
-            : undefined,
-      });
+  const pcbDownload = (name: string, pcb: string): DownloadObj => {
+    const pcbString = String(pcb);
+    const match = pcbString.match(/version "?([0-9]+)"?/);
+    const version = match && match.length > 1 ? Number(match[1]) : -1;
+    return {
+      fileName: name,
+      extension: 'kicad_pcb',
+      content: pcb,
+      previewKey:
+        configContext.kicanvasPreview && version > 20240101
+          ? `pcbs.${name}`
+          : '',
+      preview:
+        configContext.kicanvasPreview && version > 20240101
+          ? {
+              key: `pcbs.${name}`,
+              extension: 'kicad_pcb',
+              content: pcb,
+            }
+          : undefined,
+    };
+  };
+
+  if (!configContext.autorouting) {
+    for (const [name, pcb] of Object.entries(results?.pcbs ?? {})) {
+      downloads.push(pcbDownload(name, pcb));
     }
+  } else {
+    downloads.push(...routingDownloads(configContext, pcbDownload));
   }
 
   const visibleDownloads = downloads.filter((download) => {
@@ -251,9 +279,9 @@ const Downloads = ({
     <DownloadsContainer data-testid={dataTestId}>
       <Title>Outputs</Title>
       {visibleDownloads.length > 0 ? (
-        visibleDownloads.map((download, i) => (
+        visibleDownloads.map((download) => (
           <DownloadRow
-            key={i}
+            key={`${download.fileName}.${download.extension}`}
             {...download}
             setPreview={setPreview}
             previewKey={previewKey}
@@ -265,6 +293,129 @@ const Downloads = ({
       )}
     </DownloadsContainer>
   );
+};
+
+/**
+ * The PCB rows while autorouting is on. Each generated board that can route
+ * gets an Autoroute button. A board being routed for the first time gets a
+ * pending row right after its source, and a routed board being routed again
+ * shows as pending. A routed board follows its source and says when it is out
+ * of date; with Debug on, the DSN and the SES that made it follow it.
+ */
+const routingDownloads = (
+  configContext: NonNullable<ReturnType<typeof useConfigContext>>,
+  pcbDownload: (name: string, pcb: string) => DownloadObj
+): DownloadObj[] => {
+  const {
+    results,
+    debug,
+    routedPcbs,
+    routedExposedNames,
+    routingJobs,
+    autoroutingSettings,
+    startAutoroute,
+    cancelAutoroute,
+    deleteRoutedPcb,
+  } = configContext;
+  const routedNameOf = new Map(
+    Object.entries(routedExposedNames).map(([routedName, exposedName]) => [
+      exposedName,
+      routedName,
+    ])
+  );
+  const allPcbs = Object.entries(results?.pcbs ?? {});
+  const rawPcbs = Object.fromEntries(
+    allPcbs.filter(([name]) => !routedNameOf.has(name))
+  );
+  const settingsKey = serializeAutoroutingSettings(autoroutingSettings);
+  const jobs = Object.values(routingJobs);
+
+  const pendingFields = (job: RoutingJob) => ({
+    pending: true,
+    progressLabel: progressLabelOf(job),
+    onCancel: () => cancelAutoroute(job.routedName),
+  });
+  // A job for a board that has no routed board yet shows as a row of its own.
+  const placeholder = (job: RoutingJob): DownloadObj => ({
+    fileName: job.routedName,
+    extension: 'kicad_pcb',
+    content: '',
+    ...pendingFields(job),
+  });
+  const isNewJob = (job: RoutingJob) =>
+    !Object.hasOwn(routedPcbs, job.routedName);
+
+  const downloads: DownloadObj[] = [];
+  for (const [name, pcb] of allPcbs) {
+    const routedName = routedNameOf.get(name);
+    if (routedName === undefined) {
+      const eligibility = autorouteEligibility(name, routedPcbs, pcb);
+      const isBusy = jobs.some((job) => job.sourceName === name);
+      downloads.push(
+        eligibility === 'none'
+          ? pcbDownload(name, pcb)
+          : {
+              ...pcbDownload(name, pcb),
+              onAutoroute: () => startAutoroute(name),
+              autorouteDisabled:
+                eligibility === 'unsupported'
+                  ? 'unsupported'
+                  : isBusy
+                    ? 'busy'
+                    : undefined,
+            }
+      );
+      downloads.push(
+        ...jobs
+          .filter((job) => job.sourceName === name && isNewJob(job))
+          .map(placeholder)
+      );
+      continue;
+    }
+
+    const entry = routedPcbs[routedName];
+    const job = routingJobs[routedName];
+    if (job) {
+      downloads.push({ ...pcbDownload(name, pcb), ...pendingFields(job) });
+      continue;
+    }
+    const freshness = routedFreshness(entry, rawPcbs, settingsKey);
+    const outOfDate = freshness === 'fresh' ? undefined : freshness;
+    downloads.push({
+      ...pcbDownload(name, pcb),
+      freshness: outOfDate,
+      onRefresh:
+        freshness === 'stale'
+          ? () => startAutoroute(entry.sourceName)
+          : undefined,
+      onDelete:
+        freshness === 'orphaned'
+          ? () => deleteRoutedPcb(routedName)
+          : undefined,
+    });
+    if (debug) {
+      for (const [extension, text, key] of [
+        ['dsn', entry.dsn, `pcbDsns.${entry.sourceName}`],
+        ['ses', entry.ses, `pcbSess.${entry.sourceName}`],
+      ]) {
+        downloads.push({
+          fileName: entry.sourceName,
+          extension,
+          content: text,
+          previewKey: key,
+          preview: { key, extension, content: text },
+          freshness: outOfDate,
+        });
+      }
+    }
+  }
+  // A job whose source board is gone comes last.
+  downloads.push(
+    ...jobs
+      .filter((job) => !Object.hasOwn(rawPcbs, job.sourceName) && isNewJob(job))
+      .map(placeholder)
+  );
+  return downloads;
 };
 
 export default Downloads;

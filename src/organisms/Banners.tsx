@@ -47,6 +47,11 @@ const BannerText = styled.p`
   }
 `;
 
+/** Routing messages come one per line, one for each board. */
+const RoutingBannerText = styled(BannerText)`
+  white-space: pre-line;
+`;
+
 const Banner = styled.div<{ type: 'info' | 'warning' | 'error' | 'success' }>`
   flex-shrink: 0;
   padding: 1rem 1.5rem;
@@ -123,10 +128,12 @@ const Banners = () => {
     error,
     deprecationWarning,
     skippedWarning,
+    routingWarning,
     info,
     clearError,
     clearWarning,
     clearSkippedWarning,
+    clearRoutingWarning,
     clearInfo,
   } = configContext;
 
@@ -172,6 +179,21 @@ const Banners = () => {
             onClick={clearSkippedWarning}
             aria-label="Close feature warning message"
             data-testid="close-skipped-banner"
+          >
+            &times;
+          </CloseButton>
+        </Banner>
+      )}
+      {routingWarning && (
+        <Banner type="warning" role="status">
+          <BannerContent>
+            <BannerIcon>warning</BannerIcon>
+            <RoutingBannerText>{routingWarning}</RoutingBannerText>
+          </BannerContent>
+          <CloseButton
+            type="button"
+            onClick={clearRoutingWarning}
+            aria-label="Close autorouting message"
           >
             &times;
           </CloseButton>

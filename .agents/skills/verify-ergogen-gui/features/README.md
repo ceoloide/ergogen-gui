@@ -98,6 +98,9 @@ does not exist.
 - [Offline use and updates](./offline.md): the app opens and generates
   without a network after the first visit, and a new deployment waits behind
   `Update Available` until the user applies it. Journey: `pnpm verify offline`.
+- [Autorouting](./autorouting.md): with the experimental setting on, the
+  user routes a KiCad 8 PCB in the browser, cancels or refreshes the routing,
+  and downloads the routed board. Journey: `pnpm verify autorouting`.
 - [Analytics consent](./analytics.md): a browser tab sends usage metrics until
   the user turns them off in the settings, and an installed app sends none.
   Journey: `pnpm verify analytics`.

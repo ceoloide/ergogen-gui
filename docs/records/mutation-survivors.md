@@ -47,10 +47,10 @@ archive.
 - `src/utils/zip.ts:80:15-80:30` ConditionalExpression `true`
 - `src/utils/zip.ts:83:15-83:29` ConditionalExpression `true`
 - `src/utils/zip.ts:98:9-98:19` ConditionalExpression `true`
-- `src/utils/zip.ts:114:13-114:25` ConditionalExpression `true`
-- `src/utils/zip.ts:117:13-117:24` ConditionalExpression `true`
-- `src/utils/zip.ts:131:9-131:20` ConditionalExpression `true`
-- `src/utils/zip.ts:170:7-170:20` ConditionalExpression `true`
+- `src/utils/zip.ts:124:13-124:25` ConditionalExpression `true`
+- `src/utils/zip.ts:127:13-127:24` ConditionalExpression `true`
+- `src/utils/zip.ts:141:9-141:20` ConditionalExpression `true`
+- `src/utils/zip.ts:180:7-180:20` ConditionalExpression `true`
 
 ### An empty list leads to the same result
 
@@ -65,8 +65,8 @@ and `encodeConfig` leaves an empty injection list out of the link. The test
 - `src/utils/share.ts:244:26-244:54` ConditionalExpression `true`
 - `src/utils/share.ts:244:26-244:54` EqualityOperator `injectionsToShare.length >= 0`
 - `src/utils/share.ts:397:22-397:45` ConditionalExpression `false`
-- `src/utils/zip.ts:174:21-174:42` ConditionalExpression `true`
-- `src/utils/zip.ts:174:21-174:42` EqualityOperator `injections.length >= 0`
+- `src/utils/zip.ts:184:21-184:42` ConditionalExpression `true`
+- `src/utils/zip.ts:184:21-184:42` EqualityOperator `injections.length >= 0`
 
 ### The date of an ISO timestamp has no colon or period
 
@@ -74,7 +74,7 @@ and `encodeConfig` leaves an empty injection list out of the link. The test
 only the date before `T`. The date has neither character, so the replacement
 text never reaches the file name.
 
-- `src/utils/zip.ts:154:23-154:26` StringLiteral `""`
+- `src/utils/zip.ts:164:23-164:26` StringLiteral `""`
 
 ### JSON has no undefined value
 

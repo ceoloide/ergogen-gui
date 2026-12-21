@@ -50,6 +50,41 @@ describe('resolvePreview', () => {
     });
   });
 
+  it('resolves the DSN and the SES of a routed board', () => {
+    // Arrange
+    const results: Results = {
+      pcbDsns: { board: '(pcb board.dsn)' },
+      pcbSess: { board: '(session board.ses)' },
+    };
+
+    // Act
+    const dsn = resolvePreview(results, 'pcbDsns.board', 'dsn');
+    const ses = resolvePreview(results, 'pcbSess.board', 'ses');
+
+    // Assert
+    expect(dsn).toEqual({
+      key: 'pcbDsns.board',
+      extension: 'dsn',
+      content: '(pcb board.dsn)',
+    });
+    expect(ses.content).toBe('(session board.ses)');
+  });
+
+  it('falls back to demo.svg when a routed board and its DSN are deleted', () => {
+    // Arrange
+    const results: Results = { demo: { svg: '<svg>demo</svg>' }, pcbs: {} };
+
+    // Act
+    const preview = resolvePreview(results, 'pcbDsns.board', 'dsn');
+
+    // Assert
+    expect(preview).toEqual({
+      key: 'demo.svg',
+      extension: 'svg',
+      content: '<svg>demo</svg>',
+    });
+  });
+
   it('keeps txt extension when results are null and uses provided config text', () => {
     expect(resolvePreview(null, 'config.txt', 'txt', 'realtime yaml')).toEqual({
       key: 'config.txt',

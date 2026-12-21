@@ -48,6 +48,72 @@ describe('archive entries', () => {
     expect(entries(zip)).toEqual([]);
   });
 
+  it('writes a routed board with the generated boards', () => {
+    // Arrange
+    const zip = new JSZip();
+    const results = {
+      pcbs: { board: 'board pcb', board_routed: 'routed pcb' },
+      pcbDsns: { board: '(pcb board.dsn)' },
+      pcbSess: { board: '(session board.ses)' },
+    };
+
+    // Act
+    addResultsToZip(zip, '', results, false, false);
+
+    // Assert
+    expect(entries(zip)).toEqual([
+      'pcbs/',
+      'pcbs/board.kicad_pcb',
+      'pcbs/board_routed.kicad_pcb',
+    ]);
+  });
+
+  it('writes the DSN and the SES of a routed board, named after its source, with Debug on', async () => {
+    // Arrange
+    const zip = new JSZip();
+    const results = {
+      pcbs: { board: 'board pcb', board_routed: 'routed pcb' },
+      pcbDsns: { board: '(pcb board.dsn)' },
+      pcbSess: { board: '(session board.ses)' },
+    };
+
+    // Act
+    addResultsToZip(zip, '', results, true, false);
+
+    // Assert
+    expect(entries(zip)).toEqual([
+      'debug/',
+      'debug/raw.txt',
+      'pcbs/',
+      'pcbs/board.dsn',
+      'pcbs/board.kicad_pcb',
+      'pcbs/board.ses',
+      'pcbs/board_routed.kicad_pcb',
+    ]);
+    expect(await zip.file('pcbs/board.dsn')?.async('string')).toBe(
+      '(pcb board.dsn)'
+    );
+    expect(await zip.file('pcbs/board.ses')?.async('string')).toBe(
+      '(session board.ses)'
+    );
+  });
+
+  it('writes no DSN or SES with Debug on when no board was routed', () => {
+    // Arrange
+    const zip = new JSZip();
+
+    // Act
+    addResultsToZip(zip, '', { pcbs: { board: 'board pcb' } }, true, false);
+
+    // Assert
+    expect(entries(zip)).toEqual([
+      'debug/',
+      'debug/raw.txt',
+      'pcbs/',
+      'pcbs/board.kicad_pcb',
+    ]);
+  });
+
   it('writes no cases folder for a case that has only an STL when STL export is off', () => {
     // Arrange
     const zip = new JSZip();

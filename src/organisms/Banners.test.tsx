@@ -117,4 +117,36 @@ describe('Banners', () => {
     fireEvent.click(screen.getByTestId('close-error-banner'));
     expect(mockClearError).toHaveBeenCalledTimes(1);
   });
+
+  it('shows routing messages as a warning, one per line, which the user can close', () => {
+    // Arrange
+    const clearRoutingWarning = vi.fn();
+    (useConfigContext as any).mockReturnValue({
+      error: null,
+      deprecationWarning: null,
+      skippedWarning: null,
+      info: null,
+      routingWarning:
+        'board has no connections left to route.\nAutorouting of other failed: no outline. Your other outputs are unaffected.',
+      clearRoutingWarning,
+    });
+    render(<Banners />);
+
+    // Act
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Close autorouting message' })
+    );
+
+    // Assert
+    const banner = screen.getByRole('status');
+    expect(banner).toHaveTextContent('board has no connections left to route.');
+    expect(banner).toHaveTextContent('Autorouting of other failed');
+    expect(
+      screen.getByText(/board has no connections left to route/)
+    ).toHaveStyle({ whiteSpace: 'pre-line' });
+    expect(
+      screen.queryByRole('button', { name: 'Close error message' })
+    ).not.toBeInTheDocument();
+    expect(clearRoutingWarning).toHaveBeenCalledTimes(1);
+  });
 });

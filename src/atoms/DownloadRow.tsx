@@ -2,6 +2,7 @@ import styled, { keyframes } from 'styled-components';
 import { theme } from '../theme/theme';
 import { trackEvent } from '../utils/analytics';
 import { Preview } from '../types/preview';
+import InfoPopover from './InfoPopover';
 
 const spin = keyframes`
   from {
@@ -20,6 +21,14 @@ const spin = keyframes`
  * @property {string | ArrayBuffer | Uint8Array} content - The content of the file.
  * @property {Preview} [preview] - An optional preview object. If provided, a preview button is shown.
  * @property {(preview: Preview) => void} setPreview - Function to set the active preview.
+ * @property {boolean} [pending] - Whether the file is still being made. Without it, a pending file is an STL without content.
+ * @property {'stale' | 'orphaned'} [freshness] - Why the file is out of date, if it is.
+ * @property {() => void} [onAutoroute] - Routes the board. Shows the Autoroute button.
+ * @property {'busy' | 'unsupported'} [autorouteDisabled] - Why the Autoroute button is disabled, if it is.
+ * @property {() => void} [onRefresh] - Routes the board again. Shows the Refresh button.
+ * @property {() => void} [onDelete] - Deletes the file. Shows the Delete button.
+ * @property {() => void} [onCancel] - Cancels the routing of the file. Shows the Cancel button.
+ * @property {string} [progressLabel] - How far the routing of the file is.
  */
 type Props = {
   fileName: string;
@@ -28,14 +37,31 @@ type Props = {
   preview?: Preview;
   setPreview: (preview: Preview) => void;
   previewKey: string;
+  pending?: boolean;
+  freshness?: 'stale' | 'orphaned';
+  onAutoroute?: () => void;
+  autorouteDisabled?: 'busy' | 'unsupported';
+  onRefresh?: () => void;
+  onDelete?: () => void;
+  onCancel?: () => void;
+  progressLabel?: string;
   'data-testid'?: string;
 };
 
+const FRESHNESS_MESSAGES = {
+  stale:
+    'This file was generated from a previous version of the output or autorouting settings. Refresh it to route the current board.',
+  orphaned:
+    'This file was generated from a previous version of the output, and its source board is no longer in the output (it was removed, or PCB generation is off). It can only be deleted.',
+};
+
 /**
- * A styled div for the row layout.
+ * A styled div for the row layout. A row with routing controls moves its
+ * buttons to a second line when they leave no room for the file name.
  */
-const Row = styled.div`
+const Row = styled.div<{ $wrap: boolean }>`
   display: flex;
+  flex-wrap: ${(props) => (props.$wrap ? 'wrap' : 'nowrap')};
   justify-content: space-between;
   align-items: center;
   padding-bottom: 0.75rem;
@@ -52,6 +78,7 @@ const FileName = styled.div<{
   $active: boolean;
   $hasPreview: boolean;
   $disabled: boolean;
+  $stale: boolean;
 }>`
   overflow: hidden;
   text-overflow: ellipsis;
@@ -64,7 +91,9 @@ const FileName = styled.div<{
   border-top: 2px solid transparent;
   opacity: ${(props) => (props.$disabled ? 0.5 : 1)};
   color: ${(props) =>
-    props.$disabled ? theme.colors.textDarker : theme.colors.white};
+    props.$disabled || props.$stale
+      ? theme.colors.textDarker
+      : theme.colors.white};
 `;
 
 /**
@@ -73,6 +102,7 @@ const FileName = styled.div<{
 const Buttons = styled.div`
   white-space: nowrap;
   display: flex;
+  margin-left: auto;
   gap: 10px;
   align-items: center;
 `;
@@ -102,6 +132,45 @@ const StyledLinkButton = styled.a`
   &:hover {
     background-color: ${theme.colors.buttonHover};
   }
+`;
+
+/**
+ * A button that acts on the file, styled like the download button.
+ */
+const ActionButton = styled.button`
+  background-color: ${theme.colors.background};
+  border: none;
+  border-radius: 6px;
+  color: ${theme.colors.white};
+  display: flex;
+  align-items: center;
+  padding: 4px 6px;
+  cursor: pointer;
+  font-size: ${theme.fontSizes.bodySmall};
+  line-height: 16px;
+  height: 28px;
+
+  .material-symbols-outlined {
+    font-size: ${theme.fontSizes.iconMedium} !important;
+  }
+
+  &:hover:not(:disabled) {
+    background-color: ${theme.colors.buttonHover};
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+
+  &[aria-busy='true'] .material-symbols-outlined {
+    animation: ${spin} 1s linear infinite;
+  }
+`;
+
+const ProgressLabel = styled.span`
+  font-size: ${theme.fontSizes.bodySmall};
+  color: ${theme.colors.textDarker};
 `;
 
 const LoadingButton = styled.a`
@@ -138,14 +207,24 @@ const DownloadRow = ({
   preview,
   setPreview,
   previewKey,
+  pending,
+  freshness,
+  onAutoroute,
+  autorouteDisabled,
+  onRefresh,
+  onDelete,
+  onCancel,
+  progressLabel,
   'data-testid': dataTestId,
 }: Props) => {
-  // Determine if this row is disabled (pending STL generation or KiCad Preview disabled)
+  const name = `${fileName}.${extension}`;
+  // Pending files show a loading button: a file being routed, or an STL
+  // without content. A kicad_pcb file without a preview still shows the
+  // download button.
+  const showLoadingButton = pending ?? (extension === 'stl' && !content);
+  // Determine if this row is disabled (pending file or KiCad Preview disabled)
   const isDisabled =
-    (extension === 'stl' && !content) ||
-    (extension === 'kicad_pcb' && !preview);
-  // STL files without content show loading button, kicad_pcb files without preview still show download button
-  const showLoadingButton = extension === 'stl' && !content;
+    showLoadingButton || (extension === 'kicad_pcb' && !preview);
 
   const handleDownload = () => {
     if (showLoadingButton) return;
@@ -174,22 +253,92 @@ const DownloadRow = ({
   };
 
   const testId = dataTestId ? `${dataTestId}-${extension}` : undefined;
+  const hasRoutingControls = Boolean(
+    freshness ||
+    progressLabel ||
+    onAutoroute ||
+    onRefresh ||
+    onDelete ||
+    onCancel
+  );
 
   return (
-    <Row data-testid={testId}>
+    <Row data-testid={testId} $wrap={hasRoutingControls}>
       <FileName
         $active={previewKey === preview?.key}
         $hasPreview={!!preview}
         $disabled={isDisabled}
+        $stale={freshness !== undefined}
         onClick={handlePreview}
         data-testid={testId && `${testId}-preview`}
       >
         {fileName}.{extension}
       </FileName>
       <Buttons>
+        {freshness && (
+          <InfoPopover
+            label={`Why ${name} is out of date`}
+            icon="warning"
+            color={theme.colors.warningIcon}
+          >
+            {FRESHNESS_MESSAGES[freshness]}
+          </InfoPopover>
+        )}
+        {progressLabel && <ProgressLabel>{progressLabel}</ProgressLabel>}
+        {onAutoroute && (
+          <ActionButton
+            type="button"
+            onClick={onAutoroute}
+            disabled={autorouteDisabled !== undefined}
+            aria-busy={autorouteDisabled === 'busy' || undefined}
+            title={
+              autorouteDisabled === 'unsupported'
+                ? 'Requires the kicad8 template'
+                : undefined
+            }
+            aria-label={`Autoroute ${name}`}
+          >
+            <span className="material-symbols-outlined" aria-hidden="true">
+              {autorouteDisabled === 'busy' ? 'progress_activity' : 'route'}
+            </span>
+          </ActionButton>
+        )}
+        {onRefresh && (
+          <ActionButton
+            type="button"
+            onClick={onRefresh}
+            aria-label={`Refresh ${name}`}
+          >
+            <span className="material-symbols-outlined" aria-hidden="true">
+              refresh
+            </span>
+          </ActionButton>
+        )}
+        {onDelete && (
+          <ActionButton
+            type="button"
+            onClick={onDelete}
+            aria-label={`Delete ${name}`}
+          >
+            <span className="material-symbols-outlined" aria-hidden="true">
+              delete
+            </span>
+          </ActionButton>
+        )}
+        {onCancel && (
+          <ActionButton
+            type="button"
+            onClick={onCancel}
+            aria-label={`Cancel autorouting ${name}`}
+          >
+            <span className="material-symbols-outlined" aria-hidden="true">
+              close
+            </span>
+          </ActionButton>
+        )}
         {showLoadingButton ? (
           <LoadingButton
-            aria-label={`Generating ${fileName}.${extension}`}
+            aria-label={`${pending ? 'Routing' : 'Generating'} ${name}`}
             data-testid={testId && `${testId}-loading`}
           >
             <span className="material-symbols-outlined">progress_activity</span>
