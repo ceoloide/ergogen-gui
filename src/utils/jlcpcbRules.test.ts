@@ -130,7 +130,7 @@ describe('sanitizeAutoroutingSettings', () => {
     }
   );
 
-  it.each([-0.2, 0, 0.0004, Number.NaN, Infinity, '0.2'])(
+  it.each([-0.2, 0, 0.0004, Number.NaN, Infinity, 1e308, '0.2'])(
     'gives a length of %s its default',
     (value) => {
       // Act

@@ -99,10 +99,13 @@ const toMicrometres = (mm: number): number => Math.round(mm * 1000);
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
-/** A length of at least one micrometre, or the default. */
+/**
+ * A length of at least one micrometre that stays finite in micrometres, or
+ * the default.
+ */
 const lengthOrDefault = (value: unknown, key: LengthKey): number =>
   typeof value === 'number' &&
-  Number.isFinite(value) &&
+  Number.isFinite(toMicrometres(value)) &&
   toMicrometres(value) >= 1
     ? value
     : DEFAULT_AUTOROUTING_SETTINGS[key];
@@ -121,11 +124,12 @@ const controlOrDefault = (
 
 /**
  * Settings that the router accepts, from any value, such as settings read
- * back from storage. A length that is missing, not a number or below one
- * micrometre takes its default. A via whose drill is not below its diameter
- * takes both default values, and so does the smallest via. A neck wider than
- * the track narrows to the track width. The router's controls are rounded to
- * whole numbers and kept within their bounds.
+ * back from storage. A length that is missing, not a number, below one
+ * micrometre or too large to count in micrometres takes its default. A via
+ * whose drill is not below its diameter takes both default values, and so
+ * does the smallest via. A neck wider than the track narrows to the track
+ * width. The router's controls are rounded to whole numbers and kept within
+ * their bounds.
  */
 export const sanitizeAutoroutingSettings = (
   raw: unknown

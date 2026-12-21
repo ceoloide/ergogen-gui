@@ -178,26 +178,72 @@ describe('createAutorouter', () => {
     expect(createWorker).not.toHaveBeenCalled();
   });
 
-  it('routes again in a new worker right after a cancel, while the first worker is still busy', async () => {
+  it('terminates a cancelled worker at once and routes again in a new worker in the same turn', async () => {
     // Arrange: the first worker never answers
     const { autorouter, createWorker, workers } = setup();
     const controller = new AbortController();
-    const first = autorouter.routePcb('(kicad_pcb)', {
-      settings,
-      signal: controller.signal,
-    });
-    controller.abort();
-    await failureOf(first);
+    const first = failureOf(
+      autorouter.routePcb('(kicad_pcb)', {
+        settings,
+        signal: controller.signal,
+      })
+    );
 
-    // Act
+    // Act: cancel and route again without waiting for the cancelled job
+    controller.abort();
+    const terminationsOnCancel = workers[0].terminate.mock.calls.length;
     const second = autorouter.routePcb('(kicad_pcb)', { settings });
-    workers[1].reply({ type: 'success', result: ROUTED });
+    const newestWorker = workers[workers.length - 1];
+    newestWorker.reply({ type: 'success', result: ROUTED });
 
     // Assert
     await expect(second).resolves.toMatchObject({ pcb: ROUTED.pcb });
+    expect(terminationsOnCancel).toBe(1);
+    await expect(first).resolves.toHaveProperty('name', 'AbortError');
     expect(createWorker).toHaveBeenCalledTimes(2);
-    expect(workers[1]).not.toBe(workers[0]);
+    expect(workers[0].terminate).toHaveBeenCalledTimes(1);
     expect(workers[1].terminate).toHaveBeenCalledTimes(1);
+  });
+
+  it('routes again in the same turn as dispose, and a later dispose cancels the new job', async () => {
+    // Arrange: the first worker never answers
+    const { autorouter, workers } = setup();
+    const first = failureOf(autorouter.routePcb('(kicad_pcb)', { settings }));
+
+    // Act: dispose and route again, let the first job settle, then dispose again
+    autorouter.dispose();
+    const second = failureOf(autorouter.routePcb('(kicad_pcb)', { settings }));
+    const firstError = await first;
+    autorouter.dispose();
+    const secondError = await second;
+
+    // Assert
+    expect(firstError).toHaveProperty('name', 'AbortError');
+    expect(secondError).toHaveProperty('name', 'AbortError');
+    expect(workers).toHaveLength(2);
+    expect(workers[0].terminate).toHaveBeenCalledTimes(1);
+    expect(workers[1].terminate).toHaveBeenCalledTimes(1);
+  });
+
+  it('terminates the worker at once when it cannot take the request', async () => {
+    // Arrange
+    const { autorouter, createWorker } = setup();
+    const unpostable = new FakeWorker();
+    const cloneError = new DOMException('Cannot clone.', 'DataCloneError');
+    unpostable.postMessage.mockImplementation(() => {
+      throw cloneError;
+    });
+    createWorker.mockReturnValueOnce(unpostable as unknown as Worker);
+
+    // Act
+    const routing = failureOf(autorouter.routePcb('(kicad_pcb)', { settings }));
+    const terminationsOnFailure = unpostable.terminate.mock.calls.length;
+    const error = await routing;
+
+    // Assert
+    expect(terminationsOnFailure).toBe(1);
+    expect(error).toBe(cloneError);
+    expect(unpostable.terminate).toHaveBeenCalledTimes(1);
   });
 
   it('rejects a second board while one is routing, without a second worker', async () => {

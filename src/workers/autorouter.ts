@@ -92,18 +92,27 @@ const failureOf = ({
   return new AutorouteFailure('unknown', message);
 };
 
-/** Posts `request` to `worker` and settles with its answer or the first abort. */
+/**
+ * Posts `request` to `worker` and settles with its answer or the first abort.
+ * `onSettle` runs in the same turn as the answer or abort, before the promise
+ * settles, so that a caller can start the next job at once.
+ */
 const runJob = (
   worker: Worker,
   request: AutorouterWorkerRequest,
   aborts: { cancel: AbortSignal[]; timeout: AbortSignal },
-  onProgress: RouteOptions['onProgress']
+  onProgress: RouteOptions['onProgress'],
+  onSettle: () => void
 ): Promise<AutorouterWorkerResult> =>
   new Promise((resolve, reject) => {
     const listening = new AbortController();
     const options = { signal: listening.signal };
-    const fail = (error: unknown) => {
+    const settle = () => {
       listening.abort();
+      onSettle();
+    };
+    const fail = (error: unknown) => {
+      settle();
       reject(error);
     };
     const crash = () =>
@@ -122,7 +131,7 @@ const runJob = (
         if (response.type === 'progress') {
           onProgress?.(response.progress);
         } else if (response.type === 'success') {
-          listening.abort();
+          settle();
           resolve(response.result);
         } else {
           fail(failureOf(response.error));
@@ -146,7 +155,11 @@ const runJob = (
         ),
       options
     );
-    worker.postMessage(request);
+    try {
+      worker.postMessage(request);
+    } catch (error) {
+      fail(error);
+    }
   });
 
 /**
@@ -181,6 +194,14 @@ export const createAutorouter = ({
     }
     const job = new AbortController();
     activeJob = job;
+    let finished = false;
+    /** Terminates the worker and frees the autorouter for the next job, once. */
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      worker.terminate();
+      if (activeJob === job) activeJob = undefined;
+    };
     const startedAt = performance.now();
     try {
       const result = await runJob(
@@ -192,12 +213,12 @@ export const createAutorouter = ({
             settings.timeLimitSeconds * 1000 + WATCHDOG_GRACE_MS
           ),
         },
-        onProgress
+        onProgress,
+        finish
       );
       return { ...result, durationMs: performance.now() - startedAt };
     } finally {
-      worker.terminate();
-      activeJob = undefined;
+      finish();
     }
   };
 
