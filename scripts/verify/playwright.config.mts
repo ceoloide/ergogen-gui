@@ -9,7 +9,14 @@
 // journey deploys the next version over the files of its server.
 // e2e/global-setup.ts stops the run unless each server answers with the build
 // ID of the first build. Chromium then runs the journeys of e2e/journeys/ one
-// at a time, without retries.
+// at a time, or two at a time when CI is set, without retries.
+//
+// The builds go to VERIFY_BUILDS_DIR, which `pnpm verify --gallery` sets to
+// one folder for every size of one side, or else to VERIFY_BUILD_DIR, the
+// folder of the run. A build that exits with status 0 leaves a marker beside
+// its folder, and a run leaves out each build whose marker exists, so a later
+// size serves the same build. The copy that the offline journey writes to is
+// always in the folder of the run.
 //
 // With VERIFY_URL, which `pnpm verify --url` sets, the journeys run against
 // the app at that URL, such as the preview of a pull request. The
@@ -21,6 +28,7 @@
 // proof goes to the folder of that size. Without it, the journeys run at the
 // desktop size.
 import { randomUUID } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import { createServer, type Server } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -72,13 +80,15 @@ if (env.VERIFY_PORT === undefined || env.VERIFY_OFFLINE_PORT === undefined) {
 }
 const buildId = (env.VERIFY_BUILD_ID ??= randomUUID());
 const nextBuildId = (env.VERIFY_NEXT_BUILD_ID ??= randomUUID());
-// verify.mts removes this folder, with each build in it, after the run.
+// verify.mts removes the folder of the run after the run, and the gallery
+// removes the folder of the builds after the last size of a side.
 const buildDir = (env.VERIFY_BUILD_DIR ??= join(
   tmpdir(),
   `ergogen-gui-verify-${buildId}`
 ));
-const appDir = join(buildDir, 'app');
-const nextBuildDir = join(buildDir, 'next');
+const buildsDir = env.VERIFY_BUILDS_DIR ?? buildDir;
+const appDir = join(buildsDir, 'app');
+const nextBuildDir = join(buildsDir, 'next');
 const servedDir = join(buildDir, 'served');
 if (env.VERIFY_COMMIT === undefined) {
   const { commit, dirty } = gitState(root);
@@ -110,6 +120,15 @@ const buildEnv = {
 const serve = (dir: string, port: string | undefined) =>
   `pnpm exec vite preview --outDir ${JSON.stringify(dir)}` +
   ` --host 127.0.0.1 --port ${port} --strictPort`;
+// The build command, followed by the creation of its marker, or nothing when
+// the marker exists. `&&` creates the marker only when the build succeeds.
+const buildOnce = (dir: string, build: string) => {
+  const marker = `${dir}.built`;
+  return existsSync(marker)
+    ? ''
+    : `${build} --outDir ${JSON.stringify(dir)} --emptyOutDir` +
+        ` && touch ${JSON.stringify(marker)} && `;
+};
 const runMetadata = {
   proofDir,
   commit: env.VERIFY_COMMIT,
@@ -124,7 +143,7 @@ export default defineConfig({
   outputDir: join(proofDir, 'traces'),
   forbidOnly: true,
   fullyParallel: false,
-  workers: 1,
+  workers: env.CI ? 2 : 1,
   retries: 0,
   timeout: 120_000,
   reporter: [['list']],
@@ -170,13 +189,12 @@ export default defineConfig({
 });
 
 // Playwright starts these servers one after another, so the second one can
-// copy the build of the first, which also prepared the engine.
+// copy the build of the first, which also prepared the engine, and no two
+// builds run at the same time.
 function localServers() {
   return [
     {
-      command:
-        `pnpm build --outDir ${JSON.stringify(appDir)} --emptyOutDir` +
-        ` && ${serve(appDir, env.VERIFY_PORT)}`,
+      command: buildOnce(appDir, 'pnpm build') + serve(appDir, env.VERIFY_PORT),
       cwd: root,
       env: { ...buildEnv, VITE_BUILD_ID: buildId },
       url: `${baseURL}/build-id.txt`,
@@ -187,7 +205,8 @@ function localServers() {
       ? [
           {
             command:
-              `pnpm exec vite build --outDir ${JSON.stringify(nextBuildDir)} --emptyOutDir` +
+              buildOnce(nextBuildDir, 'pnpm exec vite build') +
+              `mkdir -p ${JSON.stringify(buildDir)}` +
               ` && cp -R ${JSON.stringify(appDir)} ${JSON.stringify(servedDir)}` +
               ` && ${serve(servedDir, env.VERIFY_OFFLINE_PORT)}`,
             cwd: root,

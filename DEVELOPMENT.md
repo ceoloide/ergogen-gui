@@ -1311,8 +1311,11 @@ each feature. `pnpm test:e2e` does not run the journeys.
 `pnpm verify` runs. The phone size is the Pixel 10 of Playwright 1.65,
 `devices['Pixel 10']`: a viewport of 360 × 732 at a pixel ratio of 3, with
 touch and the user agent of Chrome on Android. The phone size runs second,
-with a build of its own, and keeps its proof in
-`reports/verify/phone/<feature>/`. The page shows each screenshot beside the
+with a server of its own, and keeps its proof in
+`reports/verify/phone/<feature>/`. Each side builds the app once and serves
+that build at both sizes, so both sizes show the same bytes. A base whose
+`scripts/verify/playwright.config.mts` does not read `VERIFY_BUILDS_DIR`
+builds again at the phone size. The page shows each screenshot beside the
 screenshot of the same step at the same size from `main`, and marks each step
 whose screenshot differs. When a journey fails at the phone size, the page
 names the step that failed, and the desktop proof of the feature stays. The
@@ -1345,7 +1348,7 @@ the next section describes.
 `gallery.yaml` builds the gallery of each pull request in one job. The job
 checks out the merge commit that GitHub makes of the pull request and runs
 `pnpm verify --gallery --base HEAD^1`, which runs every journey at the desktop
-and the phone size on both sides. `HEAD^1` is the tip of the base branch, so
+and the phone size on both sides, two journeys at a time. `HEAD^1` is the tip of the base branch, so
 the page names the merge commit as this checkout and that tip as the base.
 The job then uploads `reports/gallery/` as the artifact
 `gallery-<PR head>-attempt-<n>`, also when a journey fails. A journey that
