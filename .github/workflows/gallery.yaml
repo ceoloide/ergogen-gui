@@ -4,8 +4,24 @@ name: Gallery
 # the desktop and the phone size on the pull request and on its base, and
 # uploads reports/gallery/ as an artifact. The job is not a required check. DEVELOPMENT.md ("Screenshot
 # gallery in CI") says how to open the gallery.
+#
+# GitHub starts no run when a pull request changes only the files below. No
+# journey renders them: tests, documentation, agent skills, Markdown at the
+# root, unit tests, test setup, and browser tests. *.md matches only the root,
+# so public/dependencies/kicanvas.LICENSE.md, which the app serves, still
+# starts a run. tests/workflow-security.test.ts checks that no pattern matches
+# a file in public/, e2e/journeys/, scripts/verify/, or the app code in src/.
 on:
   pull_request:
+    paths-ignore:
+      - 'tests/**'
+      - 'docs/**'
+      - '.agents/**'
+      - '*.md'
+      - 'src/**/*.test.ts'
+      - 'src/**/*.test.tsx'
+      - 'src/setupTests.tsx'
+      - 'e2e/*.spec.ts'
 
 # The job only reads the repository, and it reads no secret, so a pull request
 # from a fork gets the same gallery. Its results leave only as an artifact.

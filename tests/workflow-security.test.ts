@@ -539,6 +539,18 @@ describe('pull request screenshot gallery', () => {
   const buildStep = job.steps.find((step) => step.name === 'Build the gallery');
   const dependencyCheck = `git diff --quiet HEAD^1 -- ${DEPENDENCY_INPUTS.join(' ')}`;
   const galleryCommand = 'pnpm verify --gallery --base HEAD^1';
+  // The files that no journey renders. A pull request that changes only these
+  // starts no gallery.
+  const galleryPathsIgnore = [
+    'tests/**',
+    'docs/**',
+    '.agents/**',
+    '*.md',
+    'src/**/*.test.ts',
+    'src/**/*.test.tsx',
+    'src/setupTests.tsx',
+    'e2e/*.spec.ts',
+  ];
 
   /** Runs the script of the build step with stub git and pnpm commands. */
   const runBuild = (gitStatus: number, pnpmStatus: number) => {
@@ -572,9 +584,45 @@ describe('pull request screenshot gallery', () => {
 
   it('runs for each pull request in a job of its own, which is not the required job', () => {
     // Assert
-    expect(gallery.on).toEqual({ pull_request: null });
+    expect(gallery.on).toEqual({
+      pull_request: { 'paths-ignore': galleryPathsIgnore },
+    });
     expect(Object.keys(gallery.jobs)).toEqual(['gallery']);
     expect(Object.keys(ci.jobs)).toEqual(ciJobIds);
+  });
+
+  it('skips a pull request only when it changes no file that a journey renders', () => {
+    // Arrange: the glob magic of a Git pathspec matches like a GitHub path
+    // filter. * stops at a slash, and ** matches any number of folders.
+    const rendered = (path: string) =>
+      path.startsWith('public/') ||
+      path.startsWith('e2e/journeys/') ||
+      path.startsWith('scripts/verify/') ||
+      (path.startsWith('src/') &&
+        !/\.test\.tsx?$/.test(path) &&
+        path !== 'src/setupTests.tsx');
+
+    // Act
+    const matched = galleryPathsIgnore.map((pattern) => {
+      const result = spawnSync(
+        'git',
+        ['ls-files', '-z', '--', `:(glob)${pattern}`],
+        { cwd: projectRoot, encoding: 'utf8' }
+      );
+      expect(result.status).toBe(0);
+      return { pattern, files: result.stdout.split('\0').filter(Boolean) };
+    });
+
+    // Assert: each pattern matches a file, and none matches a rendered file.
+    // *.md matches only the root, so the served license of KiCanvas still
+    // starts a gallery.
+    for (const { pattern, files } of matched) {
+      expect(files, pattern).not.toEqual([]);
+      expect(files.filter(rendered), pattern).toEqual([]);
+    }
+    expect(matched.flatMap(({ files }) => files)).not.toContain(
+      'public/dependencies/kicanvas.LICENSE.md'
+    );
   });
 
   it('reads no secret, writes nothing to GitHub, and passes no expression into a script', () => {
