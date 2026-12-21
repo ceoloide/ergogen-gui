@@ -1,5 +1,9 @@
 vi.unmock('./workerFactory');
-import { createErgogenWorker, createJscadWorker } from './workerFactory';
+import {
+  createAutorouterWorker,
+  createErgogenWorker,
+  createJscadWorker,
+} from './workerFactory';
 
 describe('workerFactory', () => {
   let consoleErrorSpy: any;
@@ -183,6 +187,90 @@ describe('workerFactory', () => {
           'Failed to create JSCAD worker:',
           mockError
         );
+      } finally {
+        delete (globalThis as any).window.Worker;
+        delete (globalThis as any).Worker;
+      }
+    });
+  });
+  describe('createAutorouterWorker', () => {
+    it('should return null when window is undefined', () => {
+      // Arrange
+      const originalWindow = (globalThis as any).window;
+      Object.defineProperty(globalThis, 'window', {
+        value: undefined,
+        writable: true,
+        configurable: true,
+      });
+
+      try {
+        // Act
+        const result = createAutorouterWorker();
+        // Assert
+        expect(result).toBeNull();
+      } finally {
+        Object.defineProperty(globalThis, 'window', {
+          value: originalWindow,
+          writable: true,
+          configurable: true,
+        });
+      }
+    });
+
+    it('should return null when window.Worker is not defined', () => {
+      // Act
+      const result = createAutorouterWorker();
+
+      // Assert
+      expect(result).toBeNull();
+    });
+
+    it('should create and return a module worker for the autorouter', () => {
+      // Arrange
+      const mockWorkerInstance = {};
+      const mockWorkerConstructor = vi
+        .fn()
+        .mockImplementation(() => mockWorkerInstance);
+
+      (globalThis as any).window.Worker = mockWorkerConstructor;
+      (globalThis as any).Worker = mockWorkerConstructor;
+
+      try {
+        // Act
+        const result = createAutorouterWorker();
+
+        // Assert
+        expect(result).toBe(mockWorkerInstance);
+        expect(mockWorkerConstructor).toHaveBeenCalledTimes(1);
+        expect(mockWorkerConstructor.mock.calls[0][1]).toEqual({
+          type: 'module',
+        });
+
+        const instantiatedUrl = mockWorkerConstructor.mock.calls[0][0];
+        expect(instantiatedUrl).toBeInstanceOf(URL);
+        expect(instantiatedUrl.pathname).toContain('autorouter.worker.ts');
+      } finally {
+        delete (globalThis as any).window.Worker;
+        delete (globalThis as any).Worker;
+      }
+    });
+
+    it('should return null without logging when the constructor throws', () => {
+      // Arrange
+      const mockWorkerConstructor = vi.fn().mockImplementation(() => {
+        throw new Error('Failed to instantiate autorouter Worker');
+      });
+
+      (globalThis as any).window.Worker = mockWorkerConstructor;
+      (globalThis as any).Worker = mockWorkerConstructor;
+
+      try {
+        // Act
+        const result = createAutorouterWorker();
+
+        // Assert
+        expect(result).toBeNull();
+        expect(consoleErrorSpy).not.toHaveBeenCalled();
       } finally {
         delete (globalThis as any).window.Worker;
         delete (globalThis as any).Worker;

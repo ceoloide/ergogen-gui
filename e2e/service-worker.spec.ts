@@ -125,6 +125,24 @@ test.describe('Service worker', () => {
     await shoot(`${test.info().project.name}-offline-welcome`);
   });
 
+  test('precaches the Ergogen worker but not the autorouter worker', async ({
+    request,
+    baseURL,
+  }) => {
+    // Arrange
+    const base = appBase(baseURL);
+
+    // Act
+    const response = await request.get(`${base}service-worker.js`);
+    const script = await response.text();
+
+    // Assert: the precache manifest names each hashed chunk it precaches. The
+    // runtime route of the autorouter worker names only its prefix.
+    expect(response.status()).toBe(200);
+    expect(script).toMatch(/assets\/ergogen\.worker-[\w-]+\.js/);
+    expect(script).not.toMatch(/autorouter\.worker-[\w-]+\.js/);
+  });
+
   test('serves llms.txt and llms-full.txt from the server as plain text', async ({
     page,
     baseURL,

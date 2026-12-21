@@ -5,13 +5,16 @@
  * injects the precache manifest into `self.__WB_MANIFEST` at build time.
  *
  * Caching strategy overview:
- * - **Precache** (install-time): All built JS/CSS/HTML assets are
- *   precached automatically via `self.__WB_MANIFEST`. These include the app
- *   shell, chunks, and the entry HTML.
+ * - **Precache** (install-time): All built JS/CSS/HTML assets but the
+ *   autorouter worker are precached automatically via `self.__WB_MANIFEST`.
+ *   These include the app shell, chunks, and the entry HTML.
  * - **Runtime – public dependencies**: Vendored JS under `dependencies/`,
  *   including KiCanvas loaded via a `<script>` tag in index.html,
  *   are cached on first use with a CacheFirst strategy so they load instantly
  *   on subsequent visits, even offline.
+ * - **Runtime – autorouter worker**: Left out of the precache, so that only
+ *   users who route a board download it, and cached with CacheFirst on first
+ *   use.
  * - **Runtime – Google Fonts**: Cached with StaleWhileRevalidate (CSS) and
  *   CacheFirst (font files) for fast, offline-capable typography.
  * - **Google Analytics**: Not intercepted. Hits sent while offline are
@@ -102,6 +105,29 @@ registerRoute(
         // 30-day cache — these files only change when we update the project.
         maxAgeSeconds: 60 * 60 * 24 * 30,
       }),
+    ],
+  })
+);
+
+// --------------------------------------------------------------------------
+// Runtime – Autorouter worker
+//
+// The build leaves the autorouter worker out of the precache (see
+// `globIgnores` in vite.config.mts), so that only users who route a board
+// download it. Its first use caches it, and it then also loads offline. Its
+// name carries a content hash, so a new build fetches it once more; the cache
+// keeps the two most recent.
+// --------------------------------------------------------------------------
+
+registerRoute(
+  ({ url }: { url: URL }) =>
+    url.pathname.startsWith(`${basePath}assets/autorouter.worker-`) &&
+    url.pathname.endsWith('.js'),
+  new CacheFirst({
+    cacheName: 'autorouter-worker-v1',
+    plugins: [
+      new CacheableResponsePlugin({ statuses: [200] }),
+      new ExpirationPlugin({ maxEntries: 2 }),
     ],
   })
 );
