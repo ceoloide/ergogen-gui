@@ -1,10 +1,11 @@
 {
   "name": "ergogen-gui",
-  "version": "0.20.4",
+  "version": "0.20.5",
   "description": "A web-based GUI for Ergogen, the ergonomic keyboard layout generator.",
   "license": "MIT",
   "private": false,
   "dependencies": {
+    "@ceoloide/ergogen-autorouter": "https://github.com/ceoloide/ergogen-autorouter/releases/download/v0.1.0/ceoloide-ergogen-autorouter-0.1.0.tgz",
     "@monaco-editor/react": "^4.6.0",
     "@react-three/drei": "^9.92.0",
     "@react-three/fiber": "^8.15.0",

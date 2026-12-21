@@ -251,6 +251,25 @@ describe.each([
     ).toBe(false);
   });
 
+  it('caches the autorouter worker of this app, which the build does not precache', () => {
+    // Act / Assert
+    expect(
+      matches('autorouter-worker-v1', 'assets/autorouter.worker-GjhIrXC0.js')
+    ).toBe(true);
+    expect(
+      matches('autorouter-worker-v1', 'assets/ergogen.worker-DWS20Zpk.js')
+    ).toBe(false);
+    expect(
+      matches('autorouter-worker-v1', 'assets/autorouter.worker-a.js.map')
+    ).toBe(false);
+    expect(
+      matches(
+        'autorouter-worker-v1',
+        '/other-app/assets/autorouter.worker-GjhIrXC0.js'
+      )
+    ).toBe(false);
+  });
+
   it('serves navigations from the precached index.html of this base', () => {
     // Assert
     expect(mockCreateHandlerBoundToURL).toHaveBeenLastCalledWith(

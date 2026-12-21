@@ -8,6 +8,9 @@ importers:
 
   .:
     dependencies:
+      '@ceoloide/ergogen-autorouter':
+        specifier: https://github.com/ceoloide/ergogen-autorouter/releases/download/v0.1.0/ceoloide-ergogen-autorouter-0.1.0.tgz
+        version: https://github.com/ceoloide/ergogen-autorouter/releases/download/v0.1.0/ceoloide-ergogen-autorouter-0.1.0.tgz
       '@monaco-editor/react':
         specifier: ^4.6.0
         version: 4.7.0(monaco-editor@0.55.1)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
@@ -1017,6 +1020,12 @@ packages:
 
   '@bramus/specificity@2.4.2':
     resolution: {integrity: sha512-ctxtJ/eA+t+6q2++vj5j7FYX3nRu311q1wfYH3xjlLOsczhlhxAg2FWNUXhpGvAw3BWo1xBcvOV6/YLc2r5FJw==}
+    hasBin: true
+
+  '@ceoloide/ergogen-autorouter@https://github.com/ceoloide/ergogen-autorouter/releases/download/v0.1.0/ceoloide-ergogen-autorouter-0.1.0.tgz':
+    resolution: {integrity: sha512-I1w7oGNp7hLwGv9Y2TrQTM6thrp2BikUuKAgozOAg5wqPMRHX4mLGGk5e2K8CWpgIjnp5eIhgAheOWgdBfunAw==, tarball: https://github.com/ceoloide/ergogen-autorouter/releases/download/v0.1.0/ceoloide-ergogen-autorouter-0.1.0.tgz}
+    version: 0.1.0
+    engines: {node: '>=22'}
     hasBin: true
 
   '@cspotcode/source-map-support@0.8.1':
@@ -6835,6 +6844,8 @@ snapshots:
   '@bramus/specificity@2.4.2':
     dependencies:
       css-tree: 3.2.1
+
+  '@ceoloide/ergogen-autorouter@https://github.com/ceoloide/ergogen-autorouter/releases/download/v0.1.0/ceoloide-ergogen-autorouter-0.1.0.tgz': {}
 
   '@cspotcode/source-map-support@0.8.1':
     dependencies:

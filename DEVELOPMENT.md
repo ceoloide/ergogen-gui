@@ -455,8 +455,9 @@ To update KiCanvas:
 Configuration generation and preview updates work as follows:
 
 - `ergogen.worker.ts` runs Ergogen, and `jscad.worker.ts` converts its output
-  into 3D previews and STL files. `src/workers/workerFactory.ts` creates both
-  workers so tests can mock `Worker`.
+  into 3D previews and STL files. `src/workers/workerFactory.ts` creates these
+  workers and the autorouter worker (see [Autorouter](#autorouter)) so tests
+  can mock `Worker`.
 - `src/context/ConfigContext.tsx` matches worker replies to the active
   generation with `src/utils/generationSession.ts`, by request ID for
   `ergogen.worker.ts` and by `configVersion` for `jscad.worker.ts`. It drops
@@ -494,6 +495,39 @@ Configuration generation and preview updates work as follows:
   temporary anchors. `src/atoms/InjectionRow.tsx` revokes its blob URLs on
   content change or unmount. `src/atoms/StlPreview.tsx` disposes replaced
   geometries on update or unmount.
+
+### Autorouter
+
+`autorouter.worker.ts` routes one `.kicad_pcb` with
+[`@ceoloide/ergogen-autorouter`](https://github.com/ceoloide/ergogen-autorouter),
+which `package.json` installs from the tarball of its GitHub release. The
+worker exports the board to Specctra DSN, routes the DSN, and adds the routed
+tracks and vias to the board text, so the main thread does none of that work.
+Nothing in the app starts it yet.
+
+- `createAutorouter` in `src/workers/autorouter.ts` starts a fresh worker for
+  each board and terminates it when the job succeeds, fails, is cancelled, or
+  times out. Cancelling therefore stops the router at once, and the next job
+  never waits for the last one. A watchdog terminates a worker that runs 20
+  seconds past the router's time limit. Each failure has one reason from a
+  fixed list, such as `parse_error` or `timeout`, and only that reason may go
+  to analytics.
+- `src/utils/jlcpcbRules.ts` holds the autorouting settings, in millimetres,
+  with JLCPCB's two-layer rules as defaults, and turns them into the router's
+  rule options in micrometres. The app never reads or writes `.kicad_dru`
+  files.
+- Only `autorouter.worker.ts` may import the package's code.
+  `@typescript-eslint/no-restricted-imports` allows other files only
+  `import type`, so the router stays in the worker's chunk,
+  `assets/autorouter.worker-<hash>.js`, and out of the main bundle. The service
+  worker does not precache that chunk (see [Service worker](#service-worker)).
+- The autorouter adds its tracks before the closing parenthesis of the board
+  and changes nothing else. With nothing to route, it does not fail: for a
+  board with no nets, and for a board that it routed before, it reports
+  `complete` with `stoppedBy: 'converged'`, no unrouted connections, and
+  `netsTotal` 0, and returns the board text unchanged.
+  `src/workers/autorouter.worker.test.ts` routes boards that the prepared
+  engine generates and checks both cases.
 
 ## Loading and injections
 
@@ -1093,14 +1127,18 @@ from the same origin. The service worker handles caching and updates as
 follows:
 
 - **Precache.** It precaches every built `.js`, `.css`, and `.html` file,
-  including the local Monaco copy and `public/dependencies`. The configuration
-  sets an 8 MiB per-file limit to fit the TypeScript worker. See
+  including the local Monaco copy and `public/dependencies`, except the
+  autorouter worker. The configuration sets an 8 MiB per-file limit to fit the
+  TypeScript worker. See
   [Service worker precache](docs/records/background.md#service-worker-precache)
   for the download size.
 - **Runtime caching.** Navigations fall back to the precached `index.html`.
   Images under `images/`, `ergogen.png`, `favicon.ico`, and any file under
   `dependencies/` missing from the precache use a cache-first strategy on first
-  use. These routes match below the build's base path. Google Fonts use
+  use. So does the autorouter worker, which `globIgnores` in `vite.config.mts`
+  leaves out of the precache, so that only users who route a board download
+  it. Its cache keeps the two most recent builds of it. These routes match
+  below the build's base path. Google Fonts use
   stale-while-revalidate for CSS and cache-first for font files. Requests for
   `llms.txt` and `llms-full.txt` match no route and no precache entry, so they
   always reach the server.

@@ -154,6 +154,11 @@ export default defineConfig(({ mode }) => {
           // Monaco's pinned TypeScript worker is about 7 MB. Keep all editor
           // assets precached so offline startup and language support work.
           maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
+          // The autorouter worker runs only for users who turn autorouting on,
+          // so it is not precached: the service worker caches it on first use
+          // (see src/service-worker.ts). The first pattern is Workbox's
+          // default, which this option replaces.
+          globIgnores: ['**/node_modules/**/*', '**/autorouter.worker-*.js'],
         },
       }),
 

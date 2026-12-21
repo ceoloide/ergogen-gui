@@ -171,6 +171,31 @@ export default tseslint.config(
     },
   },
   {
+    // The autorouter's code belongs in the chunk of its worker alone, so that
+    // users who never route a board never download it. Elsewhere, import
+    // only its types, which the build erases.
+    files: ['**/*.{ts,tsx,mts,cts}'],
+    ignores: ['src/workers/autorouter.worker.ts'],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: [
+                '@ceoloide/ergogen-autorouter',
+                '@ceoloide/ergogen-autorouter/*',
+              ],
+              allowTypeImports: true,
+              message:
+                'Only src/workers/autorouter.worker.ts imports the autorouter. Use `import type` here, or route the board with createAutorouter from src/workers/autorouter.ts.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     files: ['scripts/ga/ga-config.test.mjs'],
     languageOptions: { globals: globals.browser },
   },
