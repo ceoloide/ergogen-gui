@@ -19,7 +19,9 @@ validation, and procedures. These rules apply to people and coding agents.
 
 ## Validation
 
-- Run `pnpm precommit` before every commit and fix what it reports. When your
+- Run `pnpm validate:changed` before every commit and fix what it reports. It
+  checks what your changes can break, and CI checks everything again on each
+  pull request. Run `pnpm precommit` to check everything locally. When your
   change affects the build, run `pnpm validate`. For behavior visible in the
   browser, run `pnpm validate:extended` or `pnpm test:e2e`. See
   [Validation in DEVELOPMENT.md](DEVELOPMENT.md#validation) for all validation
@@ -77,7 +79,7 @@ names nothing.
 | Declare every directly imported package                      | `script:lint`                                            | enforced. Knip reports an unlisted dependency.                              |
 | Change the canonical inputs only on purpose, in review       | `test:tests/workflow-security.test.ts`                   | partly. CI must install them. Nothing flags a changed pin.                  |
 | Commit no inputs or previews from an engine experiment       | `test:tests/engine-contract/preview-consistency.test.ts` | partly. It checks only previews. Nothing flags a changed pin.               |
-| Run `pnpm precommit`, `pnpm validate`, and the browser tests | `script:metrics`, `script:test:e2e`                      | partly. CI runs them per pull request, not per commit. No check is planned. |
+| Run `pnpm validate:changed`, `pnpm validate`, browser tests  | `script:metrics`, `script:test:e2e`                      | partly. CI runs them per pull request, not per commit. No check is planned. |
 | Never skip, disable, or silently ignore a failing check      | `script:test:reports`, `budget:eslint_disable`           | partly. A deleted test passes. Nothing flags it for review.                 |
 | Fix new failures, and report old ones with their output      | `script:metrics`                                         | partly. Nothing checks the report. No check is planned.                     |
 | Do not count a Vite build as a type check                    | `script:typecheck`                                       | enforced.                                                                   |

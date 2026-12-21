@@ -85,10 +85,10 @@ const publishMain = (...paths: string[]) => {
   git('update-ref', 'refs/remotes/origin/main', 'HEAD');
 };
 
-const runCommand = () =>
+const runCommand = (extraEnvironment: NodeJS.ProcessEnv = {}) =>
   spawnSync(process.execPath, [script], {
     cwd: repository,
-    env: environment,
+    env: { ...environment, ...extraEnvironment },
     encoding: 'utf8',
   });
 
@@ -239,6 +239,21 @@ describe('pnpm validate:changed', () => {
     expect(result.status).toBe(2);
     expect(result.stderr).toContain(
       'origin/main does not exist in this clone, so there is nothing to compare with.'
+    );
+    expect(result.stdout).toBe('');
+  });
+
+  it('fails before it compares any file when VALIDATE_MAX_PARALLEL is invalid', () => {
+    // Arrange
+    publishMain('src/base.ts');
+
+    // Act
+    const result = runCommand({ VALIDATE_MAX_PARALLEL: '0' });
+
+    // Assert
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain(
+      'VALIDATE_MAX_PARALLEL must be a positive whole number, such as 2, not "0".'
     );
     expect(result.stdout).toBe('');
   });

@@ -279,6 +279,14 @@ export PATH="$PWD/.tools/bin:$PATH"
 pnpm validate:fast                  # format, lint, types, workflows, all unit tests
 ```
 
+With several clones or worktrees, install the tools once into a folder that
+they share. The installer takes the folder as its argument:
+
+```shell
+pnpm tools:install "$HOME/.local/share/ergogen-gui-tools"
+export PATH="$HOME/.local/share/ergogen-gui-tools:$PATH"
+```
+
 On other platforms, install the same releases on your `PATH`.
 
 ## Credits and license
