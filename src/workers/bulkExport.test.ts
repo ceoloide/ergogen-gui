@@ -700,5 +700,125 @@ describe('exportConfigsProgressively', () => {
       expect(summary).toBeUndefined();
       expect(saveAs).not.toHaveBeenCalled();
     });
+
+    it('cancels the whole export when only the signal aborts, and saves no archive', async () => {
+      // Arrange
+      generateBoard();
+      const workers = autorouterWorkers();
+      const cpus = vi
+        .spyOn(navigator, 'hardwareConcurrency', 'get')
+        .mockReturnValue(1);
+      onTestFinished(() => cpus.mockRestore());
+      const cancel = new AbortController();
+      const exporting = exportConfigsProgressively(
+        [
+          { id: 'cfg-1', name: 'First', config: 'points: {}' },
+          { id: 'cfg-2', name: 'Second', config: 'points: {}' },
+        ],
+        undefined,
+        false,
+        false,
+        false,
+        vi.fn(),
+        () => false,
+        {
+          autorouteUnrouted: true,
+          settings: DEFAULT_AUTOROUTING_SETTINGS,
+          signal: cancel.signal,
+        }
+      );
+      await vi.waitFor(() => expect(workers).toHaveLength(1));
+
+      // Act
+      cancel.abort();
+      const summary = await exporting;
+
+      // Assert
+      expect(workers[0].terminate).toHaveBeenCalled();
+      expect(mockCreateErgogenWorker).toHaveBeenCalledTimes(1);
+      expect(summary).toBeUndefined();
+      expect(saveAs).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      { onlyConfigs: true, archive: 'the configs' },
+      { onlyConfigs: false, archive: 'the outputs' },
+    ])(
+      'starts no work and saves no archive of $archive when the signal is aborted before the export',
+      async ({ onlyConfigs }) => {
+        // Arrange
+        generateBoard();
+        autorouterWorkers(routedReply);
+        const cancel = new AbortController();
+        cancel.abort();
+
+        // Act
+        const summary = await exportConfigsProgressively(
+          [{ id: 'cfg-1', name: 'Board', config: 'points: {}' }],
+          undefined,
+          false,
+          false,
+          onlyConfigs,
+          vi.fn(),
+          () => false,
+          {
+            autorouteUnrouted: true,
+            settings: DEFAULT_AUTOROUTING_SETTINGS,
+            signal: cancel.signal,
+          }
+        );
+
+        // Assert
+        expect(summary).toBeUndefined();
+        expect(mockCreateErgogenWorker).not.toHaveBeenCalled();
+        expect(mockCreateAutorouterWorker).not.toHaveBeenCalled();
+        expect(saveAs).not.toHaveBeenCalled();
+      }
+    );
+
+    it('starts no board that waits for its turn once the export is cancelled', async () => {
+      // Arrange
+      generateBoard();
+      const workers = autorouterWorkers();
+      const cpus = vi
+        .spyOn(navigator, 'hardwareConcurrency', 'get')
+        .mockReturnValue(4);
+      onTestFinished(() => cpus.mockRestore());
+      let aborted = false;
+      let settled = false;
+      const exporting = exportConfigsProgressively(
+        [
+          { id: 'cfg-1', name: 'First', config: 'points: {}' },
+          { id: 'cfg-2', name: 'Second', config: 'points: {}' },
+          { id: 'cfg-3', name: 'Third', config: 'points: {}' },
+        ],
+        undefined,
+        false,
+        false,
+        false,
+        vi.fn(),
+        () => aborted,
+        { autorouteUnrouted: true, settings: DEFAULT_AUTOROUTING_SETTINGS }
+      ).finally(() => {
+        settled = true;
+      });
+      // The board of the second config waits while the first board routes.
+      await vi.waitFor(() => expect(workers).toHaveLength(1));
+      await vi.waitFor(() =>
+        expect(mockCreateErgogenWorker).toHaveBeenCalledTimes(2)
+      );
+      for (let turn = 0; turn < 20; turn++) await Promise.resolve();
+
+      // Act
+      aborted = true;
+      workers[0].reply(routedReply());
+      // Either the export ends, or the waiting board starts a second worker.
+      await vi.waitFor(() => expect(settled || workers.length > 1).toBe(true));
+
+      // Assert
+      expect(workers).toHaveLength(1);
+      expect(await exporting).toBeUndefined();
+      expect(saveAs).not.toHaveBeenCalled();
+    });
   });
 });

@@ -258,10 +258,13 @@ export const exportConfigsProgressively = async (
 ): Promise<ProgressiveExportSummary | undefined> => {
   const zip = new JSZip();
   const usedNames = new Set<string>();
+  // The caller cancels the export through `isAborted` or through the signal.
+  const isExportAborted = () =>
+    isAborted() || autoroutingOptions.signal?.aborted === true;
 
   if (onlyConfigs) {
     for (let i = 0; i < configs.length; i++) {
-      if (isAborted()) return;
+      if (isExportAborted()) return;
       const configRecord = configs[i];
       onProgress(i, configs.length, configRecord.name);
 
@@ -270,11 +273,11 @@ export const exportConfigsProgressively = async (
     }
 
     if (injections && injections.length > 0) {
-      if (isAborted()) return;
+      if (isExportAborted()) return;
       writeInjections(zip, injections);
     }
 
-    if (isAborted()) return;
+    if (isExportAborted()) return;
     onProgress(configs.length, configs.length, 'Creating ZIP...');
 
     await generateAndSaveZip(zip, 'ergogen-config-all');
@@ -294,7 +297,6 @@ export const exportConfigsProgressively = async (
   autoroutingOptions.signal?.addEventListener('abort', stopRouting, {
     once: true,
   });
-  const isExportAborted = () => isAborted() || routing.signal.aborted;
   const autoroutingSettings = sanitizeAutoroutingSettings(
     autoroutingOptions.settings
   );
@@ -304,6 +306,9 @@ export const exportConfigsProgressively = async (
   let routingTurn: Promise<unknown> = Promise.resolve();
   const routeOne: RoutePcb = (pcb) => {
     const turn = routingTurn.then(() => {
+      // A board that waited for its turn starts no router once the export is
+      // cancelled.
+      if (isExportAborted()) throw new Error('Aborted');
       autorouter ??= createAutorouter();
       return autorouter.routePcb(pcb, {
         settings: autoroutingSettings,
@@ -323,7 +328,7 @@ export const exportConfigsProgressively = async (
     configRecord,
     folderName,
   }: (typeof tasks)[number]) => {
-    if (isAborted()) return;
+    if (isExportAborted()) return;
     activeConfigs.add(configRecord.name);
     onProgress(
       completedCount,
@@ -349,7 +354,7 @@ export const exportConfigsProgressively = async (
         filteredInjections,
         debug,
         activeWorkers,
-        isAborted
+        isExportAborted
       );
       let finalResults = results;
       if (
@@ -360,11 +365,11 @@ export const exportConfigsProgressively = async (
         finalResults = await compileJscadToStlAbortable(
           results,
           activeWorkers,
-          isAborted
+          isExportAborted
         );
       }
 
-      if (isAborted()) return;
+      if (isExportAborted()) return;
 
       const existing =
         (configRecord.id !== undefined &&
@@ -428,7 +433,7 @@ export const exportConfigsProgressively = async (
     const promises: Promise<void>[] = [];
 
     const next = async (): Promise<void> => {
-      if (isAborted() || queue.length === 0) return;
+      if (isExportAborted() || queue.length === 0) return;
       const task = queue.shift()!;
       await processTask(task);
       await next();
@@ -440,7 +445,7 @@ export const exportConfigsProgressively = async (
 
     await Promise.all(promises);
 
-    if (isAborted()) {
+    if (isExportAborted()) {
       activeWorkers.forEach((w) => w.terminate());
       activeWorkers.clear();
       return;

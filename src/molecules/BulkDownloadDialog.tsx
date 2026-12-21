@@ -27,6 +27,11 @@ type BulkDownloadDialogProps = {
   onClose: () => void;
   /** Whether the experimental setting Autorouting is on. */
   autorouting?: boolean;
+  /**
+   * Whether the editor shows a shared configuration that is not stored. Its
+   * routed boards then belong to none of `configs`.
+   */
+  isPreview?: boolean;
   /** The configuration that `routedPcbs` belongs to. */
   activeConfigId?: string;
   /** The boards routed for the active configuration. */
@@ -43,6 +48,7 @@ const BulkDownloadDialog: React.FC<BulkDownloadDialogProps> = ({
   stlPreview,
   onClose,
   autorouting = false,
+  isPreview = false,
   activeConfigId,
   routedPcbs,
   autoroutingSettings,
@@ -118,7 +124,7 @@ const BulkDownloadDialog: React.FC<BulkDownloadDialogProps> = ({
         () => abortRef.current,
         {
           existingRoutedByConfigId:
-            autorouting && activeConfigId && routedPcbs
+            autorouting && !isPreview && activeConfigId && routedPcbs
               ? { [activeConfigId]: routedPcbs }
               : undefined,
           autorouteUnrouted: autorouting && autoroutePcbs,

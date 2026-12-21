@@ -413,7 +413,7 @@ describe('BulkDownloadDialog', () => {
       },
     };
 
-    const renderDialog = (autorouting: boolean) =>
+    const renderDialog = (autorouting: boolean, { isPreview = false } = {}) =>
       render(
         <BulkDownloadDialog
           isOpen={true}
@@ -423,6 +423,7 @@ describe('BulkDownloadDialog', () => {
           stlPreview={false}
           onClose={mockOnClose}
           autorouting={autorouting}
+          isPreview={isPreview}
           activeConfigId="2"
           routedPcbs={routedPcbs}
           autoroutingSettings={DEFAULT_AUTOROUTING_SETTINGS}
@@ -497,6 +498,32 @@ describe('BulkDownloadDialog', () => {
           settings: DEFAULT_AUTOROUTING_SETTINGS,
           signal: expect.any(AbortSignal),
         }
+      );
+    });
+
+    it('passes no routed boards while a shared configuration is open, because they belong to no stored config', async () => {
+      // Arrange
+      (exportConfigsProgressively as Mock).mockResolvedValue(undefined);
+      renderDialog(true, { isPreview: true });
+      turnOffOnlyConfigs();
+
+      // Act
+      await act(async () => {
+        fireEvent.click(
+          screen.getByRole('button', { name: /Download \(2\)/i })
+        );
+      });
+
+      // Assert
+      expect(exportConfigsProgressively).toHaveBeenCalledWith(
+        mockConfigs,
+        [],
+        false,
+        false,
+        false,
+        expect.any(Function),
+        expect.any(Function),
+        expect.objectContaining({ existingRoutedByConfigId: undefined })
       );
     });
 

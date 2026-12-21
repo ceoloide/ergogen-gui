@@ -619,6 +619,7 @@ const AppContent = ({
           debug={configContext.debug}
           stlPreview={configContext.stlPreview}
           autorouting={configContext.autorouting}
+          isPreview={configContext.isPreview}
           activeConfigId={configContext.activeConfigId ?? undefined}
           routedPcbs={configContext.routedPcbs}
           autoroutingSettings={configContext.autoroutingSettings}

@@ -41,7 +41,9 @@ on its own, and keeps the routed board until the next configuration or reload.
   routes each board of each selected configuration that has no current routed
   board, one board at a time. A board that fails gets
   `outputs/pcbs/<name>_routed.error.txt` with the reason, and the other files
-  of its configuration stay. `Cancel` stops the routing at once.
+  of its configuration stay. `Cancel` stops the routing at once. The routed
+  boards of an open shared configuration go in no folder, because it is not
+  stored.
 - `autorouting-bundle` keeps the code of the router in the chunk of its worker,
   which the browser downloads the first time the user routes a board.
 

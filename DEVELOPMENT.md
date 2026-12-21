@@ -563,8 +563,10 @@ Bulk export in `src/workers/bulkExport.ts` adds routed boards too, while
 
 - **Routed boards.** `BulkDownloadDialog` passes the routed boards of the
   active configuration under its ID, and `exportConfigsProgressively` merges
-  them with `mergeRoutedPcbs` into the configuration of that ID only. Without
-  routed boards, the archive is the same as before.
+  them with `mergeRoutedPcbs` into the configuration of that ID only. While a
+  shared configuration is open, it passes none, because those boards belong to
+  no stored configuration. Without routed boards, the archive is the same as
+  before.
 - **Autoroute PCBs.** With the switch on, each eligible board of each selected
   configuration that has no `fresh` routed board routes with one
   `createAutorouter`, one board at a time across the worker pool, under the
