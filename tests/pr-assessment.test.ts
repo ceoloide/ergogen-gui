@@ -207,8 +207,8 @@ describe('PR assessment', () => {
       testedSha: tested,
       testedBaseSha: base,
       run: { id: runId, attempt: 1 },
-      job: { id: jobId },
-      artifact: { id: 14096694474, name: `validation-${head}-attempt-1` },
+      jobs: [{ name: 'lint-and-test', id: jobId }],
+      artifacts: [{ id: 14096694474, name: `validation-${head}-attempt-1` }],
     });
     expect(result.reports.map((report) => report.summary?.tests)).toEqual([
       11, 25,
@@ -218,6 +218,24 @@ describe('PR assessment', () => {
     expect(requests.at(0)).toBe(requests.at(-1));
     expect(requests.at(1)).toBe(requests.at(-2));
     expect(renderAssessment(result)).toContain(`PR #238 in ${repo}: PASSED`);
+  });
+
+  it('accepts the evidence of a check of only its own job', async () => {
+    // Arrange: schema 2 evidence written by pnpm test:reports --job.
+    const world = scenario();
+    const evidence = JSON.parse(world.files['reports/evidence.json']);
+    world.files['reports/evidence.json'] = JSON.stringify({
+      ...evidence,
+      schema: 2,
+      job: 'lint-and-test',
+    });
+
+    // Act
+    const { result } = await assess(world);
+
+    // Assert
+    expect(result.problems).toEqual([]);
+    expect(result.passed).toBe(true);
   });
 
   it('reports the original merged PR as merged, not as passing', async () => {
@@ -385,6 +403,25 @@ describe('PR assessment', () => {
         });
       },
       'reports/evidence.json describes another PR, head, run or attempt',
+    ],
+    [
+      'evidence written by another job',
+      (world) => {
+        const evidence = JSON.parse(world.files['reports/evidence.json']);
+        world.files['reports/evidence.json'] = JSON.stringify({
+          ...evidence,
+          schema: 2,
+          job: 'checks',
+        });
+      },
+      `reports/evidence.json of validation-${head}-attempt-1 describes job checks`,
+    ],
+    [
+      'a run without the required job',
+      (world) => {
+        world.jobs.jobs = [];
+      },
+      'attempt 1 has 0 lint-and-test jobs',
     ],
     [
       'evidence without the tested commit',

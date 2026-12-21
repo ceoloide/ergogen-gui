@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { execFile } from 'node:child_process';
 import {
+  existsSync,
   mkdtempSync,
   mkdirSync,
   readFileSync,
@@ -12,7 +13,12 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { afterEach, describe, expect, it } from 'vitest';
-import { requiredReports } from '../scripts/ci/contract.mts';
+import {
+  mergeReports,
+  requiredReports,
+  validationRuns,
+  type ValidationJob,
+} from '../scripts/ci/contract.mts';
 import {
   collectEvidence,
   renderSummary,
@@ -190,6 +196,8 @@ describe('validation evidence', () => {
 
     // Assert
     expect(evidence).toMatchObject({
+      schema: 2,
+      job: null,
       pullRequest: 238,
       headSha: 'f5d30bd0ab85e91863ac259e94b3a7ce853640b9',
       baseSha: 'c6eb0718b66629dbf27dd7f1784baeeb9931e2e1',
@@ -221,6 +229,24 @@ describe('validation evidence', () => {
       'reports/unit.xml is missing',
       'reports/browser.xml is missing',
     ]);
+  });
+
+  it('checks only the reports of the job it is given and names the job', () => {
+    // Arrange: a job without JUnit reports, such as one that only lints.
+    const lint: ValidationJob = { id: 'checks', steps: [], reports: [] };
+
+    // Act
+    const evidence = collectEvidence(ciEnv, event, () => undefined, lint);
+
+    // Assert
+    expect(evidence).toMatchObject({
+      schema: 2,
+      job: 'checks',
+      reports: [],
+      problems: [],
+      passed: true,
+    });
+    expect(renderSummary(evidence)).toContain('- Job: checks');
   });
 
   it('summarizes identities, counts, problems and failed tests', () => {
@@ -255,7 +281,10 @@ describe('pnpm test:reports', { timeout: processTimeout }, () => {
   let workspace: string;
   afterEach(() => rmSync(workspace, { recursive: true, force: true }));
 
-  const runCheck = async (reports: Record<string, string>) => {
+  const runCheck = async (
+    reports: Record<string, string>,
+    args: string[] = []
+  ) => {
     workspace = mkdtempSync(join(tmpdir(), 'check-reports-'));
     mkdirSync(join(workspace, 'reports'));
     for (const [path, content] of Object.entries(reports)) {
@@ -268,7 +297,7 @@ describe('pnpm test:reports', { timeout: processTimeout }, () => {
     const script = join(projectRoot, 'scripts/ci/check-reports.mts');
     const { exitCode, stderr } = await execFileAsync(
       process.execPath,
-      [script],
+      [script, ...args],
       {
         cwd: workspace,
         env: {
@@ -289,9 +318,11 @@ describe('pnpm test:reports', { timeout: processTimeout }, () => {
       exitCode,
       stderr,
       summary: readFileSync(summaryPath, 'utf8'),
-      evidence: JSON.parse(
-        readFileSync(join(workspace, 'reports/evidence.json'), 'utf8')
-      ) as Evidence,
+      evidence: existsSync(join(workspace, 'reports/evidence.json'))
+        ? (JSON.parse(
+            readFileSync(join(workspace, 'reports/evidence.json'), 'utf8')
+          ) as Evidence)
+        : undefined,
     };
   };
 
@@ -305,8 +336,54 @@ describe('pnpm test:reports', { timeout: processTimeout }, () => {
     // Assert
     expect(result.exitCode).toBe(0);
     expect(result.stderr).toBe('');
-    expect(result.evidence.passed).toBe(true);
+    expect(result.evidence).toMatchObject({ job: null, passed: true });
     expect(result.summary).toContain('## Validation evidence: passed');
+  });
+
+  it('checks one job of the contract with --job and records it', async () => {
+    // Act
+    const result = await runCheck(
+      {
+        'reports/unit.xml': report('unit.xml'),
+        'reports/browser.xml': report('browser.xml'),
+      },
+      ['--job', 'lint-and-test']
+    );
+
+    // Assert
+    expect(result.exitCode).toBe(0);
+    expect(result.evidence).toMatchObject({
+      schema: 2,
+      job: 'lint-and-test',
+      passed: true,
+    });
+    expect(result.evidence?.reports.map((checked) => checked.path)).toEqual([
+      'reports/unit.xml',
+      'reports/browser.xml',
+    ]);
+  });
+
+  it.each([
+    ['an unknown job', ['--job', 'unknown']],
+    ['a missing job id', ['--job']],
+    ['an unknown argument', ['--jobs', 'lint-and-test']],
+  ])('fails before checking anything for %s', async (_case, args) => {
+    // Act
+    const result = await runCheck(
+      {
+        'reports/unit.xml': report('unit.xml'),
+        'reports/browser.xml': report('browser.xml'),
+      },
+      args
+    );
+
+    // Assert
+    expect(result.exitCode).toBe(2);
+    expect(result.stderr).toContain(
+      'Usage: pnpm test:reports [--job <id>], where <id> is one of: lint-and-test'
+    );
+    expect(result.evidence).toBeUndefined();
+    expect(result.summary).toBe('');
   });
 
   it('exits nonzero for a skipped test even though the runner exited 0', async () => {
@@ -318,10 +395,89 @@ describe('pnpm test:reports', { timeout: processTimeout }, () => {
 
     // Assert
     expect(result.exitCode).toBe(1);
-    expect(result.evidence.problems).toEqual([
+    expect(result.evidence?.problems).toEqual([
       'reports/unit.xml skipped 1 tests; the contract allows no skipped tests',
     ]);
     expect(result.summary).toContain('## Validation evidence: FAILED');
+  });
+});
+
+describe('validation jobs', () => {
+  it('checks every report of every job when no job is chosen', () => {
+    // Assert
+    expect(requiredReports.map((required) => required.path)).toEqual([
+      'reports/unit.xml',
+      'reports/browser.xml',
+    ]);
+  });
+
+  it('merges reports that several jobs write by path and project', () => {
+    // Arrange: two jobs that each write part of the browser report.
+    const jobs: ValidationJob[] = [
+      {
+        id: 'e2e-root',
+        steps: [],
+        reports: [{ ...browser, projects: ['chromium'] }],
+        projectGroup: 'root',
+      },
+      {
+        id: 'e2e-extras',
+        steps: [],
+        reports: [{ ...browser, projects: ['chromium-dev'] }, unit],
+        projectGroup: 'extras',
+      },
+    ];
+
+    // Act
+    const merged = mergeReports(jobs);
+
+    // Assert
+    expect(merged).toEqual([
+      { ...browser, projects: ['chromium', 'chromium-dev'] },
+      unit,
+    ]);
+  });
+
+  it('names the check run and artifact of each job and shard', () => {
+    // Arrange
+    const jobs: ValidationJob[] = [
+      { id: 'checks', steps: [], reports: [] },
+      { id: 'unit', shards: 2, steps: [], reports: [unit] },
+    ];
+
+    // Act
+    const runs = validationRuns('abc', 3, jobs);
+
+    // Assert
+    expect(
+      runs.map(({ name, shard, artifact }) => ({ name, shard, artifact }))
+    ).toEqual([
+      {
+        name: 'checks',
+        shard: undefined,
+        artifact: 'validation-abc-attempt-3-checks',
+      },
+      {
+        name: 'unit (1)',
+        shard: 1,
+        artifact: 'validation-abc-attempt-3-unit-1',
+      },
+      {
+        name: 'unit (2)',
+        shard: 2,
+        artifact: 'validation-abc-attempt-3-unit-2',
+      },
+    ]);
+  });
+
+  it('keeps the artifact name without a job for a single unsharded job', () => {
+    // Act
+    const runs = validationRuns('abc', 1);
+
+    // Assert
+    expect(runs.map(({ name, artifact }) => ({ name, artifact }))).toEqual([
+      { name: 'lint-and-test', artifact: 'validation-abc-attempt-1' },
+    ]);
   });
 });
 

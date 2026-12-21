@@ -12,23 +12,7 @@ export const requiredJob = 'lint-and-test';
 /** The GitHub Actions app, which creates the check run for each job. */
 export const githubActionsAppId = 15368;
 
-/** Steps of the required job that must each conclude with success. */
-export const requiredSteps = [
-  'Validate',
-  'Browser acceptance',
-  'Analytics journey',
-  'Check test reports',
-  'Upload validation reports',
-] as const;
-
-/**
- * Names the reports artifact after the PR head that was tested and the run
- * attempt that produced it, so a rerun never reuses an older attempt's files.
- */
-export const artifactName = (headSha: string, runAttempt: number | string) =>
-  `validation-${headSha}-attempt-${runAttempt}`;
-
-/** Written by scripts/ci/check-reports.mts into the artifact. */
+/** Written by scripts/ci/check-reports.mts into each artifact. */
 export const evidencePath = 'reports/evidence.json';
 
 export interface RequiredReport {
@@ -38,20 +22,125 @@ export interface RequiredReport {
   projects: readonly string[];
 }
 
-/**
- * Every report must exist, hold at least one test, and have no failures,
- * errors or skipped tests. Counts are deliberately not pinned.
- */
-export const requiredReports: readonly RequiredReport[] = [
-  { name: 'unit', path: 'reports/unit.xml', projects: [] },
+/** One job of ci.yaml that must pass for a pull request to pass. */
+export interface ValidationJob {
+  /** The job id in ci.yaml, and its check run name when it has no shards. */
+  id: string;
+  /** Runs the job as a matrix of this many shards, numbered from 1. */
+  shards?: number;
+  /** Named steps of the job that must each conclude with success. */
+  steps: readonly string[];
+  /**
+   * The reports the job writes. Each must exist, hold at least one test, and
+   * have no failures, errors or skipped tests. Counts are deliberately not
+   * pinned.
+   */
+  reports: readonly RequiredReport[];
+  /** The PLAYWRIGHT_PROJECTS group that the job's browser tests run. */
+  projectGroup?: 'root' | 'extras';
+}
+
+export const validationJobs: readonly ValidationJob[] = [
   {
-    name: 'browser',
-    path: 'reports/browser.xml',
-    projects: [
-      'chromium',
-      'chromium-subpath',
-      'chromium-subpath-update',
-      'chromium-dev',
+    id: 'lint-and-test',
+    steps: [
+      'Validate',
+      'Browser acceptance',
+      'Analytics journey',
+      'Check test reports',
+      'Upload validation reports',
+    ],
+    reports: [
+      { name: 'unit', path: 'reports/unit.xml', projects: [] },
+      {
+        name: 'browser',
+        path: 'reports/browser.xml',
+        projects: [
+          'chromium',
+          'chromium-subpath',
+          'chromium-subpath-update',
+          'chromium-dev',
+        ],
+      },
     ],
   },
 ];
+
+/** The reports of the jobs, merged by path with the projects of all of them. */
+export const mergeReports = (
+  jobs: readonly ValidationJob[]
+): RequiredReport[] => {
+  const byPath = new Map<string, RequiredReport>();
+  for (const report of jobs.flatMap((job) => job.reports)) {
+    const earlier = byPath.get(report.path);
+    byPath.set(report.path, {
+      name: earlier?.name ?? report.name,
+      path: report.path,
+      projects: [
+        ...new Set([...(earlier?.projects ?? []), ...report.projects]),
+      ],
+    });
+  }
+  return [...byPath.values()];
+};
+
+/** Every report of the contract: what `pnpm validate:extended` produces. */
+export const requiredReports: readonly RequiredReport[] =
+  mergeReports(validationJobs);
+
+/**
+ * Names a reports artifact after the PR head that was tested and the run
+ * attempt that produced it, so a rerun never reuses an older attempt's files,
+ * and after the job and shard that uploaded it, if given.
+ */
+export const artifactName = (
+  headSha: string,
+  runAttempt: number | string,
+  job?: string,
+  shard?: number | string
+) =>
+  [`validation-${headSha}-attempt-${runAttempt}`, job, shard]
+    .filter((part) => part !== undefined)
+    .join('-');
+
+/** One check run of a validation job: the job itself, or one of its shards. */
+export interface ValidationRun {
+  job: ValidationJob;
+  shard?: number;
+  /** The check run name: `<id>`, or `<id> (<n>)` for shard n. */
+  name: string;
+  /** The reports artifact that this check run uploads. */
+  artifact: string;
+}
+
+/**
+ * Every check run that validation must produce for a PR head and attempt. A
+ * single unsharded job keeps the artifact name without the job.
+ */
+export const validationRuns = (
+  headSha: string,
+  runAttempt: number | string,
+  jobs: readonly ValidationJob[] = validationJobs
+): ValidationRun[] => {
+  const lone = jobs.length === 1 && jobs[0].shards === undefined;
+  return jobs.flatMap((job) =>
+    job.shards === undefined
+      ? [
+          {
+            job,
+            name: job.id,
+            artifact: artifactName(
+              headSha,
+              runAttempt,
+              lone ? undefined : job.id
+            ),
+          },
+        ]
+      : Array.from({ length: job.shards }, (_, index) => ({
+          job,
+          shard: index + 1,
+          name: `${job.id} (${index + 1})`,
+          artifact: artifactName(headSha, runAttempt, job.id, index + 1),
+        }))
+  );
+};

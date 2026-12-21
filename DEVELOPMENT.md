@@ -908,7 +908,8 @@ expired.
 
 ### Pull request evidence
 
-`scripts/ci/contract.mts` defines a passing pull request run. It requires the
+`scripts/ci/contract.mts` defines a passing pull request run as a list of
+jobs, `validationJobs`, with the steps and reports of each. It requires the
 `lint-and-test` job of `ci.yaml`, all five of its named steps, and two JUnit
 reports that each hold at least one test and no failures, errors, or skipped
 tests. The browser report must include every Playwright project.
@@ -918,7 +919,10 @@ the reports break the contract or when the validation, browser, or analytics
 journey step did not succeed, and it writes the identities, step outcomes,
 counts, and failed tests to the job summary and `reports/evidence.json`. It
 counts the analytics journey by the outcome of its step and does not read
-`reports/verify/`. The uploaded artifact is named
+`reports/verify/`. Without an argument it checks every report of the contract,
+as after `pnpm validate:extended`. `pnpm test:reports --job <id>` checks only
+the reports of that job, records the job in the evidence, and fails at once for
+an id that the contract does not name. The uploaded artifact is named
 `validation-<PR head>-attempt-<n>` and holds that proof too.
 
 Always assess a pull request from an up-to-date `main` checkout, never from the

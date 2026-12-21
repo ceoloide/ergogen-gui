@@ -17,10 +17,10 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import yaml from 'js-yaml';
 import {
-  artifactName,
   githubActionsAppId,
   requiredJob,
-  requiredSteps,
+  validationJobs,
+  validationRuns,
 } from '../scripts/ci/contract.mts';
 import { DEPENDENCY_INPUTS } from '../scripts/verify/verify.mts';
 
@@ -1705,33 +1705,46 @@ describe('deployment engine selection', () => {
 });
 
 describe('HC-014 validation evidence contract', () => {
-  const job = ci.jobs[requiredJob];
-  const step = (name: string) => job.steps.find((s) => s.name === name);
+  const runs = validationRuns(
+    '${{ github.event.pull_request.head.sha }}',
+    '${{ github.run_attempt }}'
+  );
+  const steps = (id: string) => ci.jobs[id]?.steps ?? [];
+  const step = (id: string, name: string) =>
+    steps(id).find((s) => s.name === name);
 
-  it('runs pull request validation as the one required job', () => {
+  it('runs pull request validation as the jobs of the contract', () => {
     // Assert: the job id is the check name that branch rules require.
-    expect(Object.keys(ci.jobs)).toEqual([requiredJob]);
+    expect(Object.keys(ci.jobs)).toEqual(validationJobs.map(({ id }) => id));
+    expect(Object.keys(ci.jobs)).toContain(requiredJob);
   });
 
-  it('runs every required step in order and unconditionally where needed', () => {
-    // Arrange
-    const names = job.steps.map((s) => s.name);
-    const positions = requiredSteps.map((name) => names.indexOf(name));
+  it.each(runs.map((run) => [run.name, run] as const))(
+    'runs every required step of %s in order and unconditionally where needed',
+    (_name, { job }) => {
+      // Arrange
+      const names = steps(job.id).map((s) => s.name);
+      const positions = job.steps.map((name) => names.indexOf(name));
 
-    // Assert
-    expect(positions.every((position) => position >= 0)).toBe(true);
-    expect([...positions].sort((a, b) => a - b)).toEqual(positions);
-    for (const name of requiredSteps) {
-      expect(step(name)?.['continue-on-error']).not.toBe(true);
+      // Assert
+      expect(positions.every((position) => position >= 0)).toBe(true);
+      expect([...positions].sort((a, b) => a - b)).toEqual(positions);
+      for (const name of job.steps) {
+        expect(step(job.id, name)?.['continue-on-error']).not.toBe(true);
+      }
     }
-    expect(step('Validate')?.id).toBe('validate');
-    expect(step('Browser acceptance')?.id).toBe('browser');
-    expect(step('Analytics journey')?.id).toBe('analytics');
+  );
+
+  it('identifies the steps whose outcomes the report check reads', () => {
+    // Assert
+    expect(step(requiredJob, 'Validate')?.id).toBe('validate');
+    expect(step(requiredJob, 'Browser acceptance')?.id).toBe('browser');
+    expect(step(requiredJob, 'Analytics journey')?.id).toBe('analytics');
   });
 
   it('checks reports after failures too and passes the real step outcomes', () => {
     // Arrange
-    const check = step('Check test reports');
+    const check = step(requiredJob, 'Check test reports');
 
     // Assert
     expect(check?.if).toBe('${{ !cancelled() }}');
@@ -1746,21 +1759,19 @@ describe('HC-014 validation evidence contract', () => {
     });
   });
 
-  it('names the reports artifact after the PR head and the attempt', () => {
-    // Arrange
-    const upload = step('Upload validation reports');
+  it.each(runs.map((run) => [run.name, run] as const))(
+    'names the reports artifact of %s after the PR head and the attempt',
+    (_name, { job, artifact }) => {
+      // Arrange
+      const upload = step(job.id, 'Upload validation reports');
 
-    // Assert: github.sha would be the temporary merge commit instead.
-    expect(upload?.uses?.startsWith('actions/upload-artifact@')).toBe(true);
-    expect(upload?.if).toBe('${{ !cancelled() }}');
-    expect(upload?.with?.name).toBe(
-      artifactName(
-        '${{ github.event.pull_request.head.sha }}',
-        '${{ github.run_attempt }}'
-      )
-    );
-    expect(String(upload?.with?.path).split('\n')).toContain('reports/');
-  });
+      // Assert: github.sha would be the temporary merge commit instead.
+      expect(upload?.uses?.startsWith('actions/upload-artifact@')).toBe(true);
+      expect(upload?.if).toBe('${{ !cancelled() }}');
+      expect(upload?.with?.name).toBe(artifact);
+      expect(String(upload?.with?.path).split('\n')).toContain('reports/');
+    }
+  );
 });
 
 describe('HC-015 branch ruleset proposal', () => {
