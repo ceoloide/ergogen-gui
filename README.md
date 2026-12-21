@@ -25,6 +25,12 @@ Use Ergogen GUI in your browser to edit, preview, and export Ergogen keyboards:
   YAML, JSON, KLE JSON, ZIP, and `.ekb` files. Every example asks for the
   engine that the app ships with, so a site built with an older Ergogen engine
   shows no example. **Empty Configuration** there asks for that older engine.
+- **Experimental autorouting.** Turn on **Autorouting** in the settings, and
+  a PCB from the `kicad8` template gets an **Autoroute** button in Outputs.
+  Your browser routes its tracks with the two-layer rules of JLCPCB, which you
+  can change, and adds `<name>_routed.kicad_pcb` beside it. The app routes only
+  when you ask, and keeps routed boards until you open another configuration
+  or reload the page.
 - **Local storage and offline startup.** Save multiple configurations in browser
   storage and install the site as a Progressive Web App (PWA).
 - **Reference for language models.** The site serves
@@ -82,8 +88,9 @@ makes three kinds of network requests:
 
 The app serves the editor, KiCanvas, and worker code locally. After one visit to
 an HTTPS or localhost production build with an active service worker, the app
-can start offline. Repository imports, uncached fonts, and analytics still
-require network access.
+can start offline. The autorouter downloads the first time you route a board,
+and then also works offline. Repository imports, uncached fonts, and analytics
+still require network access.
 
 ## Run locally
 
@@ -295,8 +302,9 @@ On other platforms, install the same releases on your `PATH`.
 [@MvEerd](https://github.com/MvEerd) started this GUI. Bundled footprints come
 from [@ceoloide](https://github.com/ceoloide/ergogen-footprints) and
 [@infused-kim](https://github.com/infused-kim/kb_ergogen_fp). PCB previews use
-[KiCanvas](https://kicanvas.org), and share links use
-[lz-string](https://github.com/pieroxy/lz-string).
+[KiCanvas](https://kicanvas.org), autorouting uses
+[ergogen-autorouter](https://github.com/ceoloide/ergogen-autorouter), and share
+links use [lz-string](https://github.com/pieroxy/lz-string).
 
 This repository's code uses the [MIT license](LICENSE). Ergogen, the footprint
 libraries, and other dependencies keep their own licenses.

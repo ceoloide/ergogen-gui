@@ -503,7 +503,8 @@ Configuration generation and preview updates work as follows:
 which `package.json` installs from the tarball of its GitHub release. The
 worker exports the board to Specctra DSN, routes the DSN, and adds the routed
 tracks and vias to the board text, so the main thread does none of that work.
-Nothing in the app starts it yet.
+The app starts it only when a user chooses **Autoroute** beside a PCB, with
+the experimental setting **Autorouting** on.
 
 - `createAutorouter` in `src/workers/autorouter.ts` starts a fresh worker for
   each board and terminates it when the job succeeds, fails, is cancelled, or
@@ -528,6 +529,34 @@ Nothing in the app starts it yet.
   `netsTotal` 0, and returns the board text unchanged.
   `src/workers/autorouter.worker.test.ts` routes boards that the prepared
   engine generates and checks both cases.
+
+`ConfigContext` routes on demand and never on its own:
+
+- **Queue.** `startAutoroute` adds a job and shows its row at once.
+  `src/context/ConfigContext.tsx` routes the jobs one at a time, in order, with
+  the settings of the moment the user chose **Autoroute**, and creates the
+  autorouter client on the first job. Each job has its own `AbortController`,
+  so **Cancel** stops only its job. A routing epoch drops the reply of a job
+  that a new configuration, a turned-off setting, or an unmount cancelled.
+- **Results.** Routed boards live in memory, apart from the results of
+  Ergogen, and `mergeRoutedPcbs` in `src/utils/autorouting.ts` adds them to
+  `results.pcbs` as `<name>_routed`, or `<name>_routed_2` when a PCB of the
+  configuration has that name. `results.pcbDsns` and `results.pcbSess` hold
+  the `.dsn` and `.ses` of each source board, which Outputs and the archive
+  show only with **Debug** on. A new generation keeps the routed boards, and
+  `routedFreshness` marks one `stale` when its source board or settings
+  changed, or `orphaned` when its source board is gone. A new configuration
+  or a reload drops them.
+- **Eligibility.** `autorouteEligibility` accepts a `.kicad_pcb` whose
+  `(version` is 20240108 or later, which the template `kicad8` writes, and
+  never a routed board or a private PCB whose name starts with `_`.
+- **Settings.** `ergogen:settings` stores the switch `autorouting` and, beside
+  it, `autoroutingSettings`, which `sanitizeAutoroutingSettings` cleans on
+  read. `src/molecules/AutoroutingSettingsPanel.tsx` stores a change only when
+  every field is valid.
+- **Notices.** A partial routing, a board with nothing to route, and a failure
+  each show one line in a warning banner. A failure leaves the other outputs
+  and any earlier routed board as they were.
 
 ## Loading and injections
 
@@ -1201,6 +1230,12 @@ switch calls it again when toggled. Analytics follow these rules:
   whose names and error messages hold a marker, and fails when a call holds the
   marker. The [analytics journey](.agents/skills/verify-ergogen-gui/features/analytics.md)
   checks `page_referrer` in the browser.
+- **Autorouting events.** `autorouting_completed` sends the `status`,
+  `stopped_by`, `nets_total`, `unrouted`, and `duration_ms` of a routing.
+  `autorouting_failed` sends only a `reason` from the fixed list of
+  `src/workers/autorouter.ts`. Neither sends the name of a board or the rules
+  of the router, and `setting_changed` reports the switch `autorouting` but
+  not the rules.
 - **Generation events.** `ConfigContext` and `configAnalyzer.ts` send
   `generation_completed`, `generation_failed`, and `keyboard_generated`. During
   auto-generation, these events wait for a 5-second quiet period. Manual runs

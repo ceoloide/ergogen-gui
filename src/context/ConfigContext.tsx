@@ -46,6 +46,23 @@ import type {
   JscadWorkerRequest,
   JscadWorkerResponse,
 } from '../workers/jscad.worker.types';
+import { AutorouteFailure, createAutorouter } from '../workers/autorouter';
+import {
+  computeRoutedName,
+  failedRoutingNotice,
+  isAutoroutable,
+  mergeRoutedPcbs,
+  noConnectionsNotice,
+  partialRoutingNotice,
+  type RoutedEntry,
+  type RoutingJob,
+} from '../utils/autorouting';
+import {
+  DEFAULT_AUTOROUTING_SETTINGS,
+  sanitizeAutoroutingSettings,
+  serializeAutoroutingSettings,
+  type AutoroutingSettings,
+} from '../utils/jlcpcbRules';
 
 import {
   CONFIG_LOCAL_STORAGE_KEY,
@@ -82,8 +99,20 @@ interface AppSettings {
   autoGen3D: boolean;
   kicanvasPreview: boolean;
   stlPreview: boolean;
+  autorouting: boolean;
   sendUsageMetrics: boolean;
 }
+
+/**
+ * The settings as they are stored. Analytics reports every member of
+ * AppSettings, so the autorouting settings, which hold the user's own values,
+ * are stored beside them instead.
+ */
+interface StoredSettings extends AppSettings {
+  autoroutingSettings?: AutoroutingSettings;
+}
+
+type Autorouter = ReturnType<typeof createAutorouter>;
 
 const getLegacySetting = (key: string, defaultValue: boolean): boolean => {
   if (typeof window === 'undefined') return defaultValue;
@@ -101,6 +130,7 @@ const getDefaultSettings = (): AppSettings => ({
   autoGen3D: getLegacySetting('ergogen:config:autoGen3D', true),
   kicanvasPreview: getLegacySetting('ergogen:config:kicanvasPreview', true),
   stlPreview: getLegacySetting('ergogen:config:stlPreview', true),
+  autorouting: getLegacySetting('ergogen:config:autorouting', false),
   sendUsageMetrics: getSendUsageMetricsEnabled(),
 });
 
@@ -123,6 +153,8 @@ declare global {
 type Props = {
   initialInjectionInput?: string[][];
   hashError?: string | null;
+  /** Creates the client that routes boards. Tests pass a fake. */
+  autorouterFactory?: () => Autorouter;
   children: React.ReactNode[] | React.ReactNode;
 };
 
@@ -172,6 +204,7 @@ type ContextProps = {
   info: string | null;
   setInfo: Dispatch<SetStateAction<string | null>>;
   clearInfo: () => void;
+  /** The generated results, with the routed boards among the PCBs. */
   results: Results | null;
   resultsVersion: number;
   setResultsVersion: Dispatch<SetStateAction<number>>;
@@ -195,6 +228,25 @@ type ContextProps = {
   setKicanvasPreview: Dispatch<SetStateAction<boolean>>;
   stlPreview: boolean;
   setStlPreview: Dispatch<SetStateAction<boolean>>;
+  autorouting: boolean;
+  setAutorouting: Dispatch<SetStateAction<boolean>>;
+  autoroutingSettings: AutoroutingSettings;
+  setAutoroutingSettings: (settings: AutoroutingSettings) => void;
+  resetAutoroutingSettings: () => void;
+  /** The routed boards, by the name each was routed under. */
+  routedPcbs: Record<string, RoutedEntry>;
+  /** Maps the name of each routed board to the name that `results` shows it under. */
+  routedExposedNames: Record<string, string>;
+  /** The boards waiting for the router or being routed, by routed name. */
+  routingJobs: Record<string, RoutingJob>;
+  /** The latest message about routing each source board. */
+  routingNotices: Record<string, string>;
+  routingWarning: string | null;
+  clearRoutingWarning: () => void;
+  isRouting: boolean;
+  startAutoroute: (sourceName: string) => void;
+  cancelAutoroute: (routedName: string) => void;
+  deleteRoutedPcb: (routedName: string) => void;
   sendUsageMetrics: boolean;
   setSendUsageMetrics: Dispatch<SetStateAction<boolean>>;
   isGenerating: boolean;
@@ -408,6 +460,7 @@ const migrateLegacyConfig = (): MultiConfigContainer => {
 const ConfigContextProvider = ({
   initialInjectionInput,
   hashError,
+  autorouterFactory = createAutorouter,
   children,
 }: Props) => {
   const [hadLegacyConfig] = useState<boolean>(() => {
@@ -568,16 +621,61 @@ const ConfigContextProvider = ({
   );
   const [skippedWarning, setSkippedWarning] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
-  const [results, setResults] = useState<Results | null>(null);
+  // The results of the last generation, without routed boards.
+  const [rawResults, setRawResults] = useState<Results | null>(null);
+  const rawResultsRef = useRef<Results | null>(rawResults);
+  rawResultsRef.current = rawResults;
   const [resultsVersion, setResultsVersion] = useState<number>(0);
   const generationSessionRef = useRef(createGenerationSession());
+
+  // Boards routed on demand, kept beside the generated results until the
+  // results are cleared. Handlers read the refs between renders, so each
+  // change sets the ref and then the state.
+  const [routedPcbs, setRoutedPcbs] = useState<Record<string, RoutedEntry>>({});
+  const routedPcbsRef = useRef(routedPcbs);
+  const [routingJobs, setRoutingJobs] = useState<Record<string, RoutingJob>>(
+    {}
+  );
+  const routingJobsRef = useRef(routingJobs);
+  const [routingNotices, setRoutingNotices] = useState<Record<string, string>>(
+    {}
+  );
+  const autorouterRef = useRef<Autorouter | null>(null);
+  // The routed names of the queued jobs, first in, first out.
+  const routingQueueRef = useRef<string[]>([]);
+  const routingControllersRef = useRef(new Map<string, AbortController>());
+  const isRoutingQueueRunningRef = useRef(false);
+  // Grows on each reset. A job that ends after a reset changes nothing.
+  const routingEpochRef = useRef(0);
+
+  /**
+   * Stops every job and forgets the routed boards and their messages. Its
+   * identity never changes, so the worker effect that calls it on unmount
+   * never runs again because of it.
+   */
+  const resetRouting = useCallback(() => {
+    routingEpochRef.current += 1;
+    routingQueueRef.current = [];
+    isRoutingQueueRunningRef.current = false;
+    for (const controller of routingControllersRef.current.values()) {
+      controller.abort();
+    }
+    routingControllersRef.current.clear();
+    routedPcbsRef.current = {};
+    setRoutedPcbs({});
+    routingJobsRef.current = {};
+    setRoutingJobs({});
+    setRoutingNotices({});
+  }, []);
+
   const clearResults = useCallback(() => {
     invalidateSession(generationSessionRef.current);
-    setResults(null);
+    setRawResults(null);
     setIsGenerating(false);
     setIsJscadConverting(false);
-  }, []);
-  const [settings, setSettings] = useLocalStorage<AppSettings>(
+    resetRouting();
+  }, [resetRouting]);
+  const [settings, setSettings] = useLocalStorage<StoredSettings>(
     'ergogen:settings',
     getDefaultSettings()
   );
@@ -597,7 +695,7 @@ const ConfigContextProvider = ({
     getSendUsageMetricsEnabled
   );
 
-  const settingsRef = useRef<AppSettings | undefined>(settings);
+  const settingsRef = useRef<StoredSettings | undefined>(settings);
   settingsRef.current = settings;
 
   const autoGenRef = useRef<boolean>(autoGen);
@@ -607,7 +705,7 @@ const ConfigContextProvider = ({
   sendUsageMetricsRef.current = sendUsageMetrics;
 
   const updateSettings = useCallback(
-    (updater: (current: AppSettings) => AppSettings) => {
+    (updater: (current: StoredSettings) => StoredSettings) => {
       const current = settingsRef.current || getDefaultSettings();
       const next = updater(current);
       settingsRef.current = next;
@@ -680,6 +778,271 @@ const ConfigContextProvider = ({
     },
     [updateSettings]
   );
+
+  const autorouting = settings?.autorouting ?? false;
+  const storedAutoroutingSettings = settings?.autoroutingSettings;
+  const autoroutingSettings = useMemo(
+    () => sanitizeAutoroutingSettings(storedAutoroutingSettings),
+    [storedAutoroutingSettings]
+  );
+
+  /** Turning autorouting off stops every job and drops the routed boards. */
+  const setAutorouting = useCallback(
+    (valueOrFunc: SetStateAction<boolean>) => {
+      const current = settingsRef.current || getDefaultSettings();
+      const enabled =
+        typeof valueOrFunc === 'function'
+          ? valueOrFunc(current.autorouting ?? false)
+          : valueOrFunc;
+      updateSettings((latest) => ({ ...latest, autorouting: enabled }));
+      if (!enabled) resetRouting();
+    },
+    [updateSettings, resetRouting]
+  );
+
+  const setAutoroutingSettings = useCallback(
+    (next: AutoroutingSettings) => {
+      updateSettings((current) => ({
+        ...current,
+        autoroutingSettings: sanitizeAutoroutingSettings(next),
+      }));
+    },
+    [updateSettings]
+  );
+
+  const resetAutoroutingSettings = useCallback(() => {
+    updateSettings((current) => ({
+      ...current,
+      autoroutingSettings: { ...DEFAULT_AUTOROUTING_SETTINGS },
+    }));
+  }, [updateSettings]);
+
+  /** Sets the message about routing `sourceName`, or clears it with `null`. */
+  const setRoutingNotice = useCallback(
+    (sourceName: string, message: string | null) => {
+      setRoutingNotices((notices) => {
+        if (message !== null) return { ...notices, [sourceName]: message };
+        if (!Object.hasOwn(notices, sourceName)) return notices;
+        const { [sourceName]: _cleared, ...rest } = notices;
+        return rest;
+      });
+    },
+    []
+  );
+
+  const updateRoutingJob = useCallback(
+    (routedName: string, change: Partial<RoutingJob>) => {
+      const job = routingJobsRef.current[routedName];
+      if (!job) return;
+      routingJobsRef.current = {
+        ...routingJobsRef.current,
+        [routedName]: { ...job, ...change },
+      };
+      setRoutingJobs(routingJobsRef.current);
+    },
+    []
+  );
+
+  const removeRoutingJob = useCallback((routedName: string) => {
+    if (!Object.hasOwn(routingJobsRef.current, routedName)) return;
+    const { [routedName]: _ended, ...rest } = routingJobsRef.current;
+    routingJobsRef.current = rest;
+    setRoutingJobs(rest);
+  }, []);
+
+  /**
+   * Routes one job and keeps its routed board, or reports why it has none. A
+   * cancelled job, or a job that ends after a reset, changes nothing more.
+   */
+  const routeJob = useCallback(
+    async (job: RoutingJob, epoch: number) => {
+      const { sourceName, routedName } = job;
+      const controller = new AbortController();
+      routingControllersRef.current.set(routedName, controller);
+      updateRoutingJob(routedName, { state: 'routing' });
+      const isCurrent = () =>
+        epoch === routingEpochRef.current && !controller.signal.aborted;
+      try {
+        autorouterRef.current ??= autorouterFactory();
+        const result = await autorouterRef.current.routePcb(job.sourcePcb, {
+          settings: job.settings,
+          signal: controller.signal,
+          onProgress: ({ netsRouted, netsTotal }) => {
+            const current = routingJobsRef.current[routedName];
+            if (
+              isCurrent() &&
+              (current?.netsRouted !== netsRouted ||
+                current?.netsTotal !== netsTotal)
+            ) {
+              updateRoutingJob(routedName, { netsRouted, netsTotal });
+            }
+          },
+        });
+        if (!isCurrent()) return;
+        removeRoutingJob(routedName);
+        // A board without connections to route comes back unchanged.
+        if (result.pcb === job.sourcePcb) {
+          setRoutingNotice(sourceName, noConnectionsNotice(sourceName));
+          return;
+        }
+        const entry: RoutedEntry = {
+          sourceName,
+          routedName,
+          pcb: result.pcb,
+          dsn: result.dsn,
+          ses: result.ses,
+          sourcePcb: job.sourcePcb,
+          settingsKey: job.settingsKey,
+          status: result.status,
+          unrouted: result.unrouted,
+          stoppedBy: result.stoppedBy,
+          durationMs: result.durationMs,
+        };
+        routedPcbsRef.current = {
+          ...routedPcbsRef.current,
+          [routedName]: entry,
+        };
+        setRoutedPcbs(routedPcbsRef.current);
+        trackEvent('autorouting_completed', {
+          duration_ms: Math.round(result.durationMs),
+          status: result.status,
+          nets_total: result.netsTotal,
+          unrouted: result.unrouted,
+          stopped_by: result.stoppedBy,
+        });
+        setRoutingNotice(
+          sourceName,
+          result.status === 'partial'
+            ? partialRoutingNotice(entry, job.settings.timeLimitSeconds)
+            : null
+        );
+      } catch (error) {
+        if (!isCurrent()) return;
+        removeRoutingJob(routedName);
+        const reason =
+          error instanceof AutorouteFailure ? error.reason : 'unknown';
+        trackEvent('autorouting_failed', { reason });
+        if (reason === 'no_nets') {
+          setRoutingNotice(sourceName, noConnectionsNotice(sourceName));
+          return;
+        }
+        const message = error instanceof Error ? error.message : String(error);
+        const isOffline =
+          typeof navigator !== 'undefined' && navigator.onLine === false;
+        const crashHint = isOffline ? 'offline' : 'reload';
+        setRoutingNotice(
+          sourceName,
+          failedRoutingNotice(
+            sourceName,
+            message,
+            reason === 'worker_crash' ? crashHint : undefined
+          )
+        );
+      } finally {
+        if (routingControllersRef.current.get(routedName) === controller) {
+          routingControllersRef.current.delete(routedName);
+        }
+      }
+    },
+    [autorouterFactory, updateRoutingJob, removeRoutingJob, setRoutingNotice]
+  );
+
+  /** Routes the queued jobs one at a time, until the queue is empty or reset. */
+  const runRoutingQueue = useCallback(async () => {
+    if (isRoutingQueueRunningRef.current) return;
+    isRoutingQueueRunningRef.current = true;
+    const epoch = routingEpochRef.current;
+    while (epoch === routingEpochRef.current) {
+      const routedName = routingQueueRef.current.shift();
+      if (routedName === undefined) break;
+      const job = routingJobsRef.current[routedName];
+      if (job) await routeJob(job, epoch);
+    }
+    if (epoch === routingEpochRef.current) {
+      isRoutingQueueRunningRef.current = false;
+    }
+  }, [routeJob]);
+
+  /**
+   * Queues the generated board `sourceName` for routing, with the board and
+   * the settings of this moment. Does nothing while autorouting is off, for a
+   * board that cannot route, or for a board that is already queued.
+   */
+  const startAutoroute = useCallback(
+    (sourceName: string) => {
+      if (!(settingsRef.current?.autorouting ?? false)) return;
+      const rawPcbs = rawResultsRef.current?.pcbs;
+      const sourcePcb = rawPcbs?.[sourceName];
+      if (typeof sourcePcb !== 'string') return;
+      if (!isAutoroutable(sourceName, routedPcbsRef.current, sourcePcb)) {
+        return;
+      }
+      const jobs = routingJobsRef.current;
+      if (Object.values(jobs).some((job) => job.sourceName === sourceName)) {
+        return;
+      }
+      const jobSettings = sanitizeAutoroutingSettings(
+        settingsRef.current?.autoroutingSettings
+      );
+      const routedName = computeRoutedName(
+        sourceName,
+        Object.keys(rawPcbs ?? {}),
+        routedPcbsRef.current,
+        jobs
+      );
+      setRoutingNotice(sourceName, null);
+      routingJobsRef.current = {
+        ...jobs,
+        [routedName]: {
+          sourceName,
+          routedName,
+          sourcePcb,
+          settings: jobSettings,
+          settingsKey: serializeAutoroutingSettings(jobSettings),
+          state: 'queued',
+        },
+      };
+      setRoutingJobs(routingJobsRef.current);
+      routingQueueRef.current.push(routedName);
+      void runRoutingQueue();
+    },
+    [runRoutingQueue, setRoutingNotice]
+  );
+
+  /**
+   * Cancels the job of `routedName`: a queued job leaves the queue, and a
+   * running job's worker stops at once. A routed board that the job would
+   * have replaced stays.
+   */
+  const cancelAutoroute = useCallback(
+    (routedName: string) => {
+      if (!(settingsRef.current?.autorouting ?? false)) return;
+      routingQueueRef.current = routingQueueRef.current.filter(
+        (name) => name !== routedName
+      );
+      routingControllersRef.current.get(routedName)?.abort();
+      removeRoutingJob(routedName);
+    },
+    [removeRoutingJob]
+  );
+
+  /** Deletes the routed board `routedName`, which frees its name. */
+  const deleteRoutedPcb = useCallback((routedName: string) => {
+    if (!(settingsRef.current?.autorouting ?? false)) return;
+    if (!Object.hasOwn(routedPcbsRef.current, routedName)) return;
+    const { [routedName]: _deleted, ...rest } = routedPcbsRef.current;
+    routedPcbsRef.current = rest;
+    setRoutedPcbs(rest);
+  }, []);
+
+  const clearRoutingWarning = useCallback(() => setRoutingNotices({}), []);
+
+  const { results, routedExposedNames } = useMemo(
+    () => mergeRoutedPcbs(rawResults, routedPcbs),
+    [rawResults, routedPcbs]
+  );
+  const isRouting = Object.keys(routingJobs).length > 0;
+  const routingWarning = Object.values(routingNotices).join('\n') || null;
 
   /**
    * Reports a generation outcome. Explicit (manual) generations and runs with
@@ -947,7 +1310,7 @@ const ConfigContextProvider = ({
             }
           }
 
-          setResults(newResults);
+          setRawResults(newResults);
           setResultsVersion((v) => v + 1);
 
           if (!willConvertStl) {
@@ -988,7 +1351,7 @@ const ConfigContextProvider = ({
         setIsJscadConverting(false);
         setIsGenerating(false);
       } else if (response.type === 'success' && response.results) {
-        setResults(response.results as Results);
+        setRawResults(response.results as Results);
         setResultsVersion((v) => v + 1);
         setIsJscadConverting(false);
         setIsGenerating(false);
@@ -1080,8 +1443,9 @@ const ConfigContextProvider = ({
         jscadWorkerRef.current.terminate();
         jscadWorkerRef.current = null;
       }
+      resetRouting();
     };
-  }, [startErgogenWorker]);
+  }, [startErgogenWorker, resetRouting]);
 
   // Flush pending analytics on unmount and visibility change to hidden
   useEffect(() => {
@@ -1107,6 +1471,7 @@ const ConfigContextProvider = ({
     autoGen3D,
     kicanvasPreview,
     stlPreview,
+    autorouting,
     sendUsageMetrics,
   });
 
@@ -1120,6 +1485,7 @@ const ConfigContextProvider = ({
       autoGen3D,
       kicanvasPreview,
       stlPreview,
+      autorouting,
       sendUsageMetrics,
     };
 
@@ -1155,6 +1521,7 @@ const ConfigContextProvider = ({
     autoGen3D,
     kicanvasPreview,
     stlPreview,
+    autorouting,
     sendUsageMetrics,
   ]);
 
@@ -1839,6 +2206,21 @@ const ConfigContextProvider = ({
       setKicanvasPreview,
       stlPreview,
       setStlPreview,
+      autorouting,
+      setAutorouting,
+      autoroutingSettings,
+      setAutoroutingSettings,
+      resetAutoroutingSettings,
+      routedPcbs,
+      routedExposedNames,
+      routingJobs,
+      routingNotices,
+      routingWarning,
+      clearRoutingWarning,
+      isRouting,
+      startAutoroute,
+      cancelAutoroute,
+      deleteRoutedPcb,
       sendUsageMetrics,
       setSendUsageMetrics,
       isGenerating,
@@ -1901,6 +2283,21 @@ const ConfigContextProvider = ({
       setKicanvasPreview,
       stlPreview,
       setStlPreview,
+      autorouting,
+      setAutorouting,
+      autoroutingSettings,
+      setAutoroutingSettings,
+      resetAutoroutingSettings,
+      routedPcbs,
+      routedExposedNames,
+      routingJobs,
+      routingNotices,
+      routingWarning,
+      clearRoutingWarning,
+      isRouting,
+      startAutoroute,
+      cancelAutoroute,
+      deleteRoutedPcb,
       sendUsageMetrics,
       setSendUsageMetrics,
       isGenerating,

@@ -406,6 +406,7 @@ journeys:
   `pnpm verify local-files`.
 - [Offline use and updates](features/offline.md): `pnpm verify offline`.
 - [Analytics consent](features/analytics.md): `pnpm verify analytics`.
+- [Autorouting](features/autorouting.md): `pnpm verify autorouting`.
 
 Read the file of a feature before you drive or change it. When you add a
 journey, add its feature file in the same pull request. When a change alters a

@@ -143,6 +143,49 @@ test.describe('Service worker', () => {
     expect(script).not.toMatch(/autorouter\.worker-[\w-]+\.js/);
   });
 
+  test('keeps the code of the autorouter in the chunk of its worker alone', async ({
+    request,
+    baseURL,
+  }) => {
+    // Arrange: text that only the autorouter's code holds, one from its
+    // router and one from its KiCad reader.
+    const markers = ['layerDirections[', 'malformed decimal number'];
+    const base = appBase(baseURL);
+    const serviceWorker = await (
+      await request.get(`${base}service-worker.js`)
+    ).text();
+    const precachedScripts = [
+      ...serviceWorker.matchAll(/"url":"([^"]+\.js)"/g),
+    ].map(([, url]) => url);
+
+    // Act
+    const scripts = await Promise.all(
+      precachedScripts.map(async (url) => ({
+        url,
+        text: await (await request.get(`${base}${url}`)).text(),
+      }))
+    );
+    const workerUrl = scripts
+      .map(({ text }) => text.match(/assets\/autorouter\.worker-[\w-]+\.js/))
+      .find((match) => match !== null)?.[0];
+    const worker = await (await request.get(`${base}${workerUrl}`)).text();
+
+    // Assert: the main chunk names the worker's chunk, which alone holds the
+    // autorouter, and no precached script holds any of it.
+    expect(precachedScripts).toContainEqual(
+      expect.stringMatching(/^assets\/index-[\w-]+\.js$/)
+    );
+    expect(workerUrl).toBeDefined();
+    for (const marker of markers) {
+      expect(worker).toContain(marker);
+      expect(
+        scripts
+          .filter(({ text }) => text.includes(marker))
+          .map(({ url }) => url)
+      ).toEqual([]);
+    }
+  });
+
   test('serves llms.txt and llms-full.txt from the server as plain text', async ({
     page,
     baseURL,

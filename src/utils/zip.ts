@@ -102,6 +102,16 @@ export const addResultsToZip = (
           : `${name}.kicad_pcb`;
         pcbsFolder.file(fileName, pcb);
       }
+      // The DSN and the SES that made each routed board, named after its
+      // source board, are debug files.
+      if (debug) {
+        for (const [name, dsn] of Object.entries(results.pcbDsns ?? {})) {
+          pcbsFolder.file(`${name}.dsn`, dsn);
+        }
+        for (const [name, ses] of Object.entries(results.pcbSess ?? {})) {
+          pcbsFolder.file(`${name}.ses`, ses);
+        }
+      }
     }
   }
 

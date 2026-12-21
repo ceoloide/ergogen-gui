@@ -29,5 +29,9 @@ export interface Results {
   outlines?: Record<string, OutlineOutput>;
   cases?: Record<string, CaseOutput>;
   pcbs?: PcbsOutput;
+  /** The Specctra DSN of each routed board, under the name of its source board. */
+  pcbDsns?: Record<string, string>;
+  /** The Specctra SES of each routed board, under the name of its source board. */
+  pcbSess?: Record<string, string>;
   [key: string]: unknown;
 }

@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 import Ergogen from './Ergogen';
 import { useConfigContext } from './context/ConfigContext';
 import { useHotkeys } from 'react-hotkeys-hook';
+import { DEFAULT_AUTOROUTING_SETTINGS } from './utils/jlcpcbRules';
 
 vi.mock('./context/ConfigContext', () => ({
   useConfigContext: vi.fn(),
@@ -46,6 +47,30 @@ vi.mock('./molecules/Downloads', () => {
       >
         Select Custom Preview
       </button>
+      <button
+        type="button"
+        onClick={() =>
+          setPreview?.({
+            key: 'pcbs.board_routed',
+            extension: 'kicad_pcb',
+            content: '',
+          })
+        }
+      >
+        Select Routed Board Preview
+      </button>
+      <button
+        type="button"
+        onClick={() =>
+          setPreview?.({
+            key: 'pcbDsns.board',
+            extension: 'dsn',
+            content: '',
+          })
+        }
+      >
+        Select DSN Preview
+      </button>
     </div>
   );
   MockDownloads.displayName = 'MockDownloads';
@@ -57,12 +82,20 @@ vi.mock('./molecules/Injections', () => {
   return { default: MockInjections };
 });
 vi.mock('./molecules/FilePreview', () => {
-  const MockFilePreview = ({ previewExtension, previewKey }: any) => (
+  const MockFilePreview = ({
+    previewExtension,
+    previewKey,
+    previewContent,
+  }: any) => (
     <div
+      role="img"
+      aria-label={`Preview of ${previewExtension}`}
       data-testid="mock-file-preview"
       data-preview-key={previewKey}
       data-preview-extension={previewExtension}
-    />
+    >
+      {String(previewContent)}
+    </div>
   );
   MockFilePreview.displayName = 'MockFilePreview';
   return { default: MockFilePreview };
@@ -493,5 +526,210 @@ describe('Ergogen realtime editor input, shortcut gating, and pure preview resol
       'data-preview-key',
       'outlines.removed.svg'
     );
+  });
+});
+
+describe('Ergogen autorouting', () => {
+  const ROUTED_BOARD = '(kicad_pcb (version 20240108) (segment))';
+  const autoroutingContext = {
+    configs: [],
+    activeConfigId: '1',
+    activeConfigName: 'My Awesome Board',
+    isPreview: false,
+    results: null as Record<string, unknown> | null,
+    resultsVersion: 1,
+    configInput: 'points: {}',
+    injectionInput: [],
+    debug: false,
+    stlPreview: false,
+    autoGen3D: true,
+    isGenerating: false,
+    isJscadConverting: false,
+    isRouting: false,
+    showSettings: true,
+    showSideNav: false,
+    showConfig: true,
+    showDownloads: true,
+    sendUsageMetrics: true,
+    autorouting: false,
+    autoroutingSettings: DEFAULT_AUTOROUTING_SETTINGS,
+    setAutorouting: vi.fn(),
+    setAutoroutingSettings: vi.fn(),
+    resetAutoroutingSettings: vi.fn(),
+    setSendUsageMetrics: vi.fn(),
+    setShowSettings: vi.fn(),
+    setShowSideNav: vi.fn(),
+    setShowConfig: vi.fn(),
+    setShowDownloads: vi.fn(),
+    generateNow: vi.fn(),
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('offers autorouting as an experimental setting, off, without its rules', () => {
+    // Arrange
+    (useConfigContext as Mock).mockReturnValue(autoroutingContext);
+    render(<Ergogen />);
+
+    // Act
+    fireEvent.click(
+      screen.getByRole('checkbox', {
+        name: 'Enable autorouting (experimental)',
+      })
+    );
+
+    // Assert
+    expect(
+      screen.getByRole('heading', { name: 'Experimental' })
+    ).toBeInTheDocument();
+    expect(autoroutingContext.setAutorouting).toHaveBeenCalledWith(true);
+    expect(
+      screen.queryByRole('button', { name: 'Reset to JLCPCB Defaults' })
+    ).not.toBeInTheDocument();
+  });
+
+  it('shows the autorouting rules while autorouting is on, and resets them', () => {
+    // Arrange
+    (useConfigContext as Mock).mockReturnValue({
+      ...autoroutingContext,
+      autorouting: true,
+    });
+    render(<Ergogen />);
+
+    // Act
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Reset to JLCPCB Defaults' })
+    );
+
+    // Assert
+    expect(
+      screen.getByRole('checkbox', {
+        name: 'Enable autorouting (experimental)',
+      })
+    ).toBeChecked();
+    expect(screen.getByLabelText('Track width')).toHaveDisplayValue('0.15');
+    expect(autoroutingContext.resetAutoroutingSettings).toHaveBeenCalled();
+    expect(
+      screen.queryByText(/PCBs to route come only from Generate/)
+    ).not.toBeInTheDocument();
+  });
+
+  it('says where PCBs come from while Auto-generate PCB & 3D is off', () => {
+    // Act
+    (useConfigContext as Mock).mockReturnValue({
+      ...autoroutingContext,
+      autorouting: true,
+      autoGen3D: false,
+    });
+    render(<Ergogen />);
+
+    // Assert
+    expect(
+      screen.getByText(/PCBs to route come only from Generate/)
+    ).toBeInTheDocument();
+  });
+
+  it('keeps the archive available while a board routes, with the routed boards in it', () => {
+    // Arrange
+    const results = { pcbs: { board: 'pcb', board_routed: ROUTED_BOARD } };
+    (useConfigContext as Mock).mockReturnValue({
+      ...autoroutingContext,
+      showSettings: false,
+      showConfig: false,
+      autorouting: true,
+      isRouting: true,
+      results,
+    });
+    render(<Ergogen />);
+    // Only the phone layout shows this button, so CSS hides it here.
+    const archive = screen.getByLabelText(
+      'Download archive of all generated files'
+    );
+
+    // Act
+    fireEvent.click(archive);
+
+    // Assert
+    expect(archive).toBeEnabled();
+    expect(mockCreateZip).toHaveBeenCalledWith(
+      results,
+      'points: {}',
+      [],
+      false,
+      false
+    );
+  });
+
+  it.each([
+    [
+      'Select Routed Board Preview',
+      'kicad_pcb',
+      { pcbs: { board_routed: ROUTED_BOARD } },
+    ],
+    ['Select DSN Preview', 'dsn', { pcbDsns: { board: '(pcb board.dsn)' } }],
+  ])(
+    'falls back to demo.svg when the previewed routed file is deleted (%s)',
+    (button, extension, routedResults) => {
+      // Arrange
+      const context = {
+        ...autoroutingContext,
+        showSettings: false,
+        autorouting: true,
+      };
+      (useConfigContext as Mock).mockReturnValue({
+        ...context,
+        results: { demo: { svg: '<svg>demo</svg>' }, ...routedResults },
+      });
+      const { rerender } = render(<Ergogen />);
+      fireEvent.click(screen.getByRole('button', { name: button }));
+      const previewed = screen.getByRole('img', {
+        name: `Preview of ${extension}`,
+      });
+      expect(previewed).not.toHaveTextContent('demo');
+
+      // Act
+      (useConfigContext as Mock).mockReturnValue({
+        ...context,
+        results: { demo: { svg: '<svg>demo</svg>' }, pcbs: {} },
+        resultsVersion: 2,
+      });
+      rerender(<Ergogen />);
+
+      // Assert
+      expect(
+        screen.getByRole('img', { name: 'Preview of svg' })
+      ).toHaveTextContent('<svg>demo</svg>');
+    }
+  );
+
+  it('shows the new routed board in an open preview after it routes again', () => {
+    // Arrange
+    const context = {
+      ...autoroutingContext,
+      showSettings: false,
+      autorouting: true,
+    };
+    (useConfigContext as Mock).mockReturnValue({
+      ...context,
+      results: { pcbs: { board_routed: ROUTED_BOARD } },
+    });
+    const { rerender } = render(<Ergogen />);
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Select Routed Board Preview' })
+    );
+
+    // Act
+    (useConfigContext as Mock).mockReturnValue({
+      ...context,
+      results: { pcbs: { board_routed: '(kicad_pcb (rerouted))' } },
+    });
+    rerender(<Ergogen />);
+
+    // Assert
+    expect(
+      screen.getByRole('img', { name: 'Preview of kicad_pcb' })
+    ).toHaveTextContent('(kicad_pcb (rerouted))');
   });
 });

@@ -51,6 +51,7 @@ export const gaConfig = {
       displayName: 'Setting KiCanvas Preview',
     },
     { parameterName: 'stlPreview', displayName: 'Setting STL Preview' },
+    { parameterName: 'autorouting', displayName: 'Setting Autorouting' },
 
     // Loading, sharing and downloading
     { parameterName: 'source', displayName: 'Event Source' },
@@ -68,6 +69,11 @@ export const gaConfig = {
     { parameterName: 'strategy', displayName: 'Conflict Strategy' },
     { parameterName: 'apply_to_all', displayName: 'Apply To All' },
     { parameterName: 'action', displayName: 'Action Name' },
+
+    // Autorouting (autorouting_completed, autorouting_failed)
+    { parameterName: 'status', displayName: 'Autorouting Status' },
+    { parameterName: 'stopped_by', displayName: 'Autorouting Stopped By' },
+    { parameterName: 'reason', displayName: 'Autorouting Failure Reason' },
   ],
 
   /** Event-scoped custom metrics (numeric values). */
@@ -185,6 +191,16 @@ export const gaConfig = {
     {
       parameterName: 'remaining_count',
       displayName: 'Remaining Conflict Count',
+      measurementUnit: 'STANDARD',
+    },
+    {
+      parameterName: 'nets_total',
+      displayName: 'Autorouting Nets Total',
+      measurementUnit: 'STANDARD',
+    },
+    {
+      parameterName: 'unrouted',
+      displayName: 'Autorouting Unrouted Connections',
       measurementUnit: 'STANDARD',
     },
   ],

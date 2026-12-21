@@ -1,4 +1,14 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import type { ComponentProps } from 'react';
+import {
+  mergeRoutedPcbs,
+  type RoutedEntry,
+  type RoutingJob,
+} from '../utils/autorouting';
+import {
+  DEFAULT_AUTOROUTING_SETTINGS,
+  serializeAutoroutingSettings,
+} from '../utils/jlcpcbRules';
 
 // Mock the worker factory to prevent worker creation in tests
 vi.mock('../workers/workerFactory', () => ({
@@ -12,23 +22,26 @@ vi.mock('../workers/workerFactory', () => ({
     terminate: vi.fn(),
     onmessage: (_e: any) => {},
   }),
+  createAutorouterWorker: () => null,
 }));
 
-// Mock the DownloadRow component
-vi.mock('../atoms/DownloadRow', () => {
+// Wrap each DownloadRow in an element that names its file and extension
+vi.mock('../atoms/DownloadRow', async (importOriginal) => {
+  const { default: DownloadRow } =
+    await importOriginal<typeof import('../atoms/DownloadRow')>();
   return {
-    default: function MockDownloadRow({
-      fileName,
-      extension,
-      'data-testid': dataTestId,
-    }: {
-      fileName: string;
-      extension: string;
-      'data-testid'?: string;
-    }) {
+    default: function MockDownloadRow(
+      props: ComponentProps<typeof DownloadRow>
+    ) {
+      const { 'data-testid': dataTestId, ...rowProps } = props;
       return (
-        <div data-testid={dataTestId} data-extension={extension}>
-          {fileName}.{extension}
+        <div
+          role="listitem"
+          aria-label={`${props.fileName}.${props.extension}`}
+          data-testid={dataTestId}
+          data-extension={props.extension}
+        >
+          <DownloadRow {...rowProps} />
         </div>
       );
     },
@@ -102,6 +115,14 @@ describe('Downloads', () => {
     stlPreview,
     setStlPreview: vi.fn(),
     isGenerating: false,
+    autorouting: false,
+    autoroutingSettings: DEFAULT_AUTOROUTING_SETTINGS,
+    routedPcbs: {},
+    routedExposedNames: {},
+    routingJobs: {},
+    startAutoroute: vi.fn(),
+    cancelAutoroute: vi.fn(),
+    deleteRoutedPcb: vi.fn(),
   });
 
   describe('JSCAD filtering based on stlPreview and debug', () => {
@@ -216,6 +237,482 @@ describe('Downloads', () => {
 
       // Assert
       expect(screen.getByText('No outputs')).toBeInTheDocument();
+    });
+  });
+
+  describe('autorouting', () => {
+    const BOARD = '(kicad_pcb (version 20240108) (net 1 "GND"))';
+    const CHANGED_BOARD = '(kicad_pcb (version 20240108) (net 1 "VCC"))';
+    const KICAD5_BOARD = '(kicad_pcb (version 20171130))';
+    const ROUTED_BOARD = '(kicad_pcb (version 20240108) (segment))';
+    const SETTINGS_KEY = serializeAutoroutingSettings(
+      DEFAULT_AUTOROUTING_SETTINGS
+    );
+
+    const entry = (overrides: Partial<RoutedEntry> = {}): RoutedEntry => ({
+      sourceName: 'board',
+      routedName: 'board_routed',
+      pcb: ROUTED_BOARD,
+      dsn: '(pcb board.dsn)',
+      ses: '(session board.ses)',
+      sourcePcb: BOARD,
+      settingsKey: SETTINGS_KEY,
+      status: 'complete',
+      unrouted: 0,
+      stoppedBy: 'converged',
+      durationMs: 1000,
+      ...overrides,
+    });
+
+    const job = (overrides: Partial<RoutingJob> = {}): RoutingJob => ({
+      sourceName: 'board',
+      routedName: 'board_routed',
+      sourcePcb: BOARD,
+      settings: DEFAULT_AUTOROUTING_SETTINGS,
+      settingsKey: SETTINGS_KEY,
+      state: 'queued',
+      ...overrides,
+    });
+
+    /** A context with autorouting on, whose results merge `routedPcbs` like the real one. */
+    const routingContext = ({
+      pcbs,
+      routedPcbs = {},
+      routingJobs = {},
+      debug = false,
+      autorouting = true,
+    }: {
+      pcbs: Record<string, string>;
+      routedPcbs?: Record<string, RoutedEntry>;
+      routingJobs?: Record<string, RoutingJob>;
+      debug?: boolean;
+      autorouting?: boolean;
+    }) => {
+      const { results, routedExposedNames } = mergeRoutedPcbs(
+        { pcbs },
+        routedPcbs
+      );
+      return {
+        ...createMockContext(debug, false, results),
+        kicanvasPreview: true,
+        autorouting,
+        routedPcbs,
+        routedExposedNames,
+        routingJobs,
+      };
+    };
+
+    const renderDownloads = () =>
+      render(<Downloads setPreview={mockSetPreview} previewKey="" />);
+
+    const rowNames = () =>
+      screen
+        .getAllByRole('listitem')
+        .map((row) => row.getAttribute('aria-label'));
+
+    const row = (name: string) =>
+      within(screen.getByRole('listitem', { name }));
+
+    it('shows the PCB rows of today, with no Autoroute button, while autorouting is off', () => {
+      // Arrange
+      mockState.mockContext = routingContext({
+        pcbs: { board: BOARD },
+        autorouting: false,
+      });
+
+      // Act
+      renderDownloads();
+
+      // Assert
+      expect(rowNames()).toEqual(['board.kicad_pcb']);
+      expect(screen.queryAllByRole('button')).toEqual([]);
+    });
+
+    it('keeps the points demo and an outline named demo as two rows while Debug turns on and off, with autorouting off', () => {
+      // Arrange
+      const drawing = (name: string) => ({
+        dxf: `${name} dxf`,
+        svg: `<svg>${name}</svg>`,
+      });
+      const results = {
+        demo: drawing('points demo'),
+        canonical: {},
+        points: {},
+        units: {},
+        outlines: { demo: drawing('demo outline'), board: drawing('board') },
+      };
+      mockState.mockContext = createMockContext(false, false, results);
+      const { rerender } = renderDownloads();
+      const withDebug = (debug: boolean) => {
+        mockState.mockContext = createMockContext(debug, false, results);
+        rerender(<Downloads setPreview={mockSetPreview} previewKey="" />);
+        return rowNames();
+      };
+      mockSetPreview.mockClear();
+
+      // Act
+      const debugOn = withDebug(true);
+      const debugOff = withDebug(false);
+      for (const demoRow of screen.getAllByRole('listitem', {
+        name: 'demo.dxf',
+      })) {
+        fireEvent.click(within(demoRow).getByText('demo.dxf'));
+      }
+
+      // Assert
+      expect(debugOn).toEqual([
+        'raw.txt',
+        'canonical.yaml',
+        'demo.dxf',
+        'points.yaml',
+        'units.yaml',
+        'demo.dxf',
+        'board.dxf',
+      ]);
+      expect(debugOff).toEqual(['demo.dxf', 'demo.dxf', 'board.dxf']);
+      expect(mockSetPreview.mock.calls).toEqual([
+        [
+          {
+            key: 'demo.svg',
+            extension: 'svg',
+            content: '<svg>points demo</svg>',
+          },
+        ],
+        [
+          {
+            key: 'outlines.demo.svg',
+            extension: 'svg',
+            content: '<svg>demo outline</svg>',
+          },
+        ],
+      ]);
+    });
+
+    it('routes a KiCad 8 board from its Autoroute button', () => {
+      // Arrange
+      mockState.mockContext = routingContext({ pcbs: { board: BOARD } });
+      renderDownloads();
+
+      // Act
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Autoroute board.kicad_pcb' })
+      );
+
+      // Assert
+      expect(mockState.mockContext.startAutoroute).toHaveBeenCalledWith(
+        'board'
+      );
+    });
+
+    it('gives no Autoroute button to debug boards or boards named _routed, and disables it for KiCad 5', () => {
+      // Arrange
+      mockState.mockContext = routingContext({
+        pcbs: { _debug: BOARD, old: KICAD5_BOARD, copy_routed: BOARD },
+        debug: true,
+      });
+
+      // Act
+      renderDownloads();
+
+      // Assert
+      expect(row('_debug.kicad_pcb').queryAllByRole('button')).toEqual([]);
+      expect(row('copy_routed.kicad_pcb').queryAllByRole('button')).toEqual([]);
+      const old = row('old.kicad_pcb').getByRole('button', {
+        name: 'Autoroute old.kicad_pcb',
+      });
+      expect(old).toBeDisabled();
+      expect(old).toHaveAccessibleDescription('Requires the kicad8 template');
+    });
+
+    it('shows a pending row right after its source at once, which Cancel cancels', () => {
+      // Arrange
+      mockState.mockContext = routingContext({
+        pcbs: { board: BOARD, other: CHANGED_BOARD },
+        routingJobs: { board_routed: job() },
+      });
+      renderDownloads();
+
+      // Act
+      fireEvent.click(
+        screen.getByRole('button', {
+          name: 'Cancel autorouting board_routed.kicad_pcb',
+        })
+      );
+
+      // Assert
+      expect(rowNames()).toEqual([
+        'board.kicad_pcb',
+        'board_routed.kicad_pcb',
+        'other.kicad_pcb',
+      ]);
+      expect(row('board_routed.kicad_pcb').getByText('Queued')).toBeVisible();
+      expect(
+        row('board_routed.kicad_pcb').getByLabelText(
+          'Routing board_routed.kicad_pcb'
+        )
+      ).toBeVisible();
+      expect(mockState.mockContext.cancelAutoroute).toHaveBeenCalledWith(
+        'board_routed'
+      );
+      const autoroute = screen.getByRole('button', {
+        name: 'Autoroute board.kicad_pcb',
+      });
+      expect(autoroute).toBeDisabled();
+      expect(autoroute).toHaveAttribute('aria-busy', 'true');
+    });
+
+    it('shows how many nets are routed, and puts a job whose source is gone last', () => {
+      // Arrange
+      mockState.mockContext = routingContext({
+        pcbs: { other: CHANGED_BOARD },
+        routingJobs: {
+          board_routed: job({ state: 'routing', netsRouted: 1, netsTotal: 2 }),
+        },
+      });
+
+      // Act
+      renderDownloads();
+
+      // Assert
+      expect(rowNames()).toEqual(['other.kicad_pcb', 'board_routed.kicad_pcb']);
+      expect(row('board_routed.kicad_pcb').getByText('1/2 nets')).toBeVisible();
+    });
+
+    it('shows a fresh routed board after its source, and still lets the source route again', () => {
+      // Arrange
+      mockState.mockContext = routingContext({
+        pcbs: { board: BOARD },
+        routedPcbs: { board_routed: entry() },
+      });
+
+      // Act
+      renderDownloads();
+
+      // Assert
+      expect(rowNames()).toEqual(['board.kicad_pcb', 'board_routed.kicad_pcb']);
+      expect(
+        screen.getByRole('button', { name: 'Autoroute board.kicad_pcb' })
+      ).toBeEnabled();
+      expect(row('board_routed.kicad_pcb').queryAllByRole('button')).toEqual(
+        []
+      );
+      expect(
+        screen.getByLabelText('Download board_routed.kicad_pcb')
+      ).toBeVisible();
+    });
+
+    it.each<[string, string, string]>([
+      ['its source board changed', CHANGED_BOARD, SETTINGS_KEY],
+      ['the settings changed', BOARD, 'older settings'],
+    ])(
+      'marks a routed board stale when %s, and routes it again from Refresh',
+      (_why, board, settingsKey) => {
+        // Arrange
+        mockState.mockContext = routingContext({
+          pcbs: { board },
+          routedPcbs: { board_routed: entry({ settingsKey }) },
+        });
+        renderDownloads();
+
+        // Act
+        fireEvent.click(
+          screen.getByRole('button', { name: 'Refresh board_routed.kicad_pcb' })
+        );
+
+        // Assert
+        expect(mockState.mockContext.startAutoroute).toHaveBeenCalledWith(
+          'board'
+        );
+        expect(
+          screen.getByRole('button', {
+            name: 'Why board_routed.kicad_pcb is out of date',
+          })
+        ).toHaveAccessibleDescription(/Refresh it to route the current board/);
+      }
+    );
+
+    it('marks a routed board whose source is gone orphaned, which only Delete removes', () => {
+      // Arrange
+      mockState.mockContext = routingContext({
+        pcbs: { other: CHANGED_BOARD },
+        routedPcbs: { board_routed: entry() },
+      });
+      renderDownloads();
+
+      // Act
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Delete board_routed.kicad_pcb' })
+      );
+
+      // Assert
+      expect(mockState.mockContext.deleteRoutedPcb).toHaveBeenCalledWith(
+        'board_routed'
+      );
+      expect(
+        screen.queryByRole('button', { name: 'Refresh board_routed.kicad_pcb' })
+      ).not.toBeInTheDocument();
+      expect(rowNames()).toEqual(['other.kicad_pcb', 'board_routed.kicad_pcb']);
+    });
+
+    it('shows a routed board that routes again as pending, with no second row', () => {
+      // Arrange
+      mockState.mockContext = routingContext({
+        pcbs: { board: BOARD },
+        routedPcbs: { board_routed: entry() },
+        routingJobs: { board_routed: job({ state: 'routing' }) },
+      });
+
+      // Act
+      renderDownloads();
+
+      // Assert
+      expect(rowNames()).toEqual(['board.kicad_pcb', 'board_routed.kicad_pcb']);
+      expect(row('board_routed.kicad_pcb').getByText('Routing')).toBeVisible();
+      expect(
+        screen.getByRole('button', {
+          name: 'Cancel autorouting board_routed.kicad_pcb',
+        })
+      ).toBeEnabled();
+    });
+
+    it('shows the DSN and the SES after the routed board only with Debug on, subdued with it', () => {
+      // Arrange
+      const context = {
+        pcbs: { board: CHANGED_BOARD },
+        routedPcbs: { board_routed: entry() },
+      };
+      mockState.mockContext = routingContext({ ...context, debug: false });
+      const { unmount } = renderDownloads();
+      const withoutDebug = rowNames();
+      unmount();
+      mockState.mockContext = routingContext({ ...context, debug: true });
+
+      // Act
+      renderDownloads();
+      fireEvent.click(row('board.dsn').getByText('board.dsn'));
+
+      // Assert
+      expect(withoutDebug).toEqual([
+        'board.kicad_pcb',
+        'board_routed.kicad_pcb',
+      ]);
+      expect(rowNames()).toEqual([
+        'board.kicad_pcb',
+        'board_routed.kicad_pcb',
+        'board.dsn',
+        'board.ses',
+      ]);
+      expect(mockSetPreview).toHaveBeenCalledWith({
+        key: 'pcbDsns.board',
+        extension: 'dsn',
+        content: '(pcb board.dsn)',
+      });
+      expect(
+        row('board.ses').getByRole('button', {
+          name: 'Why board.ses is out of date',
+        })
+      ).toBeVisible();
+    });
+
+    it('names a routed board after the name it shows under, and acts on its routed name', () => {
+      // Arrange
+      mockState.mockContext = routingContext({
+        pcbs: { board: CHANGED_BOARD, board_routed: BOARD },
+        routedPcbs: { board_routed: entry() },
+      });
+      renderDownloads();
+
+      // Act
+      fireEvent.click(
+        screen.getByRole('button', {
+          name: 'Refresh board_routed_2.kicad_pcb',
+        })
+      );
+
+      // Assert
+      expect(rowNames()).toEqual([
+        'board.kicad_pcb',
+        'board_routed_2.kicad_pcb',
+        'board_routed.kicad_pcb',
+      ]);
+      expect(mockState.mockContext.startAutoroute).toHaveBeenCalledWith(
+        'board'
+      );
+    });
+
+    it('keeps a pending board apart from a generated board of the same name, and turns it into the routed board in place', () => {
+      // Arrange
+      const pcbs = { board: BOARD, board_routed: CHANGED_BOARD };
+      mockState.mockContext = routingContext({
+        pcbs,
+        routingJobs: { board_routed: job({ state: 'routing' }) },
+      });
+      const { rerender } = renderDownloads();
+      const whileRouting = rowNames();
+      const sameNameRows = screen.getAllByRole('listitem', {
+        name: 'board_routed.kicad_pcb',
+      });
+      const [pendingRow, generatedRow] = sameNameRows;
+      const routingWhileRouting = sameNameRows.map(
+        (sameNameRow) => within(sameNameRow).queryByText('Routing') !== null
+      );
+
+      // Act
+      mockState.mockContext = routingContext({
+        pcbs,
+        routedPcbs: { board_routed: entry() },
+      });
+      rerender(<Downloads setPreview={mockSetPreview} previewKey="" />);
+
+      // Assert
+      expect(whileRouting).toEqual([
+        'board.kicad_pcb',
+        'board_routed.kicad_pcb',
+        'board_routed.kicad_pcb',
+      ]);
+      expect(routingWhileRouting).toEqual([true, false]);
+      expect(rowNames()).toEqual([
+        'board.kicad_pcb',
+        'board_routed_2.kicad_pcb',
+        'board_routed.kicad_pcb',
+      ]);
+      expect(
+        screen.getByRole('listitem', { name: 'board_routed_2.kicad_pcb' })
+      ).toBe(pendingRow);
+      expect(
+        screen.getByRole('listitem', { name: 'board_routed.kicad_pcb' })
+      ).toBe(generatedRow);
+      expect(screen.queryByText('Routing')).toBeNull();
+    });
+
+    it('keeps a row for each job even if two jobs ever name the same routed board', () => {
+      // Arrange
+      mockState.mockContext = routingContext({
+        pcbs: { other: CHANGED_BOARD },
+        routingJobs: {
+          first: job({ state: 'routing' }),
+          second: job({ state: 'queued' }),
+        },
+      });
+      const { rerender } = renderDownloads();
+      const withBothJobs = rowNames();
+
+      // Act
+      mockState.mockContext = routingContext({
+        pcbs: {},
+        routingJobs: { second: job({ state: 'queued' }) },
+      });
+      rerender(<Downloads setPreview={mockSetPreview} previewKey="" />);
+
+      // Assert
+      expect(withBothJobs).toEqual([
+        'other.kicad_pcb',
+        'board_routed.kicad_pcb',
+        'board_routed.kicad_pcb',
+      ]);
+      expect(rowNames()).toEqual(['board_routed.kicad_pcb']);
+      expect(screen.getByText('Queued')).toBeVisible();
+      expect(screen.queryByText('Routing')).toBeNull();
     });
   });
 });
