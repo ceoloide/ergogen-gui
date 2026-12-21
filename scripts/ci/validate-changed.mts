@@ -21,7 +21,10 @@
 //   that each other step of `pnpm lint` reads. Such a step runs when one of
 //   its files changed and is skipped otherwise.
 // - typecheck:app and typecheck:tooling run in full, because a change in one
-//   file can break the types of every file that uses it.
+//   file can break the types of every file that uses it. Each passes
+//   --incremental to tsc with a build info file in node_modules/.cache/tsc,
+//   so tsc reuses the results of the last run for the files that did not
+//   change. The scripts of package.json, and so CI, always check from scratch.
 // - typecheck:declarations runs when a change can alter its result, as
 //   `declarationCheckInputs` and `touchesGlobalScope` say, and is skipped
 //   otherwise.
@@ -409,6 +412,12 @@ const sourceReadingTests: readonly {
   },
 ];
 
+/**
+ * Where tsc keeps the results of typecheck:app and typecheck:tooling between
+ * runs. Git ignores node_modules, so the build info files stay untracked.
+ */
+const typeScriptCache = 'node_modules/.cache/tsc';
+
 export interface Plan {
   /** In the order of `pnpm validate:fast`. */
   stages: Stage[];
@@ -541,12 +550,18 @@ export function planStages(
     plan.lines.push(...lines);
   }
 
-  plan.stages.push(
-    validationStage('typecheck:app'),
-    validationStage('typecheck:tooling')
-  );
+  for (const project of ['app', 'tooling']) {
+    const name = `typecheck:${project}`;
+    plan.stages.push({
+      ...validationStage(name),
+      command: [
+        ...['pnpm', 'run', name, '--incremental', '--tsBuildInfoFile'],
+        `${typeScriptCache}/${project}.tsbuildinfo`,
+      ],
+    });
+  }
   plan.lines.push(
-    'typecheck:app and typecheck:tooling run in full: a change in one file can break the types of every file that uses it.'
+    `typecheck:app and typecheck:tooling run in full: a change in one file can break the types of every file that uses it. They reuse the results of their last run in ${typeScriptCache}.`
   );
   const declarations =
     triggered(declarationCheckInputs) ?? touchesGlobalScope(changes, read);
