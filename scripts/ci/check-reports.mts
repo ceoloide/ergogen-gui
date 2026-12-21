@@ -144,9 +144,10 @@ export function renderSummary(evidence: Evidence): string {
   }
   lines.push(
     '',
-    'Reports, the Playwright HTML report and failure traces are in this run’s',
-    '`validation-<head>-attempt-<n>` artifact. This summary comes from the',
-    'pull request’s own workflow; verify it with `pnpm assess:pr <number>`.'
+    'Reports, the Playwright HTML report and failure traces are in this job’s',
+    '`validation-<head>-attempt-<n>-<job>[-<shard>]` artifact. This summary',
+    'comes from the pull request’s own workflow; verify it with',
+    '`pnpm assess:pr <number>`.'
   );
   return lines.join('\n') + '\n';
 }

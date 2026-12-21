@@ -15,13 +15,20 @@ concurrency:
   group: ci-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
+# The validation jobs are the jobs of scripts/ci/contract.mts, and they run at
+# the same time. Each checks out the merge commit that GitHub makes of the pull
+# request and the tip of its base branch, checks its own reports with
+# `pnpm test:reports --job <id>`, and uploads them in an artifact named after
+# the PR head (github.sha is the temporary merge commit), the attempt, the job
+# and the shard, so reruns never mix reports. lint-and-test, the check that
+# branch rules require, passes only when every validation job succeeded.
+# tests/workflow-security.test.ts checks that this file and the contract agree.
 jobs:
-  lint-and-test:
+  checks:
     runs-on: ubuntu-26.04
     steps:
-      # HEAD is the merge commit that GitHub makes of the pull request and
-      # the tip of its base branch. A depth of 2 also fetches its parents,
-      # which the version check reads.
+      # A depth of 2 also fetches the parents of the merge commit, which the
+      # version check reads.
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -45,48 +52,236 @@ jobs:
         run: |
           pnpm tools:install
           echo "$PWD/.tools/bin" >> "$GITHUB_PATH"
-      # Runs the stages of pnpm validate as pnpm validate does, independent
-      # stages at the same time, and records their times and counts in
+      # Runs every stage of pnpm validate except test:unit, which the unit job
+      # runs, independent stages at the same time, and records their times in
       # reports/metrics.json. It fails when any stage fails.
       - name: Validate
         id: validate
-        run: pnpm metrics
+        run: pnpm metrics format:check lint typecheck:app typecheck:tooling typecheck:declarations build
         env:
           VITE_GTAG_ID: ${{ vars.VITE_GTAG_ID }}
           VITE_PUBLIC_URL: ${{ vars.PUBLIC_URL }}
-      - name: Install browser
-        run: pnpm exec playwright install --with-deps chromium
-      - name: Browser acceptance
-        id: browser
-        run: pnpm test:e2e
-      # Builds the app with the tag ID G-TESTJOURNEY and answers each request
-      # to Google itself, so it needs no variable or secret. See the section
-      # "Verification" of DEVELOPMENT.md.
-      - name: Analytics journey
-        id: analytics
-        run: pnpm verify analytics
-      # Fails the job when a report is missing, empty, failed or skipped a
-      # test, or a step above did not succeed, and records the tested commits
-      # in the step summary and in reports/evidence.json. It runs after
-      # failures too, so the summary and the artifact always describe what
-      # happened.
+      # Fails the job when a step above did not succeed, and records the
+      # tested commits in the step summary and in reports/evidence.json. It
+      # runs after failures too, so the summary and the artifact always
+      # describe what happened.
       - name: Check test reports
         if: ${{ !cancelled() }}
-        run: pnpm test:reports
+        run: pnpm test:reports --job checks
         env:
           STEP_OUTCOME_VALIDATE: ${{ steps.validate.outcome }}
-          STEP_OUTCOME_BROWSER: ${{ steps.browser.outcome }}
-          STEP_OUTCOME_ANALYTICS: ${{ steps.analytics.outcome }}
-      # Named after the PR head (github.sha is the temporary merge commit) and
-      # the attempt, so reruns never mix reports. See scripts/ci/contract.mts.
       - name: Upload validation reports
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: validation-${{ github.event.pull_request.head.sha }}-attempt-${{ github.run_attempt }}
+          name: validation-${{ github.event.pull_request.head.sha }}-attempt-${{ github.run_attempt }}-checks
           path: |
             reports/
             playwright-report/
             test-results/
           if-no-files-found: warn
           retention-days: 7
+
+  unit:
+    name: unit (${{ matrix.shard }})
+    runs-on: ubuntu-26.04
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Install pnpm
+        uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5.0.0
+      - name: Setup Node
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - name: Install locked dependencies
+        run: pnpm install --frozen-lockfile
+      # Runs this shard's part of the Vitest files. The total, 2, is the
+      # number of shards of the unit job in scripts/ci/contract.mts.
+      - name: Unit tests
+        id: unit
+        run: pnpm test:unit --shard="$SHARD/2"
+        env:
+          SHARD: ${{ matrix.shard }}
+      # Fails the job when reports/unit.xml is missing, empty, failed or
+      # skipped a test, or the step above did not succeed.
+      - name: Check test reports
+        if: ${{ !cancelled() }}
+        run: pnpm test:reports --job unit
+        env:
+          STEP_OUTCOME_UNIT: ${{ steps.unit.outcome }}
+      - name: Upload validation reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: validation-${{ github.event.pull_request.head.sha }}-attempt-${{ github.run_attempt }}-unit-${{ matrix.shard }}
+          path: |
+            reports/
+            playwright-report/
+            test-results/
+          if-no-files-found: warn
+          retention-days: 7
+
+  e2e-root:
+    name: e2e-root (${{ matrix.shard }})
+    runs-on: ubuntu-26.04
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Install pnpm
+        uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5.0.0
+      - name: Setup Node
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - name: Install locked dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Install browser
+        run: pnpm exec playwright install --only-shell chromium
+      # Runs this shard's part of the tests of the chromium project, against
+      # the root build only. The total, 6, is the number of shards of the
+      # e2e-root job in scripts/ci/contract.mts.
+      - name: Browser acceptance
+        id: browser
+        run: PLAYWRIGHT_PROJECTS=root pnpm test:e2e --shard="$SHARD/6"
+        env:
+          SHARD: ${{ matrix.shard }}
+      - name: Check test reports
+        if: ${{ !cancelled() }}
+        run: pnpm test:reports --job e2e-root
+        env:
+          STEP_OUTCOME_BROWSER: ${{ steps.browser.outcome }}
+      - name: Upload validation reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: validation-${{ github.event.pull_request.head.sha }}-attempt-${{ github.run_attempt }}-e2e-root-${{ matrix.shard }}
+          path: |
+            reports/
+            playwright-report/
+            test-results/
+          if-no-files-found: warn
+          retention-days: 7
+
+  e2e-extras:
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Install pnpm
+        uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5.0.0
+      - name: Setup Node
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - name: Install locked dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Install browser
+        run: pnpm exec playwright install --only-shell chromium
+      # Runs the subpath, update and dev projects against their own servers.
+      - name: Browser acceptance
+        id: browser
+        run: PLAYWRIGHT_PROJECTS=extras pnpm test:e2e
+      - name: Check test reports
+        if: ${{ !cancelled() }}
+        run: pnpm test:reports --job e2e-extras
+        env:
+          STEP_OUTCOME_BROWSER: ${{ steps.browser.outcome }}
+      - name: Upload validation reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: validation-${{ github.event.pull_request.head.sha }}-attempt-${{ github.run_attempt }}-e2e-extras
+          path: |
+            reports/
+            playwright-report/
+            test-results/
+          if-no-files-found: warn
+          retention-days: 7
+
+  journey:
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Install pnpm
+        uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5.0.0
+      - name: Setup Node
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - name: Install locked dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Install browser
+        run: pnpm exec playwright install --only-shell chromium
+      # Builds the app with the tag ID G-TESTJOURNEY and answers each request
+      # to Google itself, so it needs no variable or secret. See the section
+      # "Verification" of DEVELOPMENT.md.
+      - name: Analytics journey
+        id: analytics
+        run: pnpm verify analytics
+      - name: Check test reports
+        if: ${{ !cancelled() }}
+        run: pnpm test:reports --job journey
+        env:
+          STEP_OUTCOME_ANALYTICS: ${{ steps.analytics.outcome }}
+      - name: Upload validation reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: validation-${{ github.event.pull_request.head.sha }}-attempt-${{ github.run_attempt }}-journey
+          path: |
+            reports/
+            playwright-report/
+            test-results/
+          if-no-files-found: warn
+          retention-days: 7
+
+  # The required check. It runs after the validation jobs end, also when one
+  # failed or the run was cancelled, so it fails instead of being skipped:
+  # branch rules accept a skipped required check. It checks out and runs no
+  # code of the pull request.
+  lint-and-test:
+    needs: [checks, unit, e2e-root, e2e-extras, journey]
+    if: ${{ always() }}
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Require every validation job to succeed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          if [ -z "$RESULTS" ]; then
+            echo 'No validation job reported a result.' >&2
+            exit 1
+          fi
+          for result in $RESULTS; do
+            if [ "$result" != success ]; then
+              echo "Not every validation job succeeded: $RESULTS" >&2
+              exit 1
+            fi
+          done
+          echo "Every validation job succeeded: $RESULTS"
