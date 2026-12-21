@@ -5,6 +5,8 @@ import Button from '../atoms/Button';
 import { exportConfigsProgressively } from '../workers/bulkExport';
 import { trackEvent } from '../utils/analytics';
 import { DiagnosticError } from '../diagnostics/diagnostic';
+import type { RoutedEntry } from '../utils/autorouting';
+import type { AutoroutingSettings } from '../utils/jlcpcbRules';
 
 /**
  * Why a bulk download failed, as `bulk_download_failed` reports it. The
@@ -20,9 +22,16 @@ type BulkDownloadDialogProps = {
   isOpen: boolean;
   configs: { id: string; name: string; config: string }[];
   injections: string[][] | undefined;
-  debug: boolean;
+  debug?: boolean;
   stlPreview: boolean;
   onClose: () => void;
+  /** Whether the experimental setting Autorouting is on. */
+  autorouting?: boolean;
+  /** The configuration that `routedPcbs` belongs to. */
+  activeConfigId?: string;
+  /** The boards routed for the active configuration. */
+  routedPcbs?: Record<string, RoutedEntry>;
+  autoroutingSettings?: AutoroutingSettings;
   'data-testid'?: string;
 };
 
@@ -30,17 +39,24 @@ const BulkDownloadDialog: React.FC<BulkDownloadDialogProps> = ({
   isOpen,
   configs,
   injections,
-  debug,
+  debug = false,
   stlPreview,
   onClose,
+  autorouting = false,
+  activeConfigId,
+  routedPcbs,
+  autoroutingSettings,
   'data-testid': dataTestId,
 }) => {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [onlyConfigs, setOnlyConfigs] = useState(true);
+  const [autoroutePcbs, setAutoroutePcbs] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
   const [currentProgress, setCurrentProgress] = useState(0);
   const [currentName, setCurrentName] = useState('');
   const abortRef = useRef(false);
+  // Stops the routing of a running export at once when the user cancels.
+  const cancelRef = useRef<AbortController | null>(null);
 
   // Initialize selected IDs with all configs when modal opens
   useEffect(() => {
@@ -79,6 +95,7 @@ const BulkDownloadDialog: React.FC<BulkDownloadDialogProps> = ({
     setCurrentProgress(0);
     setCurrentName('');
     abortRef.current = false;
+    cancelRef.current = new AbortController();
 
     const selectedConfigs = configs.filter((c) => selectedIds.has(c.id));
 
@@ -98,7 +115,16 @@ const BulkDownloadDialog: React.FC<BulkDownloadDialogProps> = ({
           setCurrentProgress(current);
           setCurrentName(name);
         },
-        () => abortRef.current
+        () => abortRef.current,
+        {
+          existingRoutedByConfigId:
+            autorouting && activeConfigId && routedPcbs
+              ? { [activeConfigId]: routedPcbs }
+              : undefined,
+          autorouteUnrouted: autorouting && autoroutePcbs,
+          settings: autoroutingSettings,
+          signal: cancelRef.current.signal,
+        }
       );
       if (!abortRef.current) {
         if (
@@ -154,6 +180,7 @@ const BulkDownloadDialog: React.FC<BulkDownloadDialogProps> = ({
       });
     }
     abortRef.current = true;
+    cancelRef.current?.abort();
     onClose();
   };
 
@@ -214,6 +241,29 @@ const BulkDownloadDialog: React.FC<BulkDownloadDialogProps> = ({
               </SwitchContainer>
             </SwitchWrapper>
 
+            {autorouting && !onlyConfigs && (
+              <SwitchWrapper>
+                <SwitchLabel id="autoroute-pcbs-label">
+                  Autoroute PCBs
+                </SwitchLabel>
+                <SwitchContainer
+                  $checked={autoroutePcbs}
+                  htmlFor="autoroute-pcbs-switch"
+                >
+                  <HiddenInput
+                    type="checkbox"
+                    role="switch"
+                    id="autoroute-pcbs-switch"
+                    aria-labelledby="autoroute-pcbs-label"
+                    checked={autoroutePcbs}
+                    onChange={(e) => setAutoroutePcbs(e.target.checked)}
+                  />
+                  <SwitchTrack $checked={autoroutePcbs} />
+                  <SwitchThumb $checked={autoroutePcbs} />
+                </SwitchContainer>
+              </SwitchWrapper>
+            )}
+
             {!onlyConfigs && (
               <WarningBox>
                 <span className="material-symbols-outlined">warning</span>
@@ -221,6 +271,9 @@ const BulkDownloadDialog: React.FC<BulkDownloadDialogProps> = ({
                   Warning: Exporting generated outputs for multiple
                   configurations may take a long time depending on the number of
                   selected configurations, their complexity, and CPU speed.
+                  {autorouting &&
+                    autoroutePcbs &&
+                    ' Autorouting can take several minutes per board.'}
                 </span>
               </WarningBox>
             )}

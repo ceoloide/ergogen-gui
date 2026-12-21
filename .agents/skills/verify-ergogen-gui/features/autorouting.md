@@ -35,6 +35,13 @@ on its own, and keeps the routed board until the next configuration or reload.
   router read and wrote, while `Debug` is on. The preview shows them as text.
 - `autorouting-archive` puts each routed board, and with `Debug` on its
   `.dsn` and `.ses`, in `outputs/pcbs/` of the archive of all outputs.
+- `autorouting-bulk` puts the routed boards of the active configuration in its
+  folder of the archive of `Download All` while `Only download configs` is
+  off. The switch `Autoroute PCBs`, off by default, shows below it then, and
+  routes each board of each selected configuration that has no current routed
+  board, one board at a time. A board that fails gets
+  `outputs/pcbs/<name>_routed.error.txt` with the reason, and the other files
+  of its configuration stay. `Cancel` stops the routing at once.
 - `autorouting-bundle` keeps the code of the router in the chunk of its worker,
   which the browser downloads the first time the user routes a board.
 
@@ -47,6 +54,8 @@ on its own, and keeps the routed board until the next configuration or reload.
 - Choose the text of a routed board, or with `Debug` on of a `.dsn` or `.ses`
   file, in Outputs to preview it.
 - Choose `Download archive of all generated files` for the archive.
+- Choose `Download All` in the navigation, turn off `Only download configs`,
+  and turn on `Autoroute PCBs` for the archive of the stored configurations.
 
 ## Driving it with pnpm verify
 
@@ -99,12 +108,13 @@ Preconditions:
   snapshot after each step, and `result.json` with the observed values.
 
 The journey does not drive `autorouting-ineligible`, `autorouting-notices`,
-`Delete` of `autorouting-freshness`, a queue of two boards, `Reset to JLCPCB
-Defaults`, or `Advanced rules (JSON)`. Do not report them as verified by this
-journey. Unit tests of `src/context/ConfigContext.test.tsx`,
-`src/molecules/Downloads.test.tsx`, and
-`src/molecules/AutoroutingSettingsPanel.test.tsx` cover them without a
-browser.
+`Delete` of `autorouting-freshness`, `autorouting-bulk`, a queue of two
+boards, `Reset to JLCPCB Defaults`, or `Advanced rules (JSON)`. Do not report
+them as verified by this journey. Unit tests of
+`src/context/ConfigContext.test.tsx`, `src/molecules/Downloads.test.tsx`,
+`src/molecules/AutoroutingSettingsPanel.test.tsx`,
+`src/workers/bulkExport.test.ts`, and
+`src/molecules/BulkDownloadDialog.test.tsx` cover them without a browser.
 
 `pnpm test:e2e` covers `autorouting-bundle`: `e2e/service-worker.spec.ts`
 checks that the service worker leaves the chunk of the router out of the

@@ -618,6 +618,10 @@ const AppContent = ({
           injections={configContext.injectionInput}
           debug={configContext.debug}
           stlPreview={configContext.stlPreview}
+          autorouting={configContext.autorouting}
+          activeConfigId={configContext.activeConfigId ?? undefined}
+          routedPcbs={configContext.routedPcbs}
+          autoroutingSettings={configContext.autoroutingSettings}
           onClose={() => configContext.setIsBulkDownloadOpen(false)}
           data-testid="bulk-download-dialog"
         />
