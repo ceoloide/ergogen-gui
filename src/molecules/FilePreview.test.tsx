@@ -54,4 +54,26 @@ describe('FilePreview', () => {
     expect(first.isConnected).toBe(false);
     expect(second).toHaveTextContent('(kicad_pcb (version 2))');
   });
+
+  it.each(['dsn', 'ses'])(
+    'shows a %s file of the autorouter as text',
+    (extension) => {
+      // Act
+      render(
+        <FilePreview
+          previewExtension={extension}
+          previewKey={`pcbDsns.board-1`}
+          previewContent="(pcb board.dsn)"
+        />
+      );
+
+      // Assert
+      expect(
+        screen.getByLabelText('Text preview for pcbDsns.board-1')
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByText('No preview available')
+      ).not.toBeInTheDocument();
+    }
+  );
 });

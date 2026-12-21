@@ -139,6 +139,37 @@ describe('createZip', () => {
     );
   });
 
+  it('should include the DSN and the SES of a routed board only when debug is true', async () => {
+    // Arrange
+    const results = {
+      pcbs: { board: 'board-pcb', board_routed: 'routed-pcb' },
+      pcbDsns: { board: 'dsn-content' },
+      pcbSess: { board: 'ses-content' },
+    };
+
+    // Act
+    await createZip(results, '', undefined, false, false);
+    const filesWithoutDebug = mockFolders['pcbs'].file.mock.calls.map(
+      ([name]: [string]) => name
+    );
+    mockFolders = {};
+    await createZip(results, '', undefined, true, false);
+
+    // Assert
+    expect(filesWithoutDebug).toEqual([
+      'board.kicad_pcb',
+      'board_routed.kicad_pcb',
+    ]);
+    expect(mockFolders['pcbs'].file).toHaveBeenCalledWith(
+      'board.dsn',
+      'dsn-content'
+    );
+    expect(mockFolders['pcbs'].file).toHaveBeenCalledWith(
+      'board.ses',
+      'ses-content'
+    );
+  });
+
   it('should include cases and respect stlPreview', async () => {
     const results = {
       cases: {

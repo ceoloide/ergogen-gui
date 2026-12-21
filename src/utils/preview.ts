@@ -68,6 +68,8 @@ export const resolvePreview = (
   switch (extension) {
     case 'svg':
     case 'kicad_pcb':
+    case 'dsn':
+    case 'ses':
       content = typeof result === 'string' ? result : '';
       break;
     case 'stl':

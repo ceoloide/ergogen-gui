@@ -141,6 +141,15 @@ const FilePreview = ({
             data-testid={dataTestId && `${dataTestId}-txt`}
           />
         );
+      case 'dsn':
+      case 'ses':
+        return (
+          <TextPreview
+            language="text"
+            content={previewContent as string}
+            aria-label={ariaLabel || `Text preview for ${previewKey}`}
+          />
+        );
       case 'jscad':
         return (
           <TextPreview

@@ -14,7 +14,8 @@ file. No file goes to a server.
   `outputs/demo.svg`, the `.dxf` and the `.svg` of each outline in
   `outputs/outlines/`, each PCB in `outputs/pcbs/`, each case in
   `outputs/cases/`, and the custom footprints, outlines, and templates. With
-  `Debug` on, it also holds `outputs/debug/`.
+  `Debug` on, it also holds `outputs/debug/`. Each routed board is in
+  `outputs/pcbs/` too, as [Autorouting](./autorouting.md) describes.
 - `bulk-configs` saves `ergogen-config-all-<date>.zip`, with `<name>.yaml` for
   each stored configuration that the user selects, and the custom footprints,
   outlines, and templates.

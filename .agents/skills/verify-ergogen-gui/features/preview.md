@@ -26,6 +26,9 @@ PCB, or as a 3D model.
   `KiCad Preview` is on, which is the default, for a PCB in the format of
   KiCad 8 or later. It frames the board outline when it loads, and shows the
   whole drawing sheet for a board without an outline.
+- `preview-routing` shows a routed board `<name>_routed.kicad_pcb` like any
+  PCB, and with `Debug` on the files `<name>.dsn` and `<name>.ses` of the
+  router as read-only text. See [Autorouting](./autorouting.md).
 
 ## How to get to it (user POV)
 

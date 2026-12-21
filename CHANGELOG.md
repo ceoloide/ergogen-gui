@@ -1,5 +1,35 @@
 # Changelog
 
+## Route Your PCB in the Browser (Experimental)
+
+December 21, 2026
+
+Ergogen places the footprints of a PCB but draws no tracks between them, so
+every board went to KiCad, or to a separate autorouter, before you could see
+whether it could be routed at all.
+
+Now you can route a board right where you design it. Turn on **Autorouting**
+under **Experimental** in the settings, then choose **Autoroute** beside a PCB
+from the `kicad8` template in Outputs. Your browser routes the tracks, off the
+page so the editor stays responsive, and adds `<name>_routed.kicad_pcb` next to
+the original, ready to preview and download. This feature is experimental:
+check each routed board in KiCad before you order it.
+
+**What changed:**
+
+- **On demand**: Nothing routes until you choose **Autoroute**. You see the
+  progress at once and can **Cancel** at any time. Other boards wait their
+  turn.
+- **JLCPCB rules**: Track width, clearance, vias, and the time limit start at
+  the two-layer capabilities of JLCPCB, and you can change them in the
+  settings or restore the defaults.
+- **Always current**: When you change the configuration or the rules, the
+  routed board shows a warning and **Refresh** routes it again. A board that
+  could not be fully routed tells you how many connections to finish in KiCad.
+- **In the archive**: The archive of all outputs includes each routed board.
+  With **Debug** on, Outputs and the archive also include the `.dsn` and
+  `.ses` files of the router, which you can preview as text.
+
 ## A Reference for AI Assistants
 
 December 19, 2026

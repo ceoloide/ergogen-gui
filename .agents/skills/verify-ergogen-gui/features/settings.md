@@ -26,6 +26,9 @@ engine of the build, and the address can force them with `?ff_outlines=` and
   off, the app hides the tab, skips those injections, and shows the warning
   `Custom outlines were skipped because the respective feature flags are disabled in settings.`,
   or the same warning for templates.
+- `settings-autorouting` shows the rules of the router and the Autoroute
+  buttons while `Autorouting` is on, which is off by default. See
+  [Autorouting](./autorouting.md).
 - `settings-metrics` and `settings-offline` are the features
   [Analytics consent](./analytics.md) and
   [Offline use and updates](./offline.md).
@@ -33,7 +36,7 @@ engine of the build, and the address can force them with `?ff_outlines=` and
 ## How to get to it (user POV)
 
 - Choose `Show settings panel` in the header of the editor page. The switches
-  are under `General` and `Previews (Experimental)`. Choose the title of a
+  are under `General`, `Previews (Experimental)`, and `Experimental`. Choose the title of a
   switch, such as `Debug`, to flip it.
 - Add `?ff_outlines=false` or `?ff_templates=false` to the address of the app.
 - A self-hoster sets `VITE_FEATURE_OUTLINES` or `VITE_FEATURE_TEMPLATES` for
@@ -79,7 +82,8 @@ Preconditions:
 
 The journey does not drive `settings-autogen`, `settings-kicad-preview`,
 `settings-stl-preview`, `flag-templates`, a flag forced on, or a build
-variable. [Preview](./preview.md) drives `settings-debug`. Do not report the
+variable. [Preview](./preview.md) drives `settings-debug`, and
+[Autorouting](./autorouting.md) drives `settings-autorouting`. Do not report the
 others as verified by this journey.
 
 `pnpm test:e2e` covers part of the feature too. `e2e/ergogen.spec.ts` checks

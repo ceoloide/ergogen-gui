@@ -34,6 +34,7 @@ import type { PwaState } from './App';
 
 import { classifyInjectionType, trackEvent } from './utils/analytics';
 import ShareDialog from './molecules/ShareDialog';
+import AutoroutingSettingsPanel from './molecules/AutoroutingSettingsPanel';
 import { createZip } from './utils/zip';
 
 // Shortcut key sub-label styled component
@@ -199,6 +200,14 @@ const SettingsPaneContainer = styled.div`
   @media (min-width: 640px) {
     padding: 1rem;
   }
+`;
+
+const OptionHint = styled.p`
+  margin: 0;
+  padding: 0 1rem 0.75rem;
+  color: ${theme.colors.textDarker};
+  font-size: ${theme.fontSizes.sm};
+  line-height: 1.4;
 `;
 
 const MobileEditorHeader = styled.div`
@@ -803,6 +812,34 @@ const Ergogen = ({ pwaState }: ErgogenProps) => {
                         aria-label="Enable STL preview (experimental)"
                       />
                     </SettingsCard>
+
+                    <SettingsGroupTitle>Experimental</SettingsGroupTitle>
+                    <SettingsCard>
+                      <GenOption
+                        optionId={'autorouting'}
+                        label={'Autorouting'}
+                        description={
+                          'Route the tracks of a KiCad 8 PCB in your browser, on demand, with the Autoroute button of the PCB in Outputs.'
+                        }
+                        setSelected={configContext.setAutorouting}
+                        checked={configContext.autorouting}
+                        aria-label="Enable autorouting (experimental)"
+                      />
+                      {configContext.autorouting &&
+                        !configContext.autoGen3D && (
+                          <OptionHint>
+                            With Auto-generate PCB &amp; 3D off, PCBs to route
+                            come only from Generate.
+                          </OptionHint>
+                        )}
+                    </SettingsCard>
+                    {configContext.autorouting && (
+                      <AutoroutingSettingsPanel
+                        settings={configContext.autoroutingSettings}
+                        onChange={configContext.setAutoroutingSettings}
+                        onReset={configContext.resetAutoroutingSettings}
+                      />
+                    )}
 
                     <SettingsGroupTitle>Privacy</SettingsGroupTitle>
                     <SettingsCard>
