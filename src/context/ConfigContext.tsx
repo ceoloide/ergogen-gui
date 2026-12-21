@@ -909,14 +909,16 @@ const ConfigContextProvider = ({
         const result = await autorouterRef.current.routePcb(job.sourcePcb, {
           settings: job.settings,
           signal: controller.signal,
-          onProgress: ({ netsRouted, netsTotal }) => {
+          onProgress: ({ phase, pass, conflicts, netsRouted, netsTotal }) => {
+            const progress = { phase, pass, conflicts, netsRouted, netsTotal };
             const current = routingJobsRef.current[routedName];
-            if (
-              isCurrent() &&
-              (current?.netsRouted !== netsRouted ||
-                current?.netsTotal !== netsTotal)
-            ) {
-              updateRoutingJob(routedName, { netsRouted, netsTotal });
+            // Skip a report that only counts more expanded nodes, which no
+            // label shows, so that the Outputs panel does not render again.
+            const changed = (
+              Object.keys(progress) as Array<keyof typeof progress>
+            ).some((key) => current?.[key] !== progress[key]);
+            if (isCurrent() && changed) {
+              updateRoutingJob(routedName, progress);
             }
           },
         });

@@ -479,6 +479,64 @@ describe('Downloads', () => {
       expect(row('board_routed.kicad_pcb').getByText('1/2 nets')).toBeVisible();
     });
 
+    it.each<[string, Partial<RoutingJob>, string]>([
+      ['a queued job', { state: 'queued' }, 'Queued'],
+      ['a job before its first progress', { state: 'routing' }, 'Routing'],
+      [
+        'the preparation',
+        { phase: 'prepare', pass: 0, conflicts: 0, netsRouted: 0 },
+        'Preparing',
+      ],
+      [
+        'the first pass',
+        { phase: 'route', pass: 1, conflicts: 0, netsRouted: 12 },
+        '12/65 nets',
+      ],
+      [
+        'a later pass with conflicts',
+        { phase: 'route', pass: 3, conflicts: 4, netsRouted: 65 },
+        'Pass 3 · 4 conflicts',
+      ],
+      [
+        'a later pass with one conflict',
+        { phase: 'route', pass: 4, conflicts: 1, netsRouted: 65 },
+        'Pass 4 · 1 conflict',
+      ],
+      [
+        'a later pass without conflicts',
+        { phase: 'route', pass: 5, conflicts: 0, netsRouted: 65 },
+        'Pass 5 · no conflicts',
+      ],
+      [
+        'a later pass with nets still unrouted',
+        { phase: 'route', pass: 2, conflicts: 7, netsRouted: 63 },
+        'Pass 2 · 7 conflicts · 63/65 nets',
+      ],
+      [
+        'the finalization',
+        { phase: 'finalize', pass: 6, conflicts: 0, netsRouted: 65 },
+        'Finalizing',
+      ],
+    ])('labels %s', (_case, progress, label) => {
+      // Arrange
+      mockState.mockContext = routingContext({
+        pcbs: { board: BOARD },
+        routingJobs: {
+          board_routed: job({
+            state: 'routing',
+            ...(progress.phase && { netsTotal: 65 }),
+            ...progress,
+          }),
+        },
+      });
+
+      // Act
+      renderDownloads();
+
+      // Assert
+      expect(row('board_routed.kicad_pcb').getByText(label)).toBeVisible();
+    });
+
     it('shows a fresh routed board after its source, and still lets the source route again', () => {
       // Arrange
       mockState.mockContext = routingContext({

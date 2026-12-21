@@ -105,7 +105,20 @@ const Buttons = styled.div`
   flex-wrap: wrap;
   justify-content: flex-end;
   margin-left: auto;
-  gap: 10px;
+  gap: ${theme.spacing.buttonGap};
+  align-items: center;
+`;
+
+/**
+ * A styled div that keeps the buttons of a row together, so that they move
+ * below a long progress label as one line. They wrap among themselves only
+ * when they alone are wider than the row.
+ */
+const Actions = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: ${theme.spacing.buttonGap};
   align-items: center;
 `;
 
@@ -170,9 +183,12 @@ const ActionButton = styled.button`
   }
 `;
 
+// A label wider than the row wraps, while the buttons beside it do not.
 const ProgressLabel = styled.span`
   font-size: ${theme.fontSizes.bodySmall};
   color: ${theme.colors.textDarker};
+  white-space: normal;
+  text-align: right;
 `;
 
 const LoadingButton = styled.a`
@@ -277,83 +293,87 @@ const DownloadRow = ({
         {fileName}.{extension}
       </FileName>
       <Buttons>
-        {freshness && (
-          <InfoPopover
-            label={`Why ${name} is out of date`}
-            icon="warning"
-            color={theme.colors.warningIcon}
-          >
-            {FRESHNESS_MESSAGES[freshness]}
-          </InfoPopover>
-        )}
         {progressLabel && <ProgressLabel>{progressLabel}</ProgressLabel>}
-        {onAutoroute && (
-          <ActionButton
-            type="button"
-            onClick={onAutoroute}
-            disabled={autorouteDisabled !== undefined}
-            aria-busy={autorouteDisabled === 'busy' || undefined}
-            title={
-              autorouteDisabled === 'unsupported'
-                ? 'Requires the kicad8 template'
-                : undefined
-            }
-            aria-label={`Autoroute ${name}`}
-          >
-            <span className="material-symbols-outlined" aria-hidden="true">
-              {autorouteDisabled === 'busy' ? 'progress_activity' : 'route'}
-            </span>
-          </ActionButton>
-        )}
-        {onRefresh && (
-          <ActionButton
-            type="button"
-            onClick={onRefresh}
-            aria-label={`Refresh ${name}`}
-          >
-            <span className="material-symbols-outlined" aria-hidden="true">
-              refresh
-            </span>
-          </ActionButton>
-        )}
-        {onDelete && (
-          <ActionButton
-            type="button"
-            onClick={onDelete}
-            aria-label={`Delete ${name}`}
-          >
-            <span className="material-symbols-outlined" aria-hidden="true">
-              delete
-            </span>
-          </ActionButton>
-        )}
-        {onCancel && (
-          <ActionButton
-            type="button"
-            onClick={onCancel}
-            aria-label={`Cancel autorouting ${name}`}
-          >
-            <span className="material-symbols-outlined" aria-hidden="true">
-              close
-            </span>
-          </ActionButton>
-        )}
-        {showLoadingButton ? (
-          <LoadingButton
-            aria-label={`${pending ? 'Routing' : 'Generating'} ${name}`}
-            data-testid={testId && `${testId}-loading`}
-          >
-            <span className="material-symbols-outlined">progress_activity</span>
-          </LoadingButton>
-        ) : (
-          <StyledLinkButton
-            onClick={handleDownload}
-            aria-label={`Download ${fileName}.${extension}`}
-            data-testid={testId && `${testId}-download`}
-          >
-            <span className="material-symbols-outlined">download</span>
-          </StyledLinkButton>
-        )}
+        <Actions>
+          {freshness && (
+            <InfoPopover
+              label={`Why ${name} is out of date`}
+              icon="warning"
+              color={theme.colors.warningIcon}
+            >
+              {FRESHNESS_MESSAGES[freshness]}
+            </InfoPopover>
+          )}
+          {onAutoroute && (
+            <ActionButton
+              type="button"
+              onClick={onAutoroute}
+              disabled={autorouteDisabled !== undefined}
+              aria-busy={autorouteDisabled === 'busy' || undefined}
+              title={
+                autorouteDisabled === 'unsupported'
+                  ? 'Requires the kicad8 template'
+                  : undefined
+              }
+              aria-label={`Autoroute ${name}`}
+            >
+              <span className="material-symbols-outlined" aria-hidden="true">
+                {autorouteDisabled === 'busy' ? 'progress_activity' : 'route'}
+              </span>
+            </ActionButton>
+          )}
+          {onRefresh && (
+            <ActionButton
+              type="button"
+              onClick={onRefresh}
+              aria-label={`Refresh ${name}`}
+            >
+              <span className="material-symbols-outlined" aria-hidden="true">
+                refresh
+              </span>
+            </ActionButton>
+          )}
+          {onDelete && (
+            <ActionButton
+              type="button"
+              onClick={onDelete}
+              aria-label={`Delete ${name}`}
+            >
+              <span className="material-symbols-outlined" aria-hidden="true">
+                delete
+              </span>
+            </ActionButton>
+          )}
+          {onCancel && (
+            <ActionButton
+              type="button"
+              onClick={onCancel}
+              aria-label={`Cancel autorouting ${name}`}
+            >
+              <span className="material-symbols-outlined" aria-hidden="true">
+                close
+              </span>
+            </ActionButton>
+          )}
+          {showLoadingButton ? (
+            <LoadingButton
+              aria-label={`${pending ? 'Routing' : 'Generating'} ${name}`}
+              data-testid={testId && `${testId}-loading`}
+            >
+              <span className="material-symbols-outlined">
+                progress_activity
+              </span>
+            </LoadingButton>
+          ) : (
+            <StyledLinkButton
+              onClick={handleDownload}
+              aria-label={`Download ${fileName}.${extension}`}
+              data-testid={testId && `${testId}-download`}
+            >
+              <span className="material-symbols-outlined">download</span>
+            </StyledLinkButton>
+          )}
+        </Actions>
       </Buttons>
     </Row>
   );
