@@ -153,7 +153,7 @@ test('routes a PCB on demand and keeps the routed board with its sources', async
       page.getByText('board_routed.kicad_pcb', { exact: true })
     ).toBeVisible();
     await expect(
-      page.getByRole('button', { name: 'Routing board_routed.kicad_pcb' })
+      page.getByLabel('Routing board_routed.kicad_pcb', { exact: true })
     ).toBeVisible();
     await expect(autorouteBoard(page)).toBeDisabled();
     await page
