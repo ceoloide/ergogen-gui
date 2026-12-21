@@ -96,6 +96,7 @@ describe('Downloads', () => {
     deprecationWarning: null,
     clearWarning: vi.fn(),
     results,
+    hasRawResults: true,
     resultsVersion: 1,
     setResultsVersion: vi.fn(),
     showSettings: false,
@@ -493,9 +494,10 @@ describe('Downloads', () => {
       expect(
         screen.getByRole('button', { name: 'Autoroute board.kicad_pcb' })
       ).toBeEnabled();
-      expect(row('board_routed.kicad_pcb').queryAllByRole('button')).toEqual(
-        []
-      );
+      expect(
+        screen.getByRole('button', { name: 'Delete board_routed.kicad_pcb' })
+      ).toBeEnabled();
+      expect(screen.queryByRole('button', { name: /out of date/ })).toBeNull();
       expect(
         screen.getByLabelText('Download board_routed.kicad_pcb')
       ).toBeVisible();
@@ -520,6 +522,9 @@ describe('Downloads', () => {
         );
 
         // Assert
+        expect(
+          screen.getByRole('button', { name: 'Delete board_routed.kicad_pcb' })
+        ).toBeEnabled();
         expect(mockState.mockContext.startAutoroute).toHaveBeenCalledWith(
           'board'
         );
@@ -530,6 +535,46 @@ describe('Downloads', () => {
         ).toHaveAccessibleDescription(/Refresh it to route the current board/);
       }
     );
+
+    it('keeps a board current after a comment edit until the generated PCB changes', () => {
+      const context = (board: string) =>
+        routingContext({
+          pcbs: { board },
+          routedPcbs: { board_routed: entry() },
+        });
+      mockState.mockContext = context(BOARD);
+      const view = renderDownloads();
+      const warning = () =>
+        screen.queryByRole('button', { name: /out of date/ });
+
+      mockState.mockContext.configInput = '# another comment';
+      view.rerender(<Downloads setPreview={mockSetPreview} previewKey="" />);
+      expect(warning()).toBeNull();
+
+      mockState.mockContext = context(CHANGED_BOARD);
+      view.rerender(<Downloads setPreview={mockSetPreview} previewKey="" />);
+      expect(warning()).toBeVisible();
+      expect(warning()).toHaveTextContent('warning');
+    });
+
+    it('waits for PCB generation before offering Refresh or declaring an orphan', () => {
+      mockState.mockContext = {
+        ...routingContext({ pcbs: {}, routedPcbs: { board_routed: entry() } }),
+        hasRawResults: false,
+      };
+      const view = renderDownloads();
+      expect(screen.queryByRole('button', { name: /out of date/ })).toBeNull();
+
+      mockState.mockContext.autoroutingSettings = {
+        ...DEFAULT_AUTOROUTING_SETTINGS,
+        seed: 123,
+      };
+      view.rerender(<Downloads setPreview={mockSetPreview} previewKey="" />);
+
+      expect(screen.getByRole('button', { name: /out of date/ })).toBeVisible();
+      expect(screen.queryByRole('button', { name: /Refresh/ })).toBeNull();
+      expect(screen.getByRole('button', { name: /Delete/ })).toBeEnabled();
+    });
 
     it('marks a routed board whose source is gone orphaned, which only Delete removes', () => {
       // Arrange

@@ -369,7 +369,7 @@ describe('exportConfigsProgressively', () => {
     });
 
     /** Ergogen workers that generate the board `BOARD` for each config. */
-    const generateBoard = () => {
+    const generateBoard = (pcb = BOARD) => {
       mockCreateErgogenWorker.mockImplementation(() => {
         const worker: any = {
           onmessage: null,
@@ -381,7 +381,7 @@ describe('exportConfigsProgressively', () => {
                 data: {
                   type: 'success',
                   requestId: req.requestId,
-                  results: { pcbs: { board: BOARD } },
+                  results: { pcbs: { board: pcb } },
                   warnings: [],
                 },
               });
@@ -531,9 +531,9 @@ describe('exportConfigsProgressively', () => {
       );
     });
 
-    it('keeps a fresh routed board instead of routing it again', async () => {
+    it('keeps a fresh routed board even if the generator assigns new UUIDs', async () => {
       // Arrange
-      generateBoard();
+      generateBoard(BOARD.replace('(net', '(uuid "abc-123") (net'));
       autorouterWorkers(routedReply);
 
       // Act
@@ -547,7 +547,11 @@ describe('exportConfigsProgressively', () => {
         () => false,
         {
           existingRoutedByConfigId: {
-            'cfg-1': { board_routed: routedEntry() },
+            'cfg-1': {
+              board_routed: routedEntry({
+                sourcePcb: BOARD.replace('(net', '(uuid "abc-456") (net'),
+              }),
+            },
           },
           autorouteUnrouted: true,
           settings: DEFAULT_AUTOROUTING_SETTINGS,

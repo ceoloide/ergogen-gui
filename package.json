@@ -1,6 +1,6 @@
 {
   "name": "ergogen-gui",
-  "version": "0.20.7",
+  "version": "0.21.0",
   "description": "A web-based GUI for Ergogen, the ergonomic keyboard layout generator.",
   "license": "MIT",
   "private": false,
@@ -124,6 +124,7 @@
     "eslint-plugin-jsx-a11y": "^6.8.0",
     "eslint-plugin-react": "^7.37.5",
     "eslint-plugin-react-hooks": "^6.2.0-canary-4fdf7cf2-20251003",
+    "fake-indexeddb": "^6.2.9",
     "fast-check": "^4.11.0",
     "globals": "^16.4.0",
     "husky": "^9.1.7",

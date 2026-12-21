@@ -58,6 +58,11 @@ import {
   type RoutingJob,
 } from '../utils/autorouting';
 import {
+  deleteConfigRoutedPcbs,
+  loadRoutedPcbs,
+  saveRoutedPcbs,
+} from '../utils/routedStorage';
+import {
   DEFAULT_AUTOROUTING_SETTINGS,
   sanitizeAutoroutingSettings,
   serializeAutoroutingSettings,
@@ -206,6 +211,7 @@ type ContextProps = {
   clearInfo: () => void;
   /** The generated results, with the routed boards among the PCBs. */
   results: Results | null;
+  hasRawResults: boolean;
   resultsVersion: number;
   setResultsVersion: Dispatch<SetStateAction<number>>;
   showSettings: boolean;
@@ -522,10 +528,8 @@ const ConfigContextProvider = ({
   }, [configs]);
   useEffect(() => {
     activeConfigIdRef.current = activeConfigId;
-  }, [activeConfigId]);
-  useEffect(() => {
     isPreviewRef.current = isPreview;
-  }, [isPreview]);
+  }, [activeConfigId, isPreview]);
   useEffect(() => {
     previewConfigRef.current = previewConfig;
   }, [previewConfig]);
@@ -647,6 +651,7 @@ const ConfigContextProvider = ({
   const isRoutingQueueRunningRef = useRef(false);
   // Grows on each reset. A job that ends after a reset changes nothing.
   const routingEpochRef = useRef(0);
+  const hydrationRef = useRef<Promise<void> | null>(null);
 
   /**
    * Stops every job and forgets the routed boards and their messages. Its
@@ -655,6 +660,7 @@ const ConfigContextProvider = ({
    */
   const resetRouting = useCallback(() => {
     routingEpochRef.current += 1;
+    hydrationRef.current = null;
     routingQueueRef.current = [];
     isRoutingQueueRunningRef.current = false;
     for (const controller of routingControllersRef.current.values()) {
@@ -786,7 +792,41 @@ const ConfigContextProvider = ({
     [storedAutoroutingSettings]
   );
 
-  /** Turning autorouting off stops every job and drops the routed boards. */
+  // Reopen the store even if the user reselects the same configuration.
+  const routingEpoch = routingEpochRef.current;
+  useEffect(() => {
+    if (!autorouting || isPreview || !activeConfigId) return;
+    const beforeLoad = routedPcbsRef.current;
+    const loading = loadRoutedPcbs(activeConfigId).then((entries) => {
+      if (
+        routingEpoch !== routingEpochRef.current ||
+        activeConfigId !== activeConfigIdRef.current ||
+        beforeLoad !== routedPcbsRef.current ||
+        !Object.keys(entries).length
+      )
+        return;
+      routedPcbsRef.current = entries;
+      setRoutedPcbs(entries);
+    });
+    hydrationRef.current = loading;
+    return () => {
+      hydrationRef.current = null;
+    };
+  }, [activeConfigId, autorouting, isPreview, routingEpoch]);
+
+  const updateRoutedPcbs = useCallback(
+    (entries: Record<string, RoutedEntry>) => {
+      routedPcbsRef.current = entries;
+      setRoutedPcbs(entries);
+      const id = activeConfigIdRef.current;
+      if (!id || isPreviewRef.current) return;
+      if (Object.keys(entries).length) void saveRoutedPcbs(id, entries);
+      else void deleteConfigRoutedPcbs(id);
+    },
+    []
+  );
+
+  /** Turning autorouting off stops every job and hides the routed boards. */
   const setAutorouting = useCallback(
     (valueOrFunc: SetStateAction<boolean>) => {
       const current = settingsRef.current || getDefaultSettings();
@@ -878,6 +918,8 @@ const ConfigContextProvider = ({
             }
           },
         });
+        // Keep other saved boards if a short job finishes during hydration.
+        if (hydrationRef.current) await hydrationRef.current;
         if (!isCurrent()) return;
         removeRoutingJob(routedName);
         // A board without connections to route comes back unchanged.
@@ -898,11 +940,10 @@ const ConfigContextProvider = ({
           stoppedBy: result.stoppedBy,
           durationMs: result.durationMs,
         };
-        routedPcbsRef.current = {
+        updateRoutedPcbs({
           ...routedPcbsRef.current,
           [routedName]: entry,
-        };
-        setRoutedPcbs(routedPcbsRef.current);
+        });
         trackEvent('autorouting_completed', {
           duration_ms: Math.round(result.durationMs),
           status: result.status,
@@ -944,7 +985,13 @@ const ConfigContextProvider = ({
         }
       }
     },
-    [autorouterFactory, updateRoutingJob, removeRoutingJob, setRoutingNotice]
+    [
+      autorouterFactory,
+      updateRoutingJob,
+      removeRoutingJob,
+      setRoutingNotice,
+      updateRoutedPcbs,
+    ]
   );
 
   /** Routes the queued jobs one at a time, until the queue is empty or reset. */
@@ -1027,13 +1074,16 @@ const ConfigContextProvider = ({
   );
 
   /** Deletes the routed board `routedName`, which frees its name. */
-  const deleteRoutedPcb = useCallback((routedName: string) => {
-    if (!(settingsRef.current?.autorouting ?? false)) return;
-    if (!Object.hasOwn(routedPcbsRef.current, routedName)) return;
-    const { [routedName]: _deleted, ...rest } = routedPcbsRef.current;
-    routedPcbsRef.current = rest;
-    setRoutedPcbs(rest);
-  }, []);
+  const deleteRoutedPcb = useCallback(
+    (routedName: string) => {
+      if (!(settingsRef.current?.autorouting ?? false)) return;
+      if (!Object.hasOwn(routedPcbsRef.current, routedName)) return;
+      const { [routedName]: deleted, ...rest } = routedPcbsRef.current;
+      updateRoutedPcbs(rest);
+      setRoutingNotice(deleted.sourceName, null);
+    },
+    [updateRoutedPcbs, setRoutingNotice]
+  );
 
   const clearRoutingWarning = useCallback(() => setRoutingNotices({}), []);
 
@@ -1952,6 +2002,7 @@ const ConfigContextProvider = ({
 
       if (deletedConfigObj) {
         saveToDeletedStorage(deletedConfigObj);
+        if (!isPreviewRef.current) void deleteConfigRoutedPcbs(id);
       }
 
       trackEvent('config_deleted', {
@@ -2184,6 +2235,7 @@ const ConfigContextProvider = ({
       setInfo,
       clearInfo,
       results,
+      hasRawResults: rawResults !== null,
       resultsVersion,
       setResultsVersion,
       showSettings,
@@ -2263,6 +2315,7 @@ const ConfigContextProvider = ({
       setInfo,
       clearInfo,
       results,
+      rawResults,
       resultsVersion,
       setResultsVersion,
       showSettings,

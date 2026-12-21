@@ -159,6 +159,9 @@ importers:
       eslint-plugin-react-hooks:
         specifier: ^6.2.0-canary-4fdf7cf2-20251003
         version: 6.2.0-canary-c7862584-20251006(eslint@9.39.4(jiti@2.6.1)(supports-color@7.2.0))(supports-color@7.2.0)
+      fake-indexeddb:
+        specifier: ^6.2.9
+        version: 6.2.9
       fast-check:
         specifier: ^4.11.0
         version: 4.11.0
@@ -3149,6 +3152,10 @@ packages:
   expect@27.5.1:
     resolution: {integrity: sha512-E1q5hSUG2AmYQwQJ041nvgpkODHQvB+RKlB4IYdru6uJsyFTRyZAP463M+1lINorwbqAmUggi6+WwkD8lCS/Dw==}
     engines: {node: ^10.13.0 || ^12.13.0 || ^14.15.0 || >=15.0.0}
+
+  fake-indexeddb@6.2.9:
+    resolution: {integrity: sha512-riYRHgdGy2MzV5yqahreP5RmPUFNSQqQvJo1NfJri+p3OjBE9x1wF4xx1Ibvr47AZEjHOsBUVSLl5ihaGkmEWg==}
+    engines: {node: '>=18'}
 
   fast-check@4.11.0:
     resolution: {integrity: sha512-V4Uc238rhQOdQlc+Gz7JG6SGBtrWnWL8d/6RyiBeCMcNKMhF6DZ0KkAVHJSyNV5r4lA0PmIpZ6iRpTVoz4qjoA==}
@@ -9235,6 +9242,8 @@ snapshots:
       jest-matcher-utils: 27.5.1
       jest-message-util: 27.5.1
     optional: true
+
+  fake-indexeddb@6.2.9: {}
 
   fast-check@4.11.0:
     dependencies:

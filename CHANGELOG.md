@@ -23,16 +23,20 @@ check each routed board in KiCad before you order it.
 - **JLCPCB rules**: Track width, clearance, vias, and the time limit start at
   the two-layer capabilities of JLCPCB, and you can change them in the
   settings or restore the defaults.
-- **Always current**: When you change the configuration or the rules, the
-  routed board shows a warning and **Refresh** routes it again. A board that
-  could not be fully routed tells you how many connections to finish in KiCad.
+- **Saved routes**: Reload the page or switch configurations and your
+  browser keeps the boards you routed. Turning off **Autorouting** hides
+  them. **Delete** removes a routed board and its debug files.
+- **When to refresh**: A warning appears when the generated PCB or the
+  routing rules change. **Refresh** routes the board again. New KiCad IDs
+  alone leave the board current. A partially routed board tells you how
+  many connections to finish in KiCad.
 - **In the archive**: The archive of all outputs includes each routed board.
   With **Debug** on, Outputs and the archive also include the `.dsn` and
   `.ses` files of the router, which you can preview as text.
 - **In Download All**: The archive of your stored configurations includes the
-  boards you routed. Turn on **Autoroute PCBs** to route the other boards
-  too, one at a time. A board that fails gets a short error file, and the rest
-  of its outputs stay.
+  boards you routed in each selected configuration. Turn on **Autoroute PCBs**
+  to route the other boards too, one at a time. A board that fails gets a short
+  error file, and the rest of its outputs stay.
 
 ## A Reference for AI Assistants
 

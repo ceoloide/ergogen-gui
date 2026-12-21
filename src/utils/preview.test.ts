@@ -85,6 +85,21 @@ describe('resolvePreview', () => {
     });
   });
 
+  it.each([
+    ['pcbs.board_routed', 'kicad_pcb'],
+    ['pcbDsns.board', 'dsn'],
+    ['pcbSess.board', 'ses'],
+  ])(
+    'falls back when deleting %s leaves no results before generation',
+    (key, extension) => {
+      expect(resolvePreview(null, key, extension)).toEqual({
+        key: 'demo.svg',
+        extension: 'svg',
+        content: '',
+      });
+    }
+  );
+
   it('keeps txt extension when results are null and uses provided config text', () => {
     expect(resolvePreview(null, 'config.txt', 'txt', 'realtime yaml')).toEqual({
       key: 'config.txt',

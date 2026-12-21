@@ -55,8 +55,9 @@ export const resolvePreview = (
   let extension = previewExtension;
   let result: unknown = null;
 
-  if (results) {
-    result = findResult(key, results);
+  // Deleting the last stored board before generation leaves no results at all.
+  if (results || ['kicad_pcb', 'dsn', 'ses'].includes(extension)) {
+    result = findResult(key, results ?? {});
     if (result === undefined && key !== 'demo.svg') {
       key = 'demo.svg';
       extension = 'svg';

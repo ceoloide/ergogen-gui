@@ -102,6 +102,8 @@ const FileName = styled.div<{
 const Buttons = styled.div`
   white-space: nowrap;
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   margin-left: auto;
   gap: 10px;
   align-items: center;

@@ -190,12 +190,20 @@ describe('computeRoutedName', () => {
 });
 
 describe('mergeRoutedPcbs', () => {
-  it('returns no results without generated results', () => {
+  it('shows stored boards and debug files before the first generation', () => {
     // Act
     const merged = mergeRoutedPcbs(null, { board_routed: entry() });
 
     // Assert
-    expect(merged).toEqual({ results: null, routedExposedNames: {} });
+    expect(merged).toEqual({
+      results: {
+        pcbs: { board_routed: entry().pcb },
+        pcbDsns: { board: entry().dsn },
+        pcbSess: { board: entry().ses },
+      },
+      routedExposedNames: { board_routed: 'board_routed' },
+    });
+    expect(mergeRoutedPcbs(null, {}).results).toBeNull();
   });
 
   it('returns the generated results themselves without routed boards', () => {
@@ -364,7 +372,35 @@ describe('routedFreshness', () => {
 
     // Assert
     expect(withoutBoard).toBe('orphaned');
-    expect(withoutPcbs).toBe('orphaned');
+    expect(withoutPcbs).toBe('fresh');
+    expect(routedFreshness(entry(), undefined, 'new rules')).toBe('stale');
+    expect(routedFreshness(entry(), {}, 'new rules')).toBe('orphaned');
+  });
+
+  it('ignores regenerated UUIDs and timestamps but detects track changes', () => {
+    const source = entry({
+      sourcePcb: '(segment (end 1 2) (uuid "abcd-1234") (tstamp abcd))',
+    });
+    const regenerated = '(segment (end 1 2) (uuid 0123-4567) (tstamp "4567"))';
+    const moved = regenerated.replace('end 1 2', 'end 2 2');
+
+    expect(routedFreshness(source, { board: regenerated }, 'settings-1')).toBe(
+      'fresh'
+    );
+    expect(routedFreshness(source, { board: moved }, 'settings-1')).toBe(
+      'stale'
+    );
+  });
+
+  it('keeps identifier-like text in a silkscreen label significant', () => {
+    const source = entry({ sourcePcb: '(gr_text "(uuid abcd)")' });
+    expect(
+      routedFreshness(
+        source,
+        { board: '(gr_text "(uuid dcba)")' },
+        'settings-1'
+      )
+    ).toBe('stale');
   });
 });
 

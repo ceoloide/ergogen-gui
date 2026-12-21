@@ -5,6 +5,7 @@ import Button from '../atoms/Button';
 import { exportConfigsProgressively } from '../workers/bulkExport';
 import { trackEvent } from '../utils/analytics';
 import { DiagnosticError } from '../diagnostics/diagnostic';
+import { loadRoutedPcbsForConfigs } from '../utils/routedStorage';
 import type { RoutedEntry } from '../utils/autorouting';
 import type { AutoroutingSettings } from '../utils/jlcpcbRules';
 
@@ -101,7 +102,8 @@ const BulkDownloadDialog: React.FC<BulkDownloadDialogProps> = ({
     setCurrentProgress(0);
     setCurrentName('');
     abortRef.current = false;
-    cancelRef.current = new AbortController();
+    const controller = new AbortController();
+    cancelRef.current = controller;
 
     const selectedConfigs = configs.filter((c) => selectedIds.has(c.id));
 
@@ -111,6 +113,23 @@ const BulkDownloadDialog: React.FC<BulkDownloadDialogProps> = ({
     });
 
     try {
+      const existingRoutedByConfigId =
+        autorouting && !onlyConfigs && !isPreview
+          ? await loadRoutedPcbsForConfigs(selectedConfigs.map(({ id }) => id))
+          : undefined;
+      if (controller.signal.aborted) return;
+      if (
+        existingRoutedByConfigId &&
+        activeConfigId &&
+        selectedIds.has(activeConfigId) &&
+        routedPcbs
+      ) {
+        // The active configuration may still be loading when the dialog opens.
+        existingRoutedByConfigId[activeConfigId] = {
+          ...existingRoutedByConfigId[activeConfigId],
+          ...routedPcbs,
+        };
+      }
       const summary = await exportConfigsProgressively(
         selectedConfigs,
         injections,
@@ -123,16 +142,13 @@ const BulkDownloadDialog: React.FC<BulkDownloadDialogProps> = ({
         },
         () => abortRef.current,
         {
-          existingRoutedByConfigId:
-            autorouting && !isPreview && activeConfigId && routedPcbs
-              ? { [activeConfigId]: routedPcbs }
-              : undefined,
+          existingRoutedByConfigId,
           autorouteUnrouted: autorouting && autoroutePcbs,
           settings: autoroutingSettings,
-          signal: cancelRef.current.signal,
+          signal: controller.signal,
         }
       );
-      if (!abortRef.current) {
+      if (!controller.signal.aborted) {
         if (
           summary &&
           summary.succeededCount === 0 &&
@@ -170,7 +186,7 @@ const BulkDownloadDialog: React.FC<BulkDownloadDialogProps> = ({
       });
     } finally {
       // Auto-close modal if not aborted
-      if (!abortRef.current) {
+      if (!controller.signal.aborted) {
         onClose();
       }
     }

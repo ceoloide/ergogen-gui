@@ -145,11 +145,11 @@ export const mergeRoutedPcbs = (
   routedPcbs: Record<string, RoutedEntry>
 ): MergedResults => {
   const entries = Object.values(routedPcbs);
-  if (rawResults === null || entries.length === 0) {
+  if (entries.length === 0) {
     return { results: rawResults, routedExposedNames: {} };
   }
 
-  const rawPcbs = rawResults.pcbs ?? {};
+  const rawPcbs = rawResults?.pcbs ?? {};
   const taken = new Set([
     ...Object.keys(rawPcbs),
     ...entries.map((entry) => entry.routedName),
@@ -195,18 +195,25 @@ export const mergeRoutedPcbs = (
   };
 };
 
-/**
- * Whether `entry` was routed from the current board `rawPcbs[sourceName]`
- * with the current settings.
- */
+// Match quoted strings first so labels like "(uuid abcd)" stay intact.
+const normalizeKicadPcbForComparison = (pcb: string) =>
+  pcb.replace(
+    /"(?:[^"\\]|\\.)*"|\((uuid|tstamp)\s+(?:"[^"]*"|[^\s()"]+)\s*\)/g,
+    (token, field) => (field ? `(${field})` : token)
+  );
+
+/** An undefined PCB map means the first generation has yet to finish. */
 export const routedFreshness = (
   entry: RoutedEntry,
   rawPcbs: Record<string, string> | undefined,
   currentSettingsKey: string
 ): RoutedFreshness => {
+  if (rawPcbs && !Object.hasOwn(rawPcbs, entry.sourceName)) return 'orphaned';
+  if (currentSettingsKey !== entry.settingsKey) return 'stale';
   const current = rawPcbs?.[entry.sourceName];
-  if (current === undefined) return 'orphaned';
-  return current === entry.sourcePcb && currentSettingsKey === entry.settingsKey
+  if (current === undefined || current === entry.sourcePcb) return 'fresh';
+  return normalizeKicadPcbForComparison(current) ===
+    normalizeKicadPcbForComparison(entry.sourcePcb)
     ? 'fresh'
     : 'stale';
 };
