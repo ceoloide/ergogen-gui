@@ -267,8 +267,16 @@ build-time settings:
   files reaches an existing file and heading.
 - `tests/feature-map.test.ts` checks that the
   [feature map](.agents/skills/verify-ergogen-gui/features/README.md#feature-entry-contract)
-  names each route of `src/App.tsx` and each spec and journey in `e2e/`, and
-  that each file in `e2e/` that it names exists.
+  names each route of `src/App.tsx` and each spec and journey in `e2e/`, that
+  each file in `e2e/` that it names exists, and that every feature file pairs
+  1:1 with a journey and follows the four-section contract.
+- `tests/agent-rules.test.ts` checks repository rules from `AGENTS.md` and
+  `DEVELOPMENT.md`: no CSS files in `src/`, ESLint config locality, pinned
+  pnpm/Node versions, feature-flag exposure in `vite.config.mts` and
+  `README.md`, vendored KiCanvas size and SHA-256, and valid script and path
+  references across agent and contributor docs.
+- `tests/changelog.test.ts` checks the `CHANGELOG.md` entry structure, date
+  ordering, and referenced images.
 
 ### Reproducible build
 

@@ -1,0 +1,273 @@
+// @vitest-environment node
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+import { ENGINE_FEATURES } from '../src/utils/engineRequirements';
+import { codeSpansOf, withoutCodeBlocks } from './markdown';
+
+/**
+ * Executable checks for repository rules and architectural invariants
+ * previously documented only as prose in AGENTS.md and DEVELOPMENT.md.
+ */
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+
+const listedFiles = (...paths: string[]): string[] =>
+  execFileSync(
+    'git',
+    [
+      'ls-files',
+      '-z',
+      '--cached',
+      '--others',
+      '--exclude-standard',
+      ...(paths.length > 0 ? ['--', ...paths] : []),
+    ],
+    { cwd: root, encoding: 'utf8' }
+  )
+    .split('\0')
+    .filter((file) => file !== '' && existsSync(join(root, file)));
+
+const read = (relativePath: string) =>
+  readFileSync(join(root, relativePath), 'utf8');
+
+const PNPM_BUILTINS = new Set([
+  'add',
+  'dlx',
+  'exec',
+  'install',
+  'remove',
+  'run',
+  'start',
+  'test',
+  'update',
+]);
+
+// Runtime-created or external-package paths that intentionally do not exist
+// in a clean checkout.
+const ALLOWED_NONEXISTENT_DOC_PATHS = new Set([
+  'e2e/screenshots/',
+  'src/svg.js',
+]);
+
+const REPO_PATH_PREFIX_RE =
+  /^(?:src|tests|e2e|scripts|docs|patch|\.agents|\.github|\.husky)\/[^\s`'"<>(),;:]+$/;
+
+const STATIC_AGENT_AND_CONTRIBUTOR_DOCS = [
+  'AGENTS.md',
+  'DEVELOPMENT.md',
+  'README.md',
+  'docs/diagnostics.md',
+  '.agents/skills/ergogen-gui-changelog/SKILL.md',
+  '.agents/skills/ergogen-gui-diagnostics/SKILL.md',
+  '.agents/skills/ergogen-gui-release-image/SKILL.md',
+  '.agents/skills/verify-ergogen-gui/SKILL.md',
+  '.agents/skills/verify-ergogen-gui/features/README.md',
+];
+
+const agentAndContributorDocs = (): string[] => [
+  ...new Set([
+    ...STATIC_AGENT_AND_CONTRIBUTOR_DOCS,
+    ...listedFiles('.agents/skills/verify-ergogen-gui/features').filter((f) =>
+      f.endsWith('.md')
+    ),
+  ]),
+];
+
+/** Extracts every `pnpm <cmd>` invocation from inline code spans and fenced code blocks. */
+export function extractPnpmCommands(
+  markdown: string
+): { command: string; line: number }[] {
+  const results: { command: string; line: number }[] = [];
+  const checkCommandText = (text: string, baseLine: number) => {
+    const lines = text.split('\n');
+    lines.forEach((lineText, offset) => {
+      // Match `pnpm <subcommand>` at start of snippet, after shell separators,
+      // or after env-var assignments (e.g. `CI=1 pnpm validate`).
+      for (const match of lineText.matchAll(
+        /(?:^|[\s;&|(])pnpm\s+(?:(?:-[a-zA-Z0-9-]+\s+)*)(?:run\s+)?([a-zA-Z0-9:_-]+)(?=\s|$|[`'")|;&])/g
+      )) {
+        const command = match[1];
+        if (command.startsWith('-')) continue;
+        results.push({ command, line: baseLine + offset });
+      }
+    });
+  };
+
+  // Inline code spans (outside fenced blocks)
+  for (const { text, line } of codeSpansOf(markdown)) {
+    checkCommandText(text, line);
+  }
+
+  // Fenced code blocks
+  let openFence: { marker: string; startLine: number } | undefined;
+  let blockLines: string[] = [];
+  markdown.split('\n').forEach((lineText, index) => {
+    const opening = /^ {0,3}(`{3,}|~{3,})/.exec(lineText);
+    if (openFence === undefined) {
+      if (opening !== null) {
+        openFence = { marker: opening[1], startLine: index + 2 };
+        blockLines = [];
+      }
+      return;
+    }
+    const closing = /^ {0,3}(`{3,}|~{3,})\s*$/.exec(lineText);
+    if (
+      closing !== null &&
+      closing[1][0] === openFence.marker[0] &&
+      closing[1].length >= openFence.marker.length
+    ) {
+      checkCommandText(blockLines.join('\n'), openFence.startLine);
+      openFence = undefined;
+      return;
+    }
+    blockLines.push(lineText);
+  });
+
+  return results;
+}
+
+describe('repository rules from AGENTS.md and DEVELOPMENT.md', () => {
+  it('uses only styled-components with no CSS files in src/', () => {
+    const cssFiles = listedFiles('src').filter((file) =>
+      /\.(?:css|scss|sass|less|styl)$/i.test(file)
+    );
+
+    expect(cssFiles).toEqual([]);
+  });
+
+  it('keeps ESLint configuration exclusively in root eslint.config.mjs', () => {
+    const files = listedFiles();
+    const pkg = JSON.parse(read('package.json')) as Record<string, unknown>;
+    const legacyOrNestedConfigs = files.filter(
+      (file) =>
+        file !== 'eslint.config.mjs' &&
+        /(?:^|\/)(?:\.eslintrc(?:\..+)?|\.eslintignore|eslint\.config\.[^/]+)$/.test(
+          file
+        )
+    );
+
+    expect(legacyOrNestedConfigs).toEqual([]);
+    expect(pkg).not.toHaveProperty('eslintConfig');
+    expect(existsSync(join(root, 'eslint.config.mjs'))).toBe(true);
+  });
+
+  it('uses only pnpm at pinned Node.js and pnpm versions with no competing root lockfiles', () => {
+    const pkg = JSON.parse(read('package.json')) as {
+      packageManager?: string;
+      engines?: { node?: string; pnpm?: string };
+      scripts?: Record<string, string>;
+    };
+    const nodeVersion = read('.node-version').trim();
+    const nodeMajor = nodeVersion.split('.')[0];
+    const pnpmMatch = pkg.packageManager?.match(/^pnpm@(\d+)\./);
+
+    expect(existsSync(join(root, 'package-lock.json'))).toBe(false);
+    expect(existsSync(join(root, 'yarn.lock'))).toBe(false);
+    expect(pnpmMatch).not.toBeNull();
+    expect(pkg.engines?.node).toBe(`${nodeMajor}.x`);
+    expect(pkg.engines?.pnpm).toBe(`${pnpmMatch?.[1]}.x`);
+
+    const nonPnpmScripts = Object.entries(pkg.scripts ?? {}).filter(([, cmd]) =>
+      /\b(?:npm|npx|yarn)\s+/.test(cmd)
+    );
+    expect(nonPnpmScripts).toEqual([]);
+  });
+
+  it('exposes and documents every ENGINE_FEATURES flag in vite.config.mts and README.md', () => {
+    const viteConfig = read('vite.config.mts');
+    const readme = read('README.md');
+    const missing: string[] = [];
+
+    for (const feature of Object.keys(ENGINE_FEATURES)) {
+      const envVar = `VITE_FEATURE_${feature.toUpperCase()}`;
+      if (!viteConfig.includes(envVar)) {
+        missing.push(`${envVar} missing from vite.config.mts`);
+      }
+      if (!readme.includes(envVar)) {
+        missing.push(`${envVar} missing from README.md`);
+      }
+    }
+
+    expect(missing).toEqual([]);
+  });
+
+  it('keeps vendored public/dependencies/kicanvas.js matching the size and SHA-256 in DEVELOPMENT.md', () => {
+    const development = read('DEVELOPMENT.md');
+    const sizeMatch = development.match(
+      /Downloaded:\s+\d{4}-\d{2}-\d{2},\s+(\d+)\s+bytes/
+    );
+    const hashMatch = development.match(/SHA-256:\s+`([0-9a-f]{64})`/);
+
+    expect(sizeMatch, 'byte size record in DEVELOPMENT.md').not.toBeNull();
+    expect(hashMatch, 'SHA-256 record in DEVELOPMENT.md').not.toBeNull();
+
+    const kicanvasPath = join(root, 'public/dependencies/kicanvas.js');
+    const actualBytes = statSync(kicanvasPath).size;
+    const actualHash = createHash('sha256')
+      .update(readFileSync(kicanvasPath))
+      .digest('hex');
+
+    expect(actualBytes).toBe(Number(sizeMatch?.[1]));
+    expect(actualHash).toBe(hashMatch?.[1]);
+  });
+
+  it('references only real package.json scripts in pnpm commands across agent and contributor docs', () => {
+    const pkg = JSON.parse(read('package.json')) as {
+      scripts: Record<string, string>;
+    };
+    const scripts = new Set(Object.keys(pkg.scripts));
+    const unknown: string[] = [];
+
+    for (const file of agentAndContributorDocs()) {
+      for (const { command, line } of extractPnpmCommands(read(file))) {
+        if (!scripts.has(command) && !PNPM_BUILTINS.has(command)) {
+          unknown.push(
+            `${file}:${line} references unknown script pnpm ${command}`
+          );
+        }
+      }
+    }
+
+    expect(unknown).toEqual([]);
+  });
+
+  it('extracts pnpm commands from fenced code blocks and env-prefixed spans while ignoring flags', () => {
+    const sample = [
+      'Inline `CI=1 pnpm validate:fast` and `pnpm --version`.',
+      '',
+      '```sh',
+      'VALIDATE_MAX_PARALLEL=2 pnpm validate:changed',
+      'pnpm no-such-script',
+      '```',
+    ].join('\n');
+
+    expect(extractPnpmCommands(sample)).toEqual([
+      { command: 'validate:fast', line: 1 },
+      { command: 'validate:changed', line: 4 },
+      { command: 'no-such-script', line: 5 },
+    ]);
+  });
+
+  it('references only existing repository paths in agent and contributor docs', () => {
+    const missing: string[] = [];
+
+    for (const file of agentAndContributorDocs()) {
+      const prose = withoutCodeBlocks(read(file));
+      for (const { text, line } of codeSpansOf(prose)) {
+        const target = text.trim().split('#')[0];
+        if (!REPO_PATH_PREFIX_RE.test(target)) continue;
+        if (/[<>*{}]/.test(target)) continue;
+        if (ALLOWED_NONEXISTENT_DOC_PATHS.has(target)) continue;
+        if (!existsSync(join(root, target))) {
+          missing.push(`${file}:${line} names ${target}, which does not exist`);
+        }
+      }
+    }
+
+    expect(missing).toEqual([]);
+  });
+});
