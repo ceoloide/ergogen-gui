@@ -198,6 +198,7 @@ function usePwaInstallPrompt(): PwaState {
   const [deferredPrompt, setDeferredPrompt] =
     useState<BeforeInstallPromptEvent | null>(null);
   const [isInstalling, setIsInstalling] = useState(false);
+  const isInstallingRef = useRef(false);
   const [isInstalled, setIsInstalled] = useState(false);
 
   // Check if ?force_install is present in the URL query string
@@ -230,6 +231,7 @@ function usePwaInstallPrompt(): PwaState {
     const handleAppInstalled = () => {
       console.log('[PWA] appinstalled event fired.');
       setIsInstalled(true);
+      isInstallingRef.current = false;
       setIsInstalling(false);
     };
 
@@ -248,8 +250,9 @@ function usePwaInstallPrompt(): PwaState {
   const isAvailable = !!deferredPrompt || isForceInstall;
 
   const onInstall = () => {
-    if (isInstalling) return;
+    if (isInstallingRef.current) return;
     trackEvent('pwa_install_click');
+    isInstallingRef.current = true;
     setIsInstalling(true);
     if (deferredPrompt) {
       const promptEvent = deferredPrompt;
@@ -270,6 +273,7 @@ function usePwaInstallPrompt(): PwaState {
           // Recover cleanly if prompt() or userChoice rejects.
         })
         .finally(() => {
+          isInstallingRef.current = false;
           setIsInstalling(false);
           setDeferredPrompt(null);
         });
@@ -280,6 +284,7 @@ function usePwaInstallPrompt(): PwaState {
       alert(
         'PWA installation is not supported by this browser or is restricted on this device. If you are on iOS/iPadOS, please open this site in Safari and select "Add to Home Screen" from the Share menu.'
       );
+      isInstallingRef.current = false;
       setIsInstalling(false);
     }
   };
