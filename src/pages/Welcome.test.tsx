@@ -2,23 +2,44 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import EmptyYAML from '../examples/empty_yaml';
 import { installedEngineVersion } from '../utils/engineRequirements';
+import * as github from '../utils/github';
 import Welcome from './Welcome';
 
-const { createNewConfig, generateNow } = vi.hoisted(() => ({
+const {
+  createNewConfig,
+  generateNow,
+  setConfigInput,
+  setInjectionInput,
+  setError,
+  clearError,
+  setIsGenerating,
+  setInfo,
+} = vi.hoisted(() => ({
   createNewConfig: vi.fn(),
   generateNow: vi.fn(),
+  setConfigInput: vi.fn(),
+  setInjectionInput: vi.fn(),
+  setError: vi.fn(),
+  clearError: vi.fn(),
+  setIsGenerating: vi.fn(),
+  setInfo: vi.fn(),
 }));
+
+let mockInjections: string[][] = [];
 
 vi.mock('../context/ConfigContext', () => ({
   useConfigContext: () => ({
     configInput: '',
-    injectionInput: [],
+    injectionInput: mockInjections,
     pruneDeletedConfigs: vi.fn(),
     createNewConfig,
     generateNow,
-    setConfigInput: vi.fn(),
-    setInjectionInput: vi.fn(),
-    setError: vi.fn(),
+    setConfigInput,
+    setInjectionInput,
+    setError,
+    clearError,
+    setIsGenerating,
+    setInfo,
   }),
 }));
 
@@ -32,8 +53,16 @@ vi.mock('../utils/analytics', () => ({
 describe('Welcome examples', () => {
   afterEach(() => {
     vi.mocked(installedEngineVersion).mockRestore();
+    vi.restoreAllMocks();
+    mockInjections = [];
     createNewConfig.mockClear();
     generateNow.mockClear();
+    setConfigInput.mockClear();
+    setInjectionInput.mockClear();
+    setError.mockClear();
+    clearError.mockClear();
+    setIsGenerating.mockClear();
+    setInfo.mockClear();
   });
 
   it('offers every example on the canonical engine', () => {
@@ -92,6 +121,84 @@ describe('Welcome examples', () => {
     const [config] = generateNow.mock.calls[0];
     expect(createNewConfig).toHaveBeenCalledWith(config);
     expect(config).toContain('\n  engine: 4.2.1\n');
+  });
+
+  it('defers creating a config until injection conflicts resolve, leaves no orphaned config on cancel, and resets isGenerating while paused', async () => {
+    // Arrange
+    mockInjections = [['footprint', 'shared/switch', 'existing code']];
+    vi.spyOn(github, 'fetchConfigFromUrl').mockResolvedValueOnce({
+      config: 'points: { repo: {} }',
+      footprints: [{ name: 'shared/switch', content: 'incoming code' }],
+      outlines: [],
+      templates: [],
+      configPath: 'config.yaml',
+    });
+
+    render(<Welcome />);
+    fireEvent.change(screen.getByLabelText('Repository URL or path'), {
+      target: { value: 'owner/repo' },
+    });
+
+    // Act: trigger repository import that hits a footprint conflict
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Load configuration from repository',
+      })
+    );
+
+    // Assert: conflict dialog opens, config is NOT yet created, loading bar is reset
+    expect(await screen.findByText('Footprint Conflict')).toBeInTheDocument();
+    expect(createNewConfig).not.toHaveBeenCalled();
+    expect(setIsGenerating).toHaveBeenLastCalledWith(false);
+
+    // Act: cancel the conflict dialog
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel loading' }));
+
+    // Assert: still no config created
+    expect(createNewConfig).not.toHaveBeenCalled();
+  });
+
+  it('ignores a stale repository fetch that finishes after the user selects an example', async () => {
+    // Arrange
+    let resolveFetch!: (
+      value: Awaited<ReturnType<typeof github.fetchConfigFromUrl>>
+    ) => void;
+    vi.spyOn(github, 'fetchConfigFromUrl').mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveFetch = resolve;
+        })
+    );
+
+    render(<Welcome />);
+    fireEvent.change(screen.getByLabelText('Repository URL or path'), {
+      target: { value: 'owner/slow-repo' },
+    });
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Load configuration from repository',
+      })
+    );
+
+    // Act: user picks empty configuration while repo fetch is still in flight
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Start with empty configuration' })
+    );
+    await waitFor(() => expect(createNewConfig).toHaveBeenCalledTimes(1));
+
+    // Late repo fetch resolves
+    resolveFetch({
+      config: 'points: { stale_repo: {} }',
+      footprints: [],
+      outlines: [],
+      templates: [],
+      configPath: 'config.yaml',
+    });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    // Assert: stale repo did not overwrite the user's chosen config
+    expect(createNewConfig).toHaveBeenCalledTimes(1);
+    expect(createNewConfig).toHaveBeenCalledWith(EmptyYAML.value);
   });
 });
 

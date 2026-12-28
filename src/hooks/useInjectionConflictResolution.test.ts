@@ -60,4 +60,73 @@ describe('useInjectionConflictResolution', () => {
 
     expect(mockSetInjectionInput).toHaveBeenCalledWith(expectedInjections);
   });
+
+  it('resolves conflicts cleanly when pendingConfig is an empty string instead of deadlocking', async () => {
+    // Arrange
+    mockGetCurrentInjections.mockReturnValue([['footprint', 'fp1', 'old']]);
+    const { result } = renderHook(() =>
+      useInjectionConflictResolution(defaultCallbacks)
+    );
+
+    await act(async () => {
+      await result.current.processInjectionsWithConflictResolution(
+        [['footprint', 'fp1', 'new']],
+        ''
+      );
+    });
+    expect(result.current.currentConflict).toEqual({
+      name: 'fp1',
+      type: 'footprint',
+    });
+
+    // Act
+    await act(async () => {
+      await result.current.handleConflictResolution('overwrite', false);
+    });
+
+    // Assert
+    expect(result.current.currentConflict).toBeNull();
+    expect(mockSetInjectionInput).toHaveBeenCalledWith([
+      ['footprint', 'fp1', 'new'],
+    ]);
+    expect(mockSetConfigInput).toHaveBeenCalledWith('');
+  });
+
+  it('ignores re-entrant double resolution while generateNow is pending', async () => {
+    // Arrange
+    let resolveGenerate!: () => void;
+    mockGenerateNow.mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          resolveGenerate = resolve;
+        })
+    );
+    mockGetCurrentInjections.mockReturnValue([['footprint', 'fp1', 'old']]);
+    const { result } = renderHook(() =>
+      useInjectionConflictResolution(defaultCallbacks)
+    );
+
+    await act(async () => {
+      await result.current.processInjectionsWithConflictResolution(
+        [['footprint', 'fp1', 'new']],
+        'points: {}'
+      );
+    });
+
+    // Act: click overwrite twice in the same tick before generateNow settles
+    let first!: Promise<void>;
+    let second!: Promise<void>;
+    act(() => {
+      first = result.current.handleConflictResolution('overwrite', true);
+      second = result.current.handleConflictResolution('overwrite', true);
+    });
+    resolveGenerate();
+    await act(async () => {
+      await Promise.all([first, second]);
+    });
+
+    // Assert
+    expect(mockGenerateNow).toHaveBeenCalledTimes(1);
+    expect(result.current.currentConflict).toBeNull();
+  });
 });
