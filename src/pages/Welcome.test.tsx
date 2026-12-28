@@ -200,6 +200,82 @@ describe('Welcome examples', () => {
     expect(createNewConfig).toHaveBeenCalledTimes(1);
     expect(createNewConfig).toHaveBeenCalledWith(EmptyYAML.value);
   });
+
+  it('resets isGenerating if Welcome unmounts while a repository import is in flight', async () => {
+    // Arrange
+    let resolveFetch!: (
+      value: Awaited<ReturnType<typeof github.fetchConfigFromUrl>>
+    ) => void;
+    vi.spyOn(github, 'fetchConfigFromUrl').mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveFetch = resolve;
+        })
+    );
+
+    const view = render(<Welcome />);
+    fireEvent.change(screen.getByLabelText('Repository URL or path'), {
+      target: { value: 'owner/in-flight-repo' },
+    });
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Load configuration from repository',
+      })
+    );
+    expect(setIsGenerating).toHaveBeenLastCalledWith(true);
+
+    // Act: user navigates away from /new before the fetch settles
+    view.unmount();
+
+    // Assert: global loading bar is cleared immediately on unmount
+    expect(setIsGenerating).toHaveBeenLastCalledWith(false);
+
+    // Late fetch settling after unmount does not create a config
+    resolveFetch({
+      config: 'points: { late: {} }',
+      footprints: [],
+      outlines: [],
+      templates: [],
+      configPath: 'config.yaml',
+    });
+    await Promise.resolve();
+    expect(createNewConfig).not.toHaveBeenCalled();
+  });
+
+  it('dismisses an open conflict dialog cleanly when the user starts a newer selection', async () => {
+    // Arrange
+    mockInjections = [['footprint', 'shared/switch', 'existing code']];
+    vi.spyOn(github, 'fetchConfigFromUrl').mockResolvedValueOnce({
+      config: 'points: { repo: {} }',
+      footprints: [{ name: 'shared/switch', content: 'incoming code' }],
+      outlines: [],
+      templates: [],
+      configPath: 'config.yaml',
+    });
+
+    render(<Welcome />);
+    fireEvent.change(screen.getByLabelText('Repository URL or path'), {
+      target: { value: 'owner/conflicting-repo' },
+    });
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Load configuration from repository',
+      })
+    );
+    expect(await screen.findByText('Footprint Conflict')).toBeInTheDocument();
+
+    // Act: user triggers a newer selection while the conflict dialog is open
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Start with empty configuration' })
+    );
+
+    // Assert: conflict dialog is dismissed silently and the new config is created
+    await waitFor(() =>
+      expect(screen.queryByText('Footprint Conflict')).not.toBeInTheDocument()
+    );
+    expect(createNewConfig).toHaveBeenCalledWith(EmptyYAML.value);
+    expect(setError).not.toHaveBeenCalledWith('Loading cancelled by user');
+  });
 });
 
 describe('Welcome provider menu', () => {

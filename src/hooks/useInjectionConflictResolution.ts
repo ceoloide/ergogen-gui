@@ -52,6 +52,8 @@ interface UseInjectionConflictResolutionReturn {
   ) => Promise<void>;
   /** Handle cancellation of conflict resolution */
   handleConflictCancel: () => void;
+  /** Silently dismiss any pending conflict queue (e.g., when superseded by a newer selection) */
+  clearConflicts: () => void;
 }
 
 /**
@@ -333,16 +335,23 @@ export const useInjectionConflictResolution = (
   );
 
   /**
-   * Handles cancellation of conflict resolution.
+   * Silently clears any pending conflict state without tracking cancellation or setting an error.
    */
-  const handleConflictCancel = useCallback(() => {
-    trackEvent('conflict_cancelled', { remaining_count: conflictQueue.length });
+  const clearConflicts = useCallback(() => {
     setConflictQueue([]);
     setPendingInjections(null);
     setPendingConfig(null);
     setPendingInjectionsAtConflict(null);
+  }, []);
+
+  /**
+   * Handles cancellation of conflict resolution.
+   */
+  const handleConflictCancel = useCallback(() => {
+    trackEvent('conflict_cancelled', { remaining_count: conflictQueue.length });
+    clearConflicts();
     callbacks.setError?.('Loading cancelled by user');
-  }, [callbacks, conflictQueue.length]);
+  }, [callbacks, clearConflicts, conflictQueue.length]);
 
   const currentConflictSummary = useMemo(
     () =>
@@ -360,5 +369,6 @@ export const useInjectionConflictResolution = (
     processInjectionsWithConflictResolution,
     handleConflictResolution,
     handleConflictCancel,
+    clearConflicts,
   };
 };
