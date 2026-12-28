@@ -778,17 +778,24 @@ experiment's `package.json`, `pnpm-lock.yaml`, or preview SVGs. Run
 
 ```shell
 export ERGOGEN_VERSION=github:ceoloide/ergogen#develop   # or ergogen@<version>
+export pnpm_config_verify_deps_before_run=false
 node scripts/preinstall.js
 pnpm install --no-frozen-lockfile
 pnpm dev
 ```
 
 `scripts/preinstall.js` backs up `package.json`, and `postinstall` restores it.
-Keep `ERGOGEN_VERSION` exported while you work in that checkout. Engine
-preparation fails if `ERGOGEN_VERSION` differs from the installed specifier, and
-Vite also reads it as the displayed engine identity. While `ERGOGEN_VERSION` is
-set, Vitest excludes the engine contract tests, so validation does not run them.
-[Run them explicitly](#engine-contract-tests). Before you report canonical test
+`package.json` then names the canonical engine and the lockfile names the
+experiment. By default, pnpm 11 installs again before a script when the two
+differ, which brings back the canonical engine, so
+`pnpm_config_verify_deps_before_run=false` turns that check off. Keep both
+variables exported while you work in that checkout, and unset both before you go
+back to the canonical engine.
+
+Engine preparation fails if `ERGOGEN_VERSION` differs from the installed
+specifier, and Vite also reads it as the displayed engine identity. While
+`ERGOGEN_VERSION` is set, Vitest excludes the engine contract tests, so
+validation does not run them. [Run them explicitly](#engine-contract-tests). Before you report canonical test
 results, restore canonical inputs and reinstall with `--frozen-lockfile`.
 
 ### Deployment engine
@@ -814,14 +821,23 @@ non-canonical engine in a separate checkout before you select it.
 On every run, `node scripts/ci/deploy-engine.mts resolve` in the `build` job
 pins a branch or tag to one commit. The install step runs the
 [engine experiments](#engine-experiments) procedure with that pinned specifier,
-and `deploy-engine.mts verify` and `pnpm validate` use it too. `pnpm validate`
-runs with `pnpm_config_verify_deps_before_run=false`. After an override,
-`package.json` names the canonical engine and the lockfile names the override,
-so pnpm 11 would otherwise install again before the script, patch
-`package.json`, and fail the unit tests. The deploy workflow runs no browser
-tests or `pnpm test:reports`.
+and `deploy-engine.mts verify` and `pnpm validate` use it too. With an override
+only, `resolve` also sets `pnpm_config_verify_deps_before_run=false` for the
+later steps, for the reason that
+[engine experiments](#engine-experiments) gives. A canonical deploy keeps the
+check. The deploy workflow runs no browser tests or `pnpm test:reports`.
 [Deployment engine background](docs/records/background.md#deployment-engine)
 describes each step.
+
+After you change how a deploy installs or builds its engine, commit and run
+`node scripts/ci/check-deploy-engine.mts`. In temporary clones of `HEAD`, it runs
+the steps of the `build` job in `deploy.yaml` through `pnpm validate` with
+Ergogen 4.2.1, and the steps before `pnpm validate` with the canonical engine.
+It fails when a step fails, when pnpm installs again after the install step,
+when the site does not report Ergogen 4.2.1, or when a step changes
+`package.json` or leaves a file behind. It needs network access and takes one
+to two minutes, so neither `pnpm validate` nor CI runs it. Pass a commit to check that
+commit instead of `HEAD`.
 
 The override may select an engine older than the canonical engine. The site then
 hides examples whose `meta.engine` requirement that engine does not meet, along
