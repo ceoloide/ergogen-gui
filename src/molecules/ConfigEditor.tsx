@@ -60,6 +60,9 @@ const ConfigEditor = ({
       options?: { pointsonly?: boolean; isManual?: boolean }
     ) => Promise<void>,
     activeConfigId: null as string | null,
+    isPreview: false,
+    documentVersion: 0,
+    getDocumentVersion: () => 0,
   };
 
   const {
@@ -69,6 +72,9 @@ const ConfigEditor = ({
     injectionInput,
     generateNow,
     activeConfigId,
+    isPreview,
+    documentVersion = 0,
+    getDocumentVersion = () => documentVersion,
   } = configContext ?? defaults;
 
   const latestPropsRef = useRef({
@@ -76,27 +82,37 @@ const ConfigEditor = ({
     setConfigInput,
     injectionInput,
     generateNow,
+    getDocumentVersion,
   });
   latestPropsRef.current = {
     updateRealtimeConfigInput,
     setConfigInput,
     injectionInput,
     generateNow,
+    getDocumentVersion,
   };
 
-  // Create a debounced setConfigInput to avoid updating context on every keystroke
+  // Create a debounced setConfigInput to avoid updating context on every keystroke.
+  // Each scheduled edit carries the documentVersion active when the edit started;
+  // if the workspace switched documents (including blur-on-unmount during a
+  // hashchange or preview->preview load), drop the stale edit instead of writing
+  // it into the new document.
   const debouncedSetConfigInput = useRef(
-    debounce((val: string) => {
-      setConfigInput(val);
+    debounce((val: string, editDocumentVersion: number) => {
+      if (latestPropsRef.current.getDocumentVersion() !== editDocumentVersion) {
+        return;
+      }
+      latestPropsRef.current.setConfigInput(val);
     }, 500)
   ).current;
 
-  // Cleanup debounce on unmount
+  // Cancel pending debounced saves on unmount or when switching configs/preview
+  // so edits from a previous config cannot overwrite the newly active config.
   useEffect(() => {
     return () => {
       debouncedSetConfigInput.cancel();
     };
-  }, [debouncedSetConfigInput]);
+  }, [debouncedSetConfigInput, activeConfigId, isPreview, documentVersion]);
 
   // Sync editor value with context configInput (only when changed from outside)
   useEffect(() => {
@@ -121,12 +137,13 @@ const ConfigEditor = ({
   const handleChange = useCallback(
     (textInput: string | undefined) => {
       if (textInput === undefined) return;
+      const editDocumentVersion = latestPropsRef.current.getDocumentVersion();
 
       // Sync the realtime value ref immediately (without triggering re-renders)
       updateRealtimeConfigInput(textInput);
 
       // Debounce the state/localStorage update
-      debouncedSetConfigInput(textInput);
+      debouncedSetConfigInput(textInput, editDocumentVersion);
     },
     [debouncedSetConfigInput, updateRealtimeConfigInput]
   );
@@ -169,7 +186,7 @@ const ConfigEditor = ({
   return (
     <div className={className} data-testid={dataTestId} aria-label={ariaLabel}>
       <Editor
-        key={activeConfigId || 'preview'}
+        key={`${isPreview ? 'preview' : activeConfigId || 'preview'}-${documentVersion}`}
         height="100%"
         defaultLanguage="yaml"
         language="yaml"

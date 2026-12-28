@@ -2729,6 +2729,120 @@ pcbs:
       expect(capturedContext.error).toMatch(/worker/i);
     });
 
+    it('synchronizes realtimeConfigInputRef across selectConfig(null) and createNewConfig + immediate generateNow', async () => {
+      // Arrange
+      let capturedContext: any = null;
+      const TestComponent = () => {
+        capturedContext = useConfigContext();
+        return null;
+      };
+
+      mockInitialConfig('points: { old: {} }');
+      render(
+        <ConfigContextProvider>
+          <TestComponent />
+        </ConfigContextProvider>
+      );
+
+      // Act: simulate clicking New (selectConfig(null)) then choosing an example
+      act(() => {
+        capturedContext.selectConfig(null);
+      });
+      mockErgogenWorker.postMessage.mockClear();
+
+      const nextConfig = 'points: { example: {} }';
+      await act(async () => {
+        capturedContext.createNewConfig(nextConfig);
+        await capturedContext.generateNow(nextConfig, [], {
+          pointsonly: false,
+        });
+      });
+
+      // Assert: generateNow posts the newly created config instead of reading stale ''
+      expect(mockErgogenWorker.postMessage).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: 'generate',
+          inputConfig: { points: { example: {} } },
+        })
+      );
+    });
+
+    it('does not overwrite a saved config previewSvg when generating a shared preview, and keeps the preview open when deleting a saved config', async () => {
+      // Arrange
+      const now = new Date().toISOString();
+      localStorage.setItem(
+        'ergogen:multi-config',
+        JSON.stringify({
+          version: 2,
+          activeConfigId: 'cfg-1',
+          configs: [
+            {
+              id: 'cfg-1',
+              name: 'Board One',
+              config: 'points: { one: {} }',
+              previewSvg: '<svg>saved-one</svg>',
+              createdAt: now,
+              updatedAt: now,
+            },
+          ],
+        })
+      );
+
+      let capturedContext: any = null;
+      const TestComponent = () => {
+        capturedContext = useConfigContext();
+        return null;
+      };
+
+      render(
+        <ConfigContextProvider>
+          <TestComponent />
+        </ConfigContextProvider>
+      );
+
+      // Act: open shared preview and generate immediately in the same tick
+      await act(async () => {
+        capturedContext.loadPreview('points: { shared: {} }');
+        await capturedContext.generateNow('points: { shared: {} }', [], {
+          pointsonly: false,
+        });
+      });
+      const previewRequestId = getLatestErgogenRequestId();
+
+      act(() => {
+        mockErgogenWorker.onmessage({
+          data: {
+            type: 'success',
+            requestId: previewRequestId,
+            results: {
+              points: { shared: { x: 0, y: 0 } },
+              demo: { svg: '<svg>shared-preview</svg>' },
+            },
+          },
+        } as MessageEvent);
+      });
+
+      // Assert: saved config thumbnail stays untouched
+      const storedAfterPreview = JSON.parse(
+        localStorage.getItem('ergogen:multi-config')!
+      );
+      expect(storedAfterPreview.configs[0].previewSvg).toBe(
+        '<svg>saved-one</svg>'
+      );
+
+      // Act: delete the saved config while shared preview is open
+      act(() => {
+        capturedContext.deleteConfig('cfg-1');
+      });
+
+      // Assert: shared preview and its results remain active
+      expect(capturedContext.isPreview).toBe(true);
+      expect(capturedContext.configInput).toBe('points: { shared: {} }');
+      expect(capturedContext.results).toEqual(
+        expect.objectContaining({ points: { shared: { x: 0, y: 0 } } })
+      );
+    });
+
     it('preserves remaining active config when deleting an inactive config and only clears when deleting the last config', () => {
       const now = new Date().toISOString();
       localStorage.setItem(

@@ -53,13 +53,17 @@ export const buildRequestKey = (
 export const shouldSkipRequest = (
   state: GenerationSessionState,
   requestKey: string,
-  skipIfCurrent?: boolean
+  skipIfCurrent?: boolean,
+  supersededByFullKey?: string
 ): boolean => {
   if (!skipIfCurrent) {
     return false;
   }
   const currentKey = state.active?.requestKey ?? state.settledRequestKey;
-  return currentKey === requestKey;
+  return (
+    currentKey === requestKey ||
+    (supersededByFullKey !== undefined && currentKey === supersededByFullKey)
+  );
 };
 
 export const beginGeneration = (
