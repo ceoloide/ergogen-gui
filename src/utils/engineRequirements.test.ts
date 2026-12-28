@@ -1,3 +1,4 @@
+// @vitest-environment node
 import ergogenPkg from 'ergogen/package.json';
 import {
   ENGINE_FEATURES,

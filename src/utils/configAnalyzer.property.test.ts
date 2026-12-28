@@ -1,3 +1,4 @@
+// @vitest-environment node
 import fc from 'fast-check';
 import yaml from 'js-yaml';
 import { analyzeConfiguration } from './configAnalyzer';

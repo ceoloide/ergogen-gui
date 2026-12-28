@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { injectionFileExtension, isSvgOutline } from './svgOutline';
 
 describe('isSvgOutline', () => {

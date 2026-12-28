@@ -1,3 +1,4 @@
+// @vitest-environment node
 import type { Mock, MockedFunction } from 'vitest';
 import { fetchConfigFromUrl, checkRateLimit } from './github';
 import { parseGitmodules } from './gitProvider';

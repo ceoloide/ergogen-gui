@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { diagnosticCatalog, type DiagnosticCode } from './catalog';
 import { DiagnosticError, formatDiagnostic } from './diagnostic';
 
