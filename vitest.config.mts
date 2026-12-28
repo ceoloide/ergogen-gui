@@ -1,5 +1,5 @@
 import { availableParallelism } from 'node:os';
-import { defineConfig } from 'vitest/config';
+import { defineConfig, type ViteUserConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import { engineAliases } from './vite.config.mts';
 
@@ -28,7 +28,9 @@ export default defineConfig(({ mode }) => {
 
   return {
     resolve: { alias: engineAliases },
-    plugins: [react()],
+    // Vitest 2 depends on its own Vite 5, whose plugin type differs from the
+    // type of the Vite 7 that builds the app. The plugin supports both.
+    plugins: [react()] as ViteUserConfig['plugins'],
     test: {
       globals: true,
       maxWorkers,
