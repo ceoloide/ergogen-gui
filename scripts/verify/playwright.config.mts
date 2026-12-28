@@ -21,7 +21,8 @@
 // With VERIFY_URL, which `pnpm verify --url` sets, the journeys run against
 // the app at that URL, such as the preview of a pull request. The
 // configuration then builds and serves nothing and checks no build ID, and
-// the offline journey does not run.
+// the offline journey does not run. VERIFY_TAGGED, which `pnpm release:health`
+// sets with VERIFY_URL, says that the app can have an analytics tag.
 //
 // VERIFY_SIZE, which `pnpm verify --gallery` sets, names the size of SIZES in
 // proof.mts that the browser emulates, with the options of that size. The
@@ -158,6 +159,7 @@ export default defineConfig({
         buildId: deployed ? '' : buildId,
         baseURL,
         deployed,
+        tagged: env.VERIFY_TAGGED === 'true',
       },
       use: { ...SIZES[size].use, baseURL },
     },

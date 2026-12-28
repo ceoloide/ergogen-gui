@@ -778,17 +778,24 @@ experiment's `package.json`, `pnpm-lock.yaml`, or preview SVGs. Run
 
 ```shell
 export ERGOGEN_VERSION=github:ceoloide/ergogen#develop   # or ergogen@<version>
+export pnpm_config_verify_deps_before_run=false
 node scripts/preinstall.js
 pnpm install --no-frozen-lockfile
 pnpm dev
 ```
 
 `scripts/preinstall.js` backs up `package.json`, and `postinstall` restores it.
-Keep `ERGOGEN_VERSION` exported while you work in that checkout. Engine
-preparation fails if `ERGOGEN_VERSION` differs from the installed specifier, and
-Vite also reads it as the displayed engine identity. While `ERGOGEN_VERSION` is
-set, Vitest excludes the engine contract tests, so validation does not run them.
-[Run them explicitly](#engine-contract-tests). Before you report canonical test
+`package.json` then names the canonical engine and the lockfile names the
+experiment. By default, pnpm 11 installs again before a script when the two
+differ, which brings back the canonical engine, so
+`pnpm_config_verify_deps_before_run=false` turns that check off. Keep both
+variables exported while you work in that checkout, and unset both before you go
+back to the canonical engine.
+
+Engine preparation fails if `ERGOGEN_VERSION` differs from the installed
+specifier, and Vite also reads it as the displayed engine identity. While
+`ERGOGEN_VERSION` is set, Vitest excludes the engine contract tests, so
+validation does not run them. [Run them explicitly](#engine-contract-tests). Before you report canonical test
 results, restore canonical inputs and reinstall with `--frozen-lockfile`.
 
 ### Deployment engine
@@ -814,14 +821,23 @@ non-canonical engine in a separate checkout before you select it.
 On every run, `node scripts/ci/deploy-engine.mts resolve` in the `build` job
 pins a branch or tag to one commit. The install step runs the
 [engine experiments](#engine-experiments) procedure with that pinned specifier,
-and `deploy-engine.mts verify` and `pnpm validate` use it too. `pnpm validate`
-runs with `pnpm_config_verify_deps_before_run=false`. After an override,
-`package.json` names the canonical engine and the lockfile names the override,
-so pnpm 11 would otherwise install again before the script, patch
-`package.json`, and fail the unit tests. The deploy workflow runs no browser
-tests or `pnpm test:reports`.
+and `deploy-engine.mts verify` and `pnpm validate` use it too. With an override
+only, `resolve` also sets `pnpm_config_verify_deps_before_run=false` for the
+later steps, for the reason that
+[engine experiments](#engine-experiments) gives. A canonical deploy keeps the
+check. The deploy workflow runs no browser tests or `pnpm test:reports`.
 [Deployment engine background](docs/records/background.md#deployment-engine)
 describes each step.
+
+After you change how a deploy installs or builds its engine, commit and run
+`node scripts/ci/check-deploy-engine.mts`. In temporary clones of `HEAD`, it runs
+the steps of the `build` job in `deploy.yaml` through `pnpm validate` with
+Ergogen 4.2.1, and the steps before `pnpm validate` with the canonical engine.
+It fails when a step fails, when pnpm installs again after the install step,
+when the site does not report Ergogen 4.2.1, or when a step changes
+`package.json` or leaves a file behind. It needs network access and takes one
+to two minutes, so neither `pnpm validate` nor CI runs it. Pass a commit to check that
+commit instead of `HEAD`.
 
 The override may select an engine older than the canonical engine. The site then
 hides examples whose `meta.engine` requirement that engine does not meet, along
@@ -998,6 +1014,81 @@ git log --format='%H %s%n%(trailers)' origin/gh-pages
 `gh-pages` keeps every release, so it only grows. Shallow or single-branch
 clones such as `git clone --single-branch` skip it. See
 [Release history size](docs/records/background.md#release-history-size).
+
+#### Release health
+
+`pnpm release:health <site-or-url>` runs the editor and generation journey of
+[`pnpm verify`](#verification) against a public site, prints whether it passed,
+and keeps the proof in `reports/verify/generate/`:
+
+```shell
+pnpm release:health qa
+pnpm release:health production --metrics-file metrics.json
+pnpm release:health https://<owner>.github.io/ergogen-gui/
+```
+
+The browser blocks each request to another origin, so the run adds no session
+to the analytics of the site. The journey fails when a request to Google
+Analytics or Google Tag Manager is not blocked. A fork sets these variables to
+check its own sites by name:
+
+| Site         | Variable                        | Default                        |
+| ------------ | ------------------------------- | ------------------------------ |
+| `qa`         | `RELEASE_HEALTH_QA_URL`         | `https://ergogen.ceoloide.com` |
+| `production` | `RELEASE_HEALTH_PRODUCTION_URL` | `https://ergogen.xyz`          |
+
+`--metrics-file` also compares the exceptions of the two newest versions in a
+JSON file, which you export from any analytics backend:
+
+```json
+{
+  "site": "ergogen.example.com",
+  "versions": [
+    {
+      "version": "1.2.0",
+      "sessions": 400,
+      "exceptions": [
+        { "error_code": "STL_WORKER_FAILED", "kind": "app", "sessions": 6 },
+        { "error_code": "CONFIG_INVALID", "kind": "config", "sessions": 90 }
+      ]
+    },
+    {
+      "version": "1.1.9",
+      "sessions": 900,
+      "exceptions": [{ "message": "Worker crash", "sessions": 9 }]
+    }
+  ]
+}
+```
+
+- `site` is the hostname that every row comes from, and must be the hostname of
+  the checked site, because two sites have different visitors.
+- `versions` holds the versions in any order, each once. `version` is the
+  `gui_version` of the events, three numbers separated by dots. `sessions`
+  counts all sessions of the version, also those without an exception.
+- Each row of `exceptions` has `sessions`, the number of sessions that sent the
+  exception, not the number of events. It also has an `error_code`, a
+  `message`, or both. A row with an `error_code` needs the `kind` of the code,
+  `app` or `config` (see [Diagnostics](docs/diagnostics.md#analytics-parameters),
+  where the event calls it `error_kind`).
+
+The script ignores rows of the kind `config`, and groups the others by
+`error_code`, or by `message` when a row has no code. The measure is the sum of
+their `sessions` as a share of the sessions of the version, at most 100%. A
+session that sent two different exceptions counts in both rows. The script
+lists each code or message that only the newest version has, and prints one
+result:
+
+- `worse` when the share of the newest version is higher than the share of the
+  previous version, by any amount. Read the printed counts, because a small
+  difference can be chance.
+- `same` when it is equal or lower.
+- `unknown` when the newest version has fewer than 100 sessions, when the file
+  has fewer than two versions, or when the previous version has no session.
+
+The exit status is 0 when the journey passed and the result is not `worse`, 1
+when the journey failed or the result is `worse`, and 2 when an argument or the
+file is wrong.
 
 #### Rolling back a release
 

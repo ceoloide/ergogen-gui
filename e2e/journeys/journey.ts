@@ -1,7 +1,7 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { stripVTControlCharacters } from 'node:util';
-import type { Page } from '@playwright/test';
+import type { Page, Request } from '@playwright/test';
 import { test as base, expect } from '../fixtures';
 import { ReadinessLog } from '../utils/readiness';
 import { isAnalyticsHost } from './app';
@@ -19,6 +19,11 @@ interface JourneyMetadata {
    * such as the preview of a pull request, which has no analytics tag.
    */
   deployed: boolean;
+  /**
+   * True when `pnpm release:health` runs the journey against a deployed app
+   * that can have an analytics tag.
+   */
+  tagged: boolean;
 }
 
 export interface Journey {
@@ -89,8 +94,8 @@ async function capture(page: Page, folder: string, name: string) {
  */
 export const test = base.extend<{ journey: Journey }>({
   journey: async ({ page }, use, testInfo) => {
-    const { proofDir, buildId, baseURL, commit, dirty, deployed } = testInfo
-      .project.metadata as JourneyMetadata;
+    const { proofDir, buildId, baseURL, commit, dirty, deployed, tagged } =
+      testInfo.project.metadata as JourneyMetadata;
     const feature = basename(testInfo.file, '.journey.ts');
     const folder = join(proofDir, feature);
     rmSync(folder, { recursive: true, force: true });
@@ -102,12 +107,23 @@ export const test = base.extend<{ journey: Journey }>({
     // context reports the requests of its pages and service workers, also
     // those that e2e/fixtures.ts blocks.
     const analyticsHosts = new Set<string>();
+    // The requests to those hosts that the browser did not block.
+    const unblockedAnalytics = new Set<Request>();
     const listen = (followed: Page) => {
       followed.on('console', (message) => readiness.record(message.text()));
       followed.on('pageerror', (error) => pageErrors.push(error.message));
       followed.context().on('request', (request) => {
         const { hostname } = new URL(request.url());
-        if (isAnalyticsHost(hostname)) analyticsHosts.add(hostname);
+        if (!isAnalyticsHost(hostname)) return;
+        analyticsHosts.add(hostname);
+        unblockedAnalytics.add(request);
+      });
+      followed.context().on('requestfailed', (request) => {
+        // Chromium ends the text with `.Inspector` when Playwright blocked it.
+        const error = request.failure()?.errorText ?? '';
+        if (error.startsWith('net::ERR_BLOCKED_BY_CLIENT')) {
+          unblockedAnalytics.delete(request);
+        }
       });
     };
     let proofPage = page;
@@ -150,17 +166,27 @@ export const test = base.extend<{ journey: Journey }>({
     // A test that timed out stopped inside a step, which stays failed.
     if (running) running.proof.durationMs = Date.now() - running.started;
     // A deployed app has no analytics tag, so the browser may send no request
-    // to Google Analytics or Google Tag Manager. A soft assertion fails the
-    // test and adds its message, with the hosts, to the errors that
-    // result.json keeps.
+    // to Google Analytics or Google Tag Manager. An app that can have a tag may
+    // try, but each request must be blocked, so that the run adds no session.
+    // A soft assertion fails the test and adds its message, with the hosts or
+    // the URLs, to the errors that result.json keeps.
     if (deployed) {
       observed.analyticsHosts = [...analyticsHosts].sort();
-      expect
-        .soft(
-          observed.analyticsHosts,
-          'Analytics hosts that the browser sent a request to'
-        )
-        .toEqual([]);
+      if (tagged) {
+        expect
+          .soft(
+            [...unblockedAnalytics].map((request) => request.url()),
+            'Analytics requests that the browser did not block'
+          )
+          .toEqual([]);
+      } else {
+        expect
+          .soft(
+            observed.analyticsHosts,
+            'Analytics hosts that the browser sent a request to'
+          )
+          .toEqual([]);
+      }
     }
     const passed = testInfo.status === 'passed';
     let failure: JourneyResult['failure'];

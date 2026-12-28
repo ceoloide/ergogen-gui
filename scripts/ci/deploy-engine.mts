@@ -11,7 +11,10 @@
 // up now with `git ls-remote`, so the build never reuses a commit that an
 // older lockfile recorded for the same name. It prints the specifier to
 // install, `github:<owner>/<repo>#<commit>`, and writes it as the `specifier`
-// step output.
+// step output. For the later steps it also sets the engine identity of the
+// build and turns off the install that pnpm runs before a script: postinstall
+// restores package.json, so that install would replace the configured engine.
+// The canonical engine keeps pnpm's check.
 //
 // `verify` reads what pnpm installed and fails unless it is the expected
 // specifier and commit: ERGOGEN_VERSION when set, else the package.json
@@ -202,7 +205,7 @@ const main = (command: string | undefined) => {
     if (specifier && process.env.GITHUB_ENV) {
       appendFileSync(
         process.env.GITHUB_ENV,
-        `VITE_ERGOGEN_VERSION=${specifier}\n`
+        `VITE_ERGOGEN_VERSION=${specifier}\npnpm_config_verify_deps_before_run=false\n`
       );
     }
     return;

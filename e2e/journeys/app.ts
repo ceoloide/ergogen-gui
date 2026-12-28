@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import type { Browser, Locator, Page } from '@playwright/test';
+import { blockOtherHosts } from '../utils/blockOtherHosts';
 
 // Google Analytics and Google Tag Manager, on any subdomain.
 export const isAnalyticsHost = (hostname: string) =>
@@ -173,12 +174,7 @@ export function pcbFootprints(kicadPcb: string) {
 // request to another host than `baseURL`, as e2e/fixtures.ts does for the
 // page of a journey. Close its context at the end of the journey.
 export async function newContextPage(browser: Browser, baseURL: string) {
-  const origin = new URL(baseURL).origin;
   const context = await browser.newContext({ baseURL });
-  await context.route('**/*', (route) =>
-    new URL(route.request().url()).origin === origin
-      ? route.continue()
-      : route.abort('blockedbyclient')
-  );
+  await blockOtherHosts(context, baseURL);
   return context.newPage();
 }

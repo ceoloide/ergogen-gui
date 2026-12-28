@@ -229,14 +229,25 @@ function missingResult(
   };
 }
 
-async function verify(
+/**
+ * Runs the journeys of the features and returns the exit status. `tagged` says
+ * that the app at `url` can have an analytics tag. Its requests to analytics
+ * are blocked, and a journey fails only when one is not.
+ */
+export async function verify(
   chosen: string[],
   context: Context,
   {
     url,
+    tagged = false,
     size = 'desktop',
     builds,
-  }: { url?: string; size?: Size; builds?: SideBuilds } = {}
+  }: {
+    url?: string;
+    tagged?: boolean;
+    size?: Size;
+    builds?: SideBuilds;
+  } = {}
 ): Promise<number> {
   const { root, print } = context;
   const proofDir = join(root, proofPath(size));
@@ -271,6 +282,7 @@ async function verify(
         VERIFY_FEATURES: chosen.join(','),
         VERIFY_SIZE: size,
         ...(url === undefined ? {} : { VERIFY_URL: url }),
+        ...(tagged ? { VERIFY_TAGGED: 'true' } : {}),
       },
       log,
     });
@@ -603,13 +615,16 @@ function doctor(context: Context): number {
   return checks.every(([passed]) => passed) ? 0 : 1;
 }
 
+/** Runs Playwright in this checkout. */
+export const checkoutContext: Context = {
+  root: fileURLToPath(new URL('../..', import.meta.url)),
+  runPlaywright,
+  print: (line) => console.log(line),
+};
+
 export async function main(
   args: string[],
-  context: Context = {
-    root: fileURLToPath(new URL('../..', import.meta.url)),
-    runPlaywright,
-    print: (line) => console.log(line),
-  }
+  context: Context = checkoutContext
 ): Promise<number> {
   let parsed;
   try {
