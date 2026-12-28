@@ -1,3 +1,4 @@
+// @vitest-environment node
 const mockClientsClaim = vi.fn();
 const mockPrecacheAndRoute = vi.fn();
 const mockCreateHandlerBoundToURL = vi.fn(

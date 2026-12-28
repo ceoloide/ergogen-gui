@@ -1,3 +1,4 @@
+// @vitest-environment node
 import type { Mock } from 'vitest';
 import { loadLocalFile } from './localFiles';
 import JSZip from 'jszip';

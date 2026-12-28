@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { createHash } from 'node:crypto';
 import * as ergogen from 'ergogen';
 import yaml from 'js-yaml';

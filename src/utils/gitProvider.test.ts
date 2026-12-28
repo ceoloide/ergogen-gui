@@ -1,3 +1,4 @@
+// @vitest-environment node
 import type { MockInstance } from 'vitest';
 import { gitProviderRegistry, RateLimitError } from './gitProvider';
 import { fetchConfigFromUrl } from './github';

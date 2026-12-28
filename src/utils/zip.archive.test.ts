@@ -1,3 +1,4 @@
+// @vitest-environment node
 import JSZip from 'jszip';
 import { addResultsToZip, getUniqueName, writeInjections } from './zip';
 

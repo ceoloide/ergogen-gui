@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
 import { installedEngineVersion } from '../utils/engineRequirements';
 import EmptyYAML from './empty_yaml';

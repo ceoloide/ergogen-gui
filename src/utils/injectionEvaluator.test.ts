@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { createInjectionModule } from './injectionEvaluator';
 
 describe('injectionEvaluator', () => {

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { previewKind, resolvePreview } from './preview';
 import { Results } from '../types/results';
 
