@@ -583,5 +583,110 @@ describe('BulkDownloadDialog', () => {
       // Assert
       expect(signal?.aborted).toBe(true);
     });
+
+    it('preserves user selection and in-flight export state when configs update while open, and aborts on unmount', async () => {
+      // Arrange
+      let signal: AbortSignal | undefined;
+      (exportConfigsProgressively as Mock).mockImplementation(
+        (...args: unknown[]) => {
+          signal = (args[7] as { signal: AbortSignal }).signal;
+          return new Promise(() => {});
+        }
+      );
+      const { rerender, unmount } = render(
+        <BulkDownloadDialog
+          isOpen={true}
+          configs={mockConfigs}
+          injections={[]}
+          debug={false}
+          stlPreview={false}
+          onClose={mockOnClose}
+        />
+      );
+
+      // Uncheck one config, then simulate a background preview updating configs
+      fireEvent.click(screen.getByLabelText('Ergonomic Board'));
+      expect(
+        (screen.getByLabelText('Ergonomic Board') as HTMLInputElement).checked
+      ).toBe(false);
+
+      const updatedConfigs = mockConfigs.map((c) => ({ ...c }));
+      rerender(
+        <BulkDownloadDialog
+          isOpen={true}
+          configs={updatedConfigs}
+          injections={[]}
+          debug={false}
+          stlPreview={false}
+          onClose={mockOnClose}
+        />
+      );
+      expect(
+        (screen.getByLabelText('Ergonomic Board') as HTMLInputElement).checked
+      ).toBe(false);
+
+      // Start exporting and update configs again mid-export
+      fireEvent.click(screen.getByRole('button', { name: /Download \(1\)/i }));
+      expect(screen.getByText('Preparing...')).toBeInTheDocument();
+
+      rerender(
+        <BulkDownloadDialog
+          isOpen={true}
+          configs={updatedConfigs.map((c) => ({ ...c }))}
+          injections={[]}
+          debug={false}
+          stlPreview={false}
+          onClose={mockOnClose}
+        />
+      );
+
+      // Assert: still exporting (did not reset back to selection form)
+      expect(screen.getByText('Preparing...')).toBeInTheDocument();
+      expect(signal?.aborted).toBe(false);
+
+      // Act: unmount dialog while exporting
+      unmount();
+
+      // Assert: in-flight export signal is aborted on unmount
+      expect(signal?.aborted).toBe(true);
+    });
+
+    it('does not track bulk_download_failed when an aborted export rejects', async () => {
+      // Arrange
+      let rejectExport!: (err: Error) => void;
+      (exportConfigsProgressively as Mock).mockImplementation(
+        () =>
+          new Promise((_, reject) => {
+            rejectExport = reject;
+          })
+      );
+      render(
+        <BulkDownloadDialog
+          isOpen={true}
+          configs={mockConfigs}
+          injections={[]}
+          debug={false}
+          stlPreview={false}
+          onClose={mockOnClose}
+        />
+      );
+      fireEvent.click(screen.getByRole('button', { name: /Download \(2\)/i }));
+
+      // Act: cancel, then export promise rejects
+      fireEvent.click(screen.getByRole('button', { name: /cancel/i }));
+      await act(async () => {
+        rejectExport(new Error('Aborted'));
+      });
+
+      // Assert: only bulk_download_cancelled is tracked, not bulk_download_failed
+      expect(trackEvent).toHaveBeenCalledWith(
+        'bulk_download_cancelled',
+        expect.any(Object)
+      );
+      expect(trackEvent).not.toHaveBeenCalledWith(
+        'bulk_download_failed',
+        expect.anything()
+      );
+    });
   });
 });
