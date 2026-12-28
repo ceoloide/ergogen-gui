@@ -31,7 +31,8 @@ test('generates the outputs of a configuration typed in the editor', async ({
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
 
   await journey.step('Open the app', async () => {
-    await page.goto('/');
+    // Relative, so that a site below a base path opens at that path.
+    await page.goto('./');
     await expect(
       page.getByRole('heading', { name: 'Ergogen Web UI' })
     ).toBeVisible();

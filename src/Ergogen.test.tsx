@@ -372,6 +372,22 @@ describe('Ergogen Privacy settings', () => {
       screen.queryByText(/built without an analytics tag ID/)
     ).not.toBeInTheDocument();
   });
+
+  it('describes Send Usage Metrics as telemetry without calling it anonymous', () => {
+    // Arrange
+    vi.stubEnv('VITE_GTAG_ID', 'G-TEST12345');
+
+    // Act
+    render(<Ergogen />);
+
+    // Assert
+    expect(
+      screen.getByText(
+        'Help improve Ergogen Web UI by sharing usage statistics and telemetry. Your configs are not sent.'
+      )
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/anonymous/i)).not.toBeInTheDocument();
+  });
 });
 
 describe('Ergogen realtime editor input, shortcut gating, and pure preview resolution', () => {

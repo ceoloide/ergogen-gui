@@ -22,6 +22,7 @@ import {
   type Context,
   main,
   type RunPlaywright,
+  verify,
 } from '../scripts/verify/verify.mts';
 
 const git = (root: string, ...args: string[]) =>
@@ -290,6 +291,22 @@ describe('pnpm verify', () => {
     expect(printed).toEqual([
       'generate: passed. Proof in reports/verify/generate/.',
     ]);
+  });
+
+  it('tells the journey that the app at the URL can have an analytics tag', async () => {
+    // Act
+    const status = await verify(
+      ['generate'],
+      context(0, () => writeJourneyResult(root, 'generate', 'passed')),
+      { url: 'https://example.com/', tagged: true }
+    );
+
+    // Assert
+    expect(status).toBe(0);
+    expect(runs[0].env).toMatchObject({
+      VERIFY_URL: 'https://example.com/',
+      VERIFY_TAGGED: 'true',
+    });
   });
 
   it.each([
@@ -1116,6 +1133,21 @@ describe('pnpm verify configuration modes', () => {
       baseURL: url,
       buildId: '',
       deployed: true,
+      tagged: false,
+    });
+  });
+
+  it('tells the journeys when the app at VERIFY_URL can have an analytics tag', async () => {
+    // Act
+    const config = await loadConfig({
+      VERIFY_URL: 'https://example.com/',
+      VERIFY_TAGGED: 'true',
+    });
+
+    // Assert
+    expect(config.projects![0].metadata).toMatchObject({
+      deployed: true,
+      tagged: true,
     });
   });
 });

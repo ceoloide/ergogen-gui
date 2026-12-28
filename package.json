@@ -1,6 +1,6 @@
 {
   "name": "ergogen-gui",
-  "version": "0.21.13",
+  "version": "0.21.15",
   "description": "A web-based GUI for Ergogen, the ergonomic keyboard layout generator.",
   "license": "MIT",
   "private": false,
@@ -60,6 +60,7 @@
     "check:version": "node scripts/ci/check-version.mts",
     "check:reproducible-build": "node scripts/ci/check-reproducible-build.mts",
     "verify": "node scripts/verify/verify.mts",
+    "release:health": "node scripts/release/health.mts",
     "release:image": "node scripts/release/release-image.mts",
     "test": "pnpm test:unit && pnpm test:e2e",
     "format": "prettier --write .",

@@ -64,7 +64,9 @@ jobs:
       # The ERGOGEN_VERSION repository variable selects this deployment's
       # engine; unset keeps the canonical frozen install. A branch or tag is
       # resolved to a commit here, and install, check and build all use that
-      # one pinned specifier (see DEVELOPMENT.md, "Deployment engine").
+      # one pinned specifier (see DEVELOPMENT.md, "Deployment engine"). With an
+      # override, this step also turns off, for the later steps, the install
+      # that pnpm runs before a script. It would bring back the canonical engine.
       - name: Resolve engine
         id: engine
         run: node scripts/ci/deploy-engine.mts resolve
@@ -88,15 +90,9 @@ jobs:
         run: |
           pnpm tools:install
           echo "$PWD/.tools/bin" >> "$GITHUB_PATH"
-      # With an engine override, postinstall restores package.json while the
-      # lockfile keeps the override, so pnpm 11 would install again before the
-      # script. That install reruns preinstall, which patches package.json,
-      # and then fails on the frozen lockfile, so the tests would read the
-      # patched package.json. The install step already installed everything.
       - name: Validate production build
         run: pnpm validate
         env:
-          pnpm_config_verify_deps_before_run: 'false'
           ERGOGEN_VERSION: ${{ steps.engine.outputs.specifier }}
           VITE_GTAG_ID: ${{ vars.VITE_GTAG_ID }}
           VITE_PUBLIC_URL: ${{ vars.PUBLIC_URL }}

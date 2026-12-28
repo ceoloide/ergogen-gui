@@ -207,14 +207,11 @@ export function analyzeConfiguration(
     (canonicalObj.cases || {}) as Record<string, unknown>
   ).length;
 
-  // 3. Flags and Metadata
+  // 3. Flags and zone count
   const is_reversible = searchRecursive(canonicalObj.pcbs, [
     'reversible',
     'reverse',
   ]);
-  const metaObj = (canonicalObj.meta || {}) as Record<string, unknown>;
-  const metaName = (metaObj.name as string) ?? 'no_name';
-  const metaAuthor = (metaObj.author as string) ?? 'no_author';
   const pointsStanza = (canonicalObj.points || {}) as Record<string, unknown>;
   const count_zones = Object.keys(
     (pointsStanza.zones || {}) as Record<string, unknown>
@@ -334,9 +331,7 @@ export function analyzeConfiguration(
     )
     .join('|');
 
-  const hashInput = `${metaName}|${metaAuthor}|${serialized_points}`;
-  const fullHash = sha256(hashInput);
-  const config_id = fullHash.substring(0, 12);
+  const config_id = sha256(serialized_points).substring(0, 12);
 
   const keyboard_keys =
     !is_mirrored && is_reversible ? matrix_keys * 2 : matrix_keys;

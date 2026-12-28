@@ -851,7 +851,7 @@ const Ergogen = ({ pwaState }: ErgogenProps) => {
                         label={'Send Usage Metrics'}
                         description={
                           hasAnalyticsTagId
-                            ? 'Help improve Ergogen Web UI by sharing anonymous usage statistics.'
+                            ? 'Help improve Ergogen Web UI by sharing usage statistics and telemetry. Your configs are not sent.'
                             : 'Unavailable: this copy of Ergogen Web UI was built without an analytics tag ID, so no usage statistics are sent.'
                         }
                         setSelected={configContext.setSendUsageMetrics}

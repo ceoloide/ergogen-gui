@@ -309,10 +309,12 @@ describe('deploy-engine.mts command', () => {
     expect(result.summary).toContain('canonical');
   });
 
-  it('sets the Vite engine identity to the selected commit', () => {
+  it('sets the engine identity and turns off the install before scripts for an override', () => {
     const pinned = `github:ceoloide/ergogen#${freshCommit}`;
     const result = run(pinned);
-    expect(result.environment).toBe(`VITE_ERGOGEN_VERSION=${pinned}\n`);
+    expect(result.environment).toBe(
+      `VITE_ERGOGEN_VERSION=${pinned}\npnpm_config_verify_deps_before_run=false\n`
+    );
   });
 
   it('fails with one escaped annotation for an invalid value', () => {
