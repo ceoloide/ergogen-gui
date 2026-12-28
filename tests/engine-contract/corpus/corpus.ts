@@ -18,8 +18,11 @@ export const staggeredThumbsConfig = fixtureText('staggered-thumbs.yaml');
 export const invalidSyntaxConfig = fixtureText('invalid-syntax.yaml');
 export const unknownOutlineConfig = fixtureText('unknown-outline.yaml');
 
-/** The custom footprint, in the app's `[type, name, code]` injection shape. */
-export const probePadInjection: string[] = [
+/** The app's injection shape for one custom file. */
+type Injection = [type: string, name: string, code: string];
+
+/** The custom footprint. */
+export const probePadInjection: Injection = [
   'footprint',
   'corpus/probe_pad',
   fixtureText('footprints/corpus/probe_pad.js'),
@@ -38,7 +41,7 @@ const replaceOnce = (text: string, from: string, to: string): string => {
  * earlier request stays registered in it; with a name nothing else injects,
  * bulk export only compiles if it passes its own injections.
  */
-export const bulkProbePadInjection: string[] = [
+export const bulkProbePadInjection: Injection = [
   'footprint',
   'corpus/bulk_probe_pad',
   replaceOnce(

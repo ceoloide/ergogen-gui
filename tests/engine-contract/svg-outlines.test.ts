@@ -2,7 +2,7 @@ import * as ergogen from 'ergogen';
 import engineFootprints from 'ergogen/src/footprints';
 import * as engineIo from 'ergogen/src/io';
 import JSZip from 'jszip';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, assert, describe, expect, it, vi } from 'vitest';
 import Tiny20 from '../../src/examples/tiny20';
 import { mapSeparateToInjectionsArray } from '../../src/utils/ergogenBundleLoader';
 import { fetchConfigFromUrl } from '../../src/utils/github';
@@ -52,6 +52,12 @@ outlines:
 type Success = Extract<WorkerResponse, { type: 'success' }>;
 type Outputs = { outlines: Record<string, { dxf: string }> };
 
+const outlineDxf = (results: unknown, name: string) => {
+  const outline = (results as Outputs).outlines[name];
+  assert(outline, `outline ${name} is generated`);
+  return outline.dxf;
+};
+
 const succeeded = (response: WorkerResponse): Success => {
   if (response.type !== 'success') {
     throw new Error(`Expected a generation, got: ${response.error}`);
@@ -59,7 +65,7 @@ const succeeded = (response: WorkerResponse): Success => {
   return response;
 };
 const frameDxf = (response: WorkerResponse) =>
-  (succeeded(response).results as Outputs).outlines.frame.dxf;
+  outlineDxf(succeeded(response).results, 'frame');
 
 /**
  * The DXF of `frame` that the command line of Ergogen writes for a bundle with
@@ -80,7 +86,7 @@ const commandLineDxf = async (fileName: string, text: string) => {
     ergogen.inject(type, name, value);
   }
   const results = await ergogen.process(configText, {}, () => undefined);
-  return (results as Outputs).outlines.frame.dxf;
+  return outlineDxf(results, 'frame');
 };
 
 describe('an SVG outline file', () => {
@@ -224,7 +230,7 @@ describe('an outline that does not load', () => {
       // Assert
       const { warnings, results } = succeeded(response);
       expect(warnings).toEqual([`Skipped outline "${outline}": ${reason}`]);
-      expect((results as Outputs).outlines.plate.dxf).toContain('ENTITIES');
+      expect(outlineDxf(results, 'plate')).toContain('ENTITIES');
     }
   );
 
