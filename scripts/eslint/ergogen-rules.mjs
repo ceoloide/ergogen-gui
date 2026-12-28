@@ -1,3 +1,6 @@
+import path from 'node:path';
+
+const CSS_IMPORT_RE = /\.(?:css|scss|sass|less|styl)(?:\?.*)?$/i;
 const HEX_COLOR_RE =
   /#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{4}|[0-9a-fA-F]{3})\b/g;
 const PURE_HEX_COLOR_RE =
@@ -317,9 +320,269 @@ const styledTransientProps = {
   },
 };
 
+const TEST_ROOT_NAMES = new Set(['test', 'it', 'describe', 'suite', 'context']);
+const BANNED_TEST_MODIFIERS = new Set(['skip', 'only', 'fixme']);
+const BANNED_TEST_IDENTIFIERS = new Set([
+  'xit',
+  'xdescribe',
+  'xtest',
+  'fit',
+  'fdescribe',
+  'ftest',
+]);
+
+const rootIdentifierName = (node) => {
+  let current = node;
+  while (current) {
+    if (current.type === 'Identifier') return current.name;
+    if (current.type === 'MemberExpression') current = current.object;
+    else if (current.type === 'CallExpression') current = current.callee;
+    else return null;
+  }
+  return null;
+};
+
+const isLocalStorageObject = (node) =>
+  (node.type === 'Identifier' && node.name === 'localStorage') ||
+  (node.type === 'MemberExpression' &&
+    !node.computed &&
+    node.property.type === 'Identifier' &&
+    node.property.name === 'localStorage' &&
+    node.object.type === 'Identifier' &&
+    (node.object.name === 'window' ||
+      node.object.name === 'globalThis' ||
+      node.object.name === 'self'));
+
+const noCssImports = {
+  meta: {
+    type: 'problem',
+    docs: {
+      description:
+        'Forbid CSS stylesheet imports; use styled-components and src/theme/theme.ts instead.',
+    },
+    schema: [],
+  },
+  create(context) {
+    const checkSource = (node, source) => {
+      if (typeof source === 'string' && CSS_IMPORT_RE.test(source)) {
+        context.report({
+          node,
+          message: `Do not import CSS files ("${source}"). Style components and global styles with styled-components and tokens from src/theme/theme.ts.`,
+        });
+      }
+    };
+    return {
+      ImportDeclaration(node) {
+        checkSource(node.source, node.source.value);
+      },
+      ExportNamedDeclaration(node) {
+        if (node.source) checkSource(node.source, node.source.value);
+      },
+      ExportAllDeclaration(node) {
+        if (node.source) checkSource(node.source, node.source.value);
+      },
+      ImportExpression(node) {
+        if (node.source.type === 'Literal') {
+          checkSource(node.source, node.source.value);
+        }
+      },
+      CallExpression(node) {
+        if (
+          node.callee.type === 'Identifier' &&
+          node.callee.name === 'require' &&
+          node.arguments[0]?.type === 'Literal'
+        ) {
+          checkSource(node.arguments[0], node.arguments[0].value);
+        }
+      },
+    };
+  },
+};
+
+const noInlineEslintConfig = {
+  meta: {
+    type: 'problem',
+    docs: {
+      description:
+        'Forbid inline /* eslint ... */ and /* eslint-env ... */ rule configuration comments; put ESLint rules only in eslint.config.mjs.',
+    },
+    schema: [],
+  },
+  create(context) {
+    return {
+      Program() {
+        for (const comment of context.sourceCode.getAllComments()) {
+          if (comment.type !== 'Block') continue;
+          if (/^\s*eslint(?:-env)?\s+/.test(comment.value)) {
+            context.report({
+              loc: comment.loc,
+              message:
+                'Put ESLint rules only in eslint.config.mjs, not in inline /* eslint ... */ comments.',
+            });
+          }
+        }
+      },
+    };
+  },
+};
+
+const noSkippedOrFocusedTests = {
+  meta: {
+    type: 'problem',
+    docs: {
+      description:
+        'Forbid skipped or focused tests (.skip, .only, .fixme, xit, xdescribe, fit, fdescribe).',
+    },
+    schema: [],
+  },
+  create(context) {
+    return {
+      CallExpression(node) {
+        if (
+          node.callee.type === 'Identifier' &&
+          BANNED_TEST_IDENTIFIERS.has(node.callee.name)
+        ) {
+          context.report({
+            node: node.callee,
+            message: `Do not skip or focus tests ("${node.callee.name}"). Fix or remove the test instead of disabling it.`,
+          });
+        }
+      },
+      MemberExpression(node) {
+        if (
+          !node.computed &&
+          node.property.type === 'Identifier' &&
+          BANNED_TEST_MODIFIERS.has(node.property.name)
+        ) {
+          const root = rootIdentifierName(node.object);
+          if (root && TEST_ROOT_NAMES.has(root)) {
+            context.report({
+              node: node.property,
+              message: `Do not skip or focus tests ("${root}.${node.property.name}"). Fix or remove the test instead of disabling it.`,
+            });
+          }
+        }
+      },
+    };
+  },
+};
+
+const journeyRules = {
+  meta: {
+    type: 'problem',
+    docs: {
+      description:
+        'Enforce Playwright verification journey invariants: one static test, journey.step usage, no waitForTimeout, no localStorage mutation, and no "phone" feature name.',
+    },
+    schema: [],
+  },
+  create(context) {
+    const filename = context.filename ?? '';
+    let testCallCount = 0;
+    let journeyStepCount = 0;
+    const extraTestCalls = [];
+
+    return {
+      Program(node) {
+        if (path.basename(filename) === 'phone.journey.ts') {
+          context.report({
+            node,
+            message:
+              'Do not name a journey feature "phone": reports/verify/phone/ is reserved for phone-size gallery proofs.',
+          });
+        }
+      },
+      AssignmentExpression(node) {
+        if (
+          node.left.type === 'MemberExpression' &&
+          isLocalStorageObject(node.left.object)
+        ) {
+          context.report({
+            node,
+            message:
+              'Do not mutate localStorage in a journey. Drive the real user path through the UI instead.',
+          });
+        }
+      },
+      CallExpression(node) {
+        if (node.callee.type === 'Identifier' && node.callee.name === 'test') {
+          testCallCount += 1;
+          if (testCallCount > 1) extraTestCalls.push(node);
+          const isTopLevelStatement =
+            node.parent?.type === 'ExpressionStatement' &&
+            node.parent.parent?.type === 'Program';
+          if (!isTopLevelStatement) {
+            context.report({
+              node,
+              message:
+                'Put one static top-level test(...) per journey file (never inside loops, callbacks, or conditionals). Gallery runs each journey at desktop and phone viewports automatically.',
+            });
+          }
+        }
+        if (
+          node.callee.type === 'MemberExpression' &&
+          !node.callee.computed &&
+          node.callee.property.type === 'Identifier'
+        ) {
+          const prop = node.callee.property.name;
+          if (
+            node.callee.object.type === 'Identifier' &&
+            node.callee.object.name === 'journey' &&
+            prop === 'step'
+          ) {
+            journeyStepCount += 1;
+          }
+          if (prop === 'waitForTimeout') {
+            context.report({
+              node,
+              message:
+                'Wait for an observable state with expect(...), never waitForTimeout(...).',
+            });
+          }
+          if (
+            isLocalStorageObject(node.callee.object) &&
+            (prop === 'setItem' || prop === 'removeItem' || prop === 'clear')
+          ) {
+            context.report({
+              node,
+              message: `Do not call localStorage.${prop}() in a journey. Drive the real user path through the UI instead.`,
+            });
+          }
+        }
+      },
+      'Program:exit'(node) {
+        if (testCallCount === 0) {
+          context.report({
+            node,
+            message: 'Put exactly one test(...) in each journey file.',
+          });
+        }
+        for (const extra of extraTestCalls) {
+          context.report({
+            node: extra,
+            message:
+              'Put only one test(...) in a journey file. Split separate features into separate journeys.',
+          });
+        }
+        if (journeyStepCount === 0) {
+          context.report({
+            node,
+            message:
+              'Wrap each user action and its assertion in journey.step(name, body) so screenshots and ARIA snapshots are captured.',
+          });
+        }
+      },
+    };
+  },
+};
+
 export const ergogenPlugin = {
   rules: {
+    'no-css-imports': noCssImports,
     'no-hardcoded-hex-colors': noHardcodedHexColors,
+    'no-inline-eslint-config': noInlineEslintConfig,
+    'no-skipped-or-focused-tests': noSkippedOrFocusedTests,
     'styled-transient-props': styledTransientProps,
+    'journey-rules': journeyRules,
   },
 };

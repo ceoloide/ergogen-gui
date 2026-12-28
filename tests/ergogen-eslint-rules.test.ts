@@ -154,4 +154,147 @@ describe('custom Ergogen ESLint rules', () => {
     expect(bad).toContain('jsx-a11y/control-has-associated-label');
     expect(good).not.toContain('jsx-a11y/control-has-associated-label');
   });
+
+  it('rejects CSS imports in src/ and allows styled-components', async () => {
+    const bad = await lintRuleIds(
+      "import './styles.css';\nexport const x = 1;\n",
+      'src/atoms/Probe.tsx'
+    );
+    const badDynamic = await lintRuleIds(
+      "export const load = () => import('./styles.scss');\n",
+      'src/atoms/Probe.tsx'
+    );
+    const badReExport = await lintRuleIds(
+      "export * from './styles.css';\n",
+      'src/atoms/Probe.tsx'
+    );
+    const good = await lintRuleIds(
+      "import styled from 'styled-components';\nexport const Box = styled.div``;\n",
+      'src/atoms/Probe.tsx'
+    );
+
+    expect(bad).toContain('ergogen/no-css-imports');
+    expect(badDynamic).toContain('ergogen/no-css-imports');
+    expect(badReExport).toContain('ergogen/no-css-imports');
+    expect(good).not.toContain('ergogen/no-css-imports');
+  });
+
+  it('rejects inline /* eslint ... */ and /* eslint-env ... */ rule configuration comments', async () => {
+    const badRule = await lintRuleIds(
+      '/* eslint no-console: "off" */\nexport const x = 1;\n',
+      'src/utils/probe.ts'
+    );
+    const badEnv = await lintRuleIds(
+      '/* eslint-env browser */\nexport const x = 1;\n',
+      'src/utils/probe.ts'
+    );
+    const allowedDisable = await lintRuleIds(
+      '// eslint-disable-next-line no-console\nconsole.log(1);\n',
+      'src/utils/probe.ts'
+    );
+
+    expect(badRule).toContain('ergogen/no-inline-eslint-config');
+    expect(badEnv).toContain('ergogen/no-inline-eslint-config');
+    expect(allowedDisable).not.toContain('ergogen/no-inline-eslint-config');
+  });
+
+  it('rejects skipped or focused tests in unit, node, and e2e test suites', async () => {
+    const badSkip = await lintRuleIds(
+      "test.skip('ignored', () => {});\n",
+      'tests/probe.test.ts'
+    );
+    const badOnly = await lintRuleIds(
+      "it.only('focused', () => {});\n",
+      'src/utils/probe.test.ts'
+    );
+    const badFixme = await lintRuleIds(
+      "test.fixme('later', async () => {});\n",
+      'e2e/probe.spec.ts'
+    );
+    const badXit = await lintRuleIds(
+      "xit('disabled', () => {});\n",
+      'src/utils/probe.test.ts'
+    );
+    const badSkipEach = await lintRuleIds(
+      "it.skip.each([1])('case %i', () => {});\n",
+      'tests/probe.test.ts'
+    );
+    const badOnlyEach = await lintRuleIds(
+      "describe.only.each([1])('suite %i', () => {});\n",
+      'tests/probe.test.ts'
+    );
+
+    expect(badSkip).toContain('ergogen/no-skipped-or-focused-tests');
+    expect(badOnly).toContain('ergogen/no-skipped-or-focused-tests');
+    expect(badFixme).toContain('ergogen/no-skipped-or-focused-tests');
+    expect(badXit).toContain('ergogen/no-skipped-or-focused-tests');
+    expect(badSkipEach).toContain('ergogen/no-skipped-or-focused-tests');
+    expect(badOnlyEach).toContain('ergogen/no-skipped-or-focused-tests');
+  });
+
+  it('rejects window and document globals inside web workers', async () => {
+    const badWindow = await lintRuleIds(
+      'export const href = window.location.href;\n',
+      'src/workers/probe.worker.ts'
+    );
+    const badDocument = await lintRuleIds(
+      'export const title = document.title;\n',
+      'src/workers/probe.worker.ts'
+    );
+
+    expect(badWindow).toContain('no-restricted-globals');
+    expect(badDocument).toContain('no-restricted-globals');
+  });
+
+  it('enforces Playwright journey invariants', async () => {
+    const badJourney = await lintRuleIds(
+      [
+        "import { test } from './journey';",
+        "test('one', async ({ page }) => {",
+        '  await page.waitForTimeout(500);',
+        "  await page.evaluate(() => self.localStorage.setItem('a', 'b'));",
+        "  await page.evaluate(() => { localStorage.foo = 'bar'; });",
+        '});',
+        "test('two', async () => {});",
+      ].join('\n'),
+      'e2e/journeys/phone.journey.ts'
+    );
+    const loopJourney = await lintRuleIds(
+      [
+        "import { test } from './journey';",
+        "for (const size of ['desktop', 'phone']) {",
+        "  test(size, async ({ journey }) => { await journey.step('Open', async () => {}); });",
+        '}',
+      ].join('\n'),
+      'e2e/journeys/probe.journey.ts'
+    );
+    const forEachJourney = await lintRuleIds(
+      [
+        "import { test } from './journey';",
+        "['desktop', 'phone'].forEach((size) => {",
+        "  test(size, async ({ journey }) => { await journey.step('Open', async () => {}); });",
+        '});',
+      ].join('\n'),
+      'e2e/journeys/probe.journey.ts'
+    );
+    const goodJourney = await lintRuleIds(
+      [
+        "import { test, expect } from './journey';",
+        "test('drives one path', async ({ page, journey }) => {",
+        "  await journey.step('Open', async () => {",
+        "    await page.goto('/');",
+        '    await expect(page).toHaveURL(/.*/);',
+        '  });',
+        '});',
+      ].join('\n'),
+      'e2e/journeys/probe.journey.ts'
+    );
+
+    expect(
+      badJourney.filter((id) => id === 'ergogen/journey-rules').length
+    ).toBe(6);
+    expect(loopJourney).toContain('ergogen/journey-rules');
+    expect(forEachJourney).toContain('ergogen/journey-rules');
+    expect(goodJourney).not.toContain('ergogen/journey-rules');
+  });
 });

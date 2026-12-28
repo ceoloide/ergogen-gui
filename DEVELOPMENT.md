@@ -278,6 +278,11 @@ build-time settings:
   references across agent and contributor docs.
 - `tests/changelog.test.ts` checks the `CHANGELOG.md` entry structure, date
   ordering, and referenced images.
+- `tests/ergogen-eslint-rules.test.ts` verifies the custom ESLint rules in
+  `scripts/eslint/ergogen-rules.mjs` (no CSS imports, `$`-prefixed styled
+  props, no hardcoded hex colors, no inline ESLint config comments, no skipped
+  or focused tests, and Playwright journey invariants) plus worker global
+  restrictions and control ARIA labels.
 
 ### Reproducible build
 

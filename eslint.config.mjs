@@ -82,6 +82,14 @@ export default tseslint.config(
   },
   prettierConfig,
   {
+    plugins: {
+      ergogen: ergogenPlugin,
+    },
+    rules: {
+      'ergogen/no-inline-eslint-config': 'error',
+    },
+  },
+  {
     files: [
       'scripts/**/*.{js,mjs,ts,mts}',
       '*.{js,mjs,ts,mts}',
@@ -133,6 +141,7 @@ export default tseslint.config(
       'jsx-a11y/control-has-associated-label': 'error',
       'import/no-cycle': 'error',
       'import/no-restricted-paths': layerOrderRule([]),
+      'ergogen/no-css-imports': 'error',
       'ergogen/no-hardcoded-hex-colors': 'error',
       'ergogen/styled-transient-props': 'error',
     },
@@ -167,6 +176,29 @@ export default tseslint.config(
     ],
     rules: {
       'ergogen/no-hardcoded-hex-colors': 'off',
+    },
+  },
+  {
+    files: [
+      'src/**/*.test.{ts,tsx}',
+      'tests/**/*.ts',
+      'e2e/**/*.{ts,mts}',
+      'scripts/**/*.test.{js,mjs,ts,mts}',
+    ],
+    plugins: {
+      ergogen: ergogenPlugin,
+    },
+    rules: {
+      'ergogen/no-skipped-or-focused-tests': 'error',
+    },
+  },
+  {
+    files: ['e2e/journeys/*.journey.ts'],
+    plugins: {
+      ergogen: ergogenPlugin,
+    },
+    rules: {
+      'ergogen/journey-rules': 'error',
     },
   },
   {
@@ -230,6 +262,19 @@ export default tseslint.config(
     rules: {
       '@typescript-eslint/no-explicit-any': 'off',
       '@typescript-eslint/no-unused-vars': 'warn',
+      'no-restricted-globals': [
+        'error',
+        {
+          name: 'window',
+          message:
+            'Web workers have no window global; reading window crashes worker evaluation (GENERATION_WORKER_FAILED / STL_WORKER_FAILED). Use self instead.',
+        },
+        {
+          name: 'document',
+          message:
+            'Web workers have no document global; reading document crashes worker evaluation (GENERATION_WORKER_FAILED / STL_WORKER_FAILED).',
+        },
+      ],
     },
     languageOptions: {
       globals: {
