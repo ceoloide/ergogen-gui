@@ -25,6 +25,10 @@ export const theme = {
     white: '#fff',
     buttonHover: '#3f3f3f',
     buttonSecondaryHover: '#676767',
+    badgeFootprint: '#007bff',
+    badgeOutline: '#e83e8c',
+    badgeTemplate: '#fd7e14',
+    resizeHandleTint: '#e6e1ff',
   },
   fonts: {
     body: "'Roboto', sans-serif",

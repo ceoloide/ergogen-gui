@@ -192,6 +192,10 @@ const fullRunTriggers = {
       pattern: 'eslint.config.*',
       because: 'ESLint reads it for every file',
     },
+    {
+      pattern: 'scripts/eslint/**',
+      because: 'eslint.config.mjs loads custom rules from it for every file',
+    },
   ],
   'test:unit': [
     ...packageFiles,

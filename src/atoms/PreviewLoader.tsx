@@ -83,7 +83,7 @@ const PreviewLoader = ({ text = 'Loading Preview' }: Props): JSX.Element => {
             cy="50"
             r="46"
             fill="none"
-            stroke={theme.colors.textDarkest || '#444'}
+            stroke={theme.colors.textDarkest}
             strokeWidth="1.5"
             strokeDasharray="6 8"
           />
@@ -94,7 +94,7 @@ const PreviewLoader = ({ text = 'Loading Preview' }: Props): JSX.Element => {
             cy="50"
             r="44"
             fill="none"
-            stroke={theme.colors.border || '#3f3f3f'}
+            stroke={theme.colors.border}
             strokeWidth="1"
             strokeDasharray="3 4"
           />
