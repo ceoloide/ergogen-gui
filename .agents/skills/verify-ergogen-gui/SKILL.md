@@ -40,6 +40,9 @@ top-level `test(...)`, `journey.step(...)`, no `waitForTimeout`, no
   phone (Pixel 10, 360 × 732). Use `startNewConfiguration`, `openOutputs`,
   `openConfigEditor`, and `showInjectionList` from `e2e/journeys/app.ts`
   instead of branching on control visibility.
+- **Screenshots**: after each step, the fixture waits until no generation runs
+  or is due before it takes the screenshot. A journey needs no wait of its own
+  for that.
 - **Timeouts and assertions**: give generation waits a 30 s timeout. Record
   proven values with `journey.observe(name, value)`. Prove outcomes (e.g.
   generated SVG size or downloaded file content), not just control visibility.
