@@ -33,6 +33,7 @@ const workerScope = self as unknown as JscadWorkerGlobal;
 
 let convertFn: ConvertFunction | null = null;
 let initializationError: Error | null = null;
+let activeConfigVersion: number | undefined;
 
 try {
   const module = workerScope.JscadConvert;
@@ -60,7 +61,11 @@ self.onerror = (error) => {
   self.postMessage({
     type: 'error',
     error: `JSCAD worker error: ${errorMessage}`,
+    ...(activeConfigVersion !== undefined
+      ? { configVersion: activeConfigVersion }
+      : {}),
   });
+  activeConfigVersion = undefined;
   return true; // Prevent default error handling
 };
 
@@ -99,6 +104,8 @@ self.onmessage = async (event: MessageEvent<JscadWorkerRequest>) => {
     self.postMessage(response);
     return;
   }
+
+  activeConfigVersion = configVersion;
 
   try {
     const originalResults: Results | undefined = results;
@@ -209,6 +216,10 @@ self.onmessage = async (event: MessageEvent<JscadWorkerRequest>) => {
       configVersion,
     };
     self.postMessage(response);
+  } finally {
+    if (activeConfigVersion === configVersion) {
+      activeConfigVersion = undefined;
+    }
   }
 };
 

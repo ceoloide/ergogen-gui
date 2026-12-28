@@ -175,6 +175,8 @@ type ContextProps = {
   activeConfigId: string | null;
   activeConfigName: string;
   isPreview: boolean;
+  documentVersion: number;
+  getDocumentVersion: () => number;
   selectConfig: (id: string | null) => void;
   createNewConfig: (content: string, name?: string) => string;
   renameConfig: (id: string, newName: string) => boolean;
@@ -522,6 +524,15 @@ const ConfigContextProvider = ({
   const isPreviewRef = useRef<boolean>(isPreview);
   const previewConfigRef = useRef<string | null>(previewConfig);
   const configInputRef = useRef<string | undefined>(configInputState);
+  const [documentVersion, setDocumentVersion] = useState<number>(0);
+  const documentVersionRef = useRef<number>(0);
+
+  const advanceDocumentVersion = useCallback(() => {
+    documentVersionRef.current += 1;
+    setDocumentVersion(documentVersionRef.current);
+  }, []);
+
+  const getDocumentVersion = useCallback(() => documentVersionRef.current, []);
 
   useEffect(() => {
     configsRef.current = configs;
@@ -631,6 +642,7 @@ const ConfigContextProvider = ({
   rawResultsRef.current = rawResults;
   const [resultsVersion, setResultsVersion] = useState<number>(0);
   const generationSessionRef = useRef(createGenerationSession());
+  const processInputRef = useRef<{ cancel: () => void } | null>(null);
 
   // Boards routed on demand, kept beside the generated results until the
   // results are cleared. Handlers read the refs between renders, so each
@@ -675,6 +687,7 @@ const ConfigContextProvider = ({
   }, []);
 
   const clearResults = useCallback(() => {
+    processInputRef.current?.cancel();
     invalidateSession(generationSessionRef.current);
     setRawResults(null);
     setIsGenerating(false);
@@ -1152,6 +1165,7 @@ const ConfigContextProvider = ({
   // Worker refs
   const ergogenWorkerRef = useRef<Worker | null>(null);
   const jscadWorkerRef = useRef<Worker | null>(null);
+  const jscadWorkerFailedRef = useRef<boolean>(false);
 
   const [isJscadConverting, setIsJscadConverting] = useState<boolean>(false);
   const isInitialMountRef = useRef<boolean>(true);
@@ -1187,6 +1201,72 @@ const ConfigContextProvider = ({
   const clearWarning = useCallback(() => setDeprecationWarning(null), []);
   const clearSkippedWarning = useCallback(() => setSkippedWarning(null), []);
   const clearInfo = useCallback(() => setInfo(null), []);
+
+  /**
+   * Handler for messages received from the JSCAD worker.
+   */
+  const handleJscadWorkerMessage = useCallback(
+    (event: MessageEvent<JscadWorkerResponse>) => {
+      const response = event.data;
+
+      if (
+        !isActiveJscadVersion(
+          generationSessionRef.current,
+          response.configVersion
+        )
+      ) {
+        return;
+      }
+
+      if (response.type === 'error') {
+        console.error('--- JSCAD worker error:', response.error);
+        setIsJscadConverting(false);
+        setIsGenerating(false);
+      } else if (response.type === 'success' && response.results) {
+        setRawResults(response.results as Results);
+        setResultsVersion((v) => v + 1);
+        setIsJscadConverting(false);
+        setIsGenerating(false);
+      }
+    },
+    []
+  );
+
+  const handleJscadWorkerMessageRef = useRef(handleJscadWorkerMessage);
+  handleJscadWorkerMessageRef.current = handleJscadWorkerMessage;
+
+  const startJscadWorker = useCallback(() => {
+    if (jscadWorkerRef.current) {
+      jscadWorkerRef.current.terminate();
+      jscadWorkerRef.current = null;
+    }
+
+    const jscadWorker = createJscadWorker();
+    if (jscadWorker) {
+      jscadWorkerFailedRef.current = false;
+      jscadWorker.onmessage = (event) =>
+        handleJscadWorkerMessageRef.current(event);
+      jscadWorker.onerror = (e) => {
+        jscadWorker.terminate();
+        if (jscadWorkerRef.current === jscadWorker) {
+          jscadWorkerRef.current = null;
+        }
+        jscadWorkerFailedRef.current = true;
+        setIsJscadConverting(false);
+        setIsGenerating(false);
+        trackError(
+          e.message || 'Worker crash',
+          false,
+          'jscad_worker',
+          'STL_WORKER_FAILED'
+        );
+      };
+      jscadWorkerRef.current = jscadWorker;
+    } else {
+      console.warn('Failed to initialize JSCAD worker.');
+    }
+    return jscadWorker;
+  }, []);
 
   /**
    * Handler for messages received from the Ergogen worker.
@@ -1352,7 +1432,10 @@ const ConfigContextProvider = ({
               }
             }
 
-            if (jscadWorkerRef.current) {
+            const jscadWorker =
+              jscadWorkerRef.current ??
+              (jscadWorkerFailedRef.current ? startJscadWorker() : null);
+            if (jscadWorker) {
               willConvertStl = true;
               setIsJscadConverting(true);
               const request: JscadWorkerRequest = {
@@ -1360,7 +1443,7 @@ const ConfigContextProvider = ({
                 results: newResults,
                 configVersion: classification.version,
               };
-              jscadWorkerRef.current.postMessage(request);
+              jscadWorker.postMessage(request);
             }
           }
 
@@ -1368,9 +1451,11 @@ const ConfigContextProvider = ({
           setResultsVersion((v) => v + 1);
 
           if (!willConvertStl) {
+            setIsJscadConverting(false);
             setIsGenerating(false);
           }
         } else {
+          setIsJscadConverting(false);
           setIsGenerating(false);
         }
       } else {
@@ -1378,44 +1463,11 @@ const ConfigContextProvider = ({
         setIsJscadConverting(false);
       }
     },
-    [queueGenerationEvent]
+    [queueGenerationEvent, startJscadWorker]
   );
 
   const handleErgogenWorkerMessageRef = useRef(handleErgogenWorkerMessage);
   handleErgogenWorkerMessageRef.current = handleErgogenWorkerMessage;
-
-  /**
-   * Handler for messages received from the JSCAD worker.
-   */
-  const handleJscadWorkerMessage = useCallback(
-    (event: MessageEvent<JscadWorkerResponse>) => {
-      const response = event.data;
-
-      if (
-        !isActiveJscadVersion(
-          generationSessionRef.current,
-          response.configVersion
-        )
-      ) {
-        return;
-      }
-
-      if (response.type === 'error') {
-        console.error('--- JSCAD worker error:', response.error);
-        setIsJscadConverting(false);
-        setIsGenerating(false);
-      } else if (response.type === 'success' && response.results) {
-        setRawResults(response.results as Results);
-        setResultsVersion((v) => v + 1);
-        setIsJscadConverting(false);
-        setIsGenerating(false);
-      }
-    },
-    []
-  );
-
-  const handleJscadWorkerMessageRef = useRef(handleJscadWorkerMessage);
-  handleJscadWorkerMessageRef.current = handleJscadWorkerMessage;
 
   const startErgogenWorker = useCallback(() => {
     if (ergogenWorkerRef.current) {
@@ -1467,24 +1519,7 @@ const ConfigContextProvider = ({
     }
 
     if (!jscadWorkerRef.current) {
-      const jscadWorker = createJscadWorker();
-      if (jscadWorker) {
-        jscadWorker.onmessage = (event) =>
-          handleJscadWorkerMessageRef.current(event);
-        jscadWorker.onerror = (e) => {
-          setIsJscadConverting(false);
-          setIsGenerating(false);
-          trackError(
-            e.message || 'Worker crash',
-            false,
-            'jscad_worker',
-            'STL_WORKER_FAILED'
-          );
-        };
-        jscadWorkerRef.current = jscadWorker;
-      } else {
-        console.warn('Failed to initialize JSCAD worker.');
-      }
+      startJscadWorker();
     }
 
     return () => {
@@ -1499,7 +1534,7 @@ const ConfigContextProvider = ({
       }
       resetRouting();
     };
-  }, [startErgogenWorker, resetRouting]);
+  }, [startErgogenWorker, startJscadWorker, resetRouting]);
 
   // Flush pending analytics on unmount and visibility change to hidden
   useEffect(() => {
@@ -1630,11 +1665,15 @@ const ConfigContextProvider = ({
         Boolean(options.pointsonly),
         debug
       );
+      const fullRequestKey = options.pointsonly
+        ? buildRequestKey(targetInput, inputInjection, false, debug)
+        : undefined;
       if (
         shouldSkipRequest(
           generationSessionRef.current,
           requestKey,
-          options.skipIfCurrent
+          options.skipIfCurrent,
+          fullRequestKey
         )
       ) {
         return;
@@ -1646,6 +1685,7 @@ const ConfigContextProvider = ({
       );
       setDeprecationWarning(null);
       setSkippedWarning(null);
+      setIsJscadConverting(false);
       setIsGenerating(true);
       generationStartTimeRef.current = performance.now();
 
@@ -1675,7 +1715,9 @@ const ConfigContextProvider = ({
 
         const active = beginGeneration(generationSessionRef.current, {
           requestKey,
-          targetConfigId: activeConfigIdRef.current,
+          targetConfigId: isPreviewRef.current
+            ? null
+            : activeConfigIdRef.current,
           isManual: Boolean(options.isManual),
         });
         worker.postMessage({
@@ -1744,6 +1786,7 @@ const ConfigContextProvider = ({
       ),
     [runGeneration]
   );
+  processInputRef.current = processInput;
 
   /**
    * An immediate version for the "Generate" button that cancels any pending auto-generations.
@@ -1782,6 +1825,9 @@ const ConfigContextProvider = ({
     setActiveConfigId(newId);
     activeConfigIdRef.current = newId;
     isPreviewRef.current = false;
+    previewConfigRef.current = null;
+    configInputRef.current = config;
+    realtimeConfigInputRef.current = config;
     setIsPreview(false);
     setPreviewConfig(null);
     saveMultiConfigToStorage(updatedConfigs, newId);
@@ -1802,6 +1848,8 @@ const ConfigContextProvider = ({
 
       if (newVal === prevVal) return;
 
+      configInputRef.current = newVal;
+      realtimeConfigInputRef.current = newVal;
       setConfigInputState(newVal);
 
       if (isPreviewRef.current) {
@@ -1820,6 +1868,7 @@ const ConfigContextProvider = ({
                 }
               : c
           );
+          configsRef.current = updatedConfigs;
           setConfigs(updatedConfigs);
           saveMultiConfigToStorage(updatedConfigs, currentActiveId);
         } else {
@@ -1838,6 +1887,8 @@ const ConfigContextProvider = ({
             updatedAt: now,
           };
           const updatedConfigs = [...configsRef.current, newConfig];
+          configsRef.current = updatedConfigs;
+          activeConfigIdRef.current = newId;
           setConfigs(updatedConfigs);
           setActiveConfigId(newId);
           saveMultiConfigToStorage(updatedConfigs, newId);
@@ -1852,22 +1903,30 @@ const ConfigContextProvider = ({
       resetLineage();
       clearResults();
       if (id === null) {
+        advanceDocumentVersion();
         setActiveConfigId(null);
         activeConfigIdRef.current = null;
+        isPreviewRef.current = false;
+        previewConfigRef.current = null;
         setIsPreview(false);
         setPreviewConfig(null);
         setConfigInputState('');
         configInputRef.current = '';
+        realtimeConfigInputRef.current = '';
         saveMultiConfigToStorage(configsRef.current, null);
       } else {
         const found = configsRef.current.find((c) => c.id === id);
         if (found) {
+          advanceDocumentVersion();
           setActiveConfigId(id);
           activeConfigIdRef.current = id;
+          isPreviewRef.current = false;
+          previewConfigRef.current = null;
           setIsPreview(false);
           setPreviewConfig(null);
           setConfigInputState(found.config);
           configInputRef.current = found.config;
+          realtimeConfigInputRef.current = found.config;
           saveMultiConfigToStorage(configsRef.current, id);
           trackEvent('config_selected', {
             stored_configs_count: configsRef.current.length,
@@ -1875,11 +1934,12 @@ const ConfigContextProvider = ({
         }
       }
     },
-    [resetLineage, clearResults]
+    [resetLineage, clearResults, advanceDocumentVersion]
   );
 
   const createNewConfig = useCallback(
     (content: string, name?: string) => {
+      advanceDocumentVersion();
       resetLineage();
       clearResults();
       const nextUntitledNum = getNextIndexForPattern(
@@ -1910,12 +1970,15 @@ const ConfigContextProvider = ({
       // Synchronously update the refs to avoid race conditions with consecutive calls
       configsRef.current = updatedConfigs;
       activeConfigIdRef.current = newId;
+      isPreviewRef.current = false;
+      previewConfigRef.current = null;
       configInputRef.current = content;
+      realtimeConfigInputRef.current = content;
 
       saveMultiConfigToStorage(updatedConfigs, newId);
       return newId;
     },
-    [resetLineage, clearResults]
+    [resetLineage, clearResults, advanceDocumentVersion]
   );
 
   const renameConfig = useCallback(
@@ -1960,6 +2023,7 @@ const ConfigContextProvider = ({
       clearResults();
       const found = configsRef.current.find((c) => c.id === id);
       if (found) {
+        advanceDocumentVersion();
         const newId = generateUUID();
         const now = new Date().toISOString();
         const newConfig: SavedConfig = {
@@ -1979,7 +2043,10 @@ const ConfigContextProvider = ({
         // Synchronously update the refs to avoid race conditions
         configsRef.current = updatedConfigs;
         activeConfigIdRef.current = newId;
+        isPreviewRef.current = false;
+        previewConfigRef.current = null;
         configInputRef.current = found.config;
+        realtimeConfigInputRef.current = found.config;
 
         saveMultiConfigToStorage(updatedConfigs, newId);
         trackEvent('config_duplicated', {
@@ -1987,12 +2054,15 @@ const ConfigContextProvider = ({
         });
       }
     },
-    [resetLineage, clearResults]
+    [resetLineage, clearResults, advanceDocumentVersion]
   );
 
   const deleteConfig = useCallback(
     (id: string) => {
-      resetLineage();
+      const inPreview = isPreviewRef.current;
+      if (!inPreview) {
+        resetLineage();
+      }
       const currentActiveId = activeConfigIdRef.current;
       const deletedConfigObj = configsRef.current.find((c) => c.id === id);
 
@@ -2004,11 +2074,15 @@ const ConfigContextProvider = ({
       const isLastConfig = remainingConfigs.length === 0;
 
       if (isLastConfig || isDeletingActive) {
-        clearResults();
         setActiveConfigId(null);
         activeConfigIdRef.current = null;
-        setConfigInputState('');
-        configInputRef.current = '';
+        if (!inPreview) {
+          advanceDocumentVersion();
+          clearResults();
+          setConfigInputState('');
+          configInputRef.current = '';
+          realtimeConfigInputRef.current = '';
+        }
         saveMultiConfigToStorage(remainingConfigs, null);
       } else {
         saveMultiConfigToStorage(remainingConfigs, currentActiveId);
@@ -2023,18 +2097,23 @@ const ConfigContextProvider = ({
         stored_configs_count: remainingConfigs.length,
       });
     },
-    [resetLineage, clearResults]
+    [resetLineage, clearResults, advanceDocumentVersion]
   );
 
   const loadPreview = useCallback(
     (config: string) => {
+      advanceDocumentVersion();
       resetLineage();
       clearResults();
+      isPreviewRef.current = true;
+      previewConfigRef.current = config;
+      configInputRef.current = config;
+      realtimeConfigInputRef.current = config;
       setIsPreview(true);
       setPreviewConfig(config);
       setConfigInputState(config);
     },
-    [resetLineage, clearResults]
+    [resetLineage, clearResults, advanceDocumentVersion]
   );
 
   const savePreviewConfig = useCallback(() => {
@@ -2147,7 +2226,12 @@ const ConfigContextProvider = ({
       processInput(configInputState, injectionInput, {
         pointsonly: !autoGen3D,
       });
+    } else {
+      processInput.cancel();
     }
+    return () => {
+      processInput.cancel();
+    };
   }, [
     configInputState,
     injectionInput,
@@ -2203,6 +2287,8 @@ const ConfigContextProvider = ({
       activeConfigId,
       activeConfigName,
       isPreview,
+      documentVersion,
+      getDocumentVersion,
       selectConfig,
       createNewConfig,
       renameConfig,
@@ -2282,6 +2368,8 @@ const ConfigContextProvider = ({
       activeConfigId,
       activeConfigName,
       isPreview,
+      documentVersion,
+      getDocumentVersion,
       selectConfig,
       createNewConfig,
       renameConfig,

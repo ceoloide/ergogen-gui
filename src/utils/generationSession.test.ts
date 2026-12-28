@@ -64,6 +64,49 @@ describe('generationSession', () => {
     expect(isActiveJscadVersion(session, 2)).toBe(false);
   });
 
+  it('skips an automatic points-only request when a full request for the same config is active or settled', () => {
+    const session = createGenerationSession();
+    const fullKey = buildRequestKey('points: {}', undefined, false, false);
+    const pointsOnlyKey = buildRequestKey('points: {}', undefined, true, false);
+    const active = beginGeneration(session, {
+      requestKey: fullKey,
+      targetConfigId: null,
+      isManual: false,
+      now: 500,
+    });
+
+    // While full request is active
+    expect(shouldSkipRequest(session, pointsOnlyKey, true, fullKey)).toBe(true);
+    // Manual points-only (skipIfCurrent=false) is never skipped
+    expect(shouldSkipRequest(session, pointsOnlyKey, false, fullKey)).toBe(
+      false
+    );
+
+    // After full request settles
+    classifyErgogenResponse(session, {
+      type: 'success',
+      requestId: active.requestId,
+    });
+    expect(shouldSkipRequest(session, pointsOnlyKey, true, fullKey)).toBe(true);
+
+    // A different config is not skipped
+    const otherPointsKey = buildRequestKey(
+      'points: { a: {} }',
+      undefined,
+      true,
+      false
+    );
+    const otherFullKey = buildRequestKey(
+      'points: { a: {} }',
+      undefined,
+      false,
+      false
+    );
+    expect(shouldSkipRequest(session, otherPointsKey, true, otherFullKey)).toBe(
+      false
+    );
+  });
+
   it('drops stale responses (success and error) and messages without matching requestId', () => {
     const session = createGenerationSession();
     const first = beginGeneration(session, {

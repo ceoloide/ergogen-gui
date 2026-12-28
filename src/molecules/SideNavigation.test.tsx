@@ -307,4 +307,26 @@ describe('SideNavigation', () => {
     expect(document.body.style.cursor).toBe('');
     expect(document.body.style.userSelect).toBe('');
   });
+
+  it('does not navigate to /new when deleting a saved configuration while viewing a shared preview', () => {
+    // Arrange
+    (useConfigContext as Mock).mockReturnValue({
+      ...mockContextValue,
+      isPreview: true,
+    });
+    const onClose = vi.fn();
+    render(<SideNavigation isOpen={true} onClose={onClose} />);
+
+    // Act
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Delete configuration Keyboard Alpha',
+      })
+    );
+
+    // Assert
+    expect(mockContextValue.deleteConfig).toHaveBeenCalledWith('1');
+    expect(mockNavigate).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+  });
 });
