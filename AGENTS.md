@@ -75,7 +75,7 @@ names nothing.
 
 | Rule                                                         | Check                                                                       | Status                                                                      |
 | ------------------------------------------------------------ | --------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| Use only pnpm at the pinned versions, with a frozen lockfile | `test:tests/workflow-security.test.ts`                                      | partly. It checks only the CI install. No check is planned.                 |
+| Use only pnpm at the pinned versions, with a frozen lockfile | `test:tests/workflow-security.test.ts`, `test:tests/agent-rules.test.ts`    | enforced. CI install, root lockfiles, version pins, and scripts checked.    |
 | Declare every directly imported package                      | `script:lint`                                                               | enforced. Knip reports an unlisted dependency.                              |
 | Change the canonical inputs only on purpose, in review       | `test:tests/workflow-security.test.ts`                                      | partly. CI must install them. Nothing flags a changed pin.                  |
 | Commit no inputs or previews from an engine experiment       | `test:tests/engine-contract/preview-consistency.test.ts`                    | partly. It checks only previews. Nothing flags a changed pin.               |
@@ -88,13 +88,13 @@ names nothing.
 | Mock heavy work, with global setup in `src/setupTests.tsx`   | none                                                                        | unenforced. No check is planned.                                            |
 | Select by role, name, or text before `data-testid`           | `budget:by_test_id`                                                         | unenforced. The budget only stops growth. #349 adds the check.              |
 | Prefer clear code over short code                            | none                                                                        | unenforced. No check is planned.                                            |
-| Style with `styled-components`, with no CSS files            | none                                                                        | unenforced. No check is planned.                                            |
+| Style with `styled-components`, with no CSS files            | `test:tests/agent-rules.test.ts`                                            | partly. CSS files in `src/` fail tests; CSS imports still unchecked.        |
 | Read colors and spacing from `src/theme/theme.ts`            | `eslint:ergogen/no-hardcoded-hex-colors`, `budget:hex_colors_outside_theme` | partly. Hex colors enforced; spacing remains prose.                         |
 | Prefix styled-only props with `$`                            | none                                                                        | unenforced. No check is planned.                                            |
 | Use inline `style` for values that change often              | none                                                                        | unenforced. No check is planned.                                            |
 | Use semantic HTML                                            | `eslint:jsx-a11y/no-static-element-interactions`                            | partly. Lint reads only JSX source. #372 runs axe in every journey.         |
 | Use ARIA labels                                              | none                                                                        | unenforced. #372 runs axe in every journey.                                 |
-| Put ESLint rules only in `eslint.config.mjs`                 | `budget:eslint_disable`                                                     | unenforced. The budget only caps `eslint-disable`. No check is planned.     |
+| Put ESLint rules only in `eslint.config.mjs`                 | `test:tests/agent-rules.test.ts`, `budget:eslint_disable`                   | partly. Extra ESLint config files fail tests; disables capped.              |
 | Keep `vite.config.mts` as an `.mts` file                     | `test:tests/build-version.test.ts`                                          | enforced.                                                                   |
-| Keep README.md and DEVELOPMENT.md accurate                   | `test:tests/markdown-links.test.ts`                                         | partly. It finds only broken relative links. No check is planned.           |
+| Keep README.md and DEVELOPMENT.md accurate                   | `test:tests/markdown-links.test.ts`, `test:tests/agent-rules.test.ts`       | partly. Links, scripts, paths, feature flags, and KiCanvas hash checked.    |
 | Describe each procedure in one file, and link to it          | none                                                                        | unenforced. No check is planned.                                            |

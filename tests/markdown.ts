@@ -56,22 +56,23 @@ const headingSlug = (heading: string): string =>
     .replace(/[^\p{L}\p{M}\p{N}\p{Pc} -]/gu, '')
     .replace(/ /g, '-');
 
-/** Each heading's text and the anchor that GitHub gives it, in order. */
+/** Each heading's level, text, and the anchor that GitHub gives it, in order. */
 export const headingsOf = (
   text: string
-): { text: string; anchor: string }[] => {
-  const headings: { text: string; anchor: string }[] = [];
+): { level: number; text: string; anchor: string }[] => {
+  const headings: { level: number; text: string; anchor: string }[] = [];
   const anchors = new Set<string>();
   for (const line of withoutCodeBlocks(text).split('\n')) {
-    const heading = /^ {0,3}#{1,6}[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$/.exec(line);
+    const heading = /^ {0,3}(#{1,6})[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$/.exec(line);
     if (heading === null) continue;
-    const base = headingSlug(heading[1]);
+    const level = heading[1].length;
+    const base = headingSlug(heading[2]);
     let anchor = base;
     for (let suffix = 1; anchors.has(anchor); suffix += 1) {
       anchor = `${base}-${suffix}`;
     }
     anchors.add(anchor);
-    headings.push({ text: heading[1], anchor });
+    headings.push({ level, text: heading[2], anchor });
   }
   return headings;
 };
