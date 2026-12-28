@@ -168,6 +168,17 @@ const getPointZone = (pt: unknown): string | undefined => {
 };
 
 /**
+ * Whether the `mirror` field of `points` or of a zone mirrors its keys. The
+ * engine accepts a number, a string that holds a numeric expression, or an
+ * object, and rejects any other value, such as `true`. See `parse_axis` in
+ * `src/points.js` of the engine.
+ */
+const isMirror = (mirror: unknown): boolean =>
+  typeof mirror === 'number' ||
+  typeof mirror === 'string' ||
+  (typeof mirror === 'object' && mirror !== null);
+
+/**
  * Analyzes the keyboard configuration using the generated canonical.yaml and points.yaml text contents.
  */
 export function analyzeConfiguration(
@@ -201,7 +212,6 @@ export function analyzeConfiguration(
     'reversible',
     'reverse',
   ]);
-  const is_mirrored = searchRecursive(canonicalObj.points, ['mirror']);
   const metaObj = (canonicalObj.meta || {}) as Record<string, unknown>;
   const metaName = (metaObj.name as string) ?? 'no_name';
   const metaAuthor = (metaObj.author as string) ?? 'no_author';
@@ -213,6 +223,12 @@ export function analyzeConfiguration(
   // 4. Granular Matrix Zone Analysis
   const zonesObj = (pointsStanza.zones || {}) as Record<string, unknown>;
   const zoneKeys = Object.keys(zonesObj);
+  const hasRootMirror = isMirror(pointsStanza.mirror);
+  const is_mirrored =
+    hasRootMirror ||
+    Object.values(zonesObj).some((zone) =>
+      isMirror((zone as Record<string, unknown> | null)?.mirror)
+    );
 
   const matrixZonesList = zoneKeys.filter((key) => {
     const zone = zonesObj[key] as Record<string, unknown> | undefined;
@@ -250,14 +266,7 @@ export function analyzeConfiguration(
       const rows = Object.keys((zone?.rows || {}) as Record<string, unknown>);
 
       // Mirroring check
-      const hasZoneMirror =
-        zone?.mirror === true ||
-        (typeof zone?.mirror === 'object' && zone?.mirror !== null);
-      const hasRootMirror =
-        pointsStanza.mirror === true ||
-        (typeof pointsStanza.mirror === 'object' &&
-          pointsStanza.mirror !== null);
-      const isZoneMirrored = hasZoneMirror || hasRootMirror;
+      const isZoneMirrored = hasRootMirror || isMirror(zone?.mirror);
 
       const pointsInZone = pointsKeys.filter((k) => {
         const pt = pointsObj[k];
@@ -271,7 +280,6 @@ export function analyzeConfiguration(
               return false;
           }
         }
-        if (k.startsWith('mirror_')) return false;
         return true;
       });
 
