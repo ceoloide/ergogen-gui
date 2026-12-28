@@ -69,4 +69,42 @@ describe('custom Ergogen ESLint rules', () => {
     expect(goodThemeFile).not.toContain('ergogen/no-hardcoded-hex-colors');
     expect(goodConsumer).not.toContain('ergogen/no-hardcoded-hex-colors');
   });
+
+  it('requires styled-only props to start with $ while allowing standard HTML attributes', async () => {
+    const bad = await lintRuleIds(
+      [
+        "import styled from 'styled-components';",
+        'export const Box = styled.div<{ active: boolean }>`',
+        '  opacity: ${({ active }) => (active ? 1 : 0.5)};',
+        '`;',
+      ].join('\n'),
+      'src/atoms/Probe.tsx'
+    );
+    const good = await lintRuleIds(
+      [
+        "import styled from 'styled-components';",
+        "export const Box = styled.button<{ $active: boolean; 'aria-label'?: string; disabled?: boolean }>`",
+        '  opacity: ${({ $active }) => ($active ? 1 : 0.5)};',
+        '`;',
+      ].join('\n'),
+      'src/atoms/Probe.tsx'
+    );
+
+    expect(bad).toContain('ergogen/styled-transient-props');
+    expect(good).not.toContain('ergogen/styled-transient-props');
+  });
+
+  it('requires accessible labels on interactive controls in src/', async () => {
+    const bad = await lintRuleIds(
+      'export const Upload = () => <input type="file" />;\n',
+      'src/atoms/Probe.tsx'
+    );
+    const good = await lintRuleIds(
+      'export const Upload = () => <input type="file" aria-label="Upload file" />;\n',
+      'src/atoms/Probe.tsx'
+    );
+
+    expect(bad).toContain('jsx-a11y/control-has-associated-label');
+    expect(good).not.toContain('jsx-a11y/control-has-associated-label');
+  });
 });

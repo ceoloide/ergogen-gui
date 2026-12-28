@@ -3,6 +3,53 @@ const HEX_COLOR_RE =
 const PURE_HEX_COLOR_RE =
   /^#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{4}|[0-9a-fA-F]{3})$/;
 
+const STANDARD_HTML_ATTRS = new Set([
+  'alt',
+  'as',
+  'autoComplete',
+  'autoFocus',
+  'checked',
+  'children',
+  'className',
+  'cols',
+  'colSpan',
+  'contentEditable',
+  'dir',
+  'disabled',
+  'draggable',
+  'enterKeyHint',
+  'height',
+  'hidden',
+  'href',
+  'htmlFor',
+  'id',
+  'inputMode',
+  'key',
+  'lang',
+  'max',
+  'min',
+  'name',
+  'placeholder',
+  'readOnly',
+  'ref',
+  'rel',
+  'required',
+  'role',
+  'rows',
+  'rowSpan',
+  'scope',
+  'slot',
+  'spellCheck',
+  'src',
+  'step',
+  'style',
+  'tabIndex',
+  'target',
+  'title',
+  'value',
+  'width',
+]);
+
 const COLOR_PROP_NAMES = new Set([
   'background',
   'backgroundColor',
@@ -31,6 +78,22 @@ const isStyledTag = (node) => {
   }
   return false;
 };
+
+const isStyledComponentTag = (node) => {
+  if (!node) return false;
+  if (node.type === 'Identifier') return node.name === 'styled';
+  if (node.type === 'MemberExpression')
+    return isStyledComponentTag(node.object);
+  if (node.type === 'CallExpression') return isStyledComponentTag(node.callee);
+  return false;
+};
+
+const isAllowedDomProp = (name) =>
+  name.startsWith('$') ||
+  name.startsWith('aria-') ||
+  name.startsWith('data-') ||
+  /^on[A-Z]/.test(name) ||
+  STANDARD_HTML_ATTRS.has(name);
 
 const propertyKeyName = (key) => {
   if (!key) return null;
@@ -130,8 +193,41 @@ const noHardcodedHexColors = {
   },
 };
 
+const styledTransientProps = {
+  meta: {
+    type: 'problem',
+    docs: {
+      description:
+        'Require styled-only props in styled-components generics to start with "$".',
+    },
+    schema: [],
+  },
+  create(context) {
+    return {
+      TaggedTemplateExpression(node) {
+        if (!isStyledComponentTag(node.tag)) return;
+        const typeArgs = node.typeArguments ?? node.typeParameters;
+        if (!typeArgs?.params?.length) return;
+        for (const param of typeArgs.params) {
+          if (param.type !== 'TSTypeLiteral') continue;
+          for (const member of param.members) {
+            if (member.type !== 'TSPropertySignature') continue;
+            const name = propertyKeyName(member.key);
+            if (!name || isAllowedDomProp(name)) continue;
+            context.report({
+              node: member.key,
+              message: `Prefix styled-only prop "${name}" with "$" ("$${name}") so styled-components does not forward it to the DOM.`,
+            });
+          }
+        }
+      },
+    };
+  },
+};
+
 export const ergogenPlugin = {
   rules: {
     'no-hardcoded-hex-colors': noHardcodedHexColors,
+    'styled-transient-props': styledTransientProps,
   },
 };
