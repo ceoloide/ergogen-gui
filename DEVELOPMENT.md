@@ -1362,8 +1362,8 @@ switch calls it again when toggled. Analytics follow these rules:
   `previewKind()` in `src/utils/preview.ts`. An injection type other than
   `footprint`, `outline`, or `template` is sent as `other`. `keyboard_generated`
   sends numbers derived from the layout, such as key and zone counts, and
-  `config_id`, the first 12 characters of a SHA-256 hash of the key positions,
-  `meta.name`, and `meta.author`. No event carries
+  `config_id`, the first 12 characters of a SHA-256 hash of the key positions
+  only. No event carries
   the text of an error message. An error is sent by its code, kind, location,
   and stack frames, as
   [Analytics parameters in the diagnostics page](docs/diagnostics.md#analytics-parameters)

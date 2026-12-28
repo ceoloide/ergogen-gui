@@ -187,14 +187,14 @@ times, and the counts stay empty strings. That loop reads only the zones that
 object `meta`, so the checks of `pt` and `ptMeta` after it are always true.
 
 - `src/utils/configAnalyzer.ts:161:35-161:48` ConditionalExpression `true`
-- `src/utils/configAnalyzer.ts:250:7-250:17` ConditionalExpression `true`
-- `src/utils/configAnalyzer.ts:269:56-269:68` OptionalChaining `zone.mirror`
-- `src/utils/configAnalyzer.ts:276:13-276:41` ConditionalExpression `true`
-- `src/utils/configAnalyzer.ts:276:13-276:41` LogicalOperator `pt || typeof pt === 'object'`
-- `src/utils/configAnalyzer.ts:276:19-276:41` ConditionalExpression `true`
-- `src/utils/configAnalyzer.ts:278:15-278:51` ConditionalExpression `true`
-- `src/utils/configAnalyzer.ts:278:15-278:51` LogicalOperator `ptMeta || typeof ptMeta === 'object'`
-- `src/utils/configAnalyzer.ts:278:25-278:51` ConditionalExpression `true`
+- `src/utils/configAnalyzer.ts:247:7-247:17` ConditionalExpression `true`
+- `src/utils/configAnalyzer.ts:266:56-266:68` OptionalChaining `zone.mirror`
+- `src/utils/configAnalyzer.ts:273:13-273:41` ConditionalExpression `true`
+- `src/utils/configAnalyzer.ts:273:13-273:41` LogicalOperator `pt || typeof pt === 'object'`
+- `src/utils/configAnalyzer.ts:273:19-273:41` ConditionalExpression `true`
+- `src/utils/configAnalyzer.ts:275:15-275:51` ConditionalExpression `true`
+- `src/utils/configAnalyzer.ts:275:15-275:51` LogicalOperator `ptMeta || typeof ptMeta === 'object'`
+- `src/utils/configAnalyzer.ts:275:25-275:51` ConditionalExpression `true`
 
 ## Console output only
 
