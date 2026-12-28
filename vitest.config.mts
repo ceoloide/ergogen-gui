@@ -1,3 +1,4 @@
+import { availableParallelism } from 'node:os';
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import { engineAliases } from './vite.config.mts';
@@ -8,6 +9,11 @@ import { engineAliases } from './vite.config.mts';
 // (mode "contract") runs them with any engine. See DEVELOPMENT.md, "Engine
 // contract tests".
 const contractTests = 'tests/engine-contract/**';
+
+// At most 8 workers. Each one loads jsdom, and one per core of a large machine
+// exhausts it while other checks run. A machine with 9 cores or fewer keeps
+// Vitest's own count for a single run: one worker per core but one.
+const maxWorkers = Math.max(1, Math.min(8, availableParallelism() - 1));
 
 export default defineConfig(({ mode }) => {
   const contractRun = mode === 'contract';
@@ -25,6 +31,10 @@ export default defineConfig(({ mode }) => {
     plugins: [react()],
     test: {
       globals: true,
+      maxWorkers,
+      // Vitest 2 otherwise keeps its default minimum, one per core but one, and
+      // fails to start when that is above the maximum.
+      minWorkers: 1,
       include: [
         'src/**/*.test.{ts,tsx}',
         'tests/**/*.test.ts',
