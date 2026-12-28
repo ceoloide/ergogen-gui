@@ -60,6 +60,7 @@ const ConfigEditor = ({
       options?: { pointsonly?: boolean; isManual?: boolean }
     ) => Promise<void>,
     activeConfigId: null as string | null,
+    isPreview: false,
   };
 
   const {
@@ -69,6 +70,7 @@ const ConfigEditor = ({
     injectionInput,
     generateNow,
     activeConfigId,
+    isPreview,
   } = configContext ?? defaults;
 
   const latestPropsRef = useRef({
@@ -91,12 +93,13 @@ const ConfigEditor = ({
     }, 500)
   ).current;
 
-  // Cleanup debounce on unmount
+  // Cancel pending debounced saves on unmount or when switching configs/preview
+  // so edits from a previous config cannot overwrite the newly active config.
   useEffect(() => {
     return () => {
       debouncedSetConfigInput.cancel();
     };
-  }, [debouncedSetConfigInput]);
+  }, [debouncedSetConfigInput, activeConfigId, isPreview]);
 
   // Sync editor value with context configInput (only when changed from outside)
   useEffect(() => {
@@ -169,7 +172,7 @@ const ConfigEditor = ({
   return (
     <div className={className} data-testid={dataTestId} aria-label={ariaLabel}>
       <Editor
-        key={activeConfigId || 'preview'}
+        key={isPreview ? 'preview' : activeConfigId || 'preview'}
         height="100%"
         defaultLanguage="yaml"
         language="yaml"

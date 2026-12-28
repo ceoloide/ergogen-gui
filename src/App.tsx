@@ -352,10 +352,12 @@ const AppContent = ({
       }
     },
     getCurrentInjections: () => configContext?.injectionInput || [],
-    onComplete: async (config, injections) => {
-      // Store merged result in localStorage to persist
+    onComplete: async (_config, injections) => {
+      // Store merged result in localStorage to persist.
+      // Do not call loadPreview() again here: setConfigInput already loaded
+      // the preview before generateNow(), and calling it again would call
+      // clearResults() and invalidate the in-flight generation session.
       localStorage.setItem('ergogen:injection', JSON.stringify(injections));
-      configContext?.loadPreview(config);
     },
     setError: (error) => configContext?.setError(error),
   });

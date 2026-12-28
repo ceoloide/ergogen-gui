@@ -1675,7 +1675,9 @@ const ConfigContextProvider = ({
 
         const active = beginGeneration(generationSessionRef.current, {
           requestKey,
-          targetConfigId: activeConfigIdRef.current,
+          targetConfigId: isPreviewRef.current
+            ? null
+            : activeConfigIdRef.current,
           isManual: Boolean(options.isManual),
         });
         worker.postMessage({
@@ -1782,6 +1784,9 @@ const ConfigContextProvider = ({
     setActiveConfigId(newId);
     activeConfigIdRef.current = newId;
     isPreviewRef.current = false;
+    previewConfigRef.current = null;
+    configInputRef.current = config;
+    realtimeConfigInputRef.current = config;
     setIsPreview(false);
     setPreviewConfig(null);
     saveMultiConfigToStorage(updatedConfigs, newId);
@@ -1802,6 +1807,8 @@ const ConfigContextProvider = ({
 
       if (newVal === prevVal) return;
 
+      configInputRef.current = newVal;
+      realtimeConfigInputRef.current = newVal;
       setConfigInputState(newVal);
 
       if (isPreviewRef.current) {
@@ -1820,6 +1827,7 @@ const ConfigContextProvider = ({
                 }
               : c
           );
+          configsRef.current = updatedConfigs;
           setConfigs(updatedConfigs);
           saveMultiConfigToStorage(updatedConfigs, currentActiveId);
         } else {
@@ -1838,6 +1846,8 @@ const ConfigContextProvider = ({
             updatedAt: now,
           };
           const updatedConfigs = [...configsRef.current, newConfig];
+          configsRef.current = updatedConfigs;
+          activeConfigIdRef.current = newId;
           setConfigs(updatedConfigs);
           setActiveConfigId(newId);
           saveMultiConfigToStorage(updatedConfigs, newId);
@@ -1854,20 +1864,26 @@ const ConfigContextProvider = ({
       if (id === null) {
         setActiveConfigId(null);
         activeConfigIdRef.current = null;
+        isPreviewRef.current = false;
+        previewConfigRef.current = null;
         setIsPreview(false);
         setPreviewConfig(null);
         setConfigInputState('');
         configInputRef.current = '';
+        realtimeConfigInputRef.current = '';
         saveMultiConfigToStorage(configsRef.current, null);
       } else {
         const found = configsRef.current.find((c) => c.id === id);
         if (found) {
           setActiveConfigId(id);
           activeConfigIdRef.current = id;
+          isPreviewRef.current = false;
+          previewConfigRef.current = null;
           setIsPreview(false);
           setPreviewConfig(null);
           setConfigInputState(found.config);
           configInputRef.current = found.config;
+          realtimeConfigInputRef.current = found.config;
           saveMultiConfigToStorage(configsRef.current, id);
           trackEvent('config_selected', {
             stored_configs_count: configsRef.current.length,
@@ -1910,7 +1926,10 @@ const ConfigContextProvider = ({
       // Synchronously update the refs to avoid race conditions with consecutive calls
       configsRef.current = updatedConfigs;
       activeConfigIdRef.current = newId;
+      isPreviewRef.current = false;
+      previewConfigRef.current = null;
       configInputRef.current = content;
+      realtimeConfigInputRef.current = content;
 
       saveMultiConfigToStorage(updatedConfigs, newId);
       return newId;
@@ -1979,7 +1998,10 @@ const ConfigContextProvider = ({
         // Synchronously update the refs to avoid race conditions
         configsRef.current = updatedConfigs;
         activeConfigIdRef.current = newId;
+        isPreviewRef.current = false;
+        previewConfigRef.current = null;
         configInputRef.current = found.config;
+        realtimeConfigInputRef.current = found.config;
 
         saveMultiConfigToStorage(updatedConfigs, newId);
         trackEvent('config_duplicated', {
@@ -1992,7 +2014,10 @@ const ConfigContextProvider = ({
 
   const deleteConfig = useCallback(
     (id: string) => {
-      resetLineage();
+      const inPreview = isPreviewRef.current;
+      if (!inPreview) {
+        resetLineage();
+      }
       const currentActiveId = activeConfigIdRef.current;
       const deletedConfigObj = configsRef.current.find((c) => c.id === id);
 
@@ -2004,11 +2029,14 @@ const ConfigContextProvider = ({
       const isLastConfig = remainingConfigs.length === 0;
 
       if (isLastConfig || isDeletingActive) {
-        clearResults();
         setActiveConfigId(null);
         activeConfigIdRef.current = null;
-        setConfigInputState('');
-        configInputRef.current = '';
+        if (!inPreview) {
+          clearResults();
+          setConfigInputState('');
+          configInputRef.current = '';
+          realtimeConfigInputRef.current = '';
+        }
         saveMultiConfigToStorage(remainingConfigs, null);
       } else {
         saveMultiConfigToStorage(remainingConfigs, currentActiveId);
@@ -2030,6 +2058,10 @@ const ConfigContextProvider = ({
     (config: string) => {
       resetLineage();
       clearResults();
+      isPreviewRef.current = true;
+      previewConfigRef.current = config;
+      configInputRef.current = config;
+      realtimeConfigInputRef.current = config;
       setIsPreview(true);
       setPreviewConfig(config);
       setConfigInputState(config);

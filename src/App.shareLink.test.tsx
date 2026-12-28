@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import guiPkg from '../package.json';
 import { encodeConfig } from './utils/share';
@@ -132,5 +132,83 @@ describe('App opening a share link', () => {
       screen.getByText(/The shared configuration link is invalid or corrupted/)
     ).toBeInTheDocument();
     expect(window.location.hash).toBe('');
+  });
+
+  it('keeps the generation session alive for a share link with injections when auto-generate is off', async () => {
+    // Arrange
+    localStorage.setItem(
+      'ergogen:settings',
+      JSON.stringify({
+        debug: false,
+        autoGen: false,
+        autoGen3D: false,
+        kicanvasPreview: true,
+        stlPreview: true,
+        autorouting: false,
+        sendUsageMetrics: false,
+      })
+    );
+    const workers: Array<{
+      postMessage: ReturnType<typeof vi.fn>;
+      terminate: ReturnType<typeof vi.fn>;
+      onmessage: ((event: { data: unknown }) => void) | null;
+    }> = [];
+    vi.resetModules();
+    const workerFactory = await import('./workers/workerFactory');
+    vi.spyOn(workerFactory, 'createErgogenWorker').mockImplementation(() => {
+      const worker = {
+        postMessage: vi.fn(),
+        terminate: vi.fn(),
+        onmessage: null as ((event: { data: unknown }) => void) | null,
+      };
+      workers.push(worker);
+      return worker as unknown as Worker;
+    });
+    vi.spyOn(workerFactory, 'createJscadWorker').mockImplementation(
+      () =>
+        ({
+          postMessage: vi.fn(),
+          terminate: vi.fn(),
+          onmessage: null,
+        }) as unknown as Worker
+    );
+    const { default: App } = await import('./App');
+    const hash = encodeConfig(sharedConfig, [footprint('shared content')]);
+    window.history.replaceState({}, '', `/#${hash}`);
+
+    // Act
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <App />
+      </MemoryRouter>
+    );
+    expect(
+      await screen.findByRole('button', { name: 'Download configuration' })
+    ).toBeInTheDocument();
+
+    const worker = workers.at(-1)!;
+    const requestId = worker.postMessage.mock.calls.at(-1)?.[0]
+      ?.requestId as string;
+    expect(requestId).toBeTruthy();
+
+    act(() => {
+      worker.onmessage?.({
+        data: {
+          type: 'success',
+          requestId,
+          warnings: [],
+          results: {
+            demo: { svg: '<svg></svg>', dxf: 'demo dxf' },
+            outlines: {
+              shared_plate: { svg: '<svg></svg>', dxf: 'shared plate dxf' },
+            },
+          },
+        },
+      });
+    });
+
+    // Assert: reply is accepted rather than invalidated as stale by onComplete
+    expect(await screen.findByText('shared_plate.dxf')).toBeInTheDocument();
+    vi.restoreAllMocks();
   });
 }, 20000);

@@ -42,6 +42,7 @@ const SideNavigation: React.FC<SideNavigationProps> = ({
   const {
     configs,
     activeConfigId,
+    isPreview,
     selectConfig,
     renameConfig,
     duplicateConfig,
@@ -137,7 +138,7 @@ const SideNavigation: React.FC<SideNavigationProps> = ({
         deleteConfig(id);
         const isDeletingActive = activeConfigId === id;
         const isLastConfig = configs && configs.length <= 1;
-        if (isDeletingActive || isLastConfig) {
+        if (!isPreview && (isDeletingActive || isLastConfig)) {
           navigate('/new');
           onClose();
         }
@@ -384,7 +385,7 @@ const SideNavigation: React.FC<SideNavigationProps> = ({
 
           <ConfigList>
             {filteredConfigs.map((cfg) => {
-              const isActive = cfg.id === activeConfigId;
+              const isActive = !isPreview && cfg.id === activeConfigId;
               const isRenaming = renamingId === cfg.id;
 
               return (

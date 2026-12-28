@@ -5,6 +5,7 @@ import ConfigEditor from './ConfigEditor';
 import { useConfigContext } from '../context/ConfigContext';
 import { trackEvent } from '../utils/analytics';
 
+let capturedOnChange: ((val: string | undefined) => void) | null = null;
 let capturedAction: { run: () => void } | null = null;
 let mockEditorValue = 'points: { initial: {} }';
 const mockEditor = {
@@ -23,7 +24,14 @@ const mockMonaco = {
 };
 
 vi.mock('@monaco-editor/react', () => ({
-  Editor: ({ onMount }: { onMount?: (e: unknown, m: unknown) => void }) => {
+  Editor: ({
+    onMount,
+    onChange,
+  }: {
+    onMount?: (e: unknown, m: unknown) => void;
+    onChange?: (val: string | undefined) => void;
+  }) => {
+    capturedOnChange = onChange ?? null;
     const onMountRef = React.useRef(onMount);
     React.useEffect(() => {
       onMountRef.current?.(mockEditor, mockMonaco);
@@ -44,6 +52,7 @@ describe('ConfigEditor', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     capturedAction = null;
+    capturedOnChange = null;
     mockEditorValue = 'points: { latest: {} }';
   });
 
@@ -91,5 +100,45 @@ describe('ConfigEditor', () => {
     expect(trackEvent).toHaveBeenCalledWith('shortcut_used', {
       action: 'generate',
     });
+  });
+
+  it('cancels a pending debounced edit when switching configurations so the old text cannot overwrite the new config', () => {
+    // Arrange
+    vi.useFakeTimers();
+    try {
+      const setConfigInput = vi.fn();
+      const updateRealtimeConfigInput = vi.fn();
+
+      (useConfigContext as Mock).mockReturnValue({
+        configInput: 'points: { a: {} }',
+        updateRealtimeConfigInput,
+        setConfigInput,
+        injectionInput: [],
+        generateNow: vi.fn(),
+        activeConfigId: 'cfg-a',
+        isPreview: false,
+      });
+
+      const { rerender } = render(<ConfigEditor />);
+
+      // Act: type in cfg-a, then switch to cfg-b before the 500ms debounce fires
+      capturedOnChange?.('points: { edited_a: {} }');
+      (useConfigContext as Mock).mockReturnValue({
+        configInput: 'points: { b: {} }',
+        updateRealtimeConfigInput,
+        setConfigInput,
+        injectionInput: [],
+        generateNow: vi.fn(),
+        activeConfigId: 'cfg-b',
+        isPreview: false,
+      });
+      rerender(<ConfigEditor />);
+      vi.advanceTimersByTime(600);
+
+      // Assert
+      expect(setConfigInput).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
