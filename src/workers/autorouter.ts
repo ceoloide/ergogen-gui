@@ -8,6 +8,7 @@
  */
 
 import type { RouteProgress } from '@ceoloide/ergogen-autorouter';
+import type { DiagnosticCode } from '../diagnostics/catalog';
 import type { AutoroutingSettings } from '../utils/jlcpcbRules';
 import type {
   AutorouterWorkerError,
@@ -43,6 +44,16 @@ export class AutorouteFailure extends Error {
     this.reason = reason;
   }
 }
+
+/**
+ * The diagnostic code of an error that `routePcb` rejects with. A board or a
+ * rule that the router cannot read is an error in the configuration.
+ */
+export const autorouteFailureCode = (error: unknown): DiagnosticCode =>
+  error instanceof AutorouteFailure &&
+  (error.reason === 'unsupported_board' || error.reason === 'parse_error')
+    ? 'AUTOROUTING_BOARD_INVALID'
+    : 'AUTOROUTING_FAILED';
 
 /** A routed board, and how long the job took in milliseconds. */
 type RoutedPcb = AutorouterWorkerResult & { durationMs: number };

@@ -9,12 +9,21 @@ export type DiagnosticLocation =
   | 'ergogen_worker'
   | 'jscad_worker'
   | 'canvas_renderer'
+  | 'share_link'
+  | 'share_dialog'
+  | 'repository_load'
+  | 'local_file'
+  | 'autorouter'
+  | 'bulk_download'
+  | 'config_storage'
+  | 'service_worker'
   | 'unhandled_error'
   | 'unhandled_rejection';
 
 /**
  * An error that app code throws with a code of the catalog. Its message is the
- * message of the catalog entry. Put any detail in `cause`.
+ * message of the catalog entry. Put any detail in `cause`, which
+ * `diagnosticDetail` reads for the console.
  *
  * A worker cannot send one to the main thread. The structured clone of
  * `postMessage` keeps the message and drops the class and `code`, so a worker
@@ -29,6 +38,18 @@ export class DiagnosticError extends Error {
     this.code = code;
   }
 }
+
+/**
+ * The text that says what went wrong in this case: the cause of a
+ * DiagnosticError that has one, or else the message of the error. It can
+ * repeat text of a configuration, so it never goes to analytics.
+ */
+export const diagnosticDetail = (error: unknown): string => {
+  if (error instanceof DiagnosticError && error.cause !== undefined) {
+    return diagnosticDetail(error.cause);
+  }
+  return error instanceof Error ? error.message : String(error);
+};
 
 const DOCS_URL =
   'https://github.com/ceoloide/ergogen-gui/blob/main/docs/diagnostics.md';

@@ -16,7 +16,7 @@ import { getConfigFromHash, type ShareableConfig } from './utils/share';
 import ConflictResolutionDialog from './molecules/ConflictResolutionDialog';
 import { useInjectionConflictResolution } from './hooks/useInjectionConflictResolution';
 import BulkDownloadDialog from './molecules/BulkDownloadDialog';
-import { trackEvent } from './utils/analytics';
+import { trackError, trackEvent } from './utils/analytics';
 import * as serviceWorkerRegistration from './serviceWorkerRegistration';
 import guiPkg from '../package.json';
 import { installedEngineVersion } from './utils/engineRequirements';
@@ -37,6 +37,9 @@ import ShareVersionCompatibilityDialog, {
 let cachedHashResult: ReturnType<typeof getConfigFromHash> | null = null;
 let hashHasBeenRead = false;
 
+const reportShareLinkError = (message: string) =>
+  trackError(message, false, 'share_link', 'SHARE_LINK_INVALID');
+
 const App = () => {
   // Synchronously get the initial value to avoid race conditions on first render.
 
@@ -46,6 +49,9 @@ const App = () => {
     // Only read hash once, ever (persists across StrictMode remounts)
     cachedHashResult = getConfigFromHash();
     hashHasBeenRead = true;
+    if (cachedHashResult && !cachedHashResult.success) {
+      reportShareLinkError(cachedHashResult.message);
+    }
   }
   const hashResult = cachedHashResult;
 
@@ -74,11 +80,6 @@ const App = () => {
     } else {
       // Store error message to display after ConfigContext is available
       hashError = hashResult.message;
-      console.error('[App] Failed to load shared configuration from hash', {
-        error: hashResult.error,
-        message: hashResult.message,
-        hashLength: window.location.hash.length,
-      });
       // Clear the hash fragment to prevent retrying on navigation
       window.history.replaceState(
         null,
@@ -445,7 +446,11 @@ const AppContent = ({
       if (injections !== undefined && injections.length > 0) {
         processInjectionsWithConflictResolution(injections, config).catch(
           (error) => {
-            console.error('[App] Error processing injections:', error);
+            trackError(
+              error instanceof Error ? error : String(error),
+              false,
+              'share_link'
+            );
             configContext.setError(
               `Failed to process injections: ${error instanceof Error ? error.message : 'Unknown error'}`
             );
@@ -577,14 +582,7 @@ const AppContent = ({
         );
       } else {
         // Show error message
-        console.error(
-          '[App] Failed to load shared configuration from hash (hashchange)',
-          {
-            error: hashResult.error,
-            message: hashResult.message,
-            hashLength: window.location.hash.length,
-          }
-        );
+        reportShareLinkError(hashResult.message);
         configContext.setError(hashResult.message);
         // Clear the hash fragment to prevent retrying
         window.history.replaceState(

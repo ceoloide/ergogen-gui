@@ -104,6 +104,49 @@ describe('exportConfigsProgressively', () => {
     );
   });
 
+  it.each(['CONFIG_INVALID', 'INJECTION_INVALID'])(
+    'prints the code %s of a config that fails, and keeps its message in error.txt',
+    async (code) => {
+      // Arrange
+      const consoleError = vi
+        .spyOn(console, 'error')
+        .mockImplementation(() => {});
+      const worker = {
+        postMessage: () =>
+          worker.onmessage?.({
+            data: { type: 'error', error: 'Unknown point p9', code },
+          } as MessageEvent),
+        terminate: vi.fn(),
+        onmessage: null as ((event: MessageEvent) => void) | null,
+      };
+      mockCreateErgogenWorker.mockReturnValue(worker as unknown as Worker);
+
+      // Act
+      await exportConfigsProgressively(
+        [{ name: 'Broken', config: 'points: {}' }],
+        [],
+        false,
+        false,
+        false,
+        vi.fn(),
+        () => false
+      );
+
+      // Assert
+      const printed = String(consoleError.mock.calls[0][0]).split('\n');
+      consoleError.mockRestore();
+      expect(printed[0]).toMatch(new RegExp(`^${code}: `));
+      expect(printed.slice(1, 3)).toEqual([
+        'Error: Failed to compile config Broken: Unknown point p9',
+        'Location: bulk_download',
+      ]);
+      expect(mockFolders['Broken'].file).toHaveBeenCalledWith(
+        'error.txt',
+        'Compilation failed: Unknown point p9'
+      );
+    }
+  );
+
   it('includes configs in root and packages injections in configs-only mode', async () => {
     const configs = [
       { name: 'Ergonomic Board', config: 'points: {}' },

@@ -20,7 +20,13 @@ import {
   getUniqueName,
   writeInjections,
 } from '../utils/zip';
-import { AutorouteFailure, createAutorouter } from './autorouter';
+import { DiagnosticError, diagnosticDetail } from '../diagnostics/diagnostic';
+import { trackError } from '../utils/analytics';
+import {
+  AutorouteFailure,
+  autorouteFailureCode,
+  createAutorouter,
+} from './autorouter';
 import { WorkerRequest } from './ergogen.worker.types';
 import { createErgogenWorker, createJscadWorker } from './workerFactory';
 
@@ -60,7 +66,11 @@ const compileConfigAbortable = (
     }
     const worker = createErgogenWorker();
     if (!worker) {
-      reject(new Error('Failed to create Ergogen worker'));
+      reject(
+        new DiagnosticError('GENERATION_WORKER_FAILED', {
+          cause: 'Failed to create Ergogen worker',
+        })
+      );
       return;
     }
     activeWorkers.add(worker);
@@ -86,7 +96,11 @@ const compileConfigAbortable = (
       if (settled) return;
       settled = true;
       cleanup();
-      reject(new Error('Compilation timed out'));
+      reject(
+        new DiagnosticError('GENERATION_WORKER_TIMEOUT', {
+          cause: 'Compilation timed out',
+        })
+      );
     }, WORKER_TIMEOUT_MS);
 
     worker.onmessage = (event) => {
@@ -95,7 +109,7 @@ const compileConfigAbortable = (
       if (response.type === 'error') {
         settled = true;
         cleanup();
-        reject(new Error(response.error));
+        reject(new DiagnosticError(response.code, { cause: response.error }));
       } else if (response.type === 'success') {
         settled = true;
         cleanup();
@@ -107,7 +121,11 @@ const compileConfigAbortable = (
       if (settled) return;
       settled = true;
       cleanup();
-      reject(error);
+      reject(
+        new DiagnosticError('GENERATION_WORKER_FAILED', {
+          cause: error.message || 'Worker crash',
+        })
+      );
     };
 
     const request: WorkerRequest = {
@@ -122,6 +140,12 @@ const compileConfigAbortable = (
     worker.postMessage(request);
   });
 };
+
+/** Reports that the archive holds the cases of a configuration without STL. */
+const reportStlFailure = (
+  code: 'STL_WORKER_FAILED' | 'STL_CONVERSION_FAILED',
+  detail: string
+) => trackError(detail, false, 'bulk_download', code);
 
 const compileJscadToStlAbortable = (
   results: Results,
@@ -140,6 +164,7 @@ const compileJscadToStlAbortable = (
     }
     const jscadWorker = createJscadWorker();
     if (!jscadWorker) {
+      reportStlFailure('STL_WORKER_FAILED', 'Failed to create JSCAD worker');
       resolve(results);
       return;
     }
@@ -166,6 +191,7 @@ const compileJscadToStlAbortable = (
       if (settled) return;
       settled = true;
       cleanup();
+      reportStlFailure('STL_CONVERSION_FAILED', 'Conversion timed out');
       resolve(results);
     }, WORKER_TIMEOUT_MS);
 
@@ -179,13 +205,15 @@ const compileJscadToStlAbortable = (
       } else if (response.type === 'error') {
         settled = true;
         cleanup();
+        reportStlFailure('STL_CONVERSION_FAILED', response.error);
         resolve(results);
       }
     };
-    jscadWorker.onerror = () => {
+    jscadWorker.onerror = (error) => {
       if (settled) return;
       settled = true;
       cleanup();
+      reportStlFailure('STL_WORKER_FAILED', error.message || 'Worker crash');
       resolve(results);
     };
     jscadWorker.postMessage({
@@ -275,10 +303,9 @@ const routeUnroutedPcbs = async (
       if (error instanceof AutorouteFailure && error.reason === 'no_nets') {
         continue;
       }
-      failures.push({
-        routedName,
-        message: error instanceof Error ? error.message : String(error),
-      });
+      const message = error instanceof Error ? error.message : String(error);
+      trackError(message, false, 'bulk_download', autorouteFailureCode(error));
+      failures.push({ routedName, message });
     }
   }
   return { entries, failures };
@@ -452,12 +479,15 @@ export const exportConfigsProgressively = async (
     } catch (e) {
       if (isExportAborted()) return;
       failedCount++;
-      console.error(`Failed to compile config ${configRecord.name}:`, e);
-      configFolder.file('config.yaml', configRecord.config);
-      configFolder.file(
-        'error.txt',
-        `Compilation failed: ${e instanceof Error ? e.message : String(e)}`
+      const detail = diagnosticDetail(e);
+      trackError(
+        `Failed to compile config ${configRecord.name}: ${detail}`,
+        false,
+        'bulk_download',
+        e instanceof DiagnosticError ? e.code : undefined
       );
+      configFolder.file('config.yaml', configRecord.config);
+      configFolder.file('error.txt', `Compilation failed: ${detail}`);
     } finally {
       activeConfigs.delete(configRecord.name);
       completedCount++;

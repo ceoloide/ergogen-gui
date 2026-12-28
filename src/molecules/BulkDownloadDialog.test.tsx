@@ -4,7 +4,7 @@ import React from 'react';
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import BulkDownloadDialog from './BulkDownloadDialog';
 import { exportConfigsProgressively } from '../workers/bulkExport';
-import { trackEvent } from '../utils/analytics';
+import { trackError, trackEvent } from '../utils/analytics';
 import { DiagnosticError } from '../diagnostics/diagnostic';
 import type { RoutedEntry } from '../utils/autorouting';
 import { DEFAULT_AUTOROUTING_SETTINGS } from '../utils/jlcpcbRules';
@@ -15,6 +15,7 @@ vi.mock('../workers/bulkExport', () => ({
 
 vi.mock('../utils/analytics', () => ({
   trackEvent: vi.fn(),
+  trackError: vi.fn(),
 }));
 
 describe('BulkDownloadDialog', () => {
@@ -265,6 +266,12 @@ describe('BulkDownloadDialog', () => {
         failure_reason: 'export_threw',
         ...code,
       });
+      expect(trackError).toHaveBeenCalledWith(
+        error,
+        false,
+        'bulk_download',
+        'BULK_DOWNLOAD_FAILED'
+      );
     }
   );
 

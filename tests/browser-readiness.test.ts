@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { ReadinessLog } from '../e2e/utils/readiness';
+import { formatDiagnostic } from '../src/diagnostics/diagnostic';
 
 const machine = (busy: number, idle: number, load: number) => ({
   cpu: { busy, idle },
@@ -45,7 +46,14 @@ describe('browser test readiness log', () => {
     );
     log.record('>>> Ergogen finished in worker', 2500);
     log.record('[JSCAD Worker] Converting case: prototype format stlb', 2600);
-    log.record('--- JSCAD worker error: out of memory', 2700);
+    log.record(
+      formatDiagnostic(
+        'STL_CONVERSION_FAILED',
+        'jscad_worker',
+        'out of memory'
+      ),
+      2700
+    );
 
     // Act
     const summary = log.summary(4000, machine(1000, 3000, 0.4), 4);
@@ -58,7 +66,7 @@ describe('browser test readiness log', () => {
       '  1.5 Ergogen worker received ergogen-generate-1-1',
       '  2.5 >>> Ergogen finished in worker',
       '  2.6 [JSCAD Worker] Converting case: prototype format stlb',
-      '  2.7 --- JSCAD worker error: out of memory',
+      '  2.7 STL_CONVERSION_FAILED: The STL conversion worker could not convert a case. Error: out of memory',
       '  4.0 test ended',
     ]);
   });

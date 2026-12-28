@@ -2,6 +2,7 @@ import guiPkg from '../../package.json';
 import { diagnosticCatalog, type DiagnosticCode } from '../diagnostics/catalog';
 import {
   DiagnosticError,
+  diagnosticDetail,
   formatDiagnostic,
   type DiagnosticLocation,
 } from '../diagnostics/diagnostic';
@@ -418,10 +419,9 @@ export const trackError = (
   location: DiagnosticLocation,
   fallbackCode: DiagnosticCode = 'UNCLASSIFIED'
 ): void => {
-  const message = error instanceof Error ? error.message : error;
   const code = error instanceof DiagnosticError ? error.code : fallbackCode;
 
-  console.error(formatDiagnostic(code, location, message));
+  console.error(formatDiagnostic(code, location, diagnosticDetail(error)));
   trackEvent('exception', {
     description: `[${location}] ${code}`,
     fatal,

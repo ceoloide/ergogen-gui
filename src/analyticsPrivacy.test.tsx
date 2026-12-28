@@ -122,6 +122,13 @@ const eventCalls = (name: string) =>
     ([command, event]) => command === 'event' && event === name
   );
 
+/** The code and location of each diagnostic that reached analytics. */
+const sentDiagnostics = () =>
+  eventCalls('exception').map(([, , params]) => {
+    const { error_code, error_location } = params as Record<string, string>;
+    return `${error_location} ${error_code}`;
+  });
+
 const callsWithMarker = () =>
   gtagCalls()
     .map((call) => JSON.stringify(call))
@@ -224,6 +231,7 @@ describe('analytics events', () => {
       'generation_failed',
     ].filter((name) => eventCalls(name).length === 0);
     expect(unsentEvents).toEqual([]);
+    expect(sentDiagnostics()).toContain('ergogen_worker CONFIG_INVALID');
     // Assert: no gtag call holds a marker or the share link fragment.
     const fragmentStart = fragment.slice(0, 32);
     const callsWithFragment = gtagCalls()
@@ -257,6 +265,7 @@ describe('analytics events', () => {
       'injection_deleted',
     ].filter((name) => eventCalls(name).length === 0);
     expect(unsentEvents).toEqual([]);
+    expect(sentDiagnostics()).toContain('ergogen_worker INJECTION_INVALID');
     expect(callsWithMarker()).toEqual([]);
   });
 
@@ -296,11 +305,12 @@ describe('analytics events', () => {
     await act(() => vi.advanceTimersByTimeAsync(100));
 
     // Assert
-    const exceptionLocations = eventCalls('exception').map(
-      ([, , params]) => (params as { error_location?: string }).error_location
-    );
-    expect(exceptionLocations).toEqual(
-      expect.arrayContaining(['unhandled_error', 'unhandled_rejection'])
+    expect(sentDiagnostics()).toEqual(
+      expect.arrayContaining([
+        'unhandled_error UNCLASSIFIED',
+        'unhandled_rejection UNCLASSIFIED',
+        'bulk_download BULK_DOWNLOAD_FAILED',
+      ])
     );
     expect(eventCalls('bulk_download_failed')).toHaveLength(1);
     expect(callsWithMarker()).toEqual([]);
@@ -347,6 +357,13 @@ describe('analytics events', () => {
 
     // Assert
     expect(eventCalls('repo_loaded')).toHaveLength(1);
+    const loadDiagnostics = sentDiagnostics().filter((diagnostic) =>
+      diagnostic.startsWith('repository_load ')
+    );
+    expect(loadDiagnostics).toEqual([
+      'repository_load REPOSITORY_LOAD_FAILED',
+      'repository_load REPOSITORY_LOAD_FAILED',
+    ]);
     const callsWithMessage = gtagCalls()
       .map((call) => JSON.stringify(call))
       .filter((text) => text.includes('Too many requests'));

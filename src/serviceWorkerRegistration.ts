@@ -12,6 +12,8 @@
  * (or localhost for testing).
  */
 
+import { trackError } from './utils/analytics';
+
 type Config = {
   onSuccess?: (registration: ServiceWorkerRegistration) => void;
   onUpdate?: (registration: ServiceWorkerRegistration) => void;
@@ -83,7 +85,12 @@ async function registerValidSW(swUrl: string, config?: Config): Promise<void> {
       watch(registration.installing);
     }
   } catch (error) {
-    console.error('[SW] Error during service worker registration:', error);
+    trackError(
+      error instanceof Error ? error : String(error),
+      false,
+      'service_worker',
+      'SERVICE_WORKER_FAILED'
+    );
   }
 }
 

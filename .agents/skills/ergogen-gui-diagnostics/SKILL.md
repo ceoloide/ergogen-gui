@@ -58,9 +58,20 @@ Answer with `route.abort()` instead to reproduce a load failure. To find the
 cause, read the request for the worker in the network log of the browser, and
 check that `pnpm build` writes the worker file to `dist/assets`.
 
+## `GENERATION_WORKER_TIMEOUT`
+
+`compileConfigAbortable` in `src/workers/bulkExport.ts` rejects with this code
+when a generation of **Download All** takes longer than `WORKER_TIMEOUT_MS`. The
+editor has no such limit. The `Error` line names the configuration.
+
+To reproduce the error, download a configuration whose generation is slow, or
+lower `WORKER_TIMEOUT_MS` in a local change. If the configuration finishes in the
+editor within that time, look at how many workers `exportConfigsProgressively`
+runs at once.
+
 ## `STL_WORKER_FAILED`
 
-The JSCAD worker effect in `src/context/ConfigContext.tsx` reports this code
+`startJscadWorker` in `src/context/ConfigContext.tsx` reports this code
 from the `error` event of the `Worker` that `createJscadWorker` in
 `src/workers/workerFactory.ts` creates. The causes are the same as for
 [`GENERATION_WORKER_FAILED`](#generation_worker_failed). The module that can
@@ -68,11 +79,25 @@ throw while it evaluates is `public/dependencies/openjscad.js`, which
 `src/workers/jscad.worker.ts` imports.
 
 The worker catches a missing OpenJSCAD convert function and a failed conversion
-itself, and posts them as messages. The app logs those messages with
-`--- JSCAD worker error:` and reports no code for them.
+itself. Those give [`STL_CONVERSION_FAILED`](#stl_conversion_failed).
 
 To reproduce the error, route the request for `jscad.worker` the same way as for
 the generation worker, then load a configuration that has a case.
+
+## `STL_CONVERSION_FAILED`
+
+`src/workers/jscad.worker.ts` gives this code in two ways:
+
+- It posts an `error` message when OpenJSCAD has no convert function or the whole
+  batch fails. `handleJscadWorkerMessage` in `src/context/ConfigContext.tsx` and
+  `compileJscadToStlAbortable` in `src/workers/bulkExport.ts` report it. The
+  second also reports a conversion that takes longer than `WORKER_TIMEOUT_MS`.
+- It prints the block itself when one case fails and converts the other cases.
+  The `Error` line starts with `Failed to convert case` and names the case.
+
+To reproduce the error, generate the case with **STL Preview** on. Then download
+its `.jscad` output and run it in OpenJSCAD to see whether the source or the
+conversion is wrong.
 
 ## `STL_PREVIEW_FAILED`
 
@@ -80,8 +105,8 @@ the generation worker, then load a configuration that has a case.
 error that the 3D preview throws while it renders. The `Canvas error:` line
 above the block holds the React component stack. The causes include a browser
 without WebGL and a defect in `SceneContent`, `CameraController`, or
-`DebugDisplay`. `SceneContent` catches an STL file that it cannot parse and
-logs `Error parsing STL:`, so a bad STL file does not reach this code.
+`DebugDisplay`. `SceneContent` reports the same code, without a `Canvas error:`
+line, for an STL that it cannot parse or that has no vertices.
 
 To reproduce the error, open the 3D preview of a case in a browser with WebGL
 turned off, or throw from `SceneContent` in a local change.
@@ -89,8 +114,9 @@ turned off, or throw from `SceneContent` in a local change.
 ## `CONFIG_INVALID`
 
 `src/workers/ergogen.worker.ts` posts this code when `ergogen.process` throws.
-`ConfigContext` shows the message under the editor and logs it with
-`--- Ergogen worker error:`. The configuration is at fault, not the app, so fix
+`ConfigContext` shows the message under the editor and reports the code. The
+share dialog and `src/workers/bulkExport.ts` report it for their own
+generations. The configuration is at fault, not the app, so fix
 the configuration as the message says. A message that starts with
 `Outline "<name>" could not be loaded:` names a custom outline that the worker
 skipped, with the reason of the engine. Fix or delete that outline in **Custom
@@ -113,6 +139,102 @@ hold one. A custom outline that does not load never gives this code:
 `Skipped outline "<name>": <reason>`, and a configuration that uses it fails
 with [`CONFIG_INVALID`](#config_invalid).
 
+## `SHARE_LINK_INVALID`
+
+`src/App.tsx` reports this code when `getConfigFromHash` in `src/utils/share.ts`
+fails, on load and on a `hashchange` event. `decodeConfig` logs a line that
+starts with `[Share]` before the block, with the step that failed.
+
+To reproduce the error, open `/#not-a-share-link`. If a link that the app itself
+made fails, compare `encodeConfig` with `decodeConfig`.
+
+## `SHARE_LINK_COPY_FAILED`
+
+`copyToClipboardWithFallback` in `src/molecules/ShareDialog.tsx` reports this
+code when `navigator.clipboard.writeText` and then `document.execCommand('copy')`
+both fail. The line `Failed to copy shareable URI to clipboard:` above the block
+holds the first failure. A page without HTTPS has no `navigator.clipboard`.
+
+To reproduce the error, block the clipboard permission of the site and make
+`document.execCommand` return `false`.
+
+## `REPOSITORY_LOAD_FAILED`
+
+`src/hooks/useConfigLoader.ts` reports this code for a repository in the page
+address, and `src/pages/Welcome.tsx` for one that the user enters. The errors
+start in `src/utils/github.ts`, `src/utils/gitProvider.ts`,
+`src/utils/codeberg.ts`, `src/utils/forgejo.ts`, and
+`src/utils/repositoryUrl.ts`. First check the address, the rate limit, and the
+visibility of the repository, which are no defect of the app.
+
+To reproduce the error, open `/?github=owner/missing`. In a test, answer the
+requests as `e2e/utils/githubMocks.ts` does, so that the test uses no quota.
+
+## `LOCAL_FILE_LOAD_FAILED`
+
+`src/pages/Welcome.tsx` reports this code when `loadLocalFile` in
+`src/utils/localFiles.ts` rejects, or when no dropped file has a supported
+extension. `src/utils/ergogenBundleLoader.ts` reads archives and holds the size
+limits.
+
+To reproduce the error, drop a `.png` file on the Welcome page, or choose a ZIP
+archive without a configuration.
+
+## `AUTOROUTING_BOARD_INVALID`
+
+`autorouteFailureCode` in `src/workers/autorouter.ts` gives this code to an
+`AutorouteFailure` with the reason `unsupported_board` or `parse_error`.
+`ConfigContext` and `src/workers/bulkExport.ts` report it. The board or the extra
+rules are at fault, so read the `Error` line. If KiCad 8 opens the board without
+an error, the defect is in `@ceoloide/ergogen-autorouter`.
+
+To reproduce the error, route a PCB with the template `kicad5`, or enter extra
+rules that are not JSON in the settings.
+
+## `AUTOROUTING_FAILED`
+
+`autorouteFailureCode` gives this code to every other failure: `timeout`,
+`worker_crash`, `unavailable`, and `unknown`. The reason `no_nets` is a notice
+and gives no code. The `autorouting_failed` event holds the reason.
+
+- `worker_crash`: check that the chunk of `src/workers/autorouter.worker.ts`
+  loads. The browser fetches it when the first routing starts, so it fails
+  offline before that.
+- `timeout`: the worker did not answer within the time limit plus
+  `WATCHDOG_GRACE_MS`.
+- `unknown`: the autorouter threw. The `Error` line holds its message.
+
+To reproduce a crash, route the request for `autorouter.worker` as for
+[`GENERATION_WORKER_FAILED`](#generation_worker_failed).
+
+## `BULK_DOWNLOAD_FAILED`
+
+`src/molecules/BulkDownloadDialog.tsx` reports this code when
+`exportConfigsProgressively` in `src/workers/bulkExport.ts` rejects, for example
+when JSZip cannot create the archive. A configuration that fails does not reject
+the export: it gives its own code at the location `bulk_download`.
+
+To reproduce the error, make `JSZip.prototype.generateAsync` reject, as
+`src/analyticsPrivacy.test.tsx` does.
+
+## `CONFIG_STORAGE_FAILED`
+
+`src/context/ConfigContext.tsx` reports this code from `migrateLegacyConfig`,
+`saveToDeletedStorage`, and `pruneDeletedConfigs`. The saved configurations are
+in `ergogen:multi-config` and the deleted ones in `ergogen:deleted-config`.
+
+Before you test a fix, copy both values, because the app writes to them. To
+reproduce the error, set `ergogen:multi-config` to text that is not JSON and
+reload the page.
+
+## `SERVICE_WORKER_FAILED`
+
+`registerValidSW` in `src/serviceWorkerRegistration.ts` reports this code when
+`navigator.serviceWorker.register` rejects. Check that `service-worker.js` is
+served from the base path as JavaScript, and that the browser allows service
+workers for the site. Playwright with `serviceWorkers: 'block'` also gives this
+code.
+
 ## `UNCLASSIFIED`
 
 The listeners that `setupGlobalErrorTracking` in `src/utils/analytics.ts` adds
@@ -128,7 +250,8 @@ not the `UNCLASSIFIED` one.
 1. Find where the error starts from the `Error` line and from the stack that the
    browser logs for the uncaught error.
 2. Decide the kind. An error that a valid configuration cannot cause is `app`.
-   An error that only a wrong configuration causes is `config`.
+   An error that only wrong input of the user causes, such as a configuration or
+   a share link, is `config`.
 3. Add a code with the steps in
    [Add a code](../../../docs/diagnostics.md#add-a-code).
 4. Throw `new DiagnosticError(code)` where the app raises the error. If the

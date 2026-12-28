@@ -680,6 +680,51 @@ describe('Analytics Utility', () => {
       expect(JSON.stringify(params)).not.toMatch(/marker/i);
     });
 
+    it.each([
+      [
+        'a DiagnosticError',
+        new DiagnosticError('CONFIG_INVALID', {
+          cause: 'Unknown point reference MarkerZone',
+        }),
+        undefined,
+        'CONFIG_INVALID',
+        'config',
+      ],
+      [
+        'an error with the code of its reporter',
+        new Error('MarkerFootprint is not a function'),
+        'INJECTION_INVALID',
+        'INJECTION_INVALID',
+        'config',
+      ],
+      [
+        'an error without a code',
+        new Error('MarkerZone: 1'),
+        undefined,
+        'UNCLASSIFIED',
+        'app',
+      ],
+    ] as const)(
+      'should print the detail of %s but send only its code, kind, and location',
+      (_, error, fallbackCode, code, kind) => {
+        // Arrange
+        setSendUsageMetricsEnabled(true);
+
+        // Act
+        trackError(error, false, 'ergogen_worker', fallbackCode);
+
+        // Assert
+        expect(consoleError.mock.calls[0][0]).toMatch(/^Error: .*Marker/m);
+        const params = (window.gtag as Mock).mock.calls[1][2];
+        expect(params).toMatchObject({
+          error_code: code,
+          error_kind: kind,
+          error_location: 'ergogen_worker',
+        });
+        expect(JSON.stringify(params)).not.toMatch(/marker/i);
+      }
+    );
+
     it('should accept only a code of the catalog', () => {
       // pnpm typecheck fails when a line under @ts-expect-error compiles.
       const misuse = () =>

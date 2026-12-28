@@ -47,6 +47,23 @@ endsolid test`;
     expect(screen.getByTestId('stl-preview-test')).toBeInTheDocument();
   });
 
+  it('prints the diagnostic of an STL file that it cannot parse', () => {
+    // Arrange: a binary STL has at least 84 bytes
+    const consoleError = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => {});
+
+    // Act
+    render(<StlPreview stl={new ArrayBuffer(10)} />);
+
+    // Assert
+    const printed = consoleError.mock.calls.map(([text]) => String(text));
+    consoleError.mockRestore();
+    expect(printed).toContainEqual(
+      expect.stringMatching(/^STL_PREVIEW_FAILED: .*\nError: Binary STL/)
+    );
+  });
+
   it('renders with correct aria-label', () => {
     // Act
     render(

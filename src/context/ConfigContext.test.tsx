@@ -2122,44 +2122,53 @@ describe('ConfigContextProvider', () => {
         'Ergogen worker initialization or execution error: Uncaught Error: MarkerFootprint',
         { error_code: 'GENERATION_WORKER_FAILED', error_kind: 'app' },
       ],
-    ])('should report %s in generation_failed', (_, code, error, expected) => {
-      // Arrange
-      render(
-        <ConfigContextProvider>
-          <div />
-        </ConfigContextProvider>
-      );
+    ])(
+      'should report %s in generation_failed and its diagnostic',
+      (_, code, error, expected) => {
+        // Arrange
+        render(
+          <ConfigContextProvider>
+            <div />
+          </ConfigContextProvider>
+        );
 
-      // Act
-      act(() => {
-        mockErgogenWorker.onmessage({
-          data: {
-            type: 'error',
-            requestId: getLatestErgogenRequestId(),
-            error,
-            code,
-          },
-        } as MessageEvent);
-      });
-      act(() => {
-        vi.advanceTimersByTime(5000);
-      });
+        // Act
+        act(() => {
+          mockErgogenWorker.onmessage({
+            data: {
+              type: 'error',
+              requestId: getLatestErgogenRequestId(),
+              error,
+              code,
+            },
+          } as MessageEvent);
+        });
+        act(() => {
+          vi.advanceTimersByTime(5000);
+        });
 
-      // Assert
-      const failedCalls = (trackEvent as Mock).mock.calls.filter(
-        (call) => call[0] === 'generation_failed'
-      );
-      expect(failedCalls).toEqual([
-        [
-          'generation_failed',
-          {
-            ...expected,
-            stored_configs_count: expect.any(Number),
-            trigger: 'auto',
-          },
-        ],
-      ]);
-    });
+        // Assert
+        const failedCalls = (trackEvent as Mock).mock.calls.filter(
+          (call) => call[0] === 'generation_failed'
+        );
+        expect(failedCalls).toEqual([
+          [
+            'generation_failed',
+            {
+              ...expected,
+              stored_configs_count: expect.any(Number),
+              trigger: 'auto',
+            },
+          ],
+        ]);
+        expect(trackError).toHaveBeenCalledWith(
+          error,
+          false,
+          'ergogen_worker',
+          code
+        );
+      }
+    );
 
     it('should report a request that the worker cannot take by a code alone', async () => {
       // Arrange: the structured clone of postMessage names the value that it
@@ -2665,6 +2674,60 @@ pcbs:
       expect(mockJscadWorker.postMessage).toHaveBeenCalledWith(
         expect.objectContaining({ type: 'batch_jscad_to_stl' })
       );
+    });
+
+    it('reports a failed STL conversion and stored configurations that it cannot read', async () => {
+      // Arrange: the stored configurations are not JSON
+      localStorage.clear();
+      localStorage.setItem('ergogen:multi-config', '{"configs": [');
+      let capturedContext: any = null;
+      const TestComponent = () => {
+        capturedContext = useConfigContext();
+        return null;
+      };
+      render(
+        <ConfigContextProvider>
+          <TestComponent />
+        </ConfigContextProvider>
+      );
+      act(() => capturedContext.setStlPreview(true));
+      await act(async () => {
+        await capturedContext.generateNow('points: { p1: {} }', undefined);
+      });
+      const { requestId } = mockErgogenWorker.postMessage.mock.calls.at(-1)![0];
+      act(() => {
+        mockErgogenWorker.onmessage({
+          data: {
+            type: 'success',
+            requestId,
+            results: { cases: { case1: { jscad: 'code' } } },
+          },
+        } as MessageEvent);
+      });
+      const { configVersion } =
+        mockJscadWorker.postMessage.mock.calls.at(-1)![0];
+
+      // Act
+      act(() => {
+        mockJscadWorker.onmessage({
+          data: { type: 'error', error: 'out of memory', configVersion },
+        } as MessageEvent);
+      });
+
+      // Assert
+      expect(trackError).toHaveBeenCalledWith(
+        expect.any(SyntaxError),
+        false,
+        'config_storage',
+        'CONFIG_STORAGE_FAILED'
+      );
+      expect(trackError).toHaveBeenCalledWith(
+        'out of memory',
+        false,
+        'jscad_worker',
+        'STL_CONVERSION_FAILED'
+      );
+      expect(capturedContext.isGenerating).toBe(false);
     });
 
     it('recovers from worker crash (onerror) and missing worker without leaving isGenerating stuck', async () => {
@@ -3882,6 +3945,12 @@ pcbs:
       expect(trackEvent).toHaveBeenCalledWith('autorouting_failed', {
         reason: 'parse_error',
       });
+      expect(trackError).toHaveBeenCalledWith(
+        'The board cannot be read.',
+        false,
+        'autorouter',
+        'AUTOROUTING_BOARD_INVALID'
+      );
     });
 
     it('suggests a connection when the worker stops while the browser is offline', async () => {
@@ -3920,6 +3989,7 @@ pcbs:
       replyWithPcbs({ board: BOARD });
       act(() => current().startAutoroute('board'));
       await settle();
+      (trackError as Mock).mockClear();
 
       // Act
       act(() =>
@@ -3936,6 +4006,12 @@ pcbs:
       expect(trackEvent).toHaveBeenCalledWith('autorouting_failed', {
         reason: 'no_nets',
       });
+      expect(trackError).not.toHaveBeenCalledWith(
+        expect.anything(),
+        false,
+        'autorouter',
+        expect.anything()
+      );
     });
 
     it('clears the warning when the user closes it, and when the board routes again', async () => {

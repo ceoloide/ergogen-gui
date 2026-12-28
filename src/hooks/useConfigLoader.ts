@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import { trackError } from '../utils/analytics';
 import { fetchConfigFromUrl } from '../utils/github';
 import { mapSeparateToInjectionsArray } from '../utils/ergogenBundleLoader';
 import { repositoryParameter, repositoryUrl } from '../utils/repositoryUrl';
@@ -41,6 +42,12 @@ export const useConfigLoader = ({
           const target = repositoryUrl('forgejo', remoteUrl);
           if ('error' in target) {
             showAddressError(target.error);
+            trackError(
+              target.error,
+              false,
+              'repository_load',
+              'REPOSITORY_LOAD_FAILED'
+            );
             return;
           }
           remoteUrl = target.url;
@@ -77,9 +84,11 @@ export const useConfigLoader = ({
             result.config
           );
         } catch (e) {
-          console.error(
-            '[useConfigLoader] Failed to load from remote repository:',
-            e
+          trackError(
+            e instanceof Error ? e : String(e),
+            false,
+            'repository_load',
+            'REPOSITORY_LOAD_FAILED'
           );
           showAddressError(
             `Failed to load from remote repository: ${e instanceof Error ? e.message : String(e)}`
