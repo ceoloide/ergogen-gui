@@ -6,13 +6,16 @@ import { useConfigContext } from '../context/ConfigContext';
 import { trackEvent } from '../utils/analytics';
 
 let capturedOnChange: ((val: string | undefined) => void) | null = null;
+let capturedOnBlur: (() => void) | null = null;
 let capturedAction: { run: () => void } | null = null;
 let mockEditorValue = 'points: { initial: {} }';
 const mockEditor = {
   getValue: vi.fn(() => mockEditorValue),
   setValue: vi.fn(),
   hasTextFocus: vi.fn(() => false),
-  onDidBlurEditorText: vi.fn(),
+  onDidBlurEditorText: vi.fn((cb: () => void) => {
+    capturedOnBlur = cb;
+  }),
   addAction: vi.fn((action: { run: () => void }) => {
     capturedAction = action;
   }),
@@ -53,6 +56,7 @@ describe('ConfigEditor', () => {
     vi.clearAllMocks();
     capturedAction = null;
     capturedOnChange = null;
+    capturedOnBlur = null;
     mockEditorValue = 'points: { latest: {} }';
   });
 
@@ -131,6 +135,91 @@ describe('ConfigEditor', () => {
         generateNow: vi.fn(),
         activeConfigId: 'cfg-b',
         isPreview: false,
+      });
+      rerender(<ConfigEditor />);
+      vi.advanceTimersByTime(600);
+
+      // Assert
+      expect(setConfigInput).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('drops a blur-flushed edit when the document version advances before Monaco unmounts', () => {
+    // Arrange: simulate saved config A -> share link where loadPreview advances
+    // documentVersion synchronously before React unmounts the focused editor
+    // and Monaco fires onDidBlurEditorText -> debounced.flush().
+    vi.useFakeTimers();
+    try {
+      const setConfigInput = vi.fn();
+      const updateRealtimeConfigInput = vi.fn();
+      let currentDocVersion = 1;
+      const getDocumentVersion = () => currentDocVersion;
+
+      (useConfigContext as Mock).mockReturnValue({
+        configInput: 'points: { a: {} }',
+        updateRealtimeConfigInput,
+        setConfigInput,
+        injectionInput: [],
+        generateNow: vi.fn(),
+        activeConfigId: 'cfg-a',
+        isPreview: false,
+        documentVersion: 1,
+        getDocumentVersion,
+      });
+
+      render(<ConfigEditor />);
+
+      // Act: user types in cfg-a, then a share link synchronously advances
+      // documentVersion and unmounting the editor triggers a blur flush.
+      capturedOnChange?.('points: { edited_a: {} }');
+      currentDocVersion = 2;
+      capturedOnBlur?.();
+
+      // Assert: stale edit is dropped instead of being flushed into the new preview
+      expect(setConfigInput).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('drops a pending debounced edit when switching from one shared preview to another', () => {
+    // Arrange: both share link 1 and share link 2 have isPreview=true and activeConfigId=null
+    vi.useFakeTimers();
+    try {
+      const setConfigInput = vi.fn();
+      const updateRealtimeConfigInput = vi.fn();
+      let currentDocVersion = 2;
+      const getDocumentVersion = () => currentDocVersion;
+
+      (useConfigContext as Mock).mockReturnValue({
+        configInput: 'points: { link1: {} }',
+        updateRealtimeConfigInput,
+        setConfigInput,
+        injectionInput: [],
+        generateNow: vi.fn(),
+        activeConfigId: null,
+        isPreview: true,
+        documentVersion: 2,
+        getDocumentVersion,
+      });
+
+      const { rerender } = render(<ConfigEditor />);
+
+      // Act: user types in link 1, then link 2 loads before the 500ms timer fires
+      capturedOnChange?.('points: { edited_link1: {} }');
+      currentDocVersion = 3;
+      (useConfigContext as Mock).mockReturnValue({
+        configInput: 'points: { link2: {} }',
+        updateRealtimeConfigInput,
+        setConfigInput,
+        injectionInput: [],
+        generateNow: vi.fn(),
+        activeConfigId: null,
+        isPreview: true,
+        documentVersion: 3,
+        getDocumentVersion,
       });
       rerender(<ConfigEditor />);
       vi.advanceTimersByTime(600);

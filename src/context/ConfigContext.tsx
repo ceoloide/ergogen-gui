@@ -175,6 +175,8 @@ type ContextProps = {
   activeConfigId: string | null;
   activeConfigName: string;
   isPreview: boolean;
+  documentVersion: number;
+  getDocumentVersion: () => number;
   selectConfig: (id: string | null) => void;
   createNewConfig: (content: string, name?: string) => string;
   renameConfig: (id: string, newName: string) => boolean;
@@ -522,6 +524,15 @@ const ConfigContextProvider = ({
   const isPreviewRef = useRef<boolean>(isPreview);
   const previewConfigRef = useRef<string | null>(previewConfig);
   const configInputRef = useRef<string | undefined>(configInputState);
+  const [documentVersion, setDocumentVersion] = useState<number>(0);
+  const documentVersionRef = useRef<number>(0);
+
+  const advanceDocumentVersion = useCallback(() => {
+    documentVersionRef.current += 1;
+    setDocumentVersion(documentVersionRef.current);
+  }, []);
+
+  const getDocumentVersion = useCallback(() => documentVersionRef.current, []);
 
   useEffect(() => {
     configsRef.current = configs;
@@ -1630,11 +1641,15 @@ const ConfigContextProvider = ({
         Boolean(options.pointsonly),
         debug
       );
+      const fullRequestKey = options.pointsonly
+        ? buildRequestKey(targetInput, inputInjection, false, debug)
+        : undefined;
       if (
         shouldSkipRequest(
           generationSessionRef.current,
           requestKey,
-          options.skipIfCurrent
+          options.skipIfCurrent,
+          fullRequestKey
         )
       ) {
         return;
@@ -1862,6 +1877,7 @@ const ConfigContextProvider = ({
       resetLineage();
       clearResults();
       if (id === null) {
+        advanceDocumentVersion();
         setActiveConfigId(null);
         activeConfigIdRef.current = null;
         isPreviewRef.current = false;
@@ -1875,6 +1891,7 @@ const ConfigContextProvider = ({
       } else {
         const found = configsRef.current.find((c) => c.id === id);
         if (found) {
+          advanceDocumentVersion();
           setActiveConfigId(id);
           activeConfigIdRef.current = id;
           isPreviewRef.current = false;
@@ -1891,11 +1908,12 @@ const ConfigContextProvider = ({
         }
       }
     },
-    [resetLineage, clearResults]
+    [resetLineage, clearResults, advanceDocumentVersion]
   );
 
   const createNewConfig = useCallback(
     (content: string, name?: string) => {
+      advanceDocumentVersion();
       resetLineage();
       clearResults();
       const nextUntitledNum = getNextIndexForPattern(
@@ -1934,7 +1952,7 @@ const ConfigContextProvider = ({
       saveMultiConfigToStorage(updatedConfigs, newId);
       return newId;
     },
-    [resetLineage, clearResults]
+    [resetLineage, clearResults, advanceDocumentVersion]
   );
 
   const renameConfig = useCallback(
@@ -1979,6 +1997,7 @@ const ConfigContextProvider = ({
       clearResults();
       const found = configsRef.current.find((c) => c.id === id);
       if (found) {
+        advanceDocumentVersion();
         const newId = generateUUID();
         const now = new Date().toISOString();
         const newConfig: SavedConfig = {
@@ -2009,7 +2028,7 @@ const ConfigContextProvider = ({
         });
       }
     },
-    [resetLineage, clearResults]
+    [resetLineage, clearResults, advanceDocumentVersion]
   );
 
   const deleteConfig = useCallback(
@@ -2032,6 +2051,7 @@ const ConfigContextProvider = ({
         setActiveConfigId(null);
         activeConfigIdRef.current = null;
         if (!inPreview) {
+          advanceDocumentVersion();
           clearResults();
           setConfigInputState('');
           configInputRef.current = '';
@@ -2051,11 +2071,12 @@ const ConfigContextProvider = ({
         stored_configs_count: remainingConfigs.length,
       });
     },
-    [resetLineage, clearResults]
+    [resetLineage, clearResults, advanceDocumentVersion]
   );
 
   const loadPreview = useCallback(
     (config: string) => {
+      advanceDocumentVersion();
       resetLineage();
       clearResults();
       isPreviewRef.current = true;
@@ -2066,7 +2087,7 @@ const ConfigContextProvider = ({
       setPreviewConfig(config);
       setConfigInputState(config);
     },
-    [resetLineage, clearResults]
+    [resetLineage, clearResults, advanceDocumentVersion]
   );
 
   const savePreviewConfig = useCallback(() => {
@@ -2235,6 +2256,8 @@ const ConfigContextProvider = ({
       activeConfigId,
       activeConfigName,
       isPreview,
+      documentVersion,
+      getDocumentVersion,
       selectConfig,
       createNewConfig,
       renameConfig,
@@ -2314,6 +2337,8 @@ const ConfigContextProvider = ({
       activeConfigId,
       activeConfigName,
       isPreview,
+      documentVersion,
+      getDocumentVersion,
       selectConfig,
       createNewConfig,
       renameConfig,
