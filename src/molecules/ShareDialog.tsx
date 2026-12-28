@@ -627,11 +627,11 @@ const Badge = styled.span<{ $type: string }>`
   background-color: ${(props) => {
     switch (props.$type) {
       case 'footprint':
-        return '#007bff';
+        return theme.colors.badgeFootprint;
       case 'outline':
-        return '#e83e8c';
+        return theme.colors.badgeOutline;
       case 'template':
-        return '#fd7e14';
+        return theme.colors.badgeTemplate;
       default:
         return theme.colors.border;
     }

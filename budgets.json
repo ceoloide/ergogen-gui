@@ -27,6 +27,10 @@
     "ceiling": 188,
     "message": "Query by role, label, or text instead, such as getByRole('button', { name: 'Save' }), and give the element an accessible name if it lacks one."
   },
+  "hex_colors_outside_theme": {
+    "ceiling": 10,
+    "message": "Read colors from src/theme/theme.ts and add a token instead of hardcoding a hex color."
+  },
   "vi_mock": {
     "ceiling": 82,
     "message": "Pass the dependency in as an argument or a prop, or replace one function for one test with vi.spyOn."

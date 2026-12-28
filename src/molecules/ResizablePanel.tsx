@@ -213,7 +213,11 @@ const ResizeHandle = styled.div<{ $side: 'left' | 'right' }>`
     transform: translate(-50%, -50%);
     width: 3px;
     height: 48px;
-    background-color: color-mix(in srgb, #e6e1ff 10%, transparent);
+    background-color: color-mix(
+      in srgb,
+      ${theme.colors.resizeHandleTint} 10%,
+      transparent
+    );
     transition:
       height 0.2s cubic-bezier(0.2, 1.7, 0.3, 1) var(--transition-delay),
       background-color 0.2s ease var(--transition-delay);
