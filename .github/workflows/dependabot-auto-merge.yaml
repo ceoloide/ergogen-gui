@@ -1,0 +1,51 @@
+name: Dependabot auto-merge
+
+# Turns on auto-merge for a pull request of Dependabot that holds only minor and
+# patch updates of development dependencies. GitHub then merges it when the
+# required checks of the ruleset pass. DEVELOPMENT.md ("Dependabot updates")
+# describes the setup.
+#
+# pull_request is enough: GitHub gives a run that Dependabot starts a read-only
+# token by default, and the permissions of the job widen it. The run gets no
+# secret, and the job checks out nothing.
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  auto-merge:
+    # Only this repository is known to have the ruleset. Without required
+    # checks, gh pr merge --auto merges at once. The author of the pull request
+    # is the identity check, as zizmor asks, because the actor can be spoofed.
+    # The sender, who is the actor of this event, only narrows it: a push by
+    # anyone else runs nothing, and fetch-metadata reads only the first commit.
+    if: >-
+      github.repository == 'ceoloide/ergogen-gui' &&
+      github.event.pull_request.user.login == 'dependabot[bot]' &&
+      github.event.sender.login == 'dependabot[bot]'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    # GitHub needs both to turn on auto-merge.
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      # Fails unless Dependabot wrote and signed the first commit. For a group,
+      # each output holds the highest value: one production dependency or one
+      # major update decides it.
+      - name: Read the update
+        id: metadata
+        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
+      - name: Turn on auto-merge
+        if: >-
+          steps.metadata.outputs.package-ecosystem == 'npm_and_yarn' &&
+          steps.metadata.outputs.dependency-type == 'direct:development' &&
+          (steps.metadata.outputs.update-type == 'version-update:semver-minor' ||
+          steps.metadata.outputs.update-type == 'version-update:semver-patch')
+        run: gh pr merge --auto --squash "$PR_URL"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_URL: ${{ github.event.pull_request.html_url }}

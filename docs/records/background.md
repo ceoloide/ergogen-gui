@@ -193,7 +193,9 @@ with the job results `success`, `failure`, `cancelled`, `skipped`, and none,
 the script of the gallery step of `gallery.yaml`, and the scripts of the steps
 of `preview.yaml` that decide, check, install, deploy, and comment, with pull
 request events and stub commands, and the title check step of `title.yaml` with
-titles that hold shell syntax.
+titles that hold shell syntax. It checks the groups and the ignored versions of
+`.github/dependabot.yml`, and the conditions under which
+`dependabot-auto-merge.yaml` turns on auto-merge.
 
 ## Release tests
 
