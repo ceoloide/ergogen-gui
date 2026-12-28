@@ -286,4 +286,25 @@ describe('SideNavigation', () => {
       ).toBeInTheDocument();
     });
   });
+
+  it('resets body drag styles if unmounted while resizing', () => {
+    // Arrange
+    const { unmount } = render(
+      <SideNavigation isOpen={true} onClose={vi.fn()} />
+    );
+    const resizeHandle = screen.getByRole('button', {
+      name: 'Close navigation panel',
+    }).parentElement?.previousElementSibling as HTMLElement;
+    expect(resizeHandle).toBeInstanceOf(HTMLElement);
+
+    // Act: start dragging on the resize handle then unmount before mouseup
+    fireEvent.mouseDown(resizeHandle, { clientX: 360 });
+    expect(document.body.style.cursor).toBe('col-resize');
+    expect(document.body.style.userSelect).toBe('none');
+    unmount();
+
+    // Assert
+    expect(document.body.style.cursor).toBe('');
+    expect(document.body.style.userSelect).toBe('');
+  });
 });

@@ -113,6 +113,7 @@ const App = () => {
 export function useServiceWorkerUpdate(): (() => void) | undefined {
   const [waitingRegistration, setWaitingRegistration] =
     useState<ServiceWorkerRegistration | null>(null);
+  const isUpdatingRef = useRef(false);
 
   // Development helper: ?force_update in the URL immediately shows the chip.
   const isForceUpdate = new URLSearchParams(window.location.search).has(
@@ -139,6 +140,9 @@ export function useServiceWorkerUpdate(): (() => void) | undefined {
   if (!waitingRegistration) return undefined;
 
   return () => {
+    if (isUpdatingRef.current) return;
+    isUpdatingRef.current = true;
+
     let timeoutId: ReturnType<typeof setTimeout> | undefined;
 
     if ('serviceWorker' in navigator) {
@@ -244,14 +248,15 @@ function usePwaInstallPrompt(): PwaState {
   const isAvailable = !!deferredPrompt || isForceInstall;
 
   const onInstall = () => {
+    if (isInstalling) return;
     trackEvent('pwa_install_click');
     setIsInstalling(true);
     if (deferredPrompt) {
-      // Show the install prompt
-      void deferredPrompt.prompt();
-      // Wait for the user to respond to the prompt
-      void deferredPrompt.userChoice.then(
-        (choiceResult: { outcome: string }) => {
+      const promptEvent = deferredPrompt;
+      void Promise.resolve()
+        .then(() => promptEvent.prompt())
+        .then(() => promptEvent.userChoice)
+        .then((choiceResult: { outcome: string }) => {
           if (choiceResult.outcome === 'accepted') {
             console.log('[PWA] User accepted the install prompt');
             trackEvent('pwa_install_accepted');
@@ -260,10 +265,14 @@ function usePwaInstallPrompt(): PwaState {
             console.log('[PWA] User dismissed the install prompt');
             trackEvent('pwa_install_dismissed');
           }
+        })
+        .catch(() => {
+          // Recover cleanly if prompt() or userChoice rejects.
+        })
+        .finally(() => {
           setIsInstalling(false);
           setDeferredPrompt(null);
-        }
-      );
+        });
     } else {
       console.log(
         '[PWA] Install prompt triggered (deferredPrompt is not available on this device/browser)'

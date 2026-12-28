@@ -138,4 +138,89 @@ describe('service worker registration', () => {
     // Assert
     expect(onUpdate).not.toHaveBeenCalled();
   });
+
+  it('registers immediately when document.readyState is already complete without waiting for a load event', async () => {
+    // Arrange
+    const registration = fakeRegistration({ waiting: fakeWorker('installed') });
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        new Response('', {
+          headers: { 'content-type': 'application/javascript' },
+        })
+      )
+    );
+    Object.defineProperty(navigator, 'serviceWorker', {
+      configurable: true,
+      value: {
+        controller: {},
+        ready: new Promise(() => {}),
+        register: vi.fn().mockResolvedValue(registration),
+      },
+    });
+    const onUpdate = vi.fn();
+
+    // Act: do not dispatch window load event (already complete in jsdom)
+    register({ onUpdate });
+
+    // Assert
+    await vi.waitFor(() =>
+      expect(navigator.serviceWorker.register).toHaveBeenCalledTimes(1)
+    );
+    expect(onUpdate).toHaveBeenCalledWith(registration);
+  });
+
+  it('waits for window load once when document.readyState is loading', async () => {
+    // Arrange
+    const originalReadyState = Object.getOwnPropertyDescriptor(
+      Document.prototype,
+      'readyState'
+    );
+    Object.defineProperty(document, 'readyState', {
+      configurable: true,
+      get: () => 'loading',
+    });
+    try {
+      const registration = fakeRegistration({});
+      vi.stubEnv('NODE_ENV', 'production');
+      vi.stubGlobal(
+        'fetch',
+        vi.fn().mockResolvedValue(
+          new Response('', {
+            headers: { 'content-type': 'application/javascript' },
+          })
+        )
+      );
+      Object.defineProperty(navigator, 'serviceWorker', {
+        configurable: true,
+        value: {
+          controller: {},
+          ready: new Promise(() => {}),
+          register: vi.fn().mockResolvedValue(registration),
+        },
+      });
+
+      // Act
+      register();
+      expect(navigator.serviceWorker.register).not.toHaveBeenCalled();
+
+      window.dispatchEvent(new Event('load'));
+      window.dispatchEvent(new Event('load'));
+
+      // Assert: registered once
+      await vi.waitFor(() =>
+        expect(navigator.serviceWorker.register).toHaveBeenCalledTimes(1)
+      );
+    } finally {
+      if (originalReadyState) {
+        Object.defineProperty(
+          Document.prototype,
+          'readyState',
+          originalReadyState
+        );
+      }
+      delete (document as { readyState?: string }).readyState;
+    }
+  });
 });

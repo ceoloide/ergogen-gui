@@ -407,6 +407,9 @@ const Ergogen = ({ pwaState }: ErgogenProps) => {
       setInjectionToEdit({ ...injectionToEdit, key: nextIndex });
     } else {
       const existingInjection = injections[injectionToEdit.key];
+      if (!existingInjection) {
+        return;
+      }
       if (
         existingInjection[0] === injectionToEdit.type &&
         existingInjection[1] === injectionToEdit.name &&
