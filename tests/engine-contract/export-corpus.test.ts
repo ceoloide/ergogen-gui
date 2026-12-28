@@ -1,5 +1,13 @@
 import { saveAs } from 'file-saver';
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  assert,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { parseZipArchive } from '../../src/utils/ergogenBundleLoader';
 import { createZip } from '../../src/utils/zip';
 import { exportConfigsProgressively } from '../../src/workers/bulkExport';
@@ -74,6 +82,7 @@ const expectPlacedOnKeys = (
 ) => {
   placed.forEach((footprint, index) => {
     const key = expectedKeys[index];
+    assert(key, `${footprint.reference} has an expected key`);
     const label = `${footprint.reference} on ${key.name}`;
     // KiCad y points down, Ergogen y points up.
     expect(footprint.x, `${label} x`).toBeCloseTo(key.x, 3);

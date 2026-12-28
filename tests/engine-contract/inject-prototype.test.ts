@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { assert, beforeAll, describe, expect, it } from 'vitest';
 import { exampleOptions } from '../../src/examples';
 import { withoutPcbGenerationDate } from './corpus/inspect';
 
@@ -65,10 +65,13 @@ const footprintPins = Array.from(
   readFileSync(join(patchFolder, 'patch_ergogen.sh'), 'utf8').matchAll(
     /^(\w+)_FOOTPRINTS_COMMIT=\$\{\1_FOOTPRINTS_COMMIT:-([0-9a-f]{40})\}$/gm
   )
-).map(([, variable, commit]) => ({
-  library: variable.toLowerCase().replaceAll('_', '-'),
-  commit: process.env[`${variable}_FOOTPRINTS_COMMIT`] || commit,
-}));
+).map(([, variable, commit]) => {
+  assert(variable && commit, 'a pin has a library and a commit');
+  return {
+    library: variable.toLowerCase().replaceAll('_', '-'),
+    commit: process.env[`${variable}_FOOTPRINTS_COMMIT`] || commit,
+  };
+});
 
 /** The prototype: what the worker would do once, when it starts. */
 const registerCommunityFootprints = (engine: Engine) => {

@@ -13,6 +13,19 @@ type Segment = [Point, Point];
 /** Coordinates written to SVG are rounded to 0.001 mm; allow twice that. */
 const TOLERANCE = 0.002;
 
+/** Reads an x and a y; output that lacks either one is broken. */
+const toPoint = (
+  coordinates: { [axis: number]: number | undefined } = {}
+): Point => {
+  const { 0: x, 1: y } = coordinates;
+  if (x === undefined || y === undefined) {
+    throw new Error(
+      `Expected an x and a y, got ${JSON.stringify(coordinates)}`
+    );
+  }
+  return [x, y];
+};
+
 /** Moves segments so their lowest endpoint coordinates are the origin. */
 const fromOrigin = (segments: Segment[]): Segment[] => {
   const minX = Math.min(...segments.flatMap(([a, b]) => [a[0], b[0]]));
@@ -93,10 +106,7 @@ export const svgOutlineGeometry = (svg: string): OutlineGeometry => {
       );
       if (ends) {
         const [start, end] = ends;
-        segments.push([
-          [start[0], start[1]],
-          [end[0], end[1]],
-        ]);
+        segments.push([toPoint(start), toPoint(end)]);
       } else {
         otherPaths += 1;
       }
@@ -104,9 +114,11 @@ export const svgOutlineGeometry = (svg: string): OutlineGeometry => {
   });
   // makerjs imports SVG with y negated (model y points up), so the drawing's
   // SVG-space box runs from -high to -low on y.
+  const [lowX] = toPoint(extents.low);
+  const [, highY] = toPoint(extents.high);
   const drawn = {
-    x: extents.low[0],
-    y: -extents.high[1],
+    x: lowX,
+    y: -highY,
     width: extents.width,
     height: extents.height,
   };
@@ -120,6 +132,10 @@ export const svgOutlineGeometry = (svg: string): OutlineGeometry => {
   if (
     viewBox.length !== 4 ||
     !viewBox.every(Number.isFinite) ||
+    x === undefined ||
+    y === undefined ||
+    width === undefined ||
+    height === undefined ||
     width <= 0 ||
     height <= 0 ||
     Math.abs(x - drawn.x) > TOLERANCE ||
@@ -157,11 +173,11 @@ export const dxfLineSegments = (dxf: string): Segment[] => {
     if (lines[i] !== '0' || lines[i + 1] !== 'LINE') continue;
     const values: Record<string, number> = {};
     for (let j = i + 2; j + 1 < lines.length && lines[j] !== '0'; j += 2) {
-      values[lines[j]] = Number(lines[j + 1]);
+      values[lines[j] ?? ''] = Number(lines[j + 1]);
     }
     segments.push([
-      [values['10'], values['20']],
-      [values['11'], values['21']],
+      toPoint([values['10'], values['20']]),
+      toPoint([values['11'], values['21']]),
     ]);
   }
   return fromOrigin(segments);
@@ -191,7 +207,7 @@ const sExpressions = (text: string, head: string): string[] => {
 };
 
 const netNames = (text: string): string[] =>
-  [...text.matchAll(/\(net \d+ "([^"]*)"\)/g)].map((match) => match[1]);
+  [...text.matchAll(/\(net \d+ "([^"]*)"\)/g)].map((match) => match[1] ?? '');
 
 export type PcbFootprint = {
   library: string;
@@ -233,10 +249,9 @@ export const pcbEdgeCutsSize = (
     ...sExpressions(pcb, 'gr_arc'),
   ].filter((block) => block.includes('(layer Edge.Cuts)'));
   const points = edges.flatMap((block) =>
-    [...block.matchAll(/\((?:start|end|mid) (\S+) (\S+)\)/g)].map((match) => [
-      Number(match[1]),
-      Number(match[2]),
-    ])
+    [...block.matchAll(/\((?:start|end|mid) (\S+) (\S+)\)/g)].map(
+      (match): Point => [Number(match[1]), Number(match[2])]
+    )
   );
   const xs = points.map(([x]) => x);
   const ys = points.map(([, y]) => y);
