@@ -1,5 +1,6 @@
 import { IDBFactory } from 'fake-indexeddb';
 import * as routedStorage from '../utils/routedStorage';
+import type { RoutedEntry } from '../utils/autorouting';
 import type { Mock } from 'vitest';
 import React from 'react';
 import { render, waitFor } from '@testing-library/react';
@@ -3401,6 +3402,45 @@ pcbs:
         act(() => current().deleteRoutedPcb('board_routed'));
 
         expect(open).not.toHaveBeenCalled();
+      });
+
+      it('deduplicates by sourceName when a job started before hydration replaces an older routedName', async () => {
+        // Arrange: storage holds board under an older suffixed name board_routed_2
+        const olderEntry: RoutedEntry = {
+          sourceName: 'board',
+          routedName: 'board_routed_2',
+          pcb: 'older tracks',
+          dsn: 'older dsn',
+          ses: 'older ses',
+          sourcePcb: BOARD,
+          settingsKey: 'old-rules',
+          status: 'complete',
+          stoppedBy: 'converged',
+          unrouted: 0,
+          durationMs: 10,
+        };
+        let finishHydration!: (boards: Record<string, RoutedEntry>) => void;
+        vi.spyOn(routedStorage, 'loadRoutedPcbs').mockReturnValueOnce(
+          new Promise((resolve) => {
+            finishHydration = resolve;
+          })
+        );
+
+        const { current, autorouter } = renderRouting();
+        act(() => current().setAutorouting(true));
+        replyWithPcbs({ board: BOARD });
+
+        // Act: startAutoroute runs while hydration is still in flight
+        act(() => current().startAutoroute('board'));
+        await settle();
+        act(() => autorouter.calls[0].resolve(routed({ pcb: 'new tracks' })));
+        await settle();
+        await act(async () => finishHydration({ board_routed_2: olderEntry }));
+        await settle();
+
+        // Assert: only one RoutedEntry exists for sourceName 'board'
+        expect(Object.keys(current().routedPcbs)).toEqual(['board_routed']);
+        expect(current().routedPcbs.board_routed.pcb).toBe('new tracks');
       });
     });
 
