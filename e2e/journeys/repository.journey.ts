@@ -41,6 +41,13 @@ const forgejoLinks = [
 
 const errorBanner = (page: Page) =>
   page.getByRole('button', { name: 'Close error message' });
+const providerTrigger = (page: Page, provider: string) =>
+  page.getByRole('button', {
+    name: `Repository provider source: ${provider}`,
+    exact: true,
+  });
+const providerOption = (page: Page, provider: string) =>
+  page.getByRole('option', { name: provider, exact: true });
 const downloadBoard = (page: Page) =>
   page.getByLabel('Download board.kicad_pcb', { exact: true });
 
@@ -128,6 +135,45 @@ test('opens the configuration and the footprints of a repository on GitHub, Code
     await expect(
       page.getByRole('heading', { name: 'Ergogen Web UI' })
     ).toBeVisible();
+  });
+
+  await journey.step('Open the provider menu with the keyboard', async () => {
+    await providerTrigger(page, 'GitHub').focus();
+    await page.keyboard.press('Enter');
+    await expect(providerTrigger(page, 'GitHub')).toHaveAttribute(
+      'aria-expanded',
+      'true'
+    );
+    await expect(providerOption(page, 'GitHub')).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    await expect(providerOption(page, 'Codeberg')).toBeFocused();
+  });
+
+  await journey.step('Choose Codeberg with the keyboard', async () => {
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('listbox')).toBeHidden();
+    await expect(providerTrigger(page, 'Codeberg')).toBeFocused();
+  });
+
+  // The load below names no host, so it reads from GitHub only if this choice
+  // counts.
+  await journey.step('Choose GitHub again with the keyboard', async () => {
+    await page.keyboard.press('Space');
+    await expect(providerOption(page, 'Codeberg')).toBeFocused();
+    await page.keyboard.press('ArrowUp');
+    await page.keyboard.press('Space');
+    await expect(page.getByRole('listbox')).toBeHidden();
+    await expect(providerTrigger(page, 'GitHub')).toBeFocused();
+  });
+
+  await journey.step('Leave the provider menu with Tab', async () => {
+    await page.keyboard.press('Enter');
+    await expect(providerOption(page, 'GitHub')).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('listbox')).toBeHidden();
+    await expect(
+      page.getByRole('textbox', { name: 'Repository URL or path' })
+    ).toBeFocused();
   });
 
   await journey.step(`Load ${repository} From Repo`, async () => {
