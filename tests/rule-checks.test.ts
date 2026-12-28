@@ -1,10 +1,18 @@
 // @vitest-environment node
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ESLint } from 'eslint';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -29,14 +37,18 @@ const kindPrefixes = new Intl.ListFormat('en', { type: 'disjunction' }).format(
 const readJson = (file: string): Record<string, unknown> =>
   JSON.parse(readFileSync(join(root, file), 'utf8'));
 
-async function repositoryLookup(): Promise<Lookup> {
-  const files = execFileSync(
+// Git still lists a deleted file until its deletion is staged.
+const repositoryFiles = (directory: string): string[] =>
+  execFileSync(
     'git',
     ['ls-files', '-z', '--cached', '--others', '--exclude-standard'],
-    { cwd: root, encoding: 'utf8' }
+    { cwd: directory, encoding: 'utf8' }
   )
     .split('\0')
-    .filter((file) => file !== '');
+    .filter((file) => file !== '' && existsSync(join(directory, file)));
+
+async function repositoryLookup(): Promise<Lookup> {
+  const files = repositoryFiles(root);
   const scripts = readJson('package.json').scripts as Record<string, string>;
   const budgets = readJson('budgets.json');
   const eslint = new ESLint({ cwd: root });
@@ -107,6 +119,43 @@ function problems(markdown: string, lookup: Lookup): string[] {
     });
   });
 }
+
+describe('the files of a repository', () => {
+  let directory: string;
+
+  beforeEach(() => {
+    directory = mkdtempSync(join(tmpdir(), 'rule-checks-'));
+    mkdirSync(join(directory, 'tests'));
+  });
+
+  afterEach(() => {
+    rmSync(directory, { recursive: true, force: true });
+  });
+
+  // Runs without the GIT_* variables that Git sets for hooks, so that it cannot
+  // write to the index of this repository.
+  const git = (...args: string[]) =>
+    execFileSync('git', args, {
+      cwd: directory,
+      env: { PATH: process.env.PATH },
+    });
+
+  it('leaves out a deleted file that is still in the index', () => {
+    writeFileSync(join(directory, 'tests/kept.test.ts'), '');
+    writeFileSync(join(directory, 'tests/deleted.test.ts'), '');
+    git('init', '-q');
+    git('add', '.');
+    rmSync(join(directory, 'tests/deleted.test.ts'));
+    writeFileSync(join(directory, 'tests/untracked.test.ts'), '');
+
+    const files = repositoryFiles(directory);
+
+    expect(files.sort()).toEqual([
+      'tests/kept.test.ts',
+      'tests/untracked.test.ts',
+    ]);
+  });
+});
 
 describe('checks for each rule in AGENTS.md', () => {
   let lookup: Lookup;
