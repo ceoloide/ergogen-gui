@@ -3,6 +3,7 @@ import { basename, join } from 'node:path';
 import { stripVTControlCharacters } from 'node:util';
 import type { Page, Request } from '@playwright/test';
 import { test as base, expect } from '../fixtures';
+import { waitForGenerationEnd } from '../utils/generation';
 import { ReadinessLog } from '../utils/readiness';
 import { isAnalyticsHost } from './app';
 import type { JourneyResult, StepProof } from '../../scripts/verify/proof.mts';
@@ -28,8 +29,9 @@ interface JourneyMetadata {
 
 export interface Journey {
   /**
-   * Runs one user action and the check of its result, then saves a
-   * screenshot and an ARIA snapshot of the page as the proof of the step.
+   * Runs one user action and the check of its result, waits until no
+   * generation runs or is due, then saves a screenshot and an ARIA snapshot of
+   * the page as the proof of the step.
    */
   step(name: string, body: () => Promise<void>): Promise<void>;
   /** Keeps a value that the journey read from the page in result.json. */
@@ -51,8 +53,8 @@ function stepFileName(index: number, name: string) {
   return `${String(index).padStart(2, '0')}-${slug}`;
 }
 
-// The page can still change after the check of a step passes: a generation
-// ends, a panel slides, the code editor colors its text. So a screenshot
+// The page can still change after the check of a step passes and its generation
+// ends: a panel slides, the code editor colors its text. So a screenshot
 // counts once the next one, SETTLE_INTERVAL_MS later, has the same bytes, and
 // after SETTLE_TIMEOUT_MS the last one counts. Each screenshot hides what the
 // code editor draws on its own schedule, which no step waits for: the blinking
@@ -144,6 +146,7 @@ export const test = base.extend<{ journey: Journey }>({
           running = { proof, started };
           try {
             await body();
+            await waitForGenerationEnd(proofPage);
           } finally {
             proof.durationMs = Date.now() - started;
             running = null;
