@@ -328,9 +328,11 @@ describe('analytics events', () => {
       `Failed to load from remote repository: ${message}`
     );
     fireEvent.click(
-      screen.getByRole('button', { name: 'Repository provider source' })
+      screen.getByRole('button', {
+        name: 'Repository provider source: GitHub',
+      })
     );
-    fireEvent.click(screen.getByText('Forgejo'));
+    fireEvent.click(screen.getByRole('option', { name: 'Forgejo' }));
     fireEvent.change(
       screen.getByRole('textbox', { name: 'Repository URL or path' }),
       { target: { value: 'marker.example/owner/keyboard' } }

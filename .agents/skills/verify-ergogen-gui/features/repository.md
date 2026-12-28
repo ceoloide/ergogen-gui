@@ -71,6 +71,15 @@ Preconditions:
   context with empty storage, which reaches no other host.
 
 - **Open the app.** Go to `/`. The heading `Ergogen Web UI` is visible.
+- **Open the provider menu with the keyboard.** Focus the button
+  `Repository provider source: GitHub` and press Enter, then ArrowDown. The
+  focus moves to the option `GitHub`, then to `Codeberg`.
+- **Choose Codeberg with the keyboard.** Press Enter. The menu closes, and the
+  button, now `Repository provider source: Codeberg`, has the focus.
+- **Choose GitHub again with the keyboard.** Press Space, ArrowUp, and Space.
+  The button `Repository provider source: GitHub` has the focus.
+- **Leave the provider menu with Tab.** Press Enter, then Tab. The menu closes,
+  and the textbox `Repository URL or path` has the focus.
 - **Load journey-owner/journey-keyboard From Repo.** Fill the textbox
   `Repository URL or path` and choose the button
   `Load configuration from repository`. The editor shows
@@ -107,8 +116,9 @@ Preconditions:
 - **Proof.** `reports/verify/repository/` holds a screenshot and an ARIA
   snapshot after each step, and `result.json` with the observed values.
 
-The journey reaches `repo-codeberg` and `repo-forgejo` through a link, not
-through the menu `Repository provider source`, and loads from no Gitea host.
+The journey loads `repo-codeberg` and `repo-forgejo` through a link. It chooses
+Codeberg in the menu `Repository provider source` but loads nothing with that
+choice. It loads from no Gitea host.
 It loads `repo-file` only from the Forgejo host. It does not drive the
 fallbacks of `repo-config-search`, outlines and templates of
 `repo-injections`, `repo-submodules`, `repo-address`, `repo-conflict`, or
@@ -142,9 +152,9 @@ browser.
   fails when a request that names the repository went to another host than
   the host of the link, so a missing file shows there and not only as a
   missing footprint later.
-- The items of the menu `Repository provider source` have no role, so a
-  journey cannot choose one by role. A link to a repository on Codeberg or a
-  Forgejo host chooses the provider instead.
+- The name of the button `Repository provider source` ends with the chosen
+  provider, such as `Repository provider source: GitHub`, so it changes with
+  the choice. The items of its menu have the role `option`.
 - A second load of `journey_marker` in the same browser asks the user to skip,
   overwrite, or keep both, because Custom Libraries already holds it. Load
   each host in a new browser context, or serve another footprint name.

@@ -282,7 +282,8 @@ const DropdownItem = styled.div<{ $active?: boolean }>`
     $active ? theme.colors.accent : 'transparent'};
   cursor: pointer;
 
-  &:hover {
+  &:hover,
+  &:focus-visible {
     background-color: ${({ $active }) =>
       $active ? theme.colors.accent : theme.colors.backgroundLighter};
     color: ${theme.colors.white};
@@ -396,6 +397,23 @@ const FallbackIconContainer = styled.div`
   }
 `;
 
+/** The providers of the menu `Repository provider source`, in its order. */
+const providerOptions: {
+  value: RepositoryProvider;
+  name: string;
+  Icon: React.ComponentType;
+}[] = [
+  { value: 'github', name: 'GitHub', Icon: GithubIcon },
+  { value: 'codeberg', name: 'Codeberg', Icon: CodebergIcon },
+  { value: 'forgejo', name: 'Forgejo', Icon: ForgejoIcon },
+];
+
+/**
+ * A ref that focuses its element when the element mounts. It stays outside the
+ * component because React calls a ref again when its identity changes.
+ */
+const focusOnMount = (element: HTMLElement | null) => element?.focus();
+
 const Welcome = () => {
   // Flatten the examples this build's engine can generate into a single list,
   // excluding the "Empty" one which has a dedicated button
@@ -418,7 +436,59 @@ const Welcome = () => {
   const [shouldNavigate, setShouldNavigate] = useState(false);
 
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const dropdownTriggerRef = useRef<HTMLButtonElement>(null);
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+  const { name: selectedProviderName, Icon: SelectedProviderIcon } =
+    providerOptions.find(({ value }) => value === provider)!;
+
+  const closeDropdown = () => {
+    dropdownTriggerRef.current?.focus();
+    setIsDropdownOpen(false);
+  };
+
+  const chooseProvider = (value: RepositoryProvider) => {
+    setProvider(value);
+    closeDropdown();
+  };
+
+  const handleTriggerKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      setIsDropdownOpen(true);
+    }
+  };
+
+  const handleOptionKeyDown = (
+    e: React.KeyboardEvent<HTMLElement>,
+    value: RepositoryProvider
+  ) => {
+    // The browser then moves the focus from the trigger to the next control.
+    if (e.key === 'Tab') {
+      closeDropdown();
+      return;
+    }
+    const { previousElementSibling, nextElementSibling } = e.currentTarget;
+    switch (e.key) {
+      case 'ArrowDown':
+        (nextElementSibling as HTMLElement | null)?.focus();
+        break;
+      case 'ArrowUp':
+        (previousElementSibling as HTMLElement | null)?.focus();
+        break;
+      case 'Enter':
+      case ' ':
+        chooseProvider(value);
+        break;
+      case 'Escape':
+        closeDropdown();
+        break;
+      default:
+        return;
+    }
+    // Keeps the page from scrolling, and the key from pressing the trigger,
+    // which now has the focus.
+    e.preventDefault();
+  };
 
   useEffect(() => {
     const handleOutsideClick = (e: MouseEvent) => {
@@ -870,55 +940,40 @@ const Welcome = () => {
               <UnifiedInputGroup>
                 <CustomDropdownContainer ref={dropdownRef}>
                   <DropdownTrigger
+                    ref={dropdownTriggerRef}
                     type="button"
                     onClick={() => setIsDropdownOpen(!isDropdownOpen)}
+                    onKeyDown={handleTriggerKeyDown}
                     disabled={isLoading}
-                    aria-label="Repository provider source"
-                    data-testid="repo-provider-trigger"
+                    aria-label={`Repository provider source: ${selectedProviderName}`}
+                    aria-haspopup="listbox"
+                    aria-expanded={isDropdownOpen}
                   >
-                    {provider === 'github' ? (
-                      <GithubIcon />
-                    ) : provider === 'codeberg' ? (
-                      <CodebergIcon />
-                    ) : (
-                      <ForgejoIcon />
-                    )}
+                    <SelectedProviderIcon />
                     <span className="material-symbols-outlined">
                       arrow_drop_down
                     </span>
                   </DropdownTrigger>
                   {isDropdownOpen && (
-                    <DropdownMenu>
-                      <DropdownItem
-                        $active={provider === 'github'}
-                        onClick={() => {
-                          setProvider('github');
-                          setIsDropdownOpen(false);
-                        }}
-                      >
-                        <GithubIcon />
-                        GitHub
-                      </DropdownItem>
-                      <DropdownItem
-                        $active={provider === 'codeberg'}
-                        onClick={() => {
-                          setProvider('codeberg');
-                          setIsDropdownOpen(false);
-                        }}
-                      >
-                        <CodebergIcon />
-                        Codeberg
-                      </DropdownItem>
-                      <DropdownItem
-                        $active={provider === 'forgejo'}
-                        onClick={() => {
-                          setProvider('forgejo');
-                          setIsDropdownOpen(false);
-                        }}
-                      >
-                        <ForgejoIcon />
-                        Forgejo
-                      </DropdownItem>
+                    <DropdownMenu
+                      role="listbox"
+                      aria-label="Repository provider source"
+                    >
+                      {providerOptions.map(({ value, name, Icon }) => (
+                        <DropdownItem
+                          key={value}
+                          ref={value === provider ? focusOnMount : undefined}
+                          role="option"
+                          aria-selected={value === provider}
+                          tabIndex={-1}
+                          $active={value === provider}
+                          onClick={() => chooseProvider(value)}
+                          onKeyDown={(e) => handleOptionKeyDown(e, value)}
+                        >
+                          <Icon />
+                          {name}
+                        </DropdownItem>
+                      ))}
                     </DropdownMenu>
                   )}
                 </CustomDropdownContainer>

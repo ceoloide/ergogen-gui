@@ -52,9 +52,11 @@ describe('App loading a repository from a host that limits its requests', () => 
     // Arrange
     renderApp('/new');
     fireEvent.click(
-      screen.getByRole('button', { name: 'Repository provider source' })
+      screen.getByRole('button', {
+        name: 'Repository provider source: GitHub',
+      })
     );
-    fireEvent.click(screen.getByText('Forgejo'));
+    fireEvent.click(screen.getByRole('option', { name: 'Forgejo' }));
     fireEvent.change(
       screen.getByRole('textbox', { name: 'Repository URL or path' }),
       { target: { value: 'git.example.com/owner/keyboard' } }
