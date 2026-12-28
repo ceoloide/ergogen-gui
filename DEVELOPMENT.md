@@ -6,7 +6,8 @@ and [AGENTS.md](AGENTS.md) for the rules that apply to every change. Track
 future work in [GitHub issues](https://github.com/ceoloide/ergogen-gui/issues),
 not in this file. Put records of past events, measurements, and the reasons
 behind these rules in [docs/records/](docs/records/), and link to them from
-here.
+here. See [docs/state-machines.md](docs/state-machines.md) for the app's
+explicit and implicit state machines, invariants, and transition tables.
 
 ## Validation
 

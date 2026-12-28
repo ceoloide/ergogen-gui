@@ -1,0 +1,433 @@
+# State machines
+
+This document catalogs the explicit and implicit state machines in Ergogen Web
+UI, their states, invariants, and transition tables. It also records invalid
+states and transitions found in the codebase (including through retries and
+concurrency), prioritizes confirmed bugs by impact, groups related fixes into
+issues, and tracks their status and regression tests.
+
+> **Status note:** Rows marked `(intended; PR #NNN)` describe target post-fix
+> behavior implemented in the linked open pull requests (#557, #558, #560,
+> #561). Changes from PR #559 (#546) and PR #555 (#549) are already merged on
+> `main`.
+
+## Summary of state machines
+
+| #   | State machine                                                                               | Kind                | Primary modules                                                                                                                                                                                      |
+| --- | ------------------------------------------------------------------------------------------- | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | [Generation and STL pipeline](#1-generation-and-stl-pipeline)                               | Explicit + implicit | `src/utils/generationSession.ts`, `src/context/ConfigContext.tsx`, `src/workers/ergogen.worker.ts`, `src/workers/jscad.worker.ts`                                                                    |
+| 2   | [Configuration workspace and shared preview](#2-configuration-workspace-and-shared-preview) | Implicit            | `src/context/ConfigContext.tsx`, `src/utils/configStorage.ts`, `src/molecules/ConfigEditor.tsx`, `src/App.tsx`, `src/molecules/SideNavigation.tsx`                                                   |
+| 3   | [Autorouting queue, worker, and storage](#3-autorouting-queue-worker-and-storage)           | Explicit + implicit | `src/context/ConfigContext.tsx`, `src/workers/autorouter.ts`, `src/workers/autorouter.worker.ts`, `src/utils/autorouting.ts`, `src/utils/routedStorage.ts`, `src/molecules/Downloads.tsx`            |
+| 4   | [Injection conflict resolution](#4-injection-conflict-resolution)                           | Implicit            | `src/hooks/useInjectionConflictResolution.ts`, `src/molecules/ConflictResolutionDialog.tsx`, `src/App.tsx`, `src/context/ConfigContext.tsx`, `src/pages/Welcome.tsx`, `src/molecules/Injections.tsx` |
+| 5   | [Share link intake and ShareDialog](#5-share-link-intake-and-sharedialog)                   | Explicit + implicit | `src/App.tsx`, `src/utils/share.ts`, `src/molecules/ShareDialog.tsx`, `src/molecules/ShareVersionCompatibilityDialog.tsx`                                                                            |
+| 6   | [Bulk export dialog and worker pool](#6-bulk-export-dialog-and-worker-pool)                 | Implicit            | `src/molecules/BulkDownloadDialog.tsx`, `src/workers/bulkExport.ts`                                                                                                                                  |
+| 7   | [Repository and local file import](#7-repository-and-local-file-import)                     | Implicit            | `src/hooks/useConfigLoader.ts`, `src/pages/Welcome.tsx`, `src/utils/gitProvider.ts`                                                                                                                  |
+| 8   | [Service worker update and PWA install](#8-service-worker-update-and-pwa-install)           | Explicit + implicit | `src/serviceWorkerRegistration.ts`, `src/service-worker.ts`, `src/App.tsx`                                                                                                                           |
+| 9   | [Analytics consent and debounced lineage](#9-analytics-consent-and-debounced-lineage)       | Implicit            | `src/utils/analytics.ts`, `src/context/ConfigContext.tsx`                                                                                                                                            |
+| 10  | [Interactive UI sub-machines](#10-interactive-ui-sub-machines)                              | Implicit            | `src/molecules/AutoroutingSettingsPanel.tsx`, `src/molecules/ResizablePanel.tsx`, `src/molecules/SideNavigation.tsx`, `src/organisms/Header.tsx`, `src/atoms/InfoPopover.tsx`, `src/Ergogen.tsx`     |
+
+---
+
+## 1. Generation and STL pipeline
+
+### 1.1 States
+
+- **Session state (`GenerationSessionState` in `src/utils/generationSession.ts`)**:
+  - `Idle`: `active === null`, `settledVersion === null`, `settledRequestKey === null`.
+  - `ErgogenRunning`: `active !== null` (`requestId`, `version`, `targetConfigId`, `requestKey`, `isManual`), `settledVersion === null`, `settledRequestKey === null`.
+  - `ErgogenSettled`: `active === null`, `settledVersion === version`, `settledRequestKey === requestKey`.
+- **UI and worker overlay (`ConfigContext.tsx`)**:
+  - `workerReady`: boolean tracking whether `ergogenWorkerRef.current` is live.
+  - `isGenerating`: boolean driving `<LoadingBar />` and disabling archive export.
+  - `isJscadConverting`: boolean tracking an in-flight `batch_jscad_to_stl` conversion for `settledVersion`.
+  - `processInput`: 300 ms debounced auto-generation timer.
+  - Background preview requests: `requestId = "background-preview-<configId>"`, bypassing active session tracking and updating only `configs[configId].previewSvg`.
+
+### 1.2 Invariants
+
+- **G-1 (Single active generation)**: At most one Ergogen request ID is active in `generationSessionRef`; replies with any other non-background `requestId` are classified `stale` and dropped.
+- **G-2 (JSCAD correlation)**: A JSCAD reply is accepted only when `active === null && settledVersion !== null && response.configVersion === settledVersion`.
+- **G-3 (Flag consistency; intended; PR #558)**: `isJscadConverting === true` implies `isGenerating === true` and an in-flight `batch_jscad_to_stl` request for `settledVersion`, and when `isGenerating === false`, `isJscadConverting` must also be `false`.
+- **G-4 (Worker crash recovery)**: A fatal main-thread worker error (`ergogenWorker.onerror`, `jscadWorker.onerror`) must terminate/clear the dead worker, settle active UI loading flags to `false`, and allow the next explicit generation to spawn a fresh worker (intended for JSCAD in PR #558). Worker-side `self.onerror` posts an error reply without terminating the worker.
+- **G-5 (Settings pause and reset)**: While `showSettings === true` or `autoGen === false`, no debounced auto-generation may fire (cancel on pause intended; PR #558). Closing settings invalidates the session, recreates `ergogenWorker`, and regenerates.
+- **G-6 (Preview SVG ownership)**: Only generations for a saved configuration (`!isPreview && activeConfigId !== null`) may update that configuration's stored `previewSvg` (intended; PR #557).
+
+### 1.3 Transition table
+
+| Current state                          | Event                                               | Guard                                                                | Next state                                                       | Side effects                                                                                                                                                    |
+| -------------------------------------- | --------------------------------------------------- | -------------------------------------------------------------------- | ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Any                                    | `processInput` (debounced 300 ms)                   | `ergogenWorkerRef.current !== null && !shouldSkipRequest(..., true)` | `ErgogenRunning`                                                 | `beginGeneration`, `isGenerating = true`, `isJscadConverting = false` (intended; PR #558), post `generate`                                                      |
+| Any                                    | `generateNow`                                       | `targetInput` non-empty                                              | `ErgogenRunning`                                                 | Cancel `processInput`, lazily start `ergogenWorker`, `beginGeneration`, `isGenerating = true`, `isJscadConverting = false` (intended; PR #558), post `generate` |
+| `ErgogenRunning`                       | Worker `success` (matching `requestId`)             | `stlPreview && hasCases && jscadWorker`                              | `ErgogenSettled` + `isJscadConverting = true`                    | `setRawResults`, `resultsVersion++`, post `batch_jscad_to_stl(configVersion)`                                                                                   |
+| `ErgogenRunning`                       | Worker `success` (matching `requestId`)             | No STL conversion needed                                             | `ErgogenSettled`                                                 | `setRawResults`, `resultsVersion++`, `isGenerating = false`, `isJscadConverting = false` (intended; PR #558)                                                    |
+| `ErgogenRunning`                       | Worker `error` (matching `requestId`)               | —                                                                    | `Idle`                                                           | `setError`, `isGenerating = false`, `isJscadConverting = false`, queue `generation_failed`                                                                      |
+| Any                                    | Worker `success`/`error` (`background-preview-*`)   | —                                                                    | Unchanged                                                        | Update matching `config.previewSvg` (on success)                                                                                                                |
+| Any                                    | Worker `success`/`error` (non-matching `requestId`) | —                                                                    | Unchanged                                                        | Drop (`stale`)                                                                                                                                                  |
+| `ErgogenSettled` (`isJscadConverting`) | JSCAD `success` (matching `configVersion`)          | `isActiveJscadVersion`                                               | `ErgogenSettled`                                                 | `setRawResults` (with STL buffers), `resultsVersion++`, `isJscadConverting = false`, `isGenerating = false`                                                     |
+| `ErgogenSettled` (`isJscadConverting`) | JSCAD `error` (matching `configVersion`)            | `isActiveJscadVersion`                                               | `ErgogenSettled`                                                 | `isJscadConverting = false`, `isGenerating = false`                                                                                                             |
+| Any                                    | `ergogenWorker.onerror`                             | —                                                                    | `Idle` (`workerReady = false`)                                   | Terminate and clear `ergogenWorkerRef`, `failActiveGeneration`, `isGenerating = false`, `isJscadConverting = false`, `setError`, `trackError`                   |
+| Any                                    | `jscadWorker.onerror`                               | —                                                                    | Session unchanged (`jscadWorkerRef = null`; intended in PR #558) | Terminate and clear `jscadWorkerRef` (intended; PR #558), `isJscadConverting = false`, `isGenerating = false`, `trackError`                                     |
+| Any                                    | `clearResults` / settings close                     | —                                                                    | `Idle`                                                           | Cancel `processInput` (intended; PR #558), `invalidateSession`, `isGenerating = false`, `isJscadConverting = false`                                             |
+
+---
+
+## 2. Configuration workspace and shared preview
+
+### 2.1 States
+
+- `Empty`: `activeConfigId === null`, `isPreview === false`, `configInput === ''`. Route `/` redirects to `/new` unless `sharedConfigUndecided` is true.
+- `SavedConfig`: `activeConfigId !== null` (points to an entry in `configs`), `isPreview === false`, `previewConfig === null`.
+- `SharedPreview`: `isPreview === true`, `previewConfig !== null`. Edits are held in memory until saved (`savePreviewConfig`) or modified (`setConfigInput` with `newVal !== previewConfig`), which promotes the preview to a new `SavedConfig` (`Shared Config N`).
+- **Companion refs**: `configsRef`, `activeConfigIdRef`, `isPreviewRef`, `previewConfigRef`, `configInputRef`, `realtimeConfigInputRef`, plus `ConfigEditor`'s 500 ms `debouncedSetConfigInput`.
+
+### 2.2 Invariants
+
+- **W-1 (Ref coherence)**: Every synchronous state transition (`loadPreview`, `selectConfig`, `createNewConfig`, `duplicateConfig`, `deleteConfig`, `setConfigInput`, `storePreview`) must leave `configsRef`, `activeConfigIdRef`, `isPreviewRef`, `previewConfigRef`, `configInputRef`, and `realtimeConfigInputRef` consistent before returning, so immediate follow-up calls (`generateNow`, `savePreviewConfig`, `renameConfig`) never read stale values from the previous config (intended; PR #557, PR #560).
+- **W-2 (Preview isolation)**: While `isPreview === true`, generating outputs must never modify any saved config's `previewSvg`, `SideNavigation` must not mark a saved config active, and deleting a saved config must not destroy the active shared preview (intended; PR #557).
+- **W-3 (Editor debounce scoping)**: A debounced keystroke save from `ConfigEditor` belongs only to the configuration document active when the key was pressed (`documentVersion`); switching configs, loading a new share link, or blur-on-unmount during a document switch must drop any stale debounced write so it cannot overwrite the newly active document (intended; PR #557).
+- **W-4 (Storage migration idempotence)**: `migrateConfigStorage` applied to its own output returns the same container and stored keys.
+
+### 2.3 Transition table
+
+| Current state   | Event                                           | Guard                                     | Next state                          | Side effects                                                                                                                                                                       |
+| --------------- | ----------------------------------------------- | ----------------------------------------- | ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Any             | `selectConfig(id)`                              | `id` exists in `configs`                  | `SavedConfig(id)`                   | `resetLineage`, `clearResults`, sync refs (`isPreviewRef`/`previewConfigRef` intended; PR #557; `realtimeConfigInputRef` intended; PR #557, PR #560), save `activeConfigId`        |
+| Any             | `selectConfig(null)`                            | —                                         | `Empty`                             | `resetLineage`, `clearResults`, sync refs (`isPreviewRef`/`previewConfigRef` intended; PR #557; `realtimeConfigInputRef` intended; PR #557, PR #560), save `activeConfigId = null` |
+| Any             | `createNewConfig(text, name?)`                  | —                                         | `SavedConfig(newId)`                | `resetLineage`, `clearResults`, append config, sync refs (`isPreviewRef`/`previewConfigRef` intended; PR #557; `realtimeConfigInputRef` intended; PR #557, PR #560), save storage  |
+| Any             | `duplicateConfig(id)`                           | `id` exists                               | `SavedConfig(newId)`                | `resetLineage`, `clearResults`, copy config, sync refs (`isPreviewRef`/`previewConfigRef`/`realtimeConfigInputRef` intended; PR #557), save storage                                |
+| `SavedConfig`   | `deleteConfig(id)`                              | `id === activeConfigId` or last config    | `Empty`                             | `resetLineage`, `clearResults`, backup to `ergogen:deleted-config`, delete routed PCBs                                                                                             |
+| `SavedConfig`   | `deleteConfig(id)`                              | `id !== activeConfigId` and others remain | `SavedConfig`                       | `resetLineage`, remove from `configs`, backup, delete routed PCBs                                                                                                                  |
+| `SharedPreview` | `deleteConfig(id)`                              | Any saved `id`                            | `SharedPreview` (intended; PR #557) | Remove from `configs`, update stored `activeConfigId` if needed, backup, delete routed PCBs; preserve preview (intended; PR #557)                                                  |
+| Any             | `loadPreview(text)`                             | —                                         | `SharedPreview`                     | `resetLineage`, `clearResults`, set `isPreview = true`, sync refs (intended; PR #557; do not touch `localStorage`)                                                                 |
+| `SharedPreview` | `savePreviewConfig()` or `setConfigInput(diff)` | `diff !== previewConfig`                  | `SavedConfig(newId)`                | Create `Shared Config N`, sync refs (`previewConfigRef`, `configInputRef`, `realtimeConfigInputRef` intended; PR #557), persist config and in-memory `routedPcbs` under `newId`    |
+| `Empty`         | `setConfigInput(text)`                          | `text !== prev`                           | `SavedConfig(newId)`                | Create `Untitled N`, sync refs (intended; PR #557), save storage                                                                                                                   |
+| `SavedConfig`   | `setConfigInput(text)`                          | `text !== prev`                           | `SavedConfig`                       | Update `config` and `updatedAt`, sync refs (intended; PR #557), save storage                                                                                                       |
+
+---
+
+## 3. Autorouting queue, worker, and storage
+
+### 3.1 States
+
+- **Per-job (`RoutingJob.state`)**: `queued` → `routing` → removed (`complete`, `partial`, `no_nets`, `failed`, or `cancelled`).
+- **Queue runner (`ConfigContext.tsx`)**: `isRoutingQueueRunningRef` (`false | true`), FIFO `routingQueueRef`, `routingControllersRef` (`Map<routedName, AbortController>`), monotonic `routingEpochRef`, `hydrationRef`.
+- **Single-flight worker (`createAutorouter` in `src/workers/autorouter.ts`)**: `Idle (activeJob === undefined)` ↔ `Running (activeJob = AbortController)`, with fresh worker per board and watchdog timeout (`timeLimitSeconds * 1000 + 20_000 ms`).
+- **Per-board freshness (`routedFreshness` in `src/utils/autorouting.ts`)**: `fresh` | `stale` | `orphaned`.
+- **Eligibility (`autorouteEligibility`)**: `eligible` (KiCad >= `20240108`, not `_`-prefixed, not `_routed`-suffixed, not already a routed board) | `unsupported` | `none`.
+- **IndexedDB (`src/utils/routedStorage.ts`)**: database `ergogen:routed-pcbs` store `byConfig`, 3 s transaction timeout.
+
+### 3.2 Invariants
+
+- **A-1 (Single-flight routing)**: At most one board routes in `createAutorouter` at any time; `finish()` terminates the worker and clears `activeJob` synchronously on settle or abort.
+- **A-2 (Epoch isolation)**: Any job whose `epoch !== routingEpochRef.current` or whose `AbortController` is aborted must not mutate `routedPcbs`, `routingJobs`, `routingNotices`, or `isRoutingQueueRunningRef`.
+- **A-3 (One routed entry per source board)**: `routedPcbs` holds at most one `RoutedEntry` for any given `sourceName`, even if a job starts while IndexedDB hydration is still in flight (intended; PR #561).
+- **A-4 (Serialized storage writes)**: Successive `saveRoutedPcbs` and `deleteConfigRoutedPcbs` calls must commit in call order so an earlier save cannot overwrite a later save or resurrect a deleted record, while storage reads remain bounded to a single 3 s timeout (intended; PR #561).
+- **A-5 (Preview storage isolation)**: While `isPreview === true`, routed boards stay only in memory and never read or write IndexedDB until saved/edited into a `SavedConfig`.
+
+### 3.3 Transition table
+
+| Current state                      | Event                                                             | Guard                                         | Next state                        | Side effects                                                                                                                                      |
+| ---------------------------------- | ----------------------------------------------------------------- | --------------------------------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `autorouting = true`, `!isPreview` | Mount / `activeConfigId` / `routingEpoch` change                  | `routedPcbsRef` empty                         | Hydrating (`hydrationRef`)        | `loadRoutedPcbs(activeConfigId)`; apply if epoch/config/ref unchanged                                                                             |
+| Board `eligible`                   | `startAutoroute(sourceName)`                                      | `autorouting`, not already queued/routing     | Job `queued`                      | Compute `routedName`, clear notice, push to queue, start `runRoutingQueue`                                                                        |
+| Job `queued`                       | Queue shifts `routedName`                                         | `epoch === routingEpochRef.current`           | Job `routing`                     | Register `AbortController`, call `autorouter.routePcb`                                                                                            |
+| Job `routing`                      | Worker `progress`                                                 | `isCurrent()` and visible fields changed      | Job `routing` (updated)           | Update progress label fields                                                                                                                      |
+| Job `routing`                      | Worker `success` (`pcb !== sourcePcb`)                            | `isCurrent()` (after awaiting `hydrationRef`) | Job removed, `RoutedEntry` stored | Deduplicate by `sourceName` (intended; PR #561), update `routedPcbs`, save to IDB, set partial notice if `partial`, track `autorouting_completed` |
+| Job `routing`                      | Worker `success` (`pcb === sourcePcb`) or `no_nets`               | `isCurrent()`                                 | Job removed                       | Show `noConnectionsNotice`; `no_nets` also tracks `autorouting_failed`                                                                            |
+| Job `routing`                      | Worker error / timeout / crash                                    | `isCurrent()`                                 | Job removed                       | Show `failedRoutingNotice`, track `autorouting_failed`                                                                                            |
+| Job `queued` or `routing`          | `cancelAutoroute(routedName)`                                     | `autorouting`                                 | Job removed                       | Remove from queue, abort controller (terminates worker), keep any existing `RoutedEntry`                                                          |
+| Any                                | `resetRouting` (`clearResults`, `setAutorouting(false)`, unmount) | —                                             | Empty, `epoch++`                  | Clear queue/jobs/entries/notices, abort all controllers, reset `isRoutingQueueRunningRef = false`                                                 |
+
+---
+
+## 4. Injection conflict resolution
+
+### 4.1 States
+
+- `Idle`: `conflictQueue === []`, `pendingInjections === null`, `pendingConfig === null`, `pendingInjectionsAtConflict === null`.
+- `Resolving`: `conflictQueue.length > 0`, `currentConflict === { name, type }` derived from `conflictQueue[0]`.
+- Four separate hook instances exist in the app:
+  1. `AppContent` (`src/App.tsx`): share link imports.
+  2. `ConfigContextProvider` (`src/context/ConfigContext.tsx`): URL query repository imports (`useConfigLoader`).
+  3. `Welcome` (`src/pages/Welcome.tsx`): interactive repository / local file / drag-and-drop imports.
+  4. `Injections` (`src/molecules/Injections.tsx`): manual file/folder uploads in Settings.
+
+### 4.2 Invariants
+
+- **C-1 (Non-empty/empty config safety)**: `pendingConfig` being `""` (empty string) is a valid state (e.g., uploading injections when no config is loaded or importing an empty config); resolution must guard on `pendingConfig === null`, never `!pendingConfig` (intended; PR #560).
+- **C-2 (No premature commit)**: Importing a config with injections must not create/persist a saved configuration until conflicts are resolved (or none exist); cancelling leaves `configs` and `injectionInput` untouched (intended; PR #560).
+- **C-3 (No re-entrant resolution)**: Clearing `conflictQueue` and pending state must happen synchronously before awaiting `generateNow` / `onComplete`, preventing double-clicks from executing two merges/generations (intended; PR #560).
+- **C-4 (No post-generate invalidation)**: `onComplete` must not call `clearResults()` or `loadPreview()` after `generateNow` has already started the generation session (intended; PR #557).
+
+### 4.3 Transition table
+
+| Current state | Event                                                  | Guard                                                                                                  | Next state           | Side effects                                                                                                                                                   |
+| ------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------ | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Idle`        | `processInjectionsWithConflictResolution(new, cfg)`    | No valid injections or no conflicts (or `resolution` given)                                            | `Idle`               | Merge, `setInjectionInput`, `setConfigInput`, `await generateNow`, `await onComplete`                                                                          |
+| `Idle`        | `processInjectionsWithConflictResolution(new, cfg)`    | `conflicts.length > 0 && !resolution`                                                                  | `Resolving`          | Populate `conflictQueue`, `pendingInjections`, `pendingConfig`, `pendingInjectionsAtConflict`; track `conflict_encountered`                                    |
+| `Resolving`   | `handleConflictResolution(action, applyToAll = true)`  | `pendingInjections !== null && pendingConfig !== null && conflictQueue.length > 0` (intended; PR #560) | `Idle`               | Clear queue/pending synchronously (intended; PR #560), merge all with `action`, `setInjectionInput`, `setConfigInput`, `await generateNow`, `await onComplete` |
+| `Resolving`   | `handleConflictResolution(action, applyToAll = false)` | `conflictQueue.length > 1`                                                                             | `Resolving` (popped) | Apply `action` to head conflict, update `updatedBase`/`updatedNew`, advance queue                                                                              |
+| `Resolving`   | `handleConflictResolution(action, applyToAll = false)` | `conflictQueue.length === 1`                                                                           | `Idle`               | Clear queue/pending synchronously (intended; PR #560), final merge, `setInjectionInput`, `setConfigInput`, `await generateNow`, `await onComplete`             |
+| `Resolving`   | `handleConflictCancel()`                               | —                                                                                                      | `Idle`               | Clear queue/pending, `setError('Loading cancelled by user')`, track `conflict_cancelled`                                                                       |
+
+---
+
+## 5. Share link intake and ShareDialog
+
+### 5.1 States
+
+- **Incoming share link (`src/App.tsx`)**:
+  - Module-level one-shot read (`hashHasBeenRead`, `cachedHashResult`) to survive React StrictMode remounts, plus `window` `hashchange` listener for subsequent links.
+  - `PendingInitial` (`initialSharedConfigPending === true`) → `VersionConfirm` (`sharedConfigToConfirm !== null`) → `ConflictResolving` (`currentConflict !== null`) → `PreviewLoaded` / `Declined` / `Error`.
+  - Route `/` holds rendering (`null`) while `sharedConfigUndecided` is true so empty browsers do not redirect to `/new`.
+- **Outgoing `ShareDialog` (`src/molecules/ShareDialog.tsx`)**:
+  - `step`: `1` (configure + worker analysis) → `2` (display and copy link).
+  - Analysis sub-state: `Idle` → `Analyzing (loading = true)` → `Analyzed (hasAnalyzed = true)` | `AnalysisError (error !== null)`.
+  - Clipboard sub-state: `copied: false` → `true` → `false` (2.5 s timer).
+
+### 5.2 Invariants
+
+- **S-1 (Hash consumed once)**: Initial hash is decoded once and cleared via `history.replaceState`; errors display a banner and do not retry on navigation.
+- **S-2 (No silent generation drop)**: Accepting a compatible or confirmed share link with or without injections must complete its `generateNow(..., { pointsonly: false })` run without a subsequent `loadPreview` or points-only auto-run invalidating/downgrading the session (intended; PR #557).
+- **S-3 (ShareDialog worker cleanup)**: Unmounting `ShareDialog` or turning off `includeCustom` terminates the temporary analysis worker and ignores late replies.
+
+### 5.3 Transition table
+
+| Current state                   | Event                          | Guard                                       | Next state                                | Side effects                                                                       |
+| ------------------------------- | ------------------------------ | ------------------------------------------- | ----------------------------------------- | ---------------------------------------------------------------------------------- |
+| `PendingInitial` / `hashchange` | Decoded share payload          | `!report.isCompatible`                      | `VersionConfirm`                          | Open `ShareVersionCompatibilityDialog`                                             |
+| `PendingInitial` / `hashchange` | Decoded share payload          | `report.isCompatible`                       | `ConflictResolving` or `PreviewLoaded`    | `loadSharedConfig`                                                                 |
+| `VersionConfirm`                | `handleAcceptShare`            | —                                           | `ConflictResolving` or `PreviewLoaded`    | Track `shared_config_accepted`, `loadSharedConfig`, clear dialog                   |
+| `VersionConfirm`                | `handleCancelShare`            | —                                           | `Idle` (redirects to `/new` if no config) | Track `shared_config_declined`, clear dialog                                       |
+| `ShareDialog` Step 1            | Mount / `includeCustom = true` | `safeInjections.length > 0 && !hasAnalyzed` | `Analyzing`                               | Spawn worker, post `generate(debug: true)`                                         |
+| `ShareDialog` `Analyzing`       | Worker `success`               | `active`                                    | `Analyzed`                                | Extract used injections, terminate worker, `loading = false`, `hasAnalyzed = true` |
+| `ShareDialog` `Analyzing`       | Worker `error` / `onerror`     | `active`                                    | `AnalysisError`                           | Set error, terminate worker, `loading = false`                                     |
+| `ShareDialog` Step 1            | Click `Share`                  | `!loading`                                  | Step 2                                    | Encode URI, set `shareLink`, auto-copy to clipboard                                |
+
+---
+
+## 6. Bulk export dialog and worker pool
+
+### 6.1 States
+
+- **Dialog (`src/molecules/BulkDownloadDialog.tsx`)**:
+  - `Closed` (`isOpen === false`)
+  - `Selecting` (`isOpen === true, isGenerating === false`): user picks `selectedIds`, `onlyConfigs`, `autoroutePcbs`.
+  - `Exporting` (`isOpen === true, isGenerating === true`): `abortRef`, `cancelRef` (`AbortController`), `currentProgress`, `currentName`.
+- **Worker pool (`src/workers/bulkExport.ts`)**:
+  - `onlyConfigs === true`: sequential ZIP packaging without workers.
+  - `onlyConfigs === false`: `concurrencyLimit = min(4, hardwareConcurrency || 2)` worker tasks running `compileConfigAbortable` → optional `compileJscadToStlAbortable` → optional serialized `routeOne` chain (`routingTurn`) → ZIP write → `generateAndSaveZip`.
+
+### 6.2 Invariants
+
+- **B-1 (Session stability while open)**: Background updates to `configs` (e.g., preview SVG generation finishing) must not reset `selectedIds`, `isGenerating`, or `abortRef` while the dialog remains open.
+- **B-2 (Immediate cancellation)**: Aborting an export (via Cancel button or dialog unmount) must immediately terminate all active Ergogen, JSCAD, and autorouter workers, prevent any further ZIP generation or failure analytics (`bulk_download_failed`), and never wait for the 30 s worker timeout.
+- **B-3 (Serialized autorouting)**: Across all concurrent compilation workers, at most one board routes at a time through `routingTurn`.
+
+### 6.3 Transition table
+
+| Current state | Event                              | Guard                  | Next state  | Side effects                                                                                                                         |
+| ------------- | ---------------------------------- | ---------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `Closed`      | `isOpen` changes `false -> true`   | —                      | `Selecting` | Initialize `selectedIds` to all configs, reset progress/abort                                                                        |
+| `Selecting`   | Click `Download`                   | `selectedIds.size > 0` | `Exporting` | Create `AbortController`, track `bulk_download_started`, load stored routed PCBs, call `exportConfigsProgressively`                  |
+| `Exporting`   | `onProgress(current, total, name)` | `!aborted`             | `Exporting` | Update progress bar and active config names                                                                                          |
+| `Exporting`   | Export completes                   | `!aborted`             | `Closed`    | Track `completed` / `partial` / `failed(all_configs_failed)`, `onClose()`                                                            |
+| `Exporting`   | Export throws                      | `!aborted`             | `Closed`    | Track `bulk_download_failed(export_threw)`, `onClose()`                                                                              |
+| `Exporting`   | Click `Cancel`                     | —                      | `Closed`    | Track `bulk_download_cancelled`, set `abortRef = true`, `cancelRef.abort()` (terminates all active workers immediately), `onClose()` |
+| `Exporting`   | Unmount                            | —                      | `Closed`    | Set `abortRef = true`, `cancelRef.abort()` (terminates all active workers immediately)                                               |
+
+---
+
+## 7. Repository and local file import
+
+### 7.1 States
+
+- **URL loader (`src/hooks/useConfigLoader.ts`)**: `Idle` → `Loading (isLoading = true)` → `Done` (guarded by `hasLoadedRef`, surfaces failures via `showAddressError` so subsequent generations do not erase them).
+- **Welcome page (`src/pages/Welcome.tsx`)**: `isLocalLoading`, `isRepoLoading`, `isDragging`, `shouldNavigate`, plus monotonic import request token (intended; PR #560).
+- **Git provider fetch (`src/utils/gitProvider.ts`)**:
+  - Direct file URL vs repository root heuristics (`config.yaml` → `config.yml` → `ergogen/config.yaml` → `ergogen/config.yml` → bounded BFS `maxDepth = 3`, `maxRequests = 40`).
+  - Branch fallback: `main` → `master` (skipped on `RateLimitError`).
+  - Submodule resolution: `pinnedCommit` → `main` → `master` (skipped on `RateLimitError`, never mixes commit and branch files).
+
+### 7.2 Invariants
+
+- **I-1 (No cross-branch contamination)**: Falling back from `main` to `master` starts with fresh `footprints`, `outlines`, `templates`, and `pinnedCommits` collections (defensive hardening).
+- **I-2 (No stale import overwrite)**: If the user starts another import, selects an example, or leaves `/new` before an async repository/file load finishes, the superseded load must be ignored and any pending loading indicator cleaned up (intended; PR #560).
+- **I-3 (No orphaned config or premature navigation)**: `Welcome` must not call `createNewConfig` or navigate to `/` while injection conflict resolution is pending or after it is cancelled (intended; PR #560).
+- **I-4 (Fail-fast rate limit)**: Any `RateLimitError` aborts all fallbacks, BFS loops, and submodule loops immediately.
+
+### 7.3 Transition table
+
+| Current state        | Event                                 | Guard                                             | Next state                                   | Side effects                                                                                                                                                                   |
+| -------------------- | ------------------------------------- | ------------------------------------------------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `Welcome Idle`       | Submit repo URL / select or drop file | Valid URL/file                                    | `Loading` (`requestId++`; intended; PR #560) | Set `isRepoLoading`/`isLocalLoading`, `setIsGenerating(true)`, clear error                                                                                                     |
+| `Welcome Loading`    | Fetch/parse succeeds                  | Token still current & mounted (intended; PR #560) | `ConflictResolving` or `Navigating`          | Run `processInjections`; if conflicts pause, set `isGenerating(false)` (intended; PR #560); on completion create config, generate, `shouldNavigate = true` (intended; PR #560) |
+| `Welcome Loading`    | Fetch/parse succeeds                  | Token superseded or unmounted (intended; PR #560) | Unchanged                                    | Drop stale result (intended; PR #560)                                                                                                                                          |
+| `Welcome Loading`    | Fetch/parse fails                     | Token still current (intended; PR #560)           | `Idle`                                       | `setError`, `isLoading = false`, `setIsGenerating(false)`                                                                                                                      |
+| `GitProvider` `main` | Non-`RateLimitError` thrown           | `branch === 'main'`                               | `master` attempt                             | Fresh collections (defensive hardening), retry `fetchWithBranch('master')`                                                                                                     |
+| `GitProvider` any    | `RateLimitError`                      | —                                                 | Rejected                                     | Propagate immediately                                                                                                                                                          |
+
+---
+
+## 8. Service worker update and PWA install
+
+### 8.1 States
+
+- **SW registration (`src/serviceWorkerRegistration.ts`)**: `Unregistered` → `WaitingForLoad` (if `document.readyState !== 'complete'`) → `Registering` → `Watching` → `UpdateReady` (`onUpdate(registration)`).
+- **SW activation (`useServiceWorkerUpdate` in `src/App.tsx`)**: `NoUpdate` → `Waiting (waitingRegistration !== null)` → `Updating` (`SKIP_WAITING` posted, `controllerchange` listener + 1 s fallback timer) → `Reloading`.
+- **PWA install (`usePwaInstallPrompt` in `src/App.tsx`)**: `Unavailable` → `Available (deferredPrompt !== null || force_install)` → `Installing (isInstalling = true)` → `Installed (isInstalled = true)` | `Available/Dismissed`.
+
+### 8.2 Invariants
+
+- **P-1 (Post-load registration)**: Calling `register()` after `window` `load` has already fired (`document.readyState === 'complete'`) must still register the service worker.
+- **P-2 (Idempotent update activation)**: Clicking `UpdateChip` multiple times before reload must post `SKIP_WAITING` and attach `controllerchange` at most once.
+- **P-3 (Install error recovery)**: A rejected `deferredPrompt.prompt()` or `deferredPrompt.userChoice` must reset `isInstalling` to `false`, and clicking Install while `isInstalling === true` must be ignored.
+
+### 8.3 Transition table
+
+| Current state  | Event                                                                                    | Guard                                                              | Next state       | Side effects                                                                                                         |
+| -------------- | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------ | ---------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `Unregistered` | `register(config)`                                                                       | Production, same-origin, SW supported, `readyState === 'complete'` | `Registering`    | Run `registerValidSW` / `checkValidServiceWorker` immediately                                                        |
+| `Unregistered` | `register(config)`                                                                       | `readyState !== 'complete'`                                        | `WaitingForLoad` | Attach `{ once: true }` `load` listener                                                                              |
+| `Watching`     | `registration.waiting && controller` or installing reaches `installed` with `controller` | —                                                                  | `UpdateReady`    | Call `onUpdate(registration)`                                                                                        |
+| `Waiting`      | Click `UpdateChip`                                                                       | Not already updating                                               | `Updating`       | Attach `controllerchange` listener, post `SKIP_WAITING`, start 1 s fallback reload timer                             |
+| `Available`    | `onInstall()`                                                                            | `!isInstalling && deferredPrompt`                                  | `Installing`     | `prompt()`, await `userChoice`, track outcome, reset `isInstalling = false` and `deferredPrompt = null` in `finally` |
+
+---
+
+## 9. Analytics consent and debounced lineage
+
+### 9.1 States
+
+- **Transport (`src/utils/analytics.ts`)**: `Uninitialized` → `Active` (`#gtag-script` injected, `listenersAttached = true`, `wasDisabledAfterLoad = false`) ↔ `DisabledAfterLoad` (`ga-disable-<ID> = true`, cookies & legacy IDB queue cleared, listeners removed, `wasDisabledAfterLoad = true`).
+- **Debounced timers (`ConfigContext.tsx`)**:
+  - `pendingGenerationEventRef`: 5 s debounce for auto-generation `generation_completed` / `generation_failed` (newer outcome replaces older; flushed on `resetLineage`, `visibilitychange: hidden`, `pagehide`, unmount).
+  - `pendingAnalyticsRef` + `lastTrackedConfigIdRef`: 5 s debounce for `keyboard_generated` deduplicated by `config_id` (cancelled on `resetLineage`, flushed on `visibilitychange: hidden`, `pagehide`, unmount).
+
+### 9.2 Invariants
+
+- **AN-1 (Fail-closed consent)**: Missing `VITE_GTAG_ID`, unreadable `localStorage`, blocked dev/localhost host, or opt-out (`ergogen:consent:sendUsageMetrics === false`, legacy `false`, or PWA default) prevents all `gtag` transmission.
+- **AN-2 (Data minimization)**: No event carries configuration text, filenames, repository or share URLs, or error messages. `trackEvent` attaches a sanitized `page_location` and optional `page_referrer` (with external referrers sent in full), and `exception` events include script URLs inside stack frames.
+
+### 9.3 Transition table
+
+| Current state       | Event                                             | Guard                                    | Next state          | Side effects                                                                                        |
+| ------------------- | ------------------------------------------------- | ---------------------------------------- | ------------------- | --------------------------------------------------------------------------------------------------- |
+| `Uninitialized`     | `initAnalytics()`                                 | `enabled && trackingId && !blocked`      | `Active`            | Inject gtag script, initialize `dataLayer`/`gtag`, attach global error listeners                    |
+| `Active`            | `initAnalytics()`                                 | not enabled, no `trackingId`, or blocked | `DisabledAfterLoad` | Set `ga-disable-<ID>`, clear `_ga*` cookies and legacy IDB queue, remove error listeners            |
+| `DisabledAfterLoad` | `initAnalytics()`                                 | `enabled && trackingId && !blocked`      | `Active`            | Delete `ga-disable-<ID>`, call `gtag('config', ...)`, re-attach error listeners                     |
+| `PendingTimers`     | `visibilitychange(hidden)` / `pagehide` / unmount | —                                        | `Idle`              | Flush pending generation outcome and `keyboard_generated`                                           |
+| `PendingTimers`     | `resetLineage()`                                  | —                                        | `Idle`              | Flush pending generation outcome; drop pending `keyboard_generated`; clear `lastTrackedConfigIdRef` |
+
+---
+
+## 10. Interactive UI sub-machines
+
+- **`AutoroutingSettingsPanel` (`src/molecules/AutoroutingSettingsPanel.tsx`)**: Local `draft` strings validated by `readDraft(draft)`; calls `onChange` only when every field is valid; `Reset` restores defaults.
+- **Panel drag-resize (`src/molecules/ResizablePanel.tsx`, `src/molecules/SideNavigation.tsx`)**: `Idle (isResizingRef = false)` ↔ `Resizing (isResizingRef = true, body.cursor = 'col-resize', body.userSelect = 'none')`. Must reset body styles on `mouseup`, `touchend`, `touchcancel`, close, and unmount.
+- **Inline rename (`src/organisms/Header.tsx`, `src/molecules/SideNavigation.tsx`)**: `Viewing` ↔ `Editing` (`Enter`/confirm validates via `renameConfig`; a duplicate name stays in `Editing` with an error, while an empty name exits edit mode without renaming; `Escape`/cancel exits).
+- **`InfoPopover` (`src/atoms/InfoPopover.tsx`)**: `Closed (placement = null)` ↔ `Open (placement = Placement)`, distinguishing mouse hover from touch tap via `pressRef`, closing on outside click, `Escape`, scroll, or resize.
+- **Injection editor (`src/Ergogen.tsx`)**: `None (key = -1)` ↔ `Editing (key >= 0)`. Updates `configContext.injectionInput` in effect when `name` and `content` are non-empty; tolerates external shrinking of `injectionInput` without out-of-bounds indexing.
+
+---
+
+## Confirmed invalid states, transitions, and prioritized issues
+
+All findings below were verified against the implementation. Issues are ordered
+by user impact (P0 → P2), grouping closely related root causes.
+
+### Issue 1 (P0 / Critical, #544): Shared-link and workspace ref desync drops generations and corrupts saved config state
+
+- **Status**: Open — fix proposed in PR #557
+- **Affected machines**: #1 Generation pipeline, #2 Configuration workspace, #4 Conflict resolution, #5 Share links
+- **Confirmed bugs and evidence**:
+  - **BUG-01 (Share link with injections invalidates its own generation; `autoGen3D: false` downgrades share-link PCBs)**:
+    - _Evidence_: `src/App.tsx` passed `setConfigInput: (config) => configContext?.loadPreview(config)` and `onComplete: async (config, injections) => { ... configContext?.loadPreview(config); }` to `useInjectionConflictResolution`. In `src/hooks/useInjectionConflictResolution.ts`, every completion path calls `callbacks.setConfigInput(config)`, then `await callbacks.generateNow(...)` (which posts to the worker and returns immediately), then `await callbacks.onComplete(...)`. That second `loadPreview(config)` called `clearResults()` → `invalidateSession()`, dropping the in-flight generation's reply as `stale`. Independently, when `autoGen: true` and `autoGen3D: false`, the auto-generation effect queued a `pointsonly: true` request ~300 ms after the share link's full `pointsonly: false` generation because `shouldSkipRequest` compared exact request keys including `pointsonly`.
+    - _Impact_: When `autoGen` was off, opening a share link with injections produced blank outputs permanently; when `autoGen` was on and `autoGen3D` was off, the full PCB/3D generation was overwritten by a points-only run.
+  - **BUG-02 (Stale `realtimeConfigInputRef` & `activeConfigIdRef` across workspace transitions)**:
+    - _Evidence_: `selectConfig` and `createNewConfig` in `src/context/ConfigContext.tsx` synchronously set `configInputRef.current = newConfig` but did not update `realtimeConfigInputRef.current` (which only updated in a post-render `useEffect`). After clicking **New** (`realtimeConfigInputRef.current === ''`) and picking an example or saved config in `src/pages/Welcome.tsx`, `generateNow(newConfig, ...)` evaluated `realtimeConfigInputRef.current ?? configInputRef.current` to `''` and returned early (`if (!targetInput) return`), dropping the generation (or compiling the previous config if non-empty).
+    - Similarly, `loadPreview` did not synchronously update `isPreviewRef`/`previewConfigRef`/`configInputRef`/`realtimeConfigInputRef`, and `runGeneration` passed `targetConfigId: activeConfigIdRef.current` even during a shared preview — causing the shared preview's generation to overwrite the previously active saved configuration's `previewSvg` in state and `localStorage`. Deleting a saved config while `isPreview === true` also cleared the open preview and left `isPreview === true` with `configInput === ''`.
+  - **BUG-03 (`ConfigEditor` 500 ms debounce outlives config and preview switches)**:
+    - _Evidence_: `src/molecules/ConfigEditor.tsx` cancelled `debouncedSetConfigInput` only on unmount, not when switching configs or share-link previews. Typing in Config A and switching to Config B (or receiving a `hashchange` share link where Monaco's unmount blur flushes the debounce before effect cleanup runs, or switching from one share link to another) within 500 ms let the pending edit overwrite the new document.
+- **Proposed resolution (PR #557)**: Remove the duplicate `loadPreview` call from `App.tsx` `onComplete`; let `shouldSkipRequest` skip automatic `pointsonly: true` runs when a full (`pointsonly: false`) request for the same `(config, injections, debug)` is active or settled; synchronously maintain workspace refs and expose a monotonic `documentVersion` token in `ConfigContext.tsx`; pass `targetConfigId: isPreviewRef.current ? null : activeConfigIdRef.current`; keep open shared previews intact when deleting saved configs (`ConfigContext.tsx` and `SideNavigation.tsx`); key `<Editor>` with `documentVersion` and drop debounced or blur-flushed writes when `documentVersion` changes in `ConfigEditor.tsx`.
+- **Proposed regression tests (PR #557)**:
+  - `src/App.shareLink.test.tsx`: `keeps the generation session alive for a share link with injections when auto-generate is off`, `does not overwrite share-link PCBs with a points-only auto-run when autoGen is true and autoGen3D is false`
+  - `src/context/ConfigContext.test.tsx`: `synchronizes realtimeConfigInputRef across selectConfig(null) and createNewConfig + immediate generateNow`, `does not overwrite a saved config previewSvg when generating a shared preview, and keeps the preview open when deleting a saved config`
+  - `src/molecules/ConfigEditor.test.tsx`: `cancels a pending debounced edit when switching configurations so the old text cannot overwrite the new config`, `drops a blur-flushed edit when the document version advances before Monaco unmounts`, `drops a pending debounced edit when switching from one shared preview to another`
+  - `src/molecules/SideNavigation.test.tsx`: `does not navigate to /new when deleting a saved configuration while viewing a shared preview`
+  - `src/utils/generationSession.test.ts`: `skips an automatic points-only request when a full request for the same config is active or settled`
+
+### Issue 2 (P1 / High, #545): Generation and JSCAD worker pipeline sticks permanently in `isJscadConverting` or `isGenerating`
+
+- **Status**: Open — fix proposed in PR #558 (stacked on PR #557)
+- **Affected machines**: #1 Generation and STL pipeline
+- **Confirmed bugs and evidence**:
+  - **BUG-04 (`isJscadConverting` permanently stuck `true` after supersession)**:
+    - _Evidence_: In `src/context/ConfigContext.tsx`, when Generation 1 started JSCAD conversion (`isJscadConverting = true`) and Generation 2 finished Ergogen without STL conversion (`willConvertStl === false`), `handleErgogenWorkerMessage` called `setIsGenerating(false)` without calling `setIsJscadConverting(false)`. Generation 1's late JSCAD reply was dropped by `isActiveJscadVersion`, leaving `isGenerating === false && isJscadConverting === true` permanently and disabling the Archive download buttons in `Header.tsx` and `Ergogen.tsx`.
+  - **BUG-05 (Dead JSCAD worker never restarts)**:
+    - _Evidence_: In `src/context/ConfigContext.tsx`, `jscadWorker.onerror` neither terminated nor cleared `jscadWorkerRef.current`, so subsequent generations with cases posted to a dead worker and stayed stuck in `isGenerating === true && isJscadConverting === true`.
+  - **BUG-06 (Pending auto-generation debounce fires after settings open, `autoGen` off, or `clearResults`)**:
+    - _Evidence_: `src/context/ConfigContext.tsx` scheduled `processInput` (300 ms) when `autoGen && !showSettings`, but never called `processInput.cancel()` when `showSettings` became `true`, `autoGen` became `false`, `clearResults()` ran, or the provider unmounted.
+- **Proposed resolution (PR #558)**: Reset `isJscadConverting(false)` in `runGeneration` and whenever `!willConvertStl`; add lazy `startJscadWorker` restart after `jscadWorker.onerror`; defensively track active request IDs in `ergogen.worker.ts` and `jscad.worker.ts`; cancel `processInput` on `clearResults`, settings open, `autoGen` off, and unmount.
+- **Proposed regression tests (PR #558)**:
+  - `src/context/ConfigContext.test.tsx`: `clears isJscadConverting when a newer generation without STL supersedes an in-flight JSCAD conversion`, `restarts the JSCAD worker after a crash so subsequent STL conversions succeed`, `cancels pending debounced auto-generation when settings open or autoGen is turned off`
+
+### Issue 3 (P1 / High, #546): Bulk export dialog resets mid-export on `configs` updates and hangs up to 30 s on cancel
+
+- **Status**: Fixed (merged in PR #559)
+- **Affected machines**: #6 Bulk export dialog and worker pool
+- **Confirmed bugs and evidence**:
+  - **BUG-07 (`BulkDownloadDialog` resets state whenever `configs` reference changes)**:
+    - _Evidence_: `src/molecules/BulkDownloadDialog.tsx` ran its reset `useEffect` on `[isOpen, configs]`. Any background preview or generation calling `setConfigs` while the dialog was open reset `selectedIds`, `isGenerating`, `currentProgress`, and `abortRef` mid-export, hiding progress and allowing overlapping concurrent exports. Unmounting while exporting also failed to abort in-flight workers.
+  - **BUG-08 (Bulk export cancel leaves compile/JSCAD workers running and misreports analytics)**:
+    - _Evidence_: In `src/workers/bulkExport.ts`, `compileConfigAbortable` and `compileJscadToStlAbortable` did not subscribe to `signal` / abort, so cancelling waited up to 30 s (`WORKER_TIMEOUT_MS`) for running workers to finish, and `processTask`'s `catch` logged/counted failures even after abort. In `BulkDownloadDialog.tsx`, `catch` tracked `bulk_download_failed` even when `controller.signal.aborted` was true.
+- **Resolution (merged in PR #559)**: Initialized `BulkDownloadDialog` via `configsRef` on `[isOpen]` only, aborted on close/unmount, guarded `bulk_download_failed` and `onProgress` against aborted exports, wired `signal` abort listeners directly into `compileConfigAbortable` and `compileJscadToStlAbortable` to terminate workers immediately, and suppressed post-abort error accounting.
+- **Regression tests**:
+  - `src/molecules/BulkDownloadDialog.test.tsx`: `preserves user selection and in-flight export state when configs update while open, and aborts on unmount`, `does not track bulk_download_failed when an aborted export rejects`
+  - `src/workers/bulkExport.test.ts`: `terminates in-flight compile workers immediately when aborted via signal without waiting for timeout`
+
+### Issue 4 (P1 / High, #547): Conflict resolution deadlocks on empty config and Welcome commits configs before resolution
+
+- **Status**: Open — fix proposed in PR #560
+- **Affected machines**: #4 Injection conflict resolution, #7 Repository and local file import
+- **Confirmed bugs and evidence**:
+  - **BUG-09 (`useInjectionConflictResolution` deadlocks when `pendingConfig === ''` and allows double-click re-entry)**:
+    - _Evidence_: `src/hooks/useInjectionConflictResolution.ts` guarded `handleConflictResolution` with `if (!pendingInjections || !pendingConfig || conflictQueue.length === 0) return;`. When `pendingConfig` was `""` (e.g., uploading conflicting footprints while `configInput` was empty), clicking Skip, Overwrite, or Keep Both did nothing forever. Additionally, clearing `conflictQueue` happened _after_ `await generateNow` and `await onComplete`, allowing rapid double-clicks to resolve twice.
+  - **BUG-10 (`Welcome.tsx` creates config before conflict resolution, leaves `isGenerating` stuck, and lacks async staleness guards)**:
+    - _Evidence_: `handleGitProvider` and `processFile` in `src/pages/Welcome.tsx` called `configContext.createNewConfig(result.config)` _before_ `await processInjections(...)`. Cancelling the conflict dialog left an orphaned saved config in `localStorage`; if a remote URL query param was present, setting `configInput` immediately triggered the auto-navigate `useEffect` and unmounted the conflict dialog; pausing for a conflict dialog left `isGenerating === true`; and slow concurrent fetches could complete after navigation or another selection and overwrite the active config.
+- **Proposed resolution (PR #560)**: Check `pendingConfig === null`, clear conflict queue synchronously before awaiting callbacks (with an `isFinalizingRef` re-entry guard), and expose `clearConflicts()` in `useInjectionConflictResolution.ts`; move `createNewConfig` into `Welcome.tsx`'s post-resolution `setConfigInput` callback; clear `isGenerating` via `onConflictPause` and on unmount if an import is in flight (`hasPendingImportRef`); guard async `Welcome` loads with `importRequestIdRef` and `isMountedRef`; dismiss open conflicts silently on superseding selections; synchronize `realtimeConfigInputRef` in `createNewConfig` and `selectConfig` (`ConfigContext.tsx`) so same-tick `generateNow` uses the new config when `autoGen` is off.
+- **Proposed regression tests (PR #560)**:
+  - `src/hooks/useInjectionConflictResolution.test.ts`: `resolves conflicts cleanly when pendingConfig is an empty string instead of deadlocking`, `ignores re-entrant double resolution while generateNow is pending`
+  - `src/pages/Welcome.test.tsx`: `defers creating a config until injection conflicts resolve, leaves no orphaned config on cancel, and resets isGenerating while paused`, `ignores a stale repository fetch that finishes after the user selects an example`, `resets isGenerating if Welcome unmounts while a repository import is in flight`, `dismisses an open conflict dialog cleanly when the user starts a newer selection`
+  - `src/context/ConfigContext.test.tsx`: `generates the newly created config in the same tick when autoGen is false and another config was active`, `generates the newly selected saved config in the same tick when autoGen is false`
+
+### Issue 5 (P2 / Medium, #548): Autorouting IndexedDB write reordering and hydration-vs-start duplication
+
+- **Status**: Open — fix proposed in PR #561
+- **Affected machines**: #3 Autorouting queue, worker, and storage
+- **Confirmed bugs and evidence**:
+  - **BUG-11 (Unserialized IndexedDB writes can resurrect deleted routed PCBs)**:
+    - _Evidence_: `saveRoutedPcbs` and `deleteConfigRoutedPcbs` in `src/utils/routedStorage.ts` opened independent unawaited transactions. A rapid save followed by delete (or two saves) could complete out of order across separate `indexedDB.open` calls.
+  - **BUG-12 (`startAutoroute` during hydration can create duplicate entries for one `sourceName`)**:
+    - _Evidence_: Calling `startAutoroute(sourceName)` while `hydrationRef.current` was pending computed `routedName` against empty `routedPcbsRef.current`. When `routeJob` later awaited `hydrationRef.current` and merged `[routedName]: entry`, if storage already had a different `routedName` for the same `sourceName` (e.g., `board_routed_2`), both remained in `routedPcbs`.
+- **Proposed resolution (PR #561)**: Serialize `saveRoutedPcbs` and `deleteConfigRoutedPcbs` per IndexedDB factory and configuration ID in `routedStorage.ts`, bound `loadRoutedPcbsForConfigs` queue wait plus read to a single 3 s `STORAGE_TIMEOUT_MS` deadline, check `deadline.aborted` before `indexedDB.open()`, and guard `indexedDB` lookups against `SecurityError`; deduplicate any prior `RoutedEntry` with the same `sourceName` in `ConfigContext.tsx` `routeJob` before saving.
+- **Proposed regression tests (PR #561)**:
+  - `src/utils/routedStorage.test.ts`: `serializes a slow save followed by a delete so the earlier save cannot resurrect the deleted board`, `bounds load wait to one storage timeout even when several stalled writes are queued`, `does not open or corrupt the database when the deadline is already aborted`, `keeps storage operations non-throwing when reading global indexedDB throws SecurityError`
+  - `src/context/ConfigContext.test.tsx`: `deduplicates by sourceName when a job started before hydration replaces an older routedName`
+
+### Issue 6 (P2 / Medium, #549): Post-load SW registration miss, stuck PWA install state, drag cursor leak, and edge-case guards
+
+- **Status**: Fixed (merged in PR #555)
+- **Affected machines**: #7 Repository import, #8 Service worker & PWA, #10 Interactive UI sub-machines
+- **Confirmed bugs and evidence**:
+  - **BUG-13 (SW registration skipped when `readyState === 'complete'`, non-idempotent update click, stuck `isInstalling`)**:
+    - _Evidence_: `src/serviceWorkerRegistration.ts` attached `window.addEventListener('load', ...)` unconditionally even though `useServiceWorkerUpdate` calls `register()` from `useEffect` (which can run after `load`). `useServiceWorkerUpdate` registered duplicate `controllerchange` listeners and timers on double-click. `usePwaInstallPrompt` in `src/App.tsx` lacked `.catch()`/`.finally()` and a re-entry guard on `deferredPrompt.prompt()` / `userChoice`, leaving `isInstalling === true` permanently on rejection.
+  - **BUG-14 (Stuck body drag styles and out-of-bounds injection edit crash)**:
+    - _Evidence_: `src/molecules/ResizablePanel.tsx` and `src/molecules/SideNavigation.tsx` did not reset `document.body.style.cursor` and `userSelect` on unmount/close or `touchcancel`. `src/Ergogen.tsx` indexed `injections[injectionToEdit.key][0]` without checking bounds if `injectionInput` shrank.
+  - **Defensive hardening (`src/utils/gitProvider.ts`)**: `fetchConfig` previously shared mutable `footprints`, `outlines`, `templates`, and `pinnedCommits` collections across the `main` → `master` fallback. This path is not reachable through `fetchConfig` today (non-`RateLimitError` errors during collection are swallowed and `RateLimitError` skips the fallback), so allocating fresh collections per branch attempt is defensive hardening rather than a confirmed reachable bug.
+- **Resolution (merged in PR #555)**: Registered immediately in `serviceWorkerRegistration.ts` when `document.readyState === 'complete'` (and `{ once: true }` on `load` otherwise); guarded `useServiceWorkerUpdate` activation with `isUpdatingRef`; guarded `usePwaInstallPrompt` re-entry with `isInstallingRef` and reset `isInstalling` in `.finally()`; cleaned up drag state on unmount/close/`touchcancel` in `ResizablePanel.tsx` and `SideNavigation.tsx`; guarded out-of-bounds `existingInjection` in `Ergogen.tsx`; defensively allocated fresh collections per branch attempt in `gitProvider.ts`.
+- **Regression tests**:
+  - `src/serviceWorkerRegistration.test.ts`: `registers immediately when document.readyState is already complete without waiting for a load event`, `waits for window load once when document.readyState is loading`
+  - `src/hooks/useServiceWorkerUpdate.test.ts`: `ignores duplicate update clicks so SKIP_WAITING and controllerchange are registered only once`
+  - `src/App.test.tsx`: `recovers from a rejected prompt() without getting stuck installing`, `recovers from a rejected userChoice without getting stuck installing`, `ignores duplicate install clicks while an install prompt is already in flight`
+  - `src/molecules/SideNavigation.test.tsx`: `resets body drag styles if unmounted while resizing`
