@@ -683,6 +683,53 @@ copy_of_pinky:
     });
   });
 
+  describe('zones whose names start with mirror_', () => {
+    // Runs the real engine, which names the mirrored copy of the point
+    // mirror_pad_left as mirror_mirror_pad_left.
+    const analyzePad = async (mirrors: {
+      points?: unknown;
+      zone?: unknown;
+    }) => {
+      const { canonical, points } = await ergogen.process(
+        {
+          points: {
+            zones: {
+              matrix: { columns: { pinky: {} } },
+              mirror_pad: {
+                anchor: { shift: [0, 100] },
+                columns: { left: {}, right: {} },
+                ...('zone' in mirrors && { mirror: mirrors.zone }),
+              },
+            },
+            ...('points' in mirrors && { mirror: mirrors.points }),
+          },
+        },
+        { debug: true }
+      );
+      return analyzeConfiguration(yaml.dump(canonical), yaml.dump(points), 0);
+    };
+
+    // Key counts are listed in alphabetical zone order: matrix, mirror_pad.
+    it.each([
+      ['once when nothing has a mirror', {}, '1,2', 3],
+      ['once per half when the zone has a mirror', { zone: 200 }, '1,4', 5],
+      [
+        'once per half when all points have a mirror',
+        { points: 200 },
+        '2,4',
+        6,
+      ],
+    ])('counts each key %s', async (_, mirrors, keyCounts, keys) => {
+      // Act
+      const payload = await analyzePad(mirrors);
+
+      // Assert
+      expect(payload.matrix_key_counts).toBe(keyCounts);
+      expect(payload.matrix_keys).toBe(keys);
+      expect(payload.keyboard_keys).toBe(keys);
+    });
+  });
+
   describe('keyboard_keys metric calculation', () => {
     const pointsYaml = `
 matrix_pinky_bottom:

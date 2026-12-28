@@ -280,7 +280,6 @@ export function analyzeConfiguration(
               return false;
           }
         }
-        if (k.startsWith('mirror_')) return false;
         return true;
       });
 

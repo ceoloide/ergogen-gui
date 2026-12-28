@@ -5,8 +5,7 @@
 [Mutation testing in DEVELOPMENT.md](../../DEVELOPMENT.md#mutation-testing)
 describes. This file names each mutant that no unit test detects, under the
 reason why it stays undetected. The mutant behaves like the original code, it
-changes only console output, it needs an input that no caller passes, or a
-proposed task changes the code that it mutates.
+changes only console output, or it needs an input that no caller passes.
 
 `pnpm check:survivors` reads `reports/mutation/mutation.json`. It lists each
 undetected mutant that this file does not name, and each entry here that names
@@ -27,7 +26,9 @@ undetected. The property tests of
 [#423](https://github.com/ceoloide/ergogen-gui/pull/423) detect 16 of them. The
 tests added with this file detect 107, and this file named the other 103. The
 fix of [#432](https://github.com/ceoloide/ergogen-gui/issues/432) replaced the
-code of 4 of them, so 99 remain.
+code of 4 of them, and the fix of
+[#433](https://github.com/ceoloide/ergogen-gui/issues/433) deleted the code of
+3, so 96 remain.
 
 ## Equivalent mutants
 
@@ -256,16 +257,3 @@ configuration with a zone named with the empty string. The engine never writes
 a zone as a string.
 
 - `src/utils/configAnalyzer.ts:160:7-160:12` ConditionalExpression `false`
-
-## Mutants that a proposed task changes
-
-### Count the keys of a zone whose name starts with `mirror_`
-
-`analyzeConfiguration` leaves out each point whose name starts with `mirror_`,
-so a zone named `mirror_pad` reports no keys. The engine marks each mirror copy
-with `meta.mirrored: true`, which the line before already checks. The task
-deletes the check of the name, and these mutants go with it.
-
-- `src/utils/configAnalyzer.ts:283:13-283:36` ConditionalExpression `false`
-- `src/utils/configAnalyzer.ts:283:13-283:36` MethodExpression `k.endsWith('mirror_')`
-- `src/utils/configAnalyzer.ts:283:45-283:50` BooleanLiteral `true`
