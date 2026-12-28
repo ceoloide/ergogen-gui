@@ -25,7 +25,9 @@ mutator and the code that Stryker puts in place of the range.
 of `mutation.yaml`, on 2026-11-27 at commit 628ea11, left 226 mutants
 undetected. The property tests of
 [#423](https://github.com/ceoloide/ergogen-gui/pull/423) detect 16 of them. The
-tests added with this file detect 107, and this file names the other 103.
+tests added with this file detect 107, and this file named the other 103. The
+fix of [#432](https://github.com/ceoloide/ergogen-gui/issues/432) replaced the
+code of 4 of them, so 99 remain.
 
 ## Equivalent mutants
 
@@ -184,16 +186,14 @@ times, and the counts stay empty strings. That loop reads only the zones that
 object `meta`, so the checks of `pt` and `ptMeta` after it are always true.
 
 - `src/utils/configAnalyzer.ts:161:35-161:48` ConditionalExpression `true`
-- `src/utils/configAnalyzer.ts:234:7-234:17` ConditionalExpression `true`
-- `src/utils/configAnalyzer.ts:254:9-254:21` OptionalChaining `zone.mirror`
-- `src/utils/configAnalyzer.ts:255:17-255:29` OptionalChaining `zone.mirror`
-- `src/utils/configAnalyzer.ts:255:46-255:58` OptionalChaining `zone.mirror`
-- `src/utils/configAnalyzer.ts:267:13-267:41` ConditionalExpression `true`
-- `src/utils/configAnalyzer.ts:267:13-267:41` LogicalOperator `pt || typeof pt === 'object'`
-- `src/utils/configAnalyzer.ts:267:19-267:41` ConditionalExpression `true`
-- `src/utils/configAnalyzer.ts:269:15-269:51` ConditionalExpression `true`
-- `src/utils/configAnalyzer.ts:269:15-269:51` LogicalOperator `ptMeta || typeof ptMeta === 'object'`
-- `src/utils/configAnalyzer.ts:269:25-269:51` ConditionalExpression `true`
+- `src/utils/configAnalyzer.ts:250:7-250:17` ConditionalExpression `true`
+- `src/utils/configAnalyzer.ts:269:56-269:68` OptionalChaining `zone.mirror`
+- `src/utils/configAnalyzer.ts:276:13-276:41` ConditionalExpression `true`
+- `src/utils/configAnalyzer.ts:276:13-276:41` LogicalOperator `pt || typeof pt === 'object'`
+- `src/utils/configAnalyzer.ts:276:19-276:41` ConditionalExpression `true`
+- `src/utils/configAnalyzer.ts:278:15-278:51` ConditionalExpression `true`
+- `src/utils/configAnalyzer.ts:278:15-278:51` LogicalOperator `ptMeta || typeof ptMeta === 'object'`
+- `src/utils/configAnalyzer.ts:278:25-278:51` ConditionalExpression `true`
 
 ## Console output only
 
@@ -259,17 +259,6 @@ a zone as a string.
 
 ## Mutants that a proposed task changes
 
-### Detect every mirror that the engine accepts
-
-The engine accepts `mirror` as a number or an object and rejects `true`, but
-`analyzeConfiguration` treats only `true` and objects as mirrors. It reports
-`is_mirrored: false` for every configuration that the engine accepts. It counts
-each key once when the mirror is a number. These mutants change only the checks
-for `mirror === true`, which the task replaces.
-
-- `src/utils/configAnalyzer.ts:254:9-254:30` ConditionalExpression `false`
-- `src/utils/configAnalyzer.ts:254:26-254:30` BooleanLiteral `false`
-
 ### Count the keys of a zone whose name starts with `mirror_`
 
 `analyzeConfiguration` leaves out each point whose name starts with `mirror_`,
@@ -277,6 +266,6 @@ so a zone named `mirror_pad` reports no keys. The engine marks each mirror copy
 with `meta.mirrored: true`, which the line before already checks. The task
 deletes the check of the name, and these mutants go with it.
 
-- `src/utils/configAnalyzer.ts:274:13-274:36` ConditionalExpression `false`
-- `src/utils/configAnalyzer.ts:274:13-274:36` MethodExpression `k.endsWith('mirror_')`
-- `src/utils/configAnalyzer.ts:274:45-274:50` BooleanLiteral `true`
+- `src/utils/configAnalyzer.ts:283:13-283:36` ConditionalExpression `false`
+- `src/utils/configAnalyzer.ts:283:13-283:36` MethodExpression `k.endsWith('mirror_')`
+- `src/utils/configAnalyzer.ts:283:45-283:50` BooleanLiteral `true`
