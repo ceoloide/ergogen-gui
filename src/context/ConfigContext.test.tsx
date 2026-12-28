@@ -2843,6 +2843,204 @@ pcbs:
       );
     });
 
+    it('clears isJscadConverting when a newer generation without STL supersedes an in-flight JSCAD conversion', async () => {
+      // Arrange
+      let capturedContext: any = null;
+      const TestComponent = () => {
+        capturedContext = useConfigContext();
+        return null;
+      };
+
+      mockInitialConfig('points: { initial: {} }');
+      render(
+        <ConfigContextProvider>
+          <TestComponent />
+        </ConfigContextProvider>
+      );
+
+      // Generation 1 finishes Ergogen with a 3D case and starts JSCAD conversion
+      await act(async () => {
+        await capturedContext.generateNow('cases: { bottom: {} }', []);
+      });
+      const gen1Id = getLatestErgogenRequestId();
+      act(() => {
+        mockErgogenWorker.onmessage({
+          data: {
+            type: 'success',
+            requestId: gen1Id,
+            results: { cases: { bottom: { jscad: 'code' } } },
+          },
+        } as MessageEvent);
+      });
+      expect(capturedContext.isJscadConverting).toBe(true);
+      const gen1JscadVersion =
+        mockJscadWorker.postMessage.mock.calls.at(-1)?.[0]?.configVersion;
+
+      // Act: Generation 2 has no cases and finishes Ergogen before Gen 1 JSCAD returns
+      await act(async () => {
+        await capturedContext.generateNow('points: { only_points: {} }', []);
+      });
+      const gen2Id = getLatestErgogenRequestId();
+      act(() => {
+        mockErgogenWorker.onmessage({
+          data: {
+            type: 'success',
+            requestId: gen2Id,
+            results: { points: { only_points: { x: 0, y: 0 } } },
+          },
+        } as MessageEvent);
+      });
+
+      // Assert: both flags are false and late Gen 1 JSCAD reply is ignored
+      expect(capturedContext.isGenerating).toBe(false);
+      expect(capturedContext.isJscadConverting).toBe(false);
+
+      act(() => {
+        mockJscadWorker.onmessage({
+          data: {
+            type: 'success',
+            configVersion: gen1JscadVersion,
+            results: {
+              cases: { bottom: { jscad: 'code', stl: 'stale-stl' } },
+            },
+          },
+        } as MessageEvent);
+      });
+      expect(capturedContext.results).toEqual({
+        points: { only_points: { x: 0, y: 0 } },
+      });
+    });
+
+    it('restarts the JSCAD worker after a crash so subsequent STL conversions succeed', async () => {
+      // Arrange
+      const jscadWorkers: Array<typeof mockJscadWorker> = [];
+      mockCreateJscadWorker.mockImplementation(() => {
+        const worker = {
+          postMessage: vi.fn(),
+          terminate: vi.fn(),
+          onmessage: null as any,
+          onerror: null as any,
+        };
+        jscadWorkers.push(worker);
+        return worker as unknown as Worker;
+      });
+
+      let capturedContext: any = null;
+      const TestComponent = () => {
+        capturedContext = useConfigContext();
+        return null;
+      };
+
+      mockInitialConfig('cases: { c1: {} }');
+      render(
+        <ConfigContextProvider>
+          <TestComponent />
+        </ConfigContextProvider>
+      );
+
+      // Act 1: first JSCAD worker crashes
+      const firstWorker = jscadWorkers[0];
+      act(() => {
+        firstWorker.onerror(
+          new ErrorEvent('error', { message: 'JSCAD crash' })
+        );
+      });
+      expect(firstWorker.terminate).toHaveBeenCalledTimes(1);
+      expect(capturedContext.isJscadConverting).toBe(false);
+      expect(capturedContext.isGenerating).toBe(false);
+
+      // Act 2: next generation with cases lazily starts a fresh JSCAD worker
+      await act(async () => {
+        await capturedContext.generateNow('cases: { c2: {} }', []);
+      });
+      act(() => {
+        mockErgogenWorker.onmessage({
+          data: {
+            type: 'success',
+            requestId: getLatestErgogenRequestId(),
+            results: { cases: { c2: { jscad: 'code2' } } },
+          },
+        } as MessageEvent);
+      });
+
+      expect(jscadWorkers).toHaveLength(2);
+      const secondWorker = jscadWorkers[1];
+      const version =
+        secondWorker.postMessage.mock.calls[0]?.[0]?.configVersion;
+
+      act(() => {
+        secondWorker.onmessage({
+          data: {
+            type: 'success',
+            configVersion: version,
+            results: { cases: { c2: { jscad: 'code2', stl: 'fresh-stl' } } },
+          },
+        } as MessageEvent);
+      });
+
+      // Assert
+      expect(capturedContext.isJscadConverting).toBe(false);
+      expect(capturedContext.isGenerating).toBe(false);
+      expect(capturedContext.results.cases.c2.stl).toBe('fresh-stl');
+    });
+
+    it('cancels pending debounced auto-generation when settings open or autoGen is turned off', async () => {
+      // Arrange
+      vi.useFakeTimers();
+      try {
+        let capturedContext: any = null;
+        const TestComponent = () => {
+          capturedContext = useConfigContext();
+          return null;
+        };
+
+        mockInitialConfig('points: { a: {} }');
+        render(
+          <ConfigContextProvider>
+            <TestComponent />
+          </ConfigContextProvider>
+        );
+        act(() => {
+          vi.advanceTimersByTime(400);
+        });
+        mockErgogenWorker.postMessage.mockClear();
+
+        // Act: edit config (schedules 300ms debounce), then open settings before it fires
+        act(() => {
+          capturedContext.setConfigInput('points: { b: {} }');
+        });
+        act(() => {
+          capturedContext.setShowSettings(true);
+        });
+        act(() => {
+          vi.advanceTimersByTime(500);
+        });
+
+        // Assert: debounced auto-generation was cancelled while settings are open
+        expect(mockErgogenWorker.postMessage).not.toHaveBeenCalled();
+
+        // Close settings (triggers regenerate), then test autoGen=false cancel
+        act(() => {
+          capturedContext.setShowSettings(false);
+        });
+        mockErgogenWorker.postMessage.mockClear();
+
+        act(() => {
+          capturedContext.setConfigInput('points: { c: {} }');
+        });
+        act(() => {
+          capturedContext.setAutoGen(false);
+        });
+        act(() => {
+          vi.advanceTimersByTime(500);
+        });
+
+        expect(mockErgogenWorker.postMessage).not.toHaveBeenCalled();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
     it('preserves remaining active config when deleting an inactive config and only clears when deleting the last config', () => {
       const now = new Date().toISOString();
       localStorage.setItem(

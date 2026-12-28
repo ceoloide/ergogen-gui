@@ -642,6 +642,7 @@ const ConfigContextProvider = ({
   rawResultsRef.current = rawResults;
   const [resultsVersion, setResultsVersion] = useState<number>(0);
   const generationSessionRef = useRef(createGenerationSession());
+  const processInputRef = useRef<{ cancel: () => void } | null>(null);
 
   // Boards routed on demand, kept beside the generated results until the
   // results are cleared. Handlers read the refs between renders, so each
@@ -686,6 +687,7 @@ const ConfigContextProvider = ({
   }, []);
 
   const clearResults = useCallback(() => {
+    processInputRef.current?.cancel();
     invalidateSession(generationSessionRef.current);
     setRawResults(null);
     setIsGenerating(false);
@@ -1163,6 +1165,7 @@ const ConfigContextProvider = ({
   // Worker refs
   const ergogenWorkerRef = useRef<Worker | null>(null);
   const jscadWorkerRef = useRef<Worker | null>(null);
+  const jscadWorkerFailedRef = useRef<boolean>(false);
 
   const [isJscadConverting, setIsJscadConverting] = useState<boolean>(false);
   const isInitialMountRef = useRef<boolean>(true);
@@ -1198,6 +1201,72 @@ const ConfigContextProvider = ({
   const clearWarning = useCallback(() => setDeprecationWarning(null), []);
   const clearSkippedWarning = useCallback(() => setSkippedWarning(null), []);
   const clearInfo = useCallback(() => setInfo(null), []);
+
+  /**
+   * Handler for messages received from the JSCAD worker.
+   */
+  const handleJscadWorkerMessage = useCallback(
+    (event: MessageEvent<JscadWorkerResponse>) => {
+      const response = event.data;
+
+      if (
+        !isActiveJscadVersion(
+          generationSessionRef.current,
+          response.configVersion
+        )
+      ) {
+        return;
+      }
+
+      if (response.type === 'error') {
+        console.error('--- JSCAD worker error:', response.error);
+        setIsJscadConverting(false);
+        setIsGenerating(false);
+      } else if (response.type === 'success' && response.results) {
+        setRawResults(response.results as Results);
+        setResultsVersion((v) => v + 1);
+        setIsJscadConverting(false);
+        setIsGenerating(false);
+      }
+    },
+    []
+  );
+
+  const handleJscadWorkerMessageRef = useRef(handleJscadWorkerMessage);
+  handleJscadWorkerMessageRef.current = handleJscadWorkerMessage;
+
+  const startJscadWorker = useCallback(() => {
+    if (jscadWorkerRef.current) {
+      jscadWorkerRef.current.terminate();
+      jscadWorkerRef.current = null;
+    }
+
+    const jscadWorker = createJscadWorker();
+    if (jscadWorker) {
+      jscadWorkerFailedRef.current = false;
+      jscadWorker.onmessage = (event) =>
+        handleJscadWorkerMessageRef.current(event);
+      jscadWorker.onerror = (e) => {
+        jscadWorker.terminate();
+        if (jscadWorkerRef.current === jscadWorker) {
+          jscadWorkerRef.current = null;
+        }
+        jscadWorkerFailedRef.current = true;
+        setIsJscadConverting(false);
+        setIsGenerating(false);
+        trackError(
+          e.message || 'Worker crash',
+          false,
+          'jscad_worker',
+          'STL_WORKER_FAILED'
+        );
+      };
+      jscadWorkerRef.current = jscadWorker;
+    } else {
+      console.warn('Failed to initialize JSCAD worker.');
+    }
+    return jscadWorker;
+  }, []);
 
   /**
    * Handler for messages received from the Ergogen worker.
@@ -1363,7 +1432,10 @@ const ConfigContextProvider = ({
               }
             }
 
-            if (jscadWorkerRef.current) {
+            const jscadWorker =
+              jscadWorkerRef.current ??
+              (jscadWorkerFailedRef.current ? startJscadWorker() : null);
+            if (jscadWorker) {
               willConvertStl = true;
               setIsJscadConverting(true);
               const request: JscadWorkerRequest = {
@@ -1371,7 +1443,7 @@ const ConfigContextProvider = ({
                 results: newResults,
                 configVersion: classification.version,
               };
-              jscadWorkerRef.current.postMessage(request);
+              jscadWorker.postMessage(request);
             }
           }
 
@@ -1379,9 +1451,11 @@ const ConfigContextProvider = ({
           setResultsVersion((v) => v + 1);
 
           if (!willConvertStl) {
+            setIsJscadConverting(false);
             setIsGenerating(false);
           }
         } else {
+          setIsJscadConverting(false);
           setIsGenerating(false);
         }
       } else {
@@ -1389,44 +1463,11 @@ const ConfigContextProvider = ({
         setIsJscadConverting(false);
       }
     },
-    [queueGenerationEvent]
+    [queueGenerationEvent, startJscadWorker]
   );
 
   const handleErgogenWorkerMessageRef = useRef(handleErgogenWorkerMessage);
   handleErgogenWorkerMessageRef.current = handleErgogenWorkerMessage;
-
-  /**
-   * Handler for messages received from the JSCAD worker.
-   */
-  const handleJscadWorkerMessage = useCallback(
-    (event: MessageEvent<JscadWorkerResponse>) => {
-      const response = event.data;
-
-      if (
-        !isActiveJscadVersion(
-          generationSessionRef.current,
-          response.configVersion
-        )
-      ) {
-        return;
-      }
-
-      if (response.type === 'error') {
-        console.error('--- JSCAD worker error:', response.error);
-        setIsJscadConverting(false);
-        setIsGenerating(false);
-      } else if (response.type === 'success' && response.results) {
-        setRawResults(response.results as Results);
-        setResultsVersion((v) => v + 1);
-        setIsJscadConverting(false);
-        setIsGenerating(false);
-      }
-    },
-    []
-  );
-
-  const handleJscadWorkerMessageRef = useRef(handleJscadWorkerMessage);
-  handleJscadWorkerMessageRef.current = handleJscadWorkerMessage;
 
   const startErgogenWorker = useCallback(() => {
     if (ergogenWorkerRef.current) {
@@ -1478,24 +1519,7 @@ const ConfigContextProvider = ({
     }
 
     if (!jscadWorkerRef.current) {
-      const jscadWorker = createJscadWorker();
-      if (jscadWorker) {
-        jscadWorker.onmessage = (event) =>
-          handleJscadWorkerMessageRef.current(event);
-        jscadWorker.onerror = (e) => {
-          setIsJscadConverting(false);
-          setIsGenerating(false);
-          trackError(
-            e.message || 'Worker crash',
-            false,
-            'jscad_worker',
-            'STL_WORKER_FAILED'
-          );
-        };
-        jscadWorkerRef.current = jscadWorker;
-      } else {
-        console.warn('Failed to initialize JSCAD worker.');
-      }
+      startJscadWorker();
     }
 
     return () => {
@@ -1510,7 +1534,7 @@ const ConfigContextProvider = ({
       }
       resetRouting();
     };
-  }, [startErgogenWorker, resetRouting]);
+  }, [startErgogenWorker, startJscadWorker, resetRouting]);
 
   // Flush pending analytics on unmount and visibility change to hidden
   useEffect(() => {
@@ -1661,6 +1685,7 @@ const ConfigContextProvider = ({
       );
       setDeprecationWarning(null);
       setSkippedWarning(null);
+      setIsJscadConverting(false);
       setIsGenerating(true);
       generationStartTimeRef.current = performance.now();
 
@@ -1761,6 +1786,7 @@ const ConfigContextProvider = ({
       ),
     [runGeneration]
   );
+  processInputRef.current = processInput;
 
   /**
    * An immediate version for the "Generate" button that cancels any pending auto-generations.
@@ -2200,7 +2226,12 @@ const ConfigContextProvider = ({
       processInput(configInputState, injectionInput, {
         pointsonly: !autoGen3D,
       });
+    } else {
+      processInput.cancel();
     }
+    return () => {
+      processInput.cancel();
+    };
   }, [
     configInputState,
     injectionInput,

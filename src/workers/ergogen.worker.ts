@@ -12,6 +12,8 @@ import {
 
 console.log('<-> Ergogen worker module starting...');
 
+let activeRequestId: string | undefined;
+
 /**
  * Error handler for uncaught errors in the worker.
  */
@@ -23,7 +25,9 @@ self.onerror = (error) => {
     type: 'error',
     error: `Ergogen worker initialization or execution error: ${errorMessage}`,
     code: 'GENERATION_WORKER_FAILED',
+    ...(activeRequestId !== undefined ? { requestId: activeRequestId } : {}),
   });
+  activeRequestId = undefined;
   return true; // Prevent default error handling
 };
 
@@ -81,6 +85,7 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
   }
 
   const warnings: string[] = [];
+  activeRequestId = requestId;
 
   try {
     // Handle code injections if provided
@@ -135,6 +140,10 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
       code: 'CONFIG_INVALID',
       requestId,
     });
+  } finally {
+    if (activeRequestId === requestId) {
+      activeRequestId = undefined;
+    }
   }
 };
 
