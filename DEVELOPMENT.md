@@ -687,8 +687,7 @@ require Ergogen 4.3.0 or later. It uses the first match among these sources:
 
 1. URL parameters `?ff_templates=` and `?ff_outlines=` set to literal `true` or
    `false`.
-2. Build variables `VITE_FEATURE_*`, or `REACT_APP_FEATURE_*` when the Vite
-   variable is unset, set to literal `true` or `false`.
+2. Build variables `VITE_FEATURE_*` set to literal `true` or `false`.
 3. Engine support, which is on when the installed engine version is at least the
    feature's minimum version.
 
@@ -891,13 +890,12 @@ The section `## Ergogen engine` of `public/llms.txt` links the canonical engine
 of `package.json`. The plugin `llms-engine-link` of `vite.config.mts` serves
 `llms.txt` in the dev server, and writes it in the build, with the link of the
 engine that the site runs instead: the engine identity that the UI shows, which
-`VITE_ERGOGEN_VERSION`, `ERGOGEN_VERSION`, or `REACT_APP_ERGOGEN_VERSION`
-selects, and the version of the prepared engine. `scripts/llms/engine-link.mts`
-makes the link. A release tag of `ergogen/ergogen` links its release, a full
-commit SHA links the commit, another branch or tag links its tree, a repository
-without a ref links the repository, and an npm specifier links the release of
-the installed version, or its npm page for another package. A canonical build
-writes `llms.txt` unchanged, so keep the committed file canonical.
+`VITE_ERGOGEN_VERSION` or `ERGOGEN_VERSION` selects, and the version of the
+prepared engine. `scripts/llms/engine-link.mts` makes the link. A release tag of
+`ergogen/ergogen` links its release, a full commit SHA links the commit, another
+branch or tag links its tree, a repository without a ref links the repository,
+and an npm specifier links the release of the installed version, or its npm page
+for another package. A canonical build writes `llms.txt` unchanged, so keep the committed file canonical.
 `tests/llms-txt.test.ts` checks that it links the canonical engine, and
 `tests/llms-engine-link.test.ts` checks the link of each kind of specifier and
 that the dev server and the build link the engine of an override.

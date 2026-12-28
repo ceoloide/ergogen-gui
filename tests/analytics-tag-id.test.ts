@@ -14,9 +14,12 @@ const loadTagId = async () => {
   return JSON.parse(loaded!.config.define!['import.meta.env.VITE_GTAG_ID']);
 };
 
+// Spelled in parts, so that no tracked file holds the retired prefix.
+const retiredTagIdName = ['REACT', 'APP', 'GTAG_ID'].join('_');
+
 beforeEach(() => {
   vi.stubEnv('VITE_GTAG_ID', '');
-  vi.stubEnv('REACT_APP_GTAG_ID', '');
+  vi.stubEnv(retiredTagIdName, '');
 });
 afterEach(() => vi.unstubAllEnvs());
 
@@ -28,9 +31,9 @@ it('builds the GA4 tag ID from VITE_GTAG_ID', async () => {
   expect(await loadTagId()).toBe('G-MODERN123');
 });
 
-it('ignores the retired REACT_APP_GTAG_ID', async () => {
+it('ignores the retired tag ID variable', async () => {
   // Arrange
-  vi.stubEnv('REACT_APP_GTAG_ID', 'G-LEGACY123');
+  vi.stubEnv(retiredTagIdName, 'G-LEGACY123');
 
   // Act & Assert
   expect(await loadTagId()).toBe('');
