@@ -15,9 +15,10 @@ export const sampleMachine = (): MachineSample => {
   return { cpu, load: os.loadavg()[0] };
 };
 
-// The app's own console lines for worker start-up, generation and STL work.
+// The app's own console lines for worker start-up, generation and STL work, and
+// the diagnostic that it prints for an error, which starts with the code.
 const MILESTONE =
-  /^(<-> (Ergogen|JSCAD) worker module starting|<<< Ergogen worker received a message|>>> Ergogen finished in worker|>>> Uncaught error in Ergogen worker|--- (Ergogen|JSCAD) worker error|\[JSCAD Worker\] Converting case)/;
+  /^(<-> (Ergogen|JSCAD) worker module starting|<<< Ergogen worker received a message|>>> Ergogen finished in worker|>>> Uncaught error in Ergogen worker|\[JSCAD Worker\] Converting case|(UNCLASSIFIED|[A-Z]+(_[A-Z]+)+): )/;
 const RECEIVED =
   /^<<< Ergogen worker received a message: .*"requestId":"([^"]+)"/;
 
@@ -45,7 +46,7 @@ export class ReadinessLog {
     if (text.startsWith('>>> Ergogen finished')) this.finished += 1;
     const line = request
       ? `Ergogen worker received ${request[1]}`
-      : text.slice(0, 100);
+      : text.split('\n', 2).join(' ').slice(0, 200);
     this.milestones.push([at, line]);
   }
 

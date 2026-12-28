@@ -3,7 +3,7 @@ import styled from 'styled-components';
 import { theme } from '../theme/theme';
 import Button from '../atoms/Button';
 import { exportConfigsProgressively } from '../workers/bulkExport';
-import { trackEvent } from '../utils/analytics';
+import { trackError, trackEvent } from '../utils/analytics';
 import { DiagnosticError } from '../diagnostics/diagnostic';
 import { loadRoutedPcbsForConfigs } from '../utils/routedStorage';
 import type { RoutedEntry } from '../utils/autorouting';
@@ -189,7 +189,12 @@ const BulkDownloadDialog: React.FC<BulkDownloadDialogProps> = ({
       }
     } catch (err) {
       if (!controller.signal.aborted) {
-        console.error('Error during bulk download:', err);
+        trackError(
+          err instanceof Error ? err : String(err),
+          false,
+          'bulk_download',
+          'BULK_DOWNLOAD_FAILED'
+        );
         trackEvent('bulk_download_failed', {
           selected_configs_count: selectedIds.size,
           only_configs: onlyConfigs,

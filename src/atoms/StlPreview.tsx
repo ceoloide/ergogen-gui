@@ -392,7 +392,12 @@ const SceneContent: React.FC<{ stl: string | ArrayBuffer | Uint8Array }> = ({
 
       // Validate parsed data
       if (vertices.length === 0) {
-        console.error('No vertices found in STL data');
+        trackError(
+          'No vertices found in STL data',
+          false,
+          'canvas_renderer',
+          'STL_PREVIEW_FAILED'
+        );
         setGeometry(null);
         return;
       }
@@ -418,7 +423,12 @@ const SceneContent: React.FC<{ stl: string | ArrayBuffer | Uint8Array }> = ({
       createdGeometry = newGeometry;
       setGeometry(newGeometry);
     } catch (error) {
-      console.error('Error parsing STL:', error);
+      trackError(
+        error instanceof Error ? error : String(error),
+        false,
+        'canvas_renderer',
+        'STL_PREVIEW_FAILED'
+      );
       setGeometry(null);
     }
 

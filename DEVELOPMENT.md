@@ -415,9 +415,11 @@ UI components follow atomic design in `src/atoms`, `src/molecules`,
 `src/organisms`, and `src/pages`. `src/context/ConfigContext.tsx` holds global
 state, `src/utils` holds pure logic, `src/workers` holds Web Workers, and
 `src/theme/theme.ts` defines theme tokens.
+`src/diagnostics` gives each error that the app reports a code. The
+[diagnostics page](docs/diagnostics.md) lists the codes and how to add one.
 
-ESLint enforces the layer order `types`, `theme`, `utils`, `workers`, `hooks`,
-`context`, `atoms`, `molecules`, `organisms`, and `pages`.
+ESLint enforces the layer order `types`, `theme`, `diagnostics`, `utils`,
+`workers`, `hooks`, `context`, `atoms`, `molecules`, `organisms`, and `pages`.
 `import/no-restricted-paths` checks that a folder in `src` imports only from the
 folders before it. When code in two layers needs the same thing, move it to the
 earlier layer, such as a shared type to `src/types`. `LAYER_EXCEPTIONS` in
@@ -1287,7 +1289,8 @@ switch calls it again when toggled. Analytics follow these rules:
 - **Generation events.** `ConfigContext` and `configAnalyzer.ts` send
   `generation_completed`, `generation_failed`, and `keyboard_generated`. During
   auto-generation, these events wait for a 5-second quiet period. Manual runs
-  send them immediately. The tracker skips unchanged `config_id` values, resets
+  send them immediately. The `exception` event of a failed generation never
+  waits. The tracker skips unchanged `config_id` values, resets
   lineage when you switch configurations, and flushes pending events on
   `pagehide` or when the page is hidden.
 

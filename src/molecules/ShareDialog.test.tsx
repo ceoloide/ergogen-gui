@@ -19,9 +19,10 @@ vi.mock('../workers/workerFactory', () => ({
   createErgogenWorker: vi.fn(),
 }));
 
-import { trackEvent } from '../utils/analytics';
+import { trackError, trackEvent } from '../utils/analytics';
 vi.mock('../utils/analytics', () => ({
   trackEvent: vi.fn(),
+  trackError: vi.fn(),
 }));
 
 describe('ShareDialog', () => {
@@ -353,12 +354,19 @@ describe('ShareDialog', () => {
         data: {
           type: 'error',
           error: 'YamL parsing error',
+          code: 'CONFIG_INVALID',
         },
       });
     });
 
     // Assert
     expect(screen.getByText(/YamL parsing error/i)).toBeInTheDocument();
+    expect(trackError).toHaveBeenCalledWith(
+      'YamL parsing error',
+      false,
+      'share_dialog',
+      'CONFIG_INVALID'
+    );
   });
 
   it('tracks share_link_copied when link is copied', async () => {
@@ -455,6 +463,12 @@ describe('ShareDialog', () => {
       expect(trackEvent).not.toHaveBeenCalledWith(
         'share_link_copied',
         expect.anything()
+      );
+      expect(trackError).toHaveBeenCalledWith(
+        'The browser rejected the copy command',
+        false,
+        'share_dialog',
+        'SHARE_LINK_COPY_FAILED'
       );
     });
 

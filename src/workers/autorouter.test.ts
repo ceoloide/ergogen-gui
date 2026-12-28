@@ -2,6 +2,7 @@
 import {
   AUTOROUTE_FAILURE_REASONS,
   AutorouteFailure,
+  autorouteFailureCode,
   createAutorouter,
 } from './autorouter';
 import type {
@@ -359,6 +360,17 @@ describe('createAutorouter', () => {
     expect(error).toMatchObject({ reason });
     expect(AUTOROUTE_FAILURE_REASONS).toContain(reason);
     expect(workers[0].terminate).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['unsupported_board', 'AUTOROUTING_BOARD_INVALID'],
+    ['parse_error', 'AUTOROUTING_BOARD_INVALID'],
+    ['timeout', 'AUTOROUTING_FAILED'],
+    ['worker_crash', 'AUTOROUTING_FAILED'],
+    ['unavailable', 'AUTOROUTING_FAILED'],
+    ['unknown', 'AUTOROUTING_FAILED'],
+  ] as const)('gives a failure for %s the code %s', (reason, code) => {
+    expect(autorouteFailureCode(new AutorouteFailure(reason, 'x'))).toBe(code);
   });
 
   it('tells the user to use the kicad8 template for a KiCad 5 board', async () => {

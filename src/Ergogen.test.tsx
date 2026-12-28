@@ -120,6 +120,7 @@ vi.mock('./utils/share', () => ({
 const mockTrackEvent = vi.fn();
 vi.mock('./utils/analytics', () => ({
   trackEvent: (...args: any[]) => mockTrackEvent(...args),
+  trackError: vi.fn(),
 }));
 
 describe('Ergogen Subheader Buttons', () => {

@@ -2,6 +2,7 @@
 
 import { JscadWorkerRequest, JscadWorkerResponse } from './jscad.worker.types';
 import { Results } from '../types/results';
+import { formatDiagnostic } from '../diagnostics/diagnostic';
 
 import '../../public/dependencies/openjscad.js';
 
@@ -197,8 +198,15 @@ self.onmessage = async (event: MessageEvent<JscadWorkerRequest>) => {
       } catch (caseError: unknown) {
         const errorMessage =
           caseError instanceof Error ? caseError.message : String(caseError);
-        console.error(`Failed to convert case ${name}: ${errorMessage}`);
-        // Continue with other cases even if one fails
+        // Continue with other cases even if one fails. The worker has no
+        // analytics, so it prints the diagnostic itself.
+        console.error(
+          formatDiagnostic(
+            'STL_CONVERSION_FAILED',
+            'jscad_worker',
+            `Failed to convert case ${name}: ${errorMessage}`
+          )
+        );
       }
     }
 

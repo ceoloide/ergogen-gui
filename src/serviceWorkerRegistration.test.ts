@@ -87,6 +87,23 @@ describe('service worker registration', () => {
     delete (navigator as { serviceWorker?: unknown }).serviceWorker;
   });
 
+  it('prints the diagnostic of a registration that the browser rejects', async () => {
+    // Arrange: any use of the registration throws, as a rejected one does
+    const consoleError = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => {});
+
+    // Act
+    await registerOnLoad(null as never);
+
+    // Assert
+    const printed = consoleError.mock.calls.map(([text]) => String(text));
+    consoleError.mockRestore();
+    expect(printed).toEqual([
+      expect.stringMatching(/^SERVICE_WORKER_FAILED: /),
+    ]);
+  });
+
   it('reports an update found after registration', async () => {
     // Arrange
     const registration = fakeRegistration({});

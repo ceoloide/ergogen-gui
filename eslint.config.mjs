@@ -13,6 +13,7 @@ import { ergogenPlugin } from './scripts/eslint/ergogen-rules.mjs';
 const LAYER_ORDER = [
   'types',
   'theme',
+  'diagnostics',
   'utils',
   'workers',
   'hooks',

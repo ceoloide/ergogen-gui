@@ -23,6 +23,7 @@
     "e2e/**/*.mts",
     "*.config.ts",
     "*.config.mts",
-    "src/ergogen.d.ts"
+    "src/ergogen.d.ts",
+    "src/gtag.d.ts"
   ]
 }

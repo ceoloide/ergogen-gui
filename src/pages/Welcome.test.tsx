@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import EmptyYAML from '../examples/empty_yaml';
+import { trackError } from '../utils/analytics';
 import { installedEngineVersion } from '../utils/engineRequirements';
 import * as github from '../utils/github';
 import Welcome from './Welcome';
@@ -45,6 +46,7 @@ vi.mock('../context/ConfigContext', () => ({
 
 vi.mock('../utils/analytics', () => ({
   trackEvent: vi.fn(),
+  trackError: vi.fn(),
   classifyFileType: vi.fn(),
 }));
 
@@ -103,6 +105,25 @@ describe('Welcome examples', () => {
     // Assert
     await waitFor(() =>
       expect(createNewConfig).toHaveBeenCalledWith(EmptyYAML.value)
+    );
+  });
+
+  it('reports a dropped file of a type that it cannot load', () => {
+    // Arrange
+    render(<Welcome />);
+
+    // Act
+    fireEvent.drop(
+      screen.getByRole('button', { name: 'Start with empty configuration' }),
+      { dataTransfer: { files: [new File(['x'], 'board.png')] } }
+    );
+
+    // Assert
+    expect(trackError).toHaveBeenCalledWith(
+      'Invalid file type. Accepted formats: *.yaml, *.json, *.zip, *.ekb',
+      false,
+      'local_file',
+      'LOCAL_FILE_LOAD_FAILED'
     );
   });
 

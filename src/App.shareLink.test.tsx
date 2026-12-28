@@ -124,6 +124,9 @@ describe('App opening a share link', () => {
   });
 
   it('shows the error of a broken link on the welcome page', async () => {
+    const consoleError = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => {});
     await openLink('not-a-share-link');
 
     expect(
@@ -132,6 +135,11 @@ describe('App opening a share link', () => {
     expect(
       screen.getByText(/The shared configuration link is invalid or corrupted/)
     ).toBeInTheDocument();
+    const diagnostics = consoleError.mock.calls.filter(([text]) =>
+      String(text).startsWith('SHARE_LINK_INVALID: ')
+    );
+    consoleError.mockRestore();
+    expect(diagnostics).toHaveLength(1);
     expect(window.location.hash).toBe('');
   });
 

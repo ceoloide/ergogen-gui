@@ -111,6 +111,7 @@ vi.mock('./utils/share', async () => {
 import { trackEvent } from './utils/analytics';
 vi.mock('./utils/analytics', () => ({
   trackEvent: vi.fn(),
+  trackError: vi.fn(),
   initAnalytics: vi.fn(),
   getSendUsageMetricsEnabled: () => true,
   checkIsPWA: () => false,

@@ -46,7 +46,11 @@ import type {
   JscadWorkerRequest,
   JscadWorkerResponse,
 } from '../workers/jscad.worker.types';
-import { AutorouteFailure, createAutorouter } from '../workers/autorouter';
+import {
+  AutorouteFailure,
+  autorouteFailureCode,
+  createAutorouter,
+} from '../workers/autorouter';
 import {
   computeRoutedName,
   failedRoutingNotice,
@@ -322,6 +326,14 @@ interface DeletedConfig extends SavedConfig {
 
 const STORAGE_KEY_DELETED = 'ergogen:deleted-config';
 
+const reportStorageError = (error: unknown) =>
+  trackError(
+    error instanceof Error ? error : String(error),
+    false,
+    'config_storage',
+    'CONFIG_STORAGE_FAILED'
+  );
+
 const saveToDeletedStorage = (config: SavedConfig) => {
   try {
     const raw = localStorage.getItem(STORAGE_KEY_DELETED);
@@ -345,7 +357,7 @@ const saveToDeletedStorage = (config: SavedConfig) => {
     data.configs.push(deletedRecord);
     localStorage.setItem(STORAGE_KEY_DELETED, JSON.stringify(data));
   } catch (err) {
-    console.error('Failed to save deleted config to storage:', err);
+    reportStorageError(err);
   }
 };
 
@@ -384,7 +396,7 @@ const pruneDeletedConfigs = () => {
     };
     localStorage.setItem(STORAGE_KEY_DELETED, JSON.stringify(data));
   } catch (err) {
-    console.error('Failed to prune deleted configs:', err);
+    reportStorageError(err);
   }
 };
 
@@ -441,7 +453,7 @@ const migrateLegacyConfig = (): MultiConfigContainer => {
     generateUUID
   );
   if (migration.readError) {
-    console.error('Failed to parse multi-config storage:', migration.readError);
+    reportStorageError(migration.readError);
   }
   const keys = [
     [MULTI_CONFIG_STORAGE_KEY, 'multiConfig'],
@@ -991,6 +1003,7 @@ const ConfigContextProvider = ({
           return;
         }
         const message = error instanceof Error ? error.message : String(error);
+        trackError(message, false, 'autorouter', autorouteFailureCode(error));
         const isOffline =
           typeof navigator !== 'undefined' && navigator.onLine === false;
         const crashHint = isOffline ? 'offline' : 'reload';
@@ -1225,7 +1238,12 @@ const ConfigContextProvider = ({
       }
 
       if (response.type === 'error') {
-        console.error('--- JSCAD worker error:', response.error);
+        trackError(
+          response.error || 'Unknown worker error',
+          false,
+          'jscad_worker',
+          'STL_CONVERSION_FAILED'
+        );
         setIsJscadConverting(false);
         setIsGenerating(false);
       } else if (response.type === 'success' && response.results) {
@@ -1269,7 +1287,12 @@ const ConfigContextProvider = ({
       };
       jscadWorkerRef.current = jscadWorker;
     } else {
-      console.warn('Failed to initialize JSCAD worker.');
+      trackError(
+        'The browser cannot start a worker',
+        false,
+        'jscad_worker',
+        'STL_WORKER_FAILED'
+      );
     }
     return jscadWorker;
   }, []);
@@ -1322,7 +1345,7 @@ const ConfigContextProvider = ({
             : 'Unknown worker error';
         const errorCode: DiagnosticCode =
           response.type === 'error' ? response.code : 'UNCLASSIFIED';
-        console.error('--- Ergogen worker error:', errorMsg);
+        trackError(errorMsg, false, 'ergogen_worker', errorCode);
         setError(errorMsg);
         setIsGenerating(false);
         setIsJscadConverting(false);
@@ -1511,7 +1534,12 @@ const ConfigContextProvider = ({
       setWorkerReady(true);
     } else {
       setWorkerReady(false);
-      console.warn('Failed to initialize Ergogen worker.');
+      trackError(
+        'The browser cannot start a worker',
+        false,
+        'ergogen_worker',
+        'GENERATION_WORKER_FAILED'
+      );
     }
     return worker;
   }, []);
@@ -1711,7 +1739,7 @@ const ConfigContextProvider = ({
       try {
         const worker = ergogenWorkerRef.current ?? startErgogenWorker();
         if (!worker) {
-          console.error('Worker not available for processing request.');
+          // startErgogenWorker reported the diagnostic.
           failActiveGeneration(generationSessionRef.current);
           setIsGenerating(false);
           setIsJscadConverting(false);
@@ -1742,6 +1770,7 @@ const ConfigContextProvider = ({
         setIsJscadConverting(false);
         const errMsg = typeof e === 'string' ? e : String(e);
         setError(errMsg);
+        trackError(errMsg, false, 'ergogen_worker');
         queueGenerationEvent(
           'generation_failed',
           {

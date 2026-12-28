@@ -6,7 +6,7 @@ import {
   extractUsedInjectionsFromCanonical,
 } from '../utils/share';
 import { createErgogenWorker } from '../workers/workerFactory';
-import { trackEvent } from '../utils/analytics';
+import { trackError, trackEvent } from '../utils/analytics';
 
 /**
  * Props for the ShareDialog component.
@@ -58,7 +58,12 @@ const copyToClipboardWithFallback = async (
       const didCopy = document.execCommand('copy');
       document.body.removeChild(textArea);
       if (!didCopy) {
-        console.error('Fallback copy method was rejected by the browser.');
+        trackError(
+          'The browser rejected the copy command',
+          false,
+          'share_dialog',
+          'SHARE_LINK_COPY_FAILED'
+        );
         return;
       }
       setCopied(true);
@@ -70,7 +75,12 @@ const copyToClipboardWithFallback = async (
         setCopied(false);
       }, 2500);
     } catch (fallbackError) {
-      console.error('Fallback copy method also failed:', fallbackError);
+      trackError(
+        fallbackError instanceof Error ? fallbackError : String(fallbackError),
+        false,
+        'share_dialog',
+        'SHARE_LINK_COPY_FAILED'
+      );
     }
   }
 };
@@ -123,6 +133,12 @@ const ShareDialog: React.FC<ShareDialogProps> = ({
     const worker = createErgogenWorker();
     if (!worker) {
       setError('Could not initialize background worker.');
+      trackError(
+        'The browser cannot start a worker',
+        false,
+        'share_dialog',
+        'GENERATION_WORKER_FAILED'
+      );
       setLoading(false);
       return;
     }
@@ -164,15 +180,23 @@ const ShareDialog: React.FC<ShareDialogProps> = ({
         setSelectionItems(eligibleItems);
         setHasAnalyzed(true);
       } else if (response.type === 'error') {
-        setError(response.error || 'Failed to analyze configuration.');
+        const message = response.error || 'Failed to analyze configuration.';
+        setError(message);
+        trackError(message, false, 'share_dialog', response.code);
       }
       setLoading(false);
       worker.terminate();
     };
 
-    worker.onerror = () => {
+    worker.onerror = (e) => {
       if (!active) return;
       setError('Worker encountered an error during analysis.');
+      trackError(
+        e.message || 'Worker crash',
+        false,
+        'share_dialog',
+        'GENERATION_WORKER_FAILED'
+      );
       setLoading(false);
       worker.terminate();
     };

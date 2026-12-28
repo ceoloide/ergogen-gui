@@ -16,7 +16,7 @@ import { loadLocalFile } from '../utils/localFiles';
 import { mapSeparateToInjectionsArray } from '../utils/ergogenBundleLoader';
 import Button from '../atoms/Button';
 import ConflictResolutionDialog from '../molecules/ConflictResolutionDialog';
-import { trackEvent, classifyFileType } from '../utils/analytics';
+import { trackError, trackEvent, classifyFileType } from '../utils/analytics';
 import { useInjectionConflictResolution } from '../hooks/useInjectionConflictResolution';
 import GithubIcon from '../atoms/GithubIcon';
 import CodebergIcon from '../atoms/CodebergIcon';
@@ -742,6 +742,12 @@ const Welcome = () => {
     if ('error' in target) {
       hasPendingImportRef.current = false;
       setError(target.error);
+      trackError(
+        target.error,
+        false,
+        'repository_load',
+        'REPOSITORY_LOAD_FAILED'
+      );
       setIsRepoLoading(false);
       setIsGenerating(false);
       return;
@@ -789,6 +795,7 @@ const Welcome = () => {
         setError(
           `Failed to load from ${providerName} repository: ${e.message}`
         );
+        trackError(e, false, 'repository_load', 'REPOSITORY_LOAD_FAILED');
         configContext?.setInfo(null);
         // Ensure we reset loading state and don't navigate
         setIsRepoLoading(false);
@@ -846,6 +853,12 @@ const Welcome = () => {
       hasPendingImportRef.current = false;
       setError(
         `Failed to load local file: ${error instanceof Error ? error.message : 'Unknown error'}`
+      );
+      trackError(
+        error instanceof Error ? error : String(error),
+        false,
+        'local_file',
+        'LOCAL_FILE_LOAD_FAILED'
       );
       configContext.setInfo(null);
       // Ensure we reset loading state and don't navigate
@@ -917,9 +930,10 @@ const Welcome = () => {
     } else if (files.length > 0) {
       // Show error if files were dropped but none were valid
       if (configContext) {
-        configContext.setError(
-          'Invalid file type. Accepted formats: *.yaml, *.json, *.zip, *.ekb'
-        );
+        const message =
+          'Invalid file type. Accepted formats: *.yaml, *.json, *.zip, *.ekb';
+        configContext.setError(message);
+        trackError(message, false, 'local_file', 'LOCAL_FILE_LOAD_FAILED');
       }
     }
   };
