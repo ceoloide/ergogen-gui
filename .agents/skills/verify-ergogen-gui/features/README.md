@@ -33,8 +33,8 @@ stable handles, required state, commands, and observable proof.
 - [Downloads and bulk export](./download.md): `pnpm verify download` — single
   outputs, YAML config, and full archive downloads (bulk export coverage noted
   in `download.md`).
-- [Injections](./injections.md): `pnpm verify injections` — custom footprints,
-  outlines, and templates in settings.
+- [Injections](./injections.md): `pnpm verify injections` — custom footprints in
+  settings (outlines and templates coverage noted in `injections.md`).
 - [Share links](./share.md): `pnpm verify share` — encoding config + used
   libraries into a share URL and loading in a new context.
 - [Welcome page and examples](./welcome.md): `pnpm verify welcome` — engine-
@@ -45,7 +45,8 @@ stable handles, required state, commands, and observable proof.
 - [Settings and feature flags](./settings.md): `pnpm verify settings` —
   persistent settings toggles and URL `?ff_*` overrides.
 - [Routing and base path](./routing.md): `pnpm verify routing` — `/`, `/new`,
-  catch-all `/*`, and subpath base handling.
+  and catch-all `/*` routing (subpath base handling coverage noted in
+  `routing.md`).
 - [Repository loading](./repository.md): `pnpm verify repository` — GitHub,
   Codeberg, and Forgejo repo + footprint imports.
 - [Local files and archives](./local-files.md): `pnpm verify local-files` —

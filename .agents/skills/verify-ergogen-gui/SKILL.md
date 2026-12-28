@@ -93,10 +93,11 @@ for CI artifact downloads and `paths-ignore`.
 Runs stop their own servers and clean temporary build/worktree folders even on
 failure or Ctrl+C. Only after `SIGKILL`, stop only the `vite preview` process
 matching the `baseURL` port in `result.json`, remove only that killed run's
-temp folder (named by that process's `--outDir`, e.g.
-`ergogen-gui-verify-<random>` or `ergogen-gui-gallery-<random>`), and run
-`git worktree prune`. Other worktrees may have live runs; never glob-delete
-temp folders or stop processes by name.
+temp build folder (named by that process's `--outDir`, under
+`ergogen-gui-verify-<random>` or `ergogen-gui-verify-builds-<random>`), find
+and remove any orphaned gallery base worktree (`ergogen-gui-gallery-<random>`)
+via `git worktree list`, and run `git worktree prune`. Other worktrees may have
+live runs; never glob-delete temp folders or stop processes by name.
 
 ## Feature map
 

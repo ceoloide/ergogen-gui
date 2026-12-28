@@ -18,17 +18,17 @@ are measured after #348, #538, #539, #540, and #541:
 | File                                                         | Before (B) |  After (B) |      Delta | Notes                                                                     |
 | ------------------------------------------------------------ | ---------: | ---------: | ---------: | ------------------------------------------------------------------------- |
 | `AGENTS.md`                                                  |      8,562 |      8,441 |      -1.4% | Rule prose tightened; rule-check table expanded with 9 updated check rows |
-| `.agents/skills/verify-ergogen-gui/SKILL.md`                 |     24,710 |      6,076 |     -75.4% | Deduplicated against `DEVELOPMENT.md` and `features/README.md`            |
-| `.agents/skills/verify-ergogen-gui/features/README.md`       |      5,855 |      3,223 |     -45.0% | Structural contract moved to `tests/feature-map.test.ts`                  |
+| `.agents/skills/verify-ergogen-gui/SKILL.md`                 |     24,710 |      6,198 |     -74.9% | Deduplicated against `DEVELOPMENT.md` and `features/README.md`            |
+| `.agents/skills/verify-ergogen-gui/features/README.md`       |      5,855 |      3,299 |     -43.7% | Structural contract moved to `tests/feature-map.test.ts`                  |
 | `.agents/skills/ergogen-gui-changelog/SKILL.md`              |      2,241 |      1,658 |     -26.0% | Entry shape moved to `tests/changelog.test.ts`                            |
 | `.agents/skills/ergogen-gui-diagnostics/SKILL.md`            |      6,680 |      6,755 |      +1.1% | Anchors & repro recipes kept; worker globals moved to ESLint              |
 | `.agents/skills/ergogen-gui-release-image/SKILL.md`          |      3,110 |      3,110 |       0.0% | Short procedural CLI reference                                            |
-| **Top-level agent files (`AGENTS.md` + 5 skill index docs)** | **51,158** | **29,263** | **-42.8%** | **~5,474 tokens removed from top-level agent instructions**               |
+| **Top-level agent files (`AGENTS.md` + 5 skill index docs)** | **51,158** | **29,461** | **-42.4%** | **~5,424 tokens removed from top-level agent instructions**               |
 
 The 14 per-feature verification docs under
 `.agents/skills/verify-ergogen-gui/features/*.md` (excluding `README.md`) total
 87,190 B and are unchanged; including them, all files across `AGENTS.md` and
-`.agents/skills/` drop from 138,348 B to 116,453 B (-15.8%).
+`.agents/skills/` drop from 138,348 B to 116,651 B (-15.7%).
 
 ## Prose replaced with executable checks
 
@@ -136,9 +136,12 @@ bloated corpus at **47.8× lower context cost**.
      (`pnpm validate:changed`, `pnpm exec vitest run <path> --reporter=verbose`
      vs invalid `pnpm test:unit --verbose`, `pnpm test:contract`).
   3. **Editorial and policy judgment** that static analysis cannot decide
-     (patch bump on `src/` refactors while skipping `CHANGELOG.md`; minor bump
-     plus changelog on user-visible features; never adding a code for duplicate
-     worker-crash `UNCLASSIFIED` errors; phone-safe helpers over `.isVisible()`).
+     (skipping `CHANGELOG.md` on internal `src/` refactors while adding an
+     entry for user-visible features; never adding a code for duplicate
+     worker-crash `UNCLASSIFIED` errors; phone-safe helpers over
+     `.isVisible()`). Note: version bumps for web app changes are enforced as
+     patch-only by `pnpm check:version` (#553); the ablation run at `208656b`
+     preceded #553 when minor vs. patch bumps were still a judgment call.
 - **Zero / negative ROI (does not earn permanent context)**:
   1. **Prose restating enforceable lint, type, budget, or test rules** (CSS
      imports, `$`-prefixed styled props, hex colors, `ByTestId` caps, worker
