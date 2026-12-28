@@ -16,11 +16,7 @@ import {
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 /** The variables that select another engine, as vite.config.mts reads them. */
-export const ENGINE_OVERRIDE_KEYS = [
-  'VITE_ERGOGEN_VERSION',
-  'ERGOGEN_VERSION',
-  'REACT_APP_ERGOGEN_VERSION',
-];
+export const ENGINE_OVERRIDE_KEYS = ['VITE_ERGOGEN_VERSION', 'ERGOGEN_VERSION'];
 
 /** Whether `env` selects another engine than the canonical one. */
 export const engineOverridden = (

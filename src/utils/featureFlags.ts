@@ -18,7 +18,7 @@ const featureEnvOverrides = (): Record<EngineFeature, string | undefined> => ({
  * Checks if a specific feature is enabled in the current environment.
  * Evaluates in order:
  * 1. URL Query overrides (e.g. ?ff_templates=true)
- * 2. Environment variable overrides (e.g. REACT_APP_FEATURE_TEMPLATES=true)
+ * 2. Environment variable overrides (e.g. VITE_FEATURE_TEMPLATES=true)
  * 3. Whether the engine this build uses has the feature, as recorded in
  *    src/utils/engineRequirements.ts
  */
