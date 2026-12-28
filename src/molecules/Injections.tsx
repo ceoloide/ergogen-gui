@@ -532,6 +532,7 @@ const Injections = ({
         onChange={handleLoadFiles}
         accept={activeUploadType === 'outline' ? '.js,.svg' : '.js'}
         multiple
+        aria-label="Upload custom library files"
         style={{ display: 'none' }}
       />
       <input
@@ -539,6 +540,7 @@ const Injections = ({
         ref={attachFolderInput}
         onChange={handleLoadFolder}
         accept={activeUploadType === 'outline' ? '.js,.svg' : '.js'}
+        aria-label="Upload custom library folder"
         style={{ display: 'none' }}
       />
     </InjectionsContainer>

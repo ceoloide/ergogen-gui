@@ -125,12 +125,13 @@ Make a check cover the file, or add it to `UNCHECKED` in that test with the
 reason.
 
 The budget check, `pnpm lint:budgets`, is the last step of `pnpm lint`. It
-computes nine of the counts that `pnpm metrics` prints, with the same code. In
+computes ten of the counts that `pnpm metrics` prints, with the same code. In
 the `.ts` and `.tsx` files of `src/` that are not tests, it counts `useEffect(`
 and `setTimeout(` calls, `localStorage.` uses, `console` calls, `eslint-disable`
-comments, `as unknown as` casts, and hex colors outside `src/theme` and
-`src/examples`. In test files, it counts `ByTestId` queries in `src/` and
-`e2e/`, and `vi.mock(` calls in `src/`, `tests/`, and `scripts/`.
+comments, `as unknown as` casts, `data-testid` attributes, and hex colors
+outside `src/theme` and `src/examples`. In test files, it counts `ByTestId`
+queries in `src/` and `e2e/`, and `vi.mock(` calls in `src/`, `tests/`, and
+`scripts/`.
 It matches text, so a match inside a comment or a string counts. Each count has
 a ceiling and a message in `budgets.json`. A count above its ceiling fails with
 the message, which names what to write instead. Replace the pattern instead of

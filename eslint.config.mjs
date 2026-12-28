@@ -130,9 +130,11 @@ export default tseslint.config(
         },
       ],
       ...jsxA11y.configs.recommended.rules,
+      'jsx-a11y/control-has-associated-label': 'error',
       'import/no-cycle': 'error',
       'import/no-restricted-paths': layerOrderRule([]),
       'ergogen/no-hardcoded-hex-colors': 'error',
+      'ergogen/styled-transient-props': 'error',
     },
     // eslint-plugin-import skips modules it cannot resolve, and by default it
     // resolves only .js files, so without these both rules pass silently.
