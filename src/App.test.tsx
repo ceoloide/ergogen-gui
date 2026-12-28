@@ -1,7 +1,7 @@
 import type { Mock } from 'vitest';
 import React from 'react';
 import { render, screen, fireEvent, act } from '@testing-library/react';
-import App from './App';
+import App, { type PwaState } from './App';
 import { getConfigFromHash } from './utils/share';
 import guiPkg from '../package.json';
 
@@ -19,9 +19,14 @@ vi.mock('react-router-dom', () => ({
   useLocation: () => ({ pathname: '/' }),
 }));
 
+let latestPwaState: PwaState | undefined;
+
 // Mock Ergogen component
 vi.mock('./Ergogen', () => {
-  const MockErgogen = () => <div data-testid="mock-ergogen" />;
+  const MockErgogen = ({ pwaState }: { pwaState?: PwaState }) => {
+    latestPwaState = pwaState;
+    return <div data-testid="mock-ergogen" />;
+  };
   MockErgogen.displayName = 'MockErgogen';
   return {
     __esModule: true,
@@ -199,5 +204,95 @@ describe('App shared version compatibility checks', () => {
         injections_count: 0,
       })
     );
+  });
+});
+
+describe('App PWA install lifecycle', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    latestPwaState = undefined;
+    (getConfigFromHash as Mock).mockReturnValue({ success: false });
+  });
+
+  const dispatchInstallPrompt = (promptEvent: {
+    prompt: ReturnType<typeof vi.fn>;
+    userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
+  }) => {
+    const event = Object.assign(new Event('beforeinstallprompt'), promptEvent);
+    act(() => {
+      window.dispatchEvent(event);
+    });
+  };
+
+  it('recovers from a rejected prompt() without getting stuck installing', async () => {
+    // Arrange
+    render(<App />);
+    const prompt = vi.fn().mockRejectedValueOnce(new Error('prompt failed'));
+    dispatchInstallPrompt({
+      prompt,
+      userChoice: Promise.resolve({ outcome: 'dismissed' }),
+    });
+    expect(latestPwaState?.isAvailable).toBe(true);
+
+    // Act
+    await act(async () => {
+      latestPwaState?.onInstall();
+    });
+
+    // Assert
+    expect(prompt).toHaveBeenCalledOnce();
+    expect(latestPwaState?.isInstalling).toBe(false);
+    expect(latestPwaState?.isAvailable).toBe(false);
+  });
+
+  it('recovers from a rejected userChoice without getting stuck installing', async () => {
+    // Arrange
+    render(<App />);
+    const prompt = vi.fn().mockResolvedValueOnce(undefined);
+    const userChoice = Promise.reject(new Error('choice rejected'));
+    // Prevent Node unhandledRejection before the handler attaches
+    userChoice.catch(() => undefined);
+    dispatchInstallPrompt({ prompt, userChoice });
+
+    // Act
+    await act(async () => {
+      latestPwaState?.onInstall();
+    });
+
+    // Assert
+    expect(prompt).toHaveBeenCalledOnce();
+    expect(latestPwaState?.isInstalling).toBe(false);
+    expect(latestPwaState?.isAvailable).toBe(false);
+  });
+
+  it('ignores duplicate install clicks while an install prompt is already in flight', async () => {
+    // Arrange
+    render(<App />);
+    let resolveChoice!: (value: { outcome: 'accepted' | 'dismissed' }) => void;
+    const prompt = vi.fn().mockResolvedValue(undefined);
+    const userChoice = new Promise<{ outcome: 'accepted' | 'dismissed' }>(
+      (resolve) => {
+        resolveChoice = resolve;
+      }
+    );
+    dispatchInstallPrompt({ prompt, userChoice });
+
+    // Act: two clicks in the same batch plus a third click after re-render
+    act(() => {
+      latestPwaState?.onInstall();
+      latestPwaState?.onInstall();
+    });
+    expect(latestPwaState?.isInstalling).toBe(true);
+    act(() => {
+      latestPwaState?.onInstall();
+    });
+
+    await act(async () => {
+      resolveChoice({ outcome: 'dismissed' });
+    });
+
+    // Assert
+    expect(prompt).toHaveBeenCalledOnce();
+    expect(latestPwaState?.isInstalling).toBe(false);
   });
 });

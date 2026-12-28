@@ -222,4 +222,34 @@ describe('useServiceWorkerUpdate hook', () => {
     // Should reload immediately as fallback
     expect(mockReload).toHaveBeenCalledTimes(1);
   });
+
+  it('ignores duplicate update clicks so SKIP_WAITING and controllerchange are registered only once', () => {
+    // Arrange
+    const mockPostMessage = vi.fn();
+    const mockRegistration = {
+      waiting: { postMessage: mockPostMessage },
+    } as unknown as ServiceWorkerRegistration;
+
+    let onUpdateCallback: any = null;
+    (serviceWorkerRegistration.register as Mock).mockImplementation(
+      (config) => {
+        onUpdateCallback = config.onUpdate;
+      }
+    );
+
+    const { result } = renderHook(() => useServiceWorkerUpdate());
+    act(() => {
+      onUpdateCallback?.(mockRegistration);
+    });
+
+    // Act: click update chip twice rapidly
+    act(() => {
+      result.current?.();
+      result.current?.();
+    });
+
+    // Assert
+    expect(mockPostMessage).toHaveBeenCalledTimes(1);
+    expect(mockAddEventListener).toHaveBeenCalledTimes(1);
+  });
 });

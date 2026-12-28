@@ -135,7 +135,7 @@ export function register(config?: Config): void {
     return;
   }
 
-  window.addEventListener('load', () => {
+  const startRegistration = () => {
     const swUrl = `${import.meta.env.BASE_URL}service-worker.js`;
 
     if (isLocalhost()) {
@@ -152,5 +152,11 @@ export function register(config?: Config): void {
       // In production, just register normally.
       void registerValidSW(swUrl, config);
     }
-  });
+  };
+
+  if (document.readyState === 'complete') {
+    startRegistration();
+  } else {
+    window.addEventListener('load', startRegistration, { once: true });
+  }
 }

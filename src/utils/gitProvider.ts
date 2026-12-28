@@ -349,21 +349,25 @@ export abstract class BaseGitProvider implements GitProvider {
     const host = parsed.host;
     console.log(`[GitHub] Starting fetch of ${owner}/${repo}`);
 
-    const footprints: GitInjection[] = [];
-    const outlines: GitInjection[] = [];
-    const templates: GitInjection[] = [];
-    // The commit that the repository pins for each submodule path, as the
-    // listings of its footprints, outlines, and templates folders give it.
-    const pinnedCommits = new Map<string, string>();
+    const createBundleState = () => ({
+      footprints: [] as GitInjection[],
+      outlines: [] as GitInjection[],
+      templates: [] as GitInjection[],
+      // The commit that the repository pins for each submodule path, as the
+      // listings of its footprints, outlines, and templates folders give it.
+      pinnedCommits: new Map<string, string>(),
+    });
 
     // Helper to process submodules recursively
     const processSubmodules = async (
+      bundle: ReturnType<typeof createBundleState>,
       dirPath: string,
       targetBranch: string,
       footprintsPath: string,
       outlinesPath: string,
       templatesPath: string
     ) => {
+      const { footprints, outlines, templates, pinnedCommits } = bundle;
       try {
         const gitmodulesContent = await this.fetchFileContent(
           owner,
@@ -512,6 +516,8 @@ export abstract class BaseGitProvider implements GitProvider {
       }
 
       // If it's a root config.yaml/yml, load subfolder injections
+      const bundle = createBundleState();
+      const { footprints, outlines, templates, pinnedCommits } = bundle;
       const dirPath = filePath.substring(0, filePath.lastIndexOf('/'));
       const footprintsPath = dirPath ? `${dirPath}/footprints` : 'footprints';
       const outlinesPath = dirPath ? `${dirPath}/outlines` : 'outlines';
@@ -569,6 +575,7 @@ export abstract class BaseGitProvider implements GitProvider {
       }
 
       await processSubmodules(
+        bundle,
         dirPath,
         branch,
         footprintsPath,
@@ -589,6 +596,8 @@ export abstract class BaseGitProvider implements GitProvider {
     const fetchWithBranch = async (
       targetBranch: string
     ): Promise<ErgogenWorkspaceBundle> => {
+      const bundle = createBundleState();
+      const { footprints, outlines, templates, pinnedCommits } = bundle;
       let configText = '';
       let configPath = '';
       let shouldLoadFootprints = true;
@@ -757,6 +766,7 @@ export abstract class BaseGitProvider implements GitProvider {
       }
 
       await processSubmodules(
+        bundle,
         configPath,
         targetBranch,
         footprintsPath,
