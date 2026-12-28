@@ -69,7 +69,7 @@ if [ -n "${ERGOGEN_VERSION:-}" ]; then
   requested_specifier=${ERGOGEN_VERSION#ergogen@}
   installed_specifier=$(installed_ergogen_specifier)
   if [ "$installed_specifier" != "$requested_specifier" ]; then
-    fail "ERGOGEN_VERSION is '$ERGOGEN_VERSION' but the installed ergogen is '${installed_specifier:-unknown}'. Install it with: ERGOGEN_VERSION='$ERGOGEN_VERSION' node scripts/preinstall.js && pnpm install --no-frozen-lockfile"
+    fail "ERGOGEN_VERSION is '$ERGOGEN_VERSION' but the installed ergogen is '${installed_specifier:-unknown}'. Install it with: export pnpm_config_verify_deps_before_run=false && ERGOGEN_VERSION='$ERGOGEN_VERSION' node scripts/preinstall.js && pnpm install --no-frozen-lockfile"
   fi
 fi
 

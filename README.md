@@ -85,7 +85,9 @@ makes three kinds of network requests:
   browser tab and off in an installed PWA. A saved choice overrides the default,
   and an explicit choice overrides a legacy opt-out. Unreadable storage counts
   as an opt-out. Development builds and loopback hosts never send hits, and the
-  app does not queue hits offline. See
+  app does not queue hits offline. The app does not send your configs, but it
+  sends numbers derived from the layout, such as key and zone counts, and a hash
+  of the layout. See
   [Analytics and privacy in DEVELOPMENT.md](DEVELOPMENT.md#analytics-and-privacy)
   for the data that the app collects.
 
