@@ -50,7 +50,8 @@ const compileConfigAbortable = (
   injections: string[][] | undefined,
   debug: boolean,
   activeWorkers: Set<Worker>,
-  isAborted: () => boolean
+  isAborted: () => boolean,
+  signal?: AbortSignal
 ): Promise<Results> => {
   return new Promise((resolve, reject) => {
     if (isAborted()) {
@@ -64,29 +65,47 @@ const compileConfigAbortable = (
     }
     activeWorkers.add(worker);
 
+    let settled = false;
+    const onAbort = () => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      reject(new Error('Aborted'));
+    };
+
     const cleanup = () => {
       clearTimeout(timeout);
+      signal?.removeEventListener('abort', onAbort);
       worker.terminate();
       activeWorkers.delete(worker);
     };
 
+    signal?.addEventListener('abort', onAbort, { once: true });
+
     const timeout = setTimeout(() => {
+      if (settled) return;
+      settled = true;
       cleanup();
       reject(new Error('Compilation timed out'));
     }, WORKER_TIMEOUT_MS);
 
     worker.onmessage = (event) => {
+      if (settled) return;
       const response = event.data;
       if (response.type === 'error') {
+        settled = true;
         cleanup();
         reject(new Error(response.error));
       } else if (response.type === 'success') {
+        settled = true;
         cleanup();
         resolve(response.results as Results);
       }
     };
 
     worker.onerror = (error) => {
+      if (settled) return;
+      settled = true;
       cleanup();
       reject(error);
     };
@@ -107,7 +126,8 @@ const compileConfigAbortable = (
 const compileJscadToStlAbortable = (
   results: Results,
   activeWorkers: Set<Worker>,
-  isAborted: () => boolean
+  isAborted: () => boolean,
+  signal?: AbortSignal
 ): Promise<Results> => {
   return new Promise((resolve) => {
     if (
@@ -125,28 +145,46 @@ const compileJscadToStlAbortable = (
     }
     activeWorkers.add(jscadWorker);
 
+    let settled = false;
+    const onAbort = () => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      resolve(results);
+    };
+
     const cleanup = () => {
       clearTimeout(timeout);
+      signal?.removeEventListener('abort', onAbort);
       jscadWorker.terminate();
       activeWorkers.delete(jscadWorker);
     };
 
+    signal?.addEventListener('abort', onAbort, { once: true });
+
     const timeout = setTimeout(() => {
+      if (settled) return;
+      settled = true;
       cleanup();
       resolve(results);
     }, WORKER_TIMEOUT_MS);
 
     jscadWorker.onmessage = (event) => {
+      if (settled) return;
       const response = event.data;
       if (response.type === 'success') {
+        settled = true;
         cleanup();
         resolve(response.results as Results);
       } else if (response.type === 'error') {
+        settled = true;
         cleanup();
         resolve(results);
       }
     };
     jscadWorker.onerror = () => {
+      if (settled) return;
+      settled = true;
       cleanup();
       resolve(results);
     };
@@ -354,7 +392,8 @@ export const exportConfigsProgressively = async (
         filteredInjections,
         debug,
         activeWorkers,
-        isExportAborted
+        isExportAborted,
+        routing.signal
       );
       let finalResults = results;
       if (
@@ -365,7 +404,8 @@ export const exportConfigsProgressively = async (
         finalResults = await compileJscadToStlAbortable(
           results,
           activeWorkers,
-          isExportAborted
+          isExportAborted,
+          routing.signal
         );
       }
 
@@ -410,6 +450,7 @@ export const exportConfigsProgressively = async (
       }
       succeededCount++;
     } catch (e) {
+      if (isExportAborted()) return;
       failedCount++;
       console.error(`Failed to compile config ${configRecord.name}:`, e);
       configFolder.file('config.yaml', configRecord.config);
@@ -420,11 +461,13 @@ export const exportConfigsProgressively = async (
     } finally {
       activeConfigs.delete(configRecord.name);
       completedCount++;
-      onProgress(
-        completedCount,
-        configs.length,
-        Array.from(activeConfigs).join(', ')
-      );
+      if (!isExportAborted()) {
+        onProgress(
+          completedCount,
+          configs.length,
+          Array.from(activeConfigs).join(', ')
+        );
+      }
     }
   };
 

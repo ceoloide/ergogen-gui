@@ -65,16 +65,26 @@ const BulkDownloadDialog: React.FC<BulkDownloadDialogProps> = ({
   // Stops the routing of a running export at once when the user cancels.
   const cancelRef = useRef<AbortController | null>(null);
 
-  // Initialize selected IDs with all configs when modal opens
+  // Keep the latest configs in a ref so background preview updates to configs
+  // while the dialog is open do not reset selection or in-flight exports.
+  const configsRef = useRef(configs);
+  configsRef.current = configs;
+
+  // Initialize selected IDs when the modal opens, and abort any running export
+  // if the modal closes or unmounts.
   useEffect(() => {
     if (isOpen) {
-      setSelectedIds(new Set(configs.map((c) => c.id)));
+      setSelectedIds(new Set(configsRef.current.map((c) => c.id)));
       setIsGenerating(false);
       setCurrentProgress(0);
       setCurrentName('');
       abortRef.current = false;
     }
-  }, [isOpen, configs]);
+    return () => {
+      abortRef.current = true;
+      cancelRef.current?.abort();
+    };
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
@@ -137,6 +147,7 @@ const BulkDownloadDialog: React.FC<BulkDownloadDialogProps> = ({
         stlPreview,
         onlyConfigs,
         (current, _total, name) => {
+          if (controller.signal.aborted) return;
           setCurrentProgress(current);
           setCurrentName(name);
         },
@@ -177,13 +188,15 @@ const BulkDownloadDialog: React.FC<BulkDownloadDialogProps> = ({
         }
       }
     } catch (err) {
-      console.error('Error during bulk download:', err);
-      trackEvent('bulk_download_failed', {
-        selected_configs_count: selectedIds.size,
-        only_configs: onlyConfigs,
-        failure_reason: 'export_threw' satisfies BulkDownloadFailureReason,
-        ...(err instanceof DiagnosticError ? { error_code: err.code } : {}),
-      });
+      if (!controller.signal.aborted) {
+        console.error('Error during bulk download:', err);
+        trackEvent('bulk_download_failed', {
+          selected_configs_count: selectedIds.size,
+          only_configs: onlyConfigs,
+          failure_reason: 'export_threw' satisfies BulkDownloadFailureReason,
+          ...(err instanceof DiagnosticError ? { error_code: err.code } : {}),
+        });
+      }
     } finally {
       // Auto-close modal if not aborted
       if (!controller.signal.aborted) {

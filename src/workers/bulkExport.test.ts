@@ -832,5 +832,47 @@ describe('exportConfigsProgressively', () => {
       expect(await exporting).toBeUndefined();
       expect(saveAs).not.toHaveBeenCalled();
     });
+
+    it('terminates in-flight compile workers immediately when aborted via signal without waiting for timeout', async () => {
+      // Arrange: Ergogen worker never replies on its own
+      const terminate = vi.fn();
+      mockCreateErgogenWorker.mockImplementation(
+        () =>
+          ({
+            onmessage: null,
+            onerror: null,
+            terminate,
+            postMessage: vi.fn(),
+          }) as unknown as Worker
+      );
+      const cancel = new AbortController();
+      const onProgress = vi.fn();
+
+      // Act
+      const exporting = exportConfigsProgressively(
+        [{ id: 'cfg-1', name: 'SlowBoard', config: 'points: {}' }],
+        undefined,
+        false,
+        false,
+        false,
+        onProgress,
+        () => false,
+        { signal: cancel.signal }
+      );
+      await vi.waitFor(() =>
+        expect(mockCreateErgogenWorker).toHaveBeenCalledTimes(1)
+      );
+      cancel.abort();
+      const summary = await exporting;
+
+      // Assert: settles immediately, terminates worker, writes no error.txt or archive
+      expect(summary).toBeUndefined();
+      expect(terminate).toHaveBeenCalled();
+      expect(mockFolders['SlowBoard'].file).not.toHaveBeenCalledWith(
+        'error.txt',
+        expect.anything()
+      );
+      expect(saveAs).not.toHaveBeenCalled();
+    });
   });
 });
