@@ -999,6 +999,81 @@ git log --format='%H %s%n%(trailers)' origin/gh-pages
 clones such as `git clone --single-branch` skip it. See
 [Release history size](docs/records/background.md#release-history-size).
 
+#### Release health
+
+`pnpm release:health <site-or-url>` runs the editor and generation journey of
+[`pnpm verify`](#verification) against a public site, prints whether it passed,
+and keeps the proof in `reports/verify/generate/`:
+
+```shell
+pnpm release:health qa
+pnpm release:health production --metrics-file metrics.json
+pnpm release:health https://<owner>.github.io/ergogen-gui/
+```
+
+The browser blocks each request to another origin, so the run adds no session
+to the analytics of the site. The journey fails when a request to Google
+Analytics or Google Tag Manager is not blocked. A fork sets these variables to
+check its own sites by name:
+
+| Site         | Variable                        | Default                        |
+| ------------ | ------------------------------- | ------------------------------ |
+| `qa`         | `RELEASE_HEALTH_QA_URL`         | `https://ergogen.ceoloide.com` |
+| `production` | `RELEASE_HEALTH_PRODUCTION_URL` | `https://ergogen.xyz`          |
+
+`--metrics-file` also compares the exceptions of the two newest versions in a
+JSON file, which you export from any analytics backend:
+
+```json
+{
+  "site": "ergogen.example.com",
+  "versions": [
+    {
+      "version": "1.2.0",
+      "sessions": 400,
+      "exceptions": [
+        { "error_code": "STL_WORKER_FAILED", "kind": "app", "sessions": 6 },
+        { "error_code": "CONFIG_INVALID", "kind": "config", "sessions": 90 }
+      ]
+    },
+    {
+      "version": "1.1.9",
+      "sessions": 900,
+      "exceptions": [{ "message": "Worker crash", "sessions": 9 }]
+    }
+  ]
+}
+```
+
+- `site` is the hostname that every row comes from, and must be the hostname of
+  the checked site, because two sites have different visitors.
+- `versions` holds the versions in any order, each once. `version` is the
+  `gui_version` of the events, three numbers separated by dots. `sessions`
+  counts all sessions of the version, also those without an exception.
+- Each row of `exceptions` has `sessions`, the number of sessions that sent the
+  exception, not the number of events. It also has an `error_code`, a
+  `message`, or both. A row with an `error_code` needs the `kind` of the code,
+  `app` or `config` (see [Diagnostics](docs/diagnostics.md#analytics-parameters),
+  where the event calls it `error_kind`).
+
+The script ignores rows of the kind `config`, and groups the others by
+`error_code`, or by `message` when a row has no code. The measure is the sum of
+their `sessions` as a share of the sessions of the version, at most 100%. A
+session that sent two different exceptions counts in both rows. The script
+lists each code or message that only the newest version has, and prints one
+result:
+
+- `worse` when the share of the newest version is higher than the share of the
+  previous version, by any amount. Read the printed counts, because a small
+  difference can be chance.
+- `same` when it is equal or lower.
+- `unknown` when the newest version has fewer than 100 sessions, when the file
+  has fewer than two versions, or when the previous version has no session.
+
+The exit status is 0 when the journey passed and the result is not `worse`, 1
+when the journey failed or the result is `worse`, and 2 when an argument or the
+file is wrong.
+
 #### Rolling back a release
 
 A rollback is a production release that serves an earlier release again. Only
