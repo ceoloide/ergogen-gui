@@ -69,4 +69,89 @@ describe('custom Ergogen ESLint rules', () => {
     expect(goodThemeFile).not.toContain('ergogen/no-hardcoded-hex-colors');
     expect(goodConsumer).not.toContain('ergogen/no-hardcoded-hex-colors');
   });
+
+  it('requires styled-only props to start with $ across inline, named, intersection, and attrs forms', async () => {
+    const badInline = await lintRuleIds(
+      [
+        "import styled from 'styled-components';",
+        'export const Box = styled.div<{ active: boolean }>`',
+        '  opacity: ${({ active }) => (active ? 1 : 0.5)};',
+        '`;',
+      ].join('\n'),
+      'src/atoms/Probe.tsx'
+    );
+    const badTypeAlias = await lintRuleIds(
+      [
+        "import styled from 'styled-components';",
+        'type Props = { active: boolean };',
+        'export const Box = styled.div<Props>`',
+        '  opacity: ${({ active }) => (active ? 1 : 0.5)};',
+        '`;',
+      ].join('\n'),
+      'src/atoms/Probe.tsx'
+    );
+    const badInterfaceAndAttrs = await lintRuleIds(
+      [
+        "import styled from 'styled-components';",
+        'interface Props { active: boolean }',
+        'export const Box = styled.div.attrs<Props>({})`',
+        '  opacity: ${({ active }) => (active ? 1 : 0.5)};',
+        '`;',
+      ].join('\n'),
+      'src/atoms/Probe.tsx'
+    );
+    const badIntersection = await lintRuleIds(
+      [
+        "import styled from 'styled-components';",
+        'export const Box = styled.div<{ $ok: boolean } & { active: boolean }>`',
+        '  opacity: ${({ $ok, active }) => ($ok && active ? 1 : 0.5)};',
+        '`;',
+      ].join('\n'),
+      'src/atoms/Probe.tsx'
+    );
+    const badCallForm = await lintRuleIds(
+      [
+        "import styled from 'styled-components';",
+        'export const Box = styled.div<{ active: boolean }>(({ active }) => ({',
+        '  opacity: active ? 1 : 0.5,',
+        '}));',
+      ].join('\n'),
+      'src/atoms/Probe.tsx'
+    );
+    const good = await lintRuleIds(
+      [
+        "import styled from 'styled-components';",
+        "type ButtonProps = { $active: boolean; type?: 'button'; 'aria-label'?: string; disabled?: boolean };",
+        'export const Box = styled.button<ButtonProps>`',
+        '  opacity: ${({ $active }) => ($active ? 1 : 0.5)};',
+        '`;',
+        'const Custom = ({ active }: { active: boolean }) => <div>{String(active)}</div>;',
+        'export const Wrapped = styled(Custom)<{ active: boolean }>`',
+        '  display: block;',
+        '`;',
+      ].join('\n'),
+      'src/atoms/Probe.tsx'
+    );
+
+    expect(badInline).toContain('ergogen/styled-transient-props');
+    expect(badTypeAlias).toContain('ergogen/styled-transient-props');
+    expect(badInterfaceAndAttrs).toContain('ergogen/styled-transient-props');
+    expect(badIntersection).toContain('ergogen/styled-transient-props');
+    expect(badCallForm).toContain('ergogen/styled-transient-props');
+    expect(good).not.toContain('ergogen/styled-transient-props');
+  });
+
+  it('requires accessible labels on interactive controls in src/', async () => {
+    const bad = await lintRuleIds(
+      'export const Upload = () => <input type="file" />;\n',
+      'src/atoms/Probe.tsx'
+    );
+    const good = await lintRuleIds(
+      'export const Upload = () => <input type="file" aria-label="Upload file" />;\n',
+      'src/atoms/Probe.tsx'
+    );
+
+    expect(bad).toContain('jsx-a11y/control-has-associated-label');
+    expect(good).not.toContain('jsx-a11y/control-has-associated-label');
+  });
 });

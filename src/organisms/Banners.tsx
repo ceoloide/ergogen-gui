@@ -52,19 +52,19 @@ const RoutingBannerText = styled(BannerText)`
   white-space: pre-line;
 `;
 
-const Banner = styled.div<{ type: 'info' | 'warning' | 'error' | 'success' }>`
+const Banner = styled.div<{ $type: 'info' | 'warning' | 'error' | 'success' }>`
   flex-shrink: 0;
   padding: 1rem 1.5rem;
   border-radius: 4px;
   display: flex;
   align-items: center;
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
-  color: ${({ type }) => bannerColors[type].text};
-  background-color: ${({ type }) => bannerColors[type].background};
-  border: 1px solid ${({ type }) => bannerColors[type].text};
+  color: ${({ $type }) => bannerColors[$type].text};
+  background-color: ${({ $type }) => bannerColors[$type].background};
+  border: 1px solid ${({ $type }) => bannerColors[$type].text};
 
   .material-symbols-outlined {
-    color: ${({ type }) => bannerColors[type].text};
+    color: ${({ $type }) => bannerColors[$type].text};
   }
 `;
 
@@ -140,7 +140,7 @@ const Banners = () => {
   return (
     <BannersContainer data-testid="banners-container">
       {info && (
-        <Banner type="info" data-testid="info-banner">
+        <Banner $type="info" data-testid="info-banner">
           <BannerContent>
             <BannerIcon>info</BannerIcon>
             <BannerText>{info}</BannerText>
@@ -155,7 +155,7 @@ const Banners = () => {
         </Banner>
       )}
       {deprecationWarning && (
-        <Banner type="warning" data-testid="warning-banner">
+        <Banner $type="warning" data-testid="warning-banner">
           <BannerContent>
             <BannerIcon>warning</BannerIcon>
             <BannerText>{deprecationWarning}</BannerText>
@@ -170,7 +170,7 @@ const Banners = () => {
         </Banner>
       )}
       {skippedWarning && (
-        <Banner type="warning" data-testid="skipped-injections-banner">
+        <Banner $type="warning" data-testid="skipped-injections-banner">
           <BannerContent>
             <BannerIcon>warning</BannerIcon>
             <BannerText>{skippedWarning}</BannerText>
@@ -185,7 +185,7 @@ const Banners = () => {
         </Banner>
       )}
       {routingWarning && (
-        <Banner type="warning" role="status">
+        <Banner $type="warning" role="status">
           <BannerContent>
             <BannerIcon>warning</BannerIcon>
             <RoutingBannerText>{routingWarning}</RoutingBannerText>
@@ -200,7 +200,7 @@ const Banners = () => {
         </Banner>
       )}
       {error && (
-        <Banner type="error" data-testid="error-banner">
+        <Banner $type="error" data-testid="error-banner">
           <BannerContent>
             <BannerIcon>error</BannerIcon>
             <BannerText>{error}</BannerText>
