@@ -349,7 +349,9 @@ const isLocalStorageObject = (node) =>
     node.property.type === 'Identifier' &&
     node.property.name === 'localStorage' &&
     node.object.type === 'Identifier' &&
-    (node.object.name === 'window' || node.object.name === 'globalThis'));
+    (node.object.name === 'window' ||
+      node.object.name === 'globalThis' ||
+      node.object.name === 'self'));
 
 const noCssImports = {
   meta: {
@@ -372,6 +374,12 @@ const noCssImports = {
     return {
       ImportDeclaration(node) {
         checkSource(node.source, node.source.value);
+      },
+      ExportNamedDeclaration(node) {
+        if (node.source) checkSource(node.source, node.source.value);
+      },
+      ExportAllDeclaration(node) {
+        if (node.source) checkSource(node.source, node.source.value);
       },
       ImportExpression(node) {
         if (node.source.type === 'Literal') {
@@ -438,19 +446,19 @@ const noSkippedOrFocusedTests = {
             node: node.callee,
             message: `Do not skip or focus tests ("${node.callee.name}"). Fix or remove the test instead of disabling it.`,
           });
-          return;
         }
+      },
+      MemberExpression(node) {
         if (
-          node.callee.type === 'MemberExpression' &&
-          !node.callee.computed &&
-          node.callee.property.type === 'Identifier' &&
-          BANNED_TEST_MODIFIERS.has(node.callee.property.name)
+          !node.computed &&
+          node.property.type === 'Identifier' &&
+          BANNED_TEST_MODIFIERS.has(node.property.name)
         ) {
-          const root = rootIdentifierName(node.callee.object);
+          const root = rootIdentifierName(node.object);
           if (root && TEST_ROOT_NAMES.has(root)) {
             context.report({
-              node: node.callee.property,
-              message: `Do not skip or focus tests ("${root}.${node.callee.property.name}"). Fix or remove the test instead of disabling it.`,
+              node: node.property,
+              message: `Do not skip or focus tests ("${root}.${node.property.name}"). Fix or remove the test instead of disabling it.`,
             });
           }
         }
@@ -484,26 +492,31 @@ const journeyRules = {
           });
         }
       },
+      AssignmentExpression(node) {
+        if (
+          node.left.type === 'MemberExpression' &&
+          isLocalStorageObject(node.left.object)
+        ) {
+          context.report({
+            node,
+            message:
+              'Do not mutate localStorage in a journey. Drive the real user path through the UI instead.',
+          });
+        }
+      },
       CallExpression(node) {
         if (node.callee.type === 'Identifier' && node.callee.name === 'test') {
           testCallCount += 1;
           if (testCallCount > 1) extraTestCalls.push(node);
-          let ancestor = node.parent;
-          while (ancestor) {
-            if (
-              ancestor.type === 'ForStatement' ||
-              ancestor.type === 'ForOfStatement' ||
-              ancestor.type === 'ForInStatement' ||
-              ancestor.type === 'WhileStatement'
-            ) {
-              context.report({
-                node,
-                message:
-                  'Put one static test(...) per journey file, never inside a loop. Gallery runs each journey at desktop and phone viewports automatically.',
-              });
-              break;
-            }
-            ancestor = ancestor.parent;
+          const isTopLevelStatement =
+            node.parent?.type === 'ExpressionStatement' &&
+            node.parent.parent?.type === 'Program';
+          if (!isTopLevelStatement) {
+            context.report({
+              node,
+              message:
+                'Put one static top-level test(...) per journey file (never inside loops, callbacks, or conditionals). Gallery runs each journey at desktop and phone viewports automatically.',
+            });
           }
         }
         if (
