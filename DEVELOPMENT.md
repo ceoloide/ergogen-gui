@@ -1254,7 +1254,9 @@ a failed required check blocks it. Note these limits:
 - A pull request that falls behind `main` waits until Dependabot rebases it, on
   its weekly run or after the comment `@dependabot rebase`.
 - Auto-merge stays on when someone with write access pushes to the pull request.
-  To stop it, run `gh pr merge --disable-auto <number>`.
+  To stop it, run `gh pr merge --disable-auto <number>`. The next push by
+  Dependabot, such as a rebase, turns it on again. To hold an update, close the
+  pull request or leave a review conversation on it unresolved.
 - `gh pr merge --auto` merges at once when no check is required. Disable the
   workflow before you roll back the ruleset. The workflow runs only in
   `ceoloide/ergogen-gui`, because another repository may have no ruleset.

@@ -13,7 +13,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join, relative, resolve } from 'node:path';
+import { dirname, join, matchesGlob, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import yaml from 'js-yaml';
@@ -866,12 +866,9 @@ describe('Dependabot updates', () => {
     );
 
     // Act
-    const unused = patterns.filter((pattern) => {
-      const [start, end] = pattern.split('*');
-      return !names.some((name) =>
-        end === undefined ? name === pattern : name.startsWith(start)
-      );
-    });
+    const unused = patterns.filter(
+      (pattern) => !names.some((name) => matchesGlob(name, pattern))
+    );
 
     // Assert
     expect(patterns.length).toBeGreaterThan(0);
