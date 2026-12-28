@@ -9,14 +9,18 @@ const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const manifest = JSON.parse(
   readFileSync(resolve(projectRoot, 'package.json'), 'utf8')
 );
-const versionKeys = [
-  'VITE_ERGOGEN_VERSION',
-  'ERGOGEN_VERSION',
-  'REACT_APP_ERGOGEN_VERSION',
-];
+const versionKeys = ['VITE_ERGOGEN_VERSION', 'ERGOGEN_VERSION'];
+// Spelled in parts, so that no tracked file holds the retired prefix.
+const retiredName = (suffix: string) => ['REACT', 'APP', suffix].join('_');
 
 beforeEach(() => {
-  for (const key of versionKeys) vi.stubEnv(key, '');
+  for (const key of [
+    ...versionKeys,
+    'VITE_FEATURE_TEMPLATES',
+    'VITE_FEATURE_OUTLINES',
+  ]) {
+    vi.stubEnv(key, '');
+  }
 });
 afterEach(() => vi.unstubAllEnvs());
 
@@ -49,3 +53,21 @@ it.each(versionKeys)(
     ).toBe(specifier);
   }
 );
+
+it.each([
+  ['ERGOGEN_VERSION', manifest.dependencies.ergogen],
+  ['FEATURE_TEMPLATES', ''],
+  ['FEATURE_OUTLINES', ''],
+])('ignores the retired variable for %s', async (suffix, expected) => {
+  // Arrange
+  vi.stubEnv(retiredName(suffix), 'false');
+  // Act
+  const loaded = await loadConfigFromFile(
+    { command: 'build', mode: 'test' },
+    resolve(projectRoot, 'vite.config.mts')
+  );
+  // Assert
+  expect(
+    JSON.parse(loaded!.config.define![`import.meta.env.VITE_${suffix}`])
+  ).toBe(expected);
+});

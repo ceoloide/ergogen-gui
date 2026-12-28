@@ -1,5 +1,23 @@
 # Changelog
 
+## Old `REACT_APP_*` Build Variables Are Gone
+
+December 28, 2026
+
+Three build settings still answered to names from before the move to Vite, so
+each one had two spellings. Now each has a `VITE_*` name, and the build no
+longer reads the old names. If you host your own copy and set an old name,
+rename it before your next build, or the default applies again.
+
+**What changed:**
+
+- **Engine version**: `REACT_APP_ERGOGEN_VERSION` is now
+  `VITE_ERGOGEN_VERSION`. `ERGOGEN_VERSION` still works.
+- **Custom templates**: `REACT_APP_FEATURE_TEMPLATES` is now
+  `VITE_FEATURE_TEMPLATES`.
+- **Custom outlines**: `REACT_APP_FEATURE_OUTLINES` is now
+  `VITE_FEATURE_OUTLINES`.
+
 ## Route Your PCB in the Browser (Experimental)
 
 December 21, 2026

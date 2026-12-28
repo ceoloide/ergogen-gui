@@ -89,10 +89,7 @@ export default defineConfig(({ mode }) => {
     ? engineSpecifier
     : '';
   const engineVersion =
-    env.VITE_ERGOGEN_VERSION ||
-    env.ERGOGEN_VERSION ||
-    env.REACT_APP_ERGOGEN_VERSION ||
-    defaultEngineVersion;
+    env.VITE_ERGOGEN_VERSION || env.ERGOGEN_VERSION || defaultEngineVersion;
 
   return {
     resolve: { alias: engineAliases },
@@ -196,10 +193,10 @@ export default defineConfig(({ mode }) => {
       'import.meta.env.VITE_ERGOGEN_VERSION': JSON.stringify(engineVersion),
       'import.meta.env.VITE_GTAG_ID': JSON.stringify(env.VITE_GTAG_ID || ''),
       'import.meta.env.VITE_FEATURE_TEMPLATES': JSON.stringify(
-        env.VITE_FEATURE_TEMPLATES || env.REACT_APP_FEATURE_TEMPLATES || ''
+        env.VITE_FEATURE_TEMPLATES || ''
       ),
       'import.meta.env.VITE_FEATURE_OUTLINES': JSON.stringify(
-        env.VITE_FEATURE_OUTLINES || env.REACT_APP_FEATURE_OUTLINES || ''
+        env.VITE_FEATURE_OUTLINES || ''
       ),
     },
     server: {
