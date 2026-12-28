@@ -149,4 +149,51 @@ describe('routed storage', () => {
     expect(await loadRoutedPcbs('a')).toEqual({});
     expect(await loadRoutedPcbsForConfigs(['a', 'b'])).toEqual({});
   });
+
+  it('serializes a slow save followed by a delete so the earlier save cannot resurrect the deleted board', async () => {
+    // Arrange: delay the first open() while allowing the second open() immediately
+    const realDb = new IDBFactory();
+    let openCalls = 0;
+    let releaseFirstOpen!: () => void;
+    const wrappedDb = {
+      open: (name: string, version?: number) => {
+        openCalls += 1;
+        if (openCalls === 1) {
+          const proxyRequest = Object.assign(new EventTarget(), {
+            result: undefined as unknown,
+            onsuccess: null as null | (() => void),
+            onerror: null as null | (() => void),
+            onupgradeneeded: null as null | (() => void),
+          });
+          releaseFirstOpen = () => {
+            const realReq = realDb.open(name, version);
+            realReq.onupgradeneeded = () => {
+              proxyRequest.result = realReq.result;
+              proxyRequest.onupgradeneeded?.();
+            };
+            realReq.onsuccess = () => {
+              proxyRequest.result = realReq.result;
+              proxyRequest.onsuccess?.();
+            };
+            realReq.onerror = () => {
+              proxyRequest.onerror?.();
+            };
+          };
+          return proxyRequest;
+        }
+        return realDb.open(name, version);
+      },
+    };
+    vi.stubGlobal('indexedDB', wrappedDb);
+
+    // Act: start save, immediately issue delete before first open finishes
+    const saving = saveRoutedPcbs('a', entries);
+    const deleting = deleteConfigRoutedPcbs('a');
+    expect(openCalls).toBe(1);
+    releaseFirstOpen();
+    await Promise.all([saving, deleting]);
+
+    // Assert: delete ran strictly after save, so board is gone
+    expect(await loadRoutedPcbs('a')).toEqual({});
+  });
 });

@@ -58,6 +58,10 @@ const transact = async (
         resolve(committed);
       };
       const stop = () => finish(false);
+      if (deadline.aborted) {
+        stop();
+        return;
+      }
       deadline.onabort = stop;
       request.addEventListener('blocked', stop);
       request.onerror = stop;
@@ -86,11 +90,55 @@ const transact = async (
   }
 };
 
+// Serialize writes per IndexedDB factory and configuration ID so rapid
+// save/delete sequences commit in call order and readers observe prior writes,
+// without one configuration or a replaced test factory blocking another.
+const writeQueues = new WeakMap<object, Map<string, Promise<unknown>>>();
+
+const queueMapForCurrentDb = (): Map<string, Promise<unknown>> | null => {
+  if (typeof indexedDB !== 'object' || indexedDB === null) return null;
+  let queues = writeQueues.get(indexedDB);
+  if (!queues) {
+    queues = new Map();
+    writeQueues.set(indexedDB, queues);
+  }
+  return queues;
+};
+
+const enqueueWrite = (
+  configId: string,
+  run: (store: IDBObjectStore) => void
+): Promise<void> => {
+  const queues = queueMapForCurrentDb();
+  if (!queues) return transact('readwrite', run).then(() => undefined);
+  const previous = queues.get(configId);
+  const runWrite = async () => {
+    if (previous) await previous;
+    await transact('readwrite', run);
+  };
+  const next = runWrite();
+  const tail = next.catch(() => undefined);
+  queues.set(configId, tail);
+  void tail.finally(() => {
+    if (queues.get(configId) === tail) {
+      queues.delete(configId);
+    }
+  });
+  return next;
+};
+
 export const loadRoutedPcbsForConfigs = async (
   configIds: readonly string[]
 ) => {
   const boards: Record<string, Boards> = Object.create(null);
   if (!configIds.length) return boards;
+  const queues = queueMapForCurrentDb();
+  if (queues) {
+    const pending = configIds
+      .map((id) => queues.get(id))
+      .filter((entry): entry is Promise<unknown> => entry !== undefined);
+    if (pending.length) await Promise.all(pending);
+  }
   const loaded = await transact('readonly', (store) => {
     for (const id of configIds) {
       const request = store.get(id);
@@ -107,9 +155,9 @@ export const loadRoutedPcbs = async (configId: string): Promise<Boards> =>
   (await loadRoutedPcbsForConfigs([configId]))[configId] ?? {};
 
 export const saveRoutedPcbs = async (configId: string, entries: Boards) => {
-  await transact('readwrite', (store) => store.put(entries, configId));
+  await enqueueWrite(configId, (store) => store.put(entries, configId));
 };
 
 export const deleteConfigRoutedPcbs = async (configId: string) => {
-  await transact('readwrite', (store) => store.delete(configId));
+  await enqueueWrite(configId, (store) => store.delete(configId));
 };
