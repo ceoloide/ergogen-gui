@@ -957,10 +957,16 @@ const ConfigContextProvider = ({
           stoppedBy: result.stoppedBy,
           durationMs: result.durationMs,
         };
-        updateRoutedPcbs({
-          ...routedPcbsRef.current,
-          [routedName]: entry,
-        });
+        // Keep at most one routed entry per source board even if this job
+        // started before hydration populated an older name for the same source.
+        const nextRouted: Record<string, RoutedEntry> = {};
+        for (const [key, existing] of Object.entries(routedPcbsRef.current)) {
+          if (existing.sourceName !== sourceName) {
+            nextRouted[key] = existing;
+          }
+        }
+        nextRouted[routedName] = entry;
+        updateRoutedPcbs(nextRouted);
         trackEvent('autorouting_completed', {
           duration_ms: Math.round(result.durationMs),
           status: result.status,
