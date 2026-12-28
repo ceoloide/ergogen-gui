@@ -5,73 +5,43 @@ Ergogen Web UI is a React and Vite web interface for
 setup and hosting, and see [DEVELOPMENT.md](DEVELOPMENT.md) for architecture,
 validation, and procedures. These rules apply to people and coding agents.
 
-## Dependencies and inputs
+## Working rules
 
-- Use only pnpm, matching the Node.js version in `.node-version` and the pnpm
-  version in `packageManager`. Install dependencies with
-  `pnpm install --frozen-lockfile`.
-- Declare every directly imported package in `package.json`. Never rely on
-  transitive hoisting.
-- Canonical work uses the committed `package.json`, `pnpm-lock.yaml`, engine
-  specifier, and footprint pins. Change them only on purpose, in review. Never
-  commit inputs or generated previews from an engine experiment. See
-  [Engine experiments](DEVELOPMENT.md#engine-experiments).
+Enforceable lint, type, budget, and contract checks live in the table below and
+report actionable errors directly. Follow these non-enforceable rules and
+workflows:
 
-## Validation
-
-- Run `pnpm validate:changed` before every commit and fix what it reports. It
-  checks what your changes can break, and CI checks everything again on each
-  pull request. Run `pnpm precommit` to check everything locally. When your
-  change affects the build, run `pnpm validate`. For behavior visible in the
-  browser, run `pnpm validate:extended` or `pnpm test:e2e`. See
-  [Validation in DEVELOPMENT.md](DEVELOPMENT.md#validation) for all validation
-  commands.
-- Never skip, disable, or silently ignore a failing check. Fix failures that
-  your change introduces. Report pre-existing failures and warnings separately
-  with the command and output.
-- A Vite build is not a type check.
-- Where practical, write a failing test before you fix a bug or add behavior.
-  Follow the arrange, act, assert pattern. Mock heavy work and keep global setup
-  in `src/setupTests.tsx`. Run one test file with
-  `pnpm exec vitest run <path> --reporter=verbose`.
-- Select elements in tests by role, accessible name, or text. Use `data-testid`
-  only as a fallback.
-
-## Commits and pull requests
-
-- Write each pull request title and each commit subject in the format of
-  Conventional Commits 1.0.0, `type(scope): description`, with an optional
-  scope and an optional `!` before the colon. The job `conventional-commits` of
-  `title.yaml` checks the title, and the Husky hook `commit-msg` checks each
-  local commit. See
-  [Commit messages in DEVELOPMENT.md](DEVELOPMENT.md#commit-messages) for the
-  types.
-
-## Code style
-
-- Prefer clear code over short code.
-- Style components and global styles with `styled-components`. Do not use CSS
-  files. Read colors and spacing from `src/theme/theme.ts`, and add a token
-  instead of hardcoding values.
-- Prefix styled-only props with `$`. Use inline `style` for values that change
-  often, such as widths while dragging.
-- Use semantic HTML and ARIA labels.
-- Put ESLint rules only in `eslint.config.mjs`. Keep `vite.config.mts` as an
-  `.mts` file.
-
-## Documentation
-
-- When behavior, configuration, or procedures change, keep `README.md` accurate
-  for users and self-hosters and `DEVELOPMENT.md` accurate for contributors.
-  Describe each procedure in one file and link to it from other files.
+- **Dependencies and canonical inputs**: use only `pnpm` with
+  `pnpm install --frozen-lockfile`. Change `package.json`, `pnpm-lock.yaml`,
+  engine specifier, or footprint pins only on purpose in review, and never
+  commit inputs or previews from an
+  [engine experiment](DEVELOPMENT.md#engine-experiments).
+- **Validation loop**: run `pnpm validate:changed` before every commit,
+  `pnpm precommit` for full local checks, `pnpm validate` when changes affect
+  the build, and `pnpm validate:extended` or `pnpm test:e2e` for browser
+  behavior. See [Validation](DEVELOPMENT.md#validation). Run one unit test with
+  `pnpm exec vitest run <path> --reporter=verbose` (`pnpm test:unit --verbose`
+  is invalid).
+- **Failures**: fix failures your change introduces; report pre-existing
+  failures or warnings separately with the exact command and output.
+- **Tests**: where practical, write a failing test first in arrange, act,
+  assert order. Mock heavy work and keep global setup in `src/setupTests.tsx`.
+  Prefer role, accessible name, or text queries over `data-testid`.
+- **Code style**: prefer clear code over short code. Use `styled-components`
+  with tokens from `src/theme/theme.ts` (including spacing), inline `style` for
+  frequently changing values such as drag widths, and semantic HTML with ARIA
+  labels.
+- **Commits and PRs**: follow Conventional Commits 1.0.0
+  ([Commit messages](DEVELOPMENT.md#commit-messages)).
+- **Docs**: keep `README.md` and `DEVELOPMENT.md` accurate; describe each
+  procedure in one file and link to it.
 
 ## Checks for each rule
 
-Each row names the checks that fail when a change breaks the rule. A check ID is
-`script:<name>` for a script in `package.json`, `eslint:<rule>` for a rule that
-`eslint.config.mjs` turns on, `budget:<key>` for a key of `budgets.json`, or
-`test:<path>` for a test file. `tests/rule-checks.test.ts` fails when a check ID
-names nothing.
+Each row maps a rule to executable checks (`script:<name>` in `package.json`,
+`eslint:<rule>` in `eslint.config.mjs`, `budget:<key>` in `budgets.json`, or
+`test:<path>`). `tests/rule-checks.test.ts` fails when any check ID names
+nothing.
 
 | Rule                                                         | Check                                                                                               | Status                                                                      |
 | ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |

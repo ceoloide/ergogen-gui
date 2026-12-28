@@ -5,52 +5,30 @@ description: Decide whether an Ergogen Web UI change needs a CHANGELOG.md entry 
 
 # Ergogen Web UI changelog
 
-`CHANGELOG.md` at the repository root tells users what changed, newest entry
-first, directly under the `# Changelog` heading.
+`tests/changelog.test.ts` enforces the structure of `CHANGELOG.md` (H1
+`# Changelog`, H2 entry titles, newest-first `Month D, YYYY` unpadded dates,
+`**What changed:**` with `- **Label**:` bullets, and existing
+`./public/images/changelog/` image links). This skill covers editorial judgment
+and voice.
 
 ## When to add an entry
 
-Add one for new features, major enhancements, bug fixes users would notice and
-changes to how people work with the app.
+- **Add**: new features, major enhancements, bug fixes users notice, or changes
+  to how people work with the app.
+- **Skip**: internal refactoring, dependency updates, minor fixes, and
+  docs/tooling/CI-only changes. When unsure, ask the owner rather than adding a
+  marginal entry.
 
-Skip internal refactoring, dependency updates, minor fixes and documentation-only
-changes. If unsure, ask the owner rather than adding a marginal entry.
+## Voice and content
 
-## Entry shape
-
-Keep each entry under 300 words and write it for users, not contributors:
-
-```markdown
-## Feature Title
-
-Month D, YYYY
-
-![What the screenshot shows.](./public/images/changelog/YYYY-MM-DD.png)
-
-What was difficult or broken before, in one or two sentences.
-
-How it works now and why that is better, in two or three sentences.
-
-**What changed:**
-
-- **Key change**: What users can now do.
-- **Another change**: How it improves their work.
-```
-
-- **Title**: a short name for the change in title case, as a level-two heading.
-- **Date**: the full month name and an unpadded day, such as `November 3, 2025`.
-  Use the date the owner gives or the date the change ships; ask if neither is
-  known instead of guessing.
-- **Screenshot**: optional. Include one only when a real image of the change
-  exists, stored in `public/images/changelog/` and linked with a relative
-  `./public/...` path and descriptive alt text. Do not create, generate or
-  reference placeholder images.
-  [ergogen-gui-release-image](../ergogen-gui-release-image/SKILL.md) makes the
-  picture from a screenshot or from the running app.
-- **Problem and solution**: plain prose paragraphs, with UI labels in bold and
-  code, file and option names in backticks.
-- **What changed**: three or so bullets, each starting with a bold label and a
-  colon.
-
-Writing an entry does not by itself authorize committing, pushing or publishing
-it; follow the scope of the task at hand.
+- Keep each entry under **300 words**, written for end users rather than
+  contributors.
+- Start with 1–2 sentences on what was difficult or broken before, then 2–3
+  sentences on how it works now and why it is better.
+- Bold UI labels (`**Autoroute**`) and backtick code, files, and option names.
+- Include a screenshot only when a real image exists in
+  `public/images/changelog/YYYY-MM-DD.png` (never placeholder/generated art);
+  use [ergogen-gui-release-image](../ergogen-gui-release-image/SKILL.md) to
+  capture it.
+- Ask for the ship date if unknown instead of guessing.
+- Writing an entry does not authorize committing, pushing, or publishing it.

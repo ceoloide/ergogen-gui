@@ -33,8 +33,9 @@ cases:
   `Error` line is then `Worker crash`, because the event has no message.
 - A module of the worker throws while it evaluates, before
   `src/workers/ergogen.worker.ts` sets `self.onerror`. The modules are the
-  Ergogen engine and `src/utils/injectionEvaluator.ts`. For example, code that
-  reads `window` or `document` at the top level throws in a worker.
+  Ergogen engine and `src/utils/injectionEvaluator.ts`. Direct `window` and
+  `document` reads inside `src/workers/*.worker.ts` are blocked by ESLint
+  (`no-restricted-globals`), so check imported modules and engine code.
 
 The worker catches the errors of a generation itself and posts them as messages,
 so they never reach this code.
