@@ -15,15 +15,20 @@ user-facing artifacts for keyboard config authors and are already tested by
 Before sizes below are measured at pre-audit `main` (`208656b`); after sizes
 are measured after #348, #538, #539, #540, and #541:
 
-| File                                                    | Before (B) |  After (B) |      Delta | Notes                                                                     |
-| ------------------------------------------------------- | ---------: | ---------: | ---------: | ------------------------------------------------------------------------- |
-| `AGENTS.md`                                             |      8,562 |      8,441 |      -1.4% | Rule prose tightened; rule-check table expanded with 9 updated check rows |
-| `.agents/skills/verify-ergogen-gui/SKILL.md`            |     24,710 |      5,597 |     -77.3% | Deduplicated against `DEVELOPMENT.md` and `features/README.md`            |
-| `.agents/skills/verify-ergogen-gui/features/README.md`  |      5,855 |      3,071 |     -47.5% | Structural contract moved to `tests/feature-map.test.ts`                  |
-| `.agents/skills/ergogen-gui-changelog/SKILL.md`         |      2,241 |      1,658 |     -26.0% | Entry shape moved to `tests/changelog.test.ts`                            |
-| `.agents/skills/ergogen-gui-diagnostics/SKILL.md`       |      6,680 |      6,755 |      +1.1% | Anchors & repro recipes kept; worker globals moved to ESLint              |
-| `.agents/skills/ergogen-gui-release-image/SKILL.md`     |      3,110 |      3,110 |       0.0% | Short procedural CLI reference                                            |
-| **Core agent files (`AGENTS.md` + `.agents/skills/*`)** | **51,158** | **28,632** | **-44.0%** | **~5,631 tokens removed from core agent instructions**                    |
+| File                                                         | Before (B) |  After (B) |      Delta | Notes                                                                     |
+| ------------------------------------------------------------ | ---------: | ---------: | ---------: | ------------------------------------------------------------------------- |
+| `AGENTS.md`                                                  |      8,562 |      8,441 |      -1.4% | Rule prose tightened; rule-check table expanded with 9 updated check rows |
+| `.agents/skills/verify-ergogen-gui/SKILL.md`                 |     24,710 |      6,076 |     -75.4% | Deduplicated against `DEVELOPMENT.md` and `features/README.md`            |
+| `.agents/skills/verify-ergogen-gui/features/README.md`       |      5,855 |      3,223 |     -45.0% | Structural contract moved to `tests/feature-map.test.ts`                  |
+| `.agents/skills/ergogen-gui-changelog/SKILL.md`              |      2,241 |      1,658 |     -26.0% | Entry shape moved to `tests/changelog.test.ts`                            |
+| `.agents/skills/ergogen-gui-diagnostics/SKILL.md`            |      6,680 |      6,755 |      +1.1% | Anchors & repro recipes kept; worker globals moved to ESLint              |
+| `.agents/skills/ergogen-gui-release-image/SKILL.md`          |      3,110 |      3,110 |       0.0% | Short procedural CLI reference                                            |
+| **Top-level agent files (`AGENTS.md` + 5 skill index docs)** | **51,158** | **29,263** | **-42.8%** | **~5,474 tokens removed from top-level agent instructions**               |
+
+The 14 per-feature verification docs under
+`.agents/skills/verify-ergogen-gui/features/*.md` (excluding `README.md`) total
+87,190 B and are unchanged; including them, all files across `AGENTS.md` and
+`.agents/skills/` drop from 138,348 B to 116,453 B (-15.8%).
 
 ## Prose replaced with executable checks
 
@@ -67,12 +72,13 @@ are measured after #348, #538, #539, #540, and #541:
 
 ### Method
 
-Five isolated subagents (`Gemini Neon`, high reasoning, zero repo file access)
-solved 6 representative repository tasks graded deterministically by real
-ESLint (`eslint.config.mjs`), `scripts/ci/check-title.mts`, budget regexes, and
-objective binary criteria across **29 total checks** (**11 enforceable** by
-lint/tests/budgets/CI and **18 non-enforceable** repo-specific traps, recipes,
-CLI workflows, and editorial/versioning policies):
+Five isolated subagents (`Gemini Neon`, high reasoning, zero repo file access,
+single run per arm, `n = 1`) solved 6 representative repository tasks graded
+deterministically by real ESLint (`eslint.config.mjs`),
+`scripts/ci/check-title.mts`, budget regexes, and objective binary criteria
+across **29 total checks** (**11 enforceable** by lint/tests/budgets/CI and
+**18 non-enforceable** repo-specific traps, recipes, CLI workflows, and
+editorial/versioning policies):
 
 1. **Arm 0 (`Zero Docs`)** — 0 B (~0 tokens) of repo markdown.
 2. **Arm 0-Blind (`Neutral React/Playwright Control`)** — 0 B (~0 tokens),
@@ -81,19 +87,26 @@ CLI workflows, and editorial/versioning policies):
 3. **Arm 3 (`Surgical Non-Enforceable Only`)** — 2,658 B (~665 tokens) of pure
    non-enforceable gotchas, recipes, and policies with zero prose for any
    lint/test-enforced rule.
-4. **Arm 1 (`Post-Audit Lean`)** — 23,462 B (~5,866 tokens): pruned `AGENTS.md`
-   plus pruned skills plus concise non-enforceable `DEVELOPMENT.md` extract.
-5. **Arm 2 (`Pre-Audit Bloated`)** — 127,200 B (~31,800 tokens): pre-audit
-   `main` (`208656b`) `AGENTS.md` plus full skills plus full `DEVELOPMENT.md`.
+4. **Arm 1 (`Post-Audit Lean`)** — 23,462 B (~5,866 tokens): the 4 task-relevant
+   post-audit instruction files measured during the audit (`AGENTS.md`,
+   `verify-ergogen-gui/SKILL.md`, `ergogen-gui-changelog/SKILL.md`, and
+   `ergogen-gui-diagnostics/SKILL.md`; 22,277 B at the time of the run) plus a
+   1,185 B extract of non-enforceable `DEVELOPMENT.md` gotchas.
+   `features/README.md` and `ergogen-gui-release-image/SKILL.md` were omitted
+   from both Arm 1 and Arm 2 because none of the 6 benchmark tasks used them.
+5. **Arm 2 (`Pre-Audit Bloated`)** — 127,200 B (~31,800 tokens): the pre-audit
+   (`208656b`) versions of those same 4 task-relevant instruction files
+   (8,562 + 24,710 + 2,241 + 6,680 = 42,193 B) plus full `DEVELOPMENT.md`
+   (84,979 B) and 28 B of section headers.
 
 ### Results
 
-| Arm                             | Context (B) | Est. Tokens | Enforceable (11) | Non-Enforceable (18) | First-Shot (29) | After Executable Gate | Gain vs Arm 0 / 1k tok |
-| ------------------------------- | ----------: | ----------: | ---------------: | -------------------: | --------------: | --------------------: | ---------------------: |
-| Arm 0: Zero Docs                |           0 |           0 |          8 (73%) |              6 (33%) |        14 (48%) |              17 (59%) |               baseline |
-| Arm 3: Surgical Non-Enforceable |       2,658 |         665 |          9 (82%) |            18 (100%) |        27 (93%) |             29 (100%) |             +19.5 / 1k |
-| Arm 1: Post-Audit Lean          |      23,462 |       5,866 |        11 (100%) |            18 (100%) |       29 (100%) |             29 (100%) |              +2.6 / 1k |
-| Arm 2: Pre-Audit Bloated        |     127,200 |      31,800 |        11 (100%) |            18 (100%) |       29 (100%) |             29 (100%) |              +0.5 / 1k |
+| Arm                             | Context (B) | Est. Tokens | Enforceable (11) | Non-Enforceable (18) | First-Shot (29) | After Executable Gate | Gain vs Arm 0 (checks / 1k tok) |
+| ------------------------------- | ----------: | ----------: | ---------------: | -------------------: | --------------: | --------------------: | ------------------------------: |
+| Arm 0: Zero Docs                |           0 |           0 |          8 (73%) |              6 (33%) |        14 (48%) |              17 (59%) |                        baseline |
+| Arm 3: Surgical Non-Enforceable |       2,658 |         665 |          9 (82%) |            18 (100%) |        27 (93%) |             29 (100%) |                      +19.5 / 1k |
+| Arm 1: Post-Audit Lean          |      23,462 |       5,866 |        11 (100%) |            18 (100%) |       29 (100%) |             29 (100%) |                       +2.6 / 1k |
+| Arm 2: Pre-Audit Bloated        |     127,200 |      31,800 |        11 (100%) |            18 (100%) |       29 (100%) |             29 (100%) |                       +0.5 / 1k |
 
 On the neutral control (**Arm 0-Blind**), the zero-doc agent produced 13
 enforceable violations (12 hardcoded hex colors in a lookup object plus 1

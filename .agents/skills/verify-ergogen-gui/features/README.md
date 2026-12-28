@@ -27,10 +27,12 @@ stable handles, required state, commands, and observable proof.
 
 - [Generate](./generate.md): `pnpm verify generate` — editor generation via
   auto-generate, Generate button, and shortcut.
-- [Preview](./preview.md): `pnpm verify preview` — SVG, KiCanvas, 3D, and
-  Debug text previews with `demo.svg` fallback.
+- [Preview](./preview.md): `pnpm verify preview` — SVG and Debug text previews
+  with `demo.svg` fallback (feature also includes KiCanvas and 3D; see
+  `preview.md` for journey coverage).
 - [Downloads and bulk export](./download.md): `pnpm verify download` — single
-  outputs, YAML config, full archive, and bulk export.
+  outputs, YAML config, and full archive downloads (bulk export coverage noted
+  in `download.md`).
 - [Injections](./injections.md): `pnpm verify injections` — custom footprints,
   outlines, and templates in settings.
 - [Share links](./share.md): `pnpm verify share` — encoding config + used
@@ -47,7 +49,8 @@ stable handles, required state, commands, and observable proof.
 - [Repository loading](./repository.md): `pnpm verify repository` — GitHub,
   Codeberg, and Forgejo repo + footprint imports.
 - [Local files and archives](./local-files.md): `pnpm verify local-files` —
-  local YAML, JSON, KLE, ZIP, and `.ekb` imports.
+  local YAML, KLE, and ZIP imports (JSON and `.ekb` coverage noted in
+  `local-files.md`).
 - [Offline use and updates](./offline.md): `pnpm verify offline` — PWA offline
   startup and `Update Available` rollout drill.
 - [Autorouting](./autorouting.md): `pnpm verify autorouting` — experimental

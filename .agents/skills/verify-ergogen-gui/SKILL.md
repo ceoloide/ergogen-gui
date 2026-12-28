@@ -16,7 +16,7 @@ build/server lifecycle and CI details.
 ```sh
 pnpm verify --doctor             # checks Node, Chromium, journeys, dirty state
 pnpm verify --list               # lists available features
-pnpm verify generate [share...]  # runs named feature journeys (~40 s each)
+pnpm verify generate [share...]  # ~30 s shared build, then ~10 s per journey
 pnpm verify                      # runs every journey
 ```
 
@@ -31,6 +31,8 @@ top-level `test(...)`, `journey.step(...)`, no `waitForTimeout`, no
 `localStorage` mutation, feature name not `phone`) are enforced by ESLint
 (`ergogen/journey-rules`). Follow these non-enforceable driving rules:
 
+- **Drive the real user path**: never call app functions or open test-only
+  routes; mock only external hosts (see `e2e/utils/githubMocks.ts`).
 - **Paste YAML, never type it**: Monaco auto-indents typed lines and breaks
   YAML. Use `pasteIntoEditor` from `e2e/journeys/app.ts` (works for both the
   main editor and custom-footprint editor).
@@ -56,7 +58,8 @@ top-level `test(...)`, `journey.step(...)`, no `waitForTimeout`, no
 A valid proof is `reports/verify/<feature>/result.json` with `status: "passed"`,
 the claimed commit SHA, and `dirty: false`. Read screenshots and `*.aria.yml`
 for affected steps; do not commit `reports/`. For bug fixes, run before and
-after the fix.
+after the fix. Report the command run, exit status, commit SHA, and a brief
+summary of what the screenshots showed in the pull request.
 
 On failure, check `result.json` (`error`, failed step, readiness summary) and
 `failed.aria.yml`. In readiness summaries, `ergogen-manual-` came from Generate
@@ -75,8 +78,9 @@ pnpm verify --gallery --base-proof <folder>
 Runs desktop and Pixel 10 sizes on this checkout (`reports/verify/` and
 `reports/verify/phone/`) and on the base in a temporary worktree, then writes
 `reports/gallery/index.html` (open directly from disk). Exits 0 if all journeys
-on this checkout pass at both sizes, 1 on failure, 2 if lockfile/`patch/`
-differs from base (use `--base-proof <folder>` outside `reports/` instead).
+on this checkout pass at both sizes, 1 on failure, 2 if the lockfile,
+`pnpm-workspace.yaml`, or `patch/` differs from base (use
+`--base-proof <folder>` outside `reports/` instead).
 
 Step labels: **Changed** (≥1 byte diff; ignore tiny 1–2 px anti-aliasing noise
 after checking the diff image), **Same as the base**, **Only this checkout /
@@ -87,9 +91,12 @@ for CI artifact downloads and `paths-ignore`.
 ## Cleanup
 
 Runs stop their own servers and clean temporary build/worktree folders even on
-failure or Ctrl+C. Only after `SIGKILL`, stop the `vite preview` matching the
-`baseURL` port in `result.json`, remove `ergogen-gui-verify-*` /
-`ergogen-gui-gallery-*` in the OS temp dir, and run `git worktree prune`.
+failure or Ctrl+C. Only after `SIGKILL`, stop only the `vite preview` process
+matching the `baseURL` port in `result.json`, remove only that killed run's
+temp folder (named by that process's `--outDir`, e.g.
+`ergogen-gui-verify-<random>` or `ergogen-gui-gallery-<random>`), and run
+`git worktree prune`. Other worktrees may have live runs; never glob-delete
+temp folders or stop processes by name.
 
 ## Feature map
 
