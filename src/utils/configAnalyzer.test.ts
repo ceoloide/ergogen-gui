@@ -1,4 +1,6 @@
 import { createHash } from 'node:crypto';
+import * as ergogen from 'ergogen';
+import yaml from 'js-yaml';
 import { analyzeConfiguration, sha256 } from './configAnalyzer';
 
 /** The first 12 hex digits of the SHA-256 digest, as config_id holds them. */
@@ -53,7 +55,7 @@ points:
         t1:
       rows:
         1:
-  mirror: true
+  mirror: 0
 outlines:
   preview: {}
   _private: {}
@@ -187,7 +189,7 @@ points:
     // row counts for matrix: 2 (bottom, home), thumb: 1 (1) -> '2,1'
     expect(payload.matrix_row_counts).toBe('2,1');
 
-    // Key counts are doubled because points.mirror is true.
+    // Key counts are doubled because points.mirror is set.
     // Base keys in points for matrix: 4 (pinky_bottom, pinky_home, ring_bottom, ring_home). Doubled: 8.
     // Base keys in points for thumb: 1 (t1_1). Doubled: 2.
     // Total key count list: '8,2'
@@ -611,6 +613,76 @@ copy_of_pinky:
     });
   });
 
+  describe('mirrors that the engine accepts', () => {
+    // Runs the real engine, which rejects any other mirror, and passes its
+    // output on as ConfigContext does. The board has two keys and a zone
+    // without settings, whose single point is not part of a matrix.
+    const analyzeBoard = async (mirrors: {
+      points?: unknown;
+      zone?: unknown;
+    }) => {
+      const { canonical, points } = await ergogen.process(
+        {
+          points: {
+            zones: {
+              matrix: {
+                columns: { pinky: {}, ring: {} },
+                ...('zone' in mirrors && { mirror: mirrors.zone }),
+              },
+              logo: null,
+            },
+            ...('points' in mirrors && { mirror: mirrors.points }),
+          },
+        },
+        { debug: true }
+      );
+      return analyzeConfiguration(yaml.dump(canonical), yaml.dump(points), 0);
+    };
+
+    const mirrors: [string, unknown][] = [
+      ['a number', 200],
+      ['the number 0', 0],
+      ['a numeric expression', '2 * cx'],
+      ['an object', { ref: 'matrix_pinky', distance: 200 }],
+    ];
+
+    it.each(mirrors)(
+      'counts the keys of both halves when all points have %s as mirror',
+      async (_, mirror) => {
+        // Act
+        const payload = await analyzeBoard({ points: mirror });
+
+        // Assert
+        expect(payload.is_mirrored).toBe(true);
+        expect(payload.matrix_key_counts).toBe('4');
+        expect(payload.keyboard_keys).toBe(4);
+      }
+    );
+
+    it.each(mirrors)(
+      'counts the keys of both halves when a zone has %s as mirror',
+      async (_, mirror) => {
+        // Act
+        const payload = await analyzeBoard({ zone: mirror });
+
+        // Assert
+        expect(payload.is_mirrored).toBe(true);
+        expect(payload.matrix_key_counts).toBe('4');
+        expect(payload.keyboard_keys).toBe(4);
+      }
+    );
+
+    it('counts each key once when nothing has a mirror', async () => {
+      // Act
+      const payload = await analyzeBoard({});
+
+      // Assert
+      expect(payload.is_mirrored).toBe(false);
+      expect(payload.matrix_key_counts).toBe('2');
+      expect(payload.keyboard_keys).toBe(2);
+    });
+  });
+
   describe('keyboard_keys metric calculation', () => {
     const pointsYaml = `
 matrix_pinky_bottom:
@@ -631,7 +703,7 @@ points:
         pinky:
       rows:
         bottom:
-  mirror: true
+  mirror: 0
 pcbs:
   main:
     reversible: true
@@ -694,7 +766,7 @@ points:
         pinky:
       rows:
         bottom:
-  mirror: true
+  mirror: 0
 pcbs:
   main:
     reversible: false
