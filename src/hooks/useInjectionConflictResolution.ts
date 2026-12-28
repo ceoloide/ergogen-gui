@@ -1,4 +1,4 @@
-import { useState, useCallback, useMemo } from 'react';
+import { useState, useCallback, useMemo, useRef } from 'react';
 import {
   getInjectionConflicts,
   mergeInjectionArraysWithResolution,
@@ -26,6 +26,8 @@ interface InjectionConflictResolutionCallbacks {
   getCurrentInjections: () => string[][];
   /** Optional callback when all injections are processed */
   onComplete?: (config: string, injections: string[][]) => void | Promise<void>;
+  /** Optional callback when conflict resolution pauses to wait for user input */
+  onConflictPause?: () => void;
   /** Optional callback to set an error message */
   setError?: (error: string) => void;
 }
@@ -50,6 +52,8 @@ interface UseInjectionConflictResolutionReturn {
   ) => Promise<void>;
   /** Handle cancellation of conflict resolution */
   handleConflictCancel: () => void;
+  /** Silently dismiss any pending conflict queue (e.g., when superseded by a newer selection) */
+  clearConflicts: () => void;
 }
 
 /**
@@ -81,6 +85,7 @@ export const useInjectionConflictResolution = (
   const [pendingConfig, setPendingConfig] = useState<string | null>(null);
   const [pendingInjectionsAtConflict, setPendingInjectionsAtConflict] =
     useState<string[][] | null>(null);
+  const isFinalizingRef = useRef(false);
 
   /**
    * Processes injections with conflict resolution, showing dialog when conflicts are found.
@@ -147,6 +152,7 @@ export const useInjectionConflictResolution = (
         setPendingInjections(validInjections);
         setPendingConfig(config);
         setPendingInjectionsAtConflict(injectionsToUse);
+        callbacks.onConflictPause?.();
         return;
       }
 
@@ -179,42 +185,52 @@ export const useInjectionConflictResolution = (
       action: ConflictResolutionStrategy,
       applyToAllConflicts: boolean
     ): Promise<void> => {
-      if (!pendingInjections || !pendingConfig || conflictQueue.length === 0)
+      if (
+        isFinalizingRef.current ||
+        !pendingInjections ||
+        pendingConfig === null ||
+        conflictQueue.length === 0
+      )
         return;
 
       if (applyToAllConflicts) {
-        trackEvent('conflict_resolved', {
-          strategy: action,
-          apply_to_all: true,
-          remaining_count: conflictQueue.length,
-        });
-        // Apply action to ALL remaining conflicts
-        // We can do this by calling processInjectionsWithConflictResolution with the chosen strategy
-        // But we need to be careful: we want to apply this strategy to the *remaining* conflicts
-        // which are in pendingInjections.
+        isFinalizingRef.current = true;
+        const configToLoad = pendingConfig;
+        const baseInjections =
+          pendingInjectionsAtConflict || callbacks.getCurrentInjections();
+        const incomingInjections = pendingInjections;
+        const remainingCount = conflictQueue.length;
 
-        // Actually, mergeInjectionArraysWithResolution applies the strategy to ALL conflicts it finds.
-        // So if we just call it with the strategy, it will handle all of them.
-
-        const mergedInjections = mergeInjectionArraysWithResolution(
-          pendingInjections,
-          pendingInjectionsAtConflict || callbacks.getCurrentInjections(),
-          action
-        );
-
-        // Update context and load the config
-        callbacks.setInjectionInput(mergedInjections);
-        callbacks.setConfigInput(pendingConfig);
-        await callbacks.generateNow(pendingConfig, mergedInjections, {
-          pointsonly: false,
-        });
-        await callbacks.onComplete?.(pendingConfig, mergedInjections);
-
-        // Clean up state
+        // Clear conflict state synchronously before awaiting async work so
+        // double-clicks cannot trigger a second merge or generation.
         setConflictQueue([]);
         setPendingInjections(null);
         setPendingConfig(null);
         setPendingInjectionsAtConflict(null);
+
+        trackEvent('conflict_resolved', {
+          strategy: action,
+          apply_to_all: true,
+          remaining_count: remainingCount,
+        });
+
+        try {
+          const mergedInjections = mergeInjectionArraysWithResolution(
+            incomingInjections,
+            baseInjections,
+            action
+          );
+
+          // Update context and load the config
+          callbacks.setInjectionInput(mergedInjections);
+          callbacks.setConfigInput(configToLoad);
+          await callbacks.generateNow(configToLoad, mergedInjections, {
+            pointsonly: false,
+          });
+          await callbacks.onComplete?.(configToLoad, mergedInjections);
+        } finally {
+          isFinalizingRef.current = false;
+        }
       } else {
         trackEvent('conflict_resolved', {
           strategy: action,
@@ -277,29 +293,35 @@ export const useInjectionConflictResolution = (
           );
         }
 
-        // Update state
-        setPendingInjectionsAtConflict(updatedBase);
-        setPendingInjections(updatedNew);
-
         // If queue is empty after this, we are done!
         if (nextQueue.length === 0) {
-          // Final merge of whatever is left
-          const mergedInjections = mergeInjectionArraysWithResolution(
-            updatedNew,
-            updatedBase,
-            'skip' // Should be safe as conflicts are resolved
-          );
-
-          callbacks.setInjectionInput(mergedInjections);
-          callbacks.setConfigInput(pendingConfig);
-          await callbacks.generateNow(pendingConfig, mergedInjections, {
-            pointsonly: false,
-          });
-          await callbacks.onComplete?.(pendingConfig, mergedInjections);
-
+          isFinalizingRef.current = true;
+          const configToLoad = pendingConfig;
           setPendingInjections(null);
           setPendingConfig(null);
           setPendingInjectionsAtConflict(null);
+
+          try {
+            // Final merge of whatever is left
+            const mergedInjections = mergeInjectionArraysWithResolution(
+              updatedNew,
+              updatedBase,
+              'skip' // Should be safe as conflicts are resolved
+            );
+
+            callbacks.setInjectionInput(mergedInjections);
+            callbacks.setConfigInput(configToLoad);
+            await callbacks.generateNow(configToLoad, mergedInjections, {
+              pointsonly: false,
+            });
+            await callbacks.onComplete?.(configToLoad, mergedInjections);
+          } finally {
+            isFinalizingRef.current = false;
+          }
+        } else {
+          // Update state for remaining conflicts
+          setPendingInjectionsAtConflict(updatedBase);
+          setPendingInjections(updatedNew);
         }
       }
     },
@@ -313,16 +335,23 @@ export const useInjectionConflictResolution = (
   );
 
   /**
-   * Handles cancellation of conflict resolution.
+   * Silently clears any pending conflict state without tracking cancellation or setting an error.
    */
-  const handleConflictCancel = useCallback(() => {
-    trackEvent('conflict_cancelled', { remaining_count: conflictQueue.length });
+  const clearConflicts = useCallback(() => {
     setConflictQueue([]);
     setPendingInjections(null);
     setPendingConfig(null);
     setPendingInjectionsAtConflict(null);
+  }, []);
+
+  /**
+   * Handles cancellation of conflict resolution.
+   */
+  const handleConflictCancel = useCallback(() => {
+    trackEvent('conflict_cancelled', { remaining_count: conflictQueue.length });
+    clearConflicts();
     callbacks.setError?.('Loading cancelled by user');
-  }, [callbacks, conflictQueue.length]);
+  }, [callbacks, clearConflicts, conflictQueue.length]);
 
   const currentConflictSummary = useMemo(
     () =>
@@ -340,5 +369,6 @@ export const useInjectionConflictResolution = (
     processInjectionsWithConflictResolution,
     handleConflictResolution,
     handleConflictCancel,
+    clearConflicts,
   };
 };

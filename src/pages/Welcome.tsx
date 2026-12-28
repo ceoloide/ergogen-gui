@@ -490,7 +490,14 @@ const Welcome = () => {
     e.preventDefault();
   };
 
+  const isMountedRef = useRef(true);
+  const importRequestIdRef = useRef(0);
+  const hasPendingImportRef = useRef(false);
+  const configContextRef = useRef(configContext);
+  configContextRef.current = configContext;
+
   useEffect(() => {
+    isMountedRef.current = true;
     const handleOutsideClick = (e: MouseEvent) => {
       if (
         dropdownRef.current &&
@@ -500,7 +507,14 @@ const Welcome = () => {
       }
     };
     document.addEventListener('mousedown', handleOutsideClick);
-    return () => document.removeEventListener('mousedown', handleOutsideClick);
+    return () => {
+      isMountedRef.current = false;
+      if (hasPendingImportRef.current) {
+        hasPendingImportRef.current = false;
+        configContextRef.current?.setIsGenerating(false);
+      }
+      document.removeEventListener('mousedown', handleOutsideClick);
+    };
   }, []);
 
   const [isDragging, setIsDragging] = useState(false);
@@ -529,16 +543,29 @@ const Welcome = () => {
     processInjectionsWithConflictResolution,
     handleConflictResolution: handleConflictResolutionBase,
     handleConflictCancel: handleConflictCancelBase,
+    clearConflicts,
   } = useInjectionConflictResolution({
     setInjectionInput: (injections) =>
       configContext?.setInjectionInput(injections),
-    setConfigInput: (config) => configContext?.setConfigInput(config),
+    // Defer creating the saved configuration until conflicts are resolved
+    // so cancelling the dialog leaves no orphaned config in storage.
+    setConfigInput: (config) => {
+      configContext?.createNewConfig(config);
+    },
     generateNow: async (config, injections, options) => {
+      hasPendingImportRef.current = false;
       if (configContext) {
+        if (!config) {
+          configContext.setIsGenerating(false);
+        }
         await configContext.generateNow(config, injections, options);
       }
     },
     getCurrentInjections: () => configContext?.injectionInput || [],
+    onConflictPause: () => {
+      hasPendingImportRef.current = false;
+      configContext?.setIsGenerating(false);
+    },
     onComplete: async () => {
       setShouldNavigate(true);
     },
@@ -554,11 +581,15 @@ const Welcome = () => {
       queryParameters.has('forgejo') ||
       queryParameters.has('gitea');
 
-    if ((shouldNavigate || hasRemoteUrlParam) && configContext?.configInput) {
+    if (
+      !currentConflict &&
+      (shouldNavigate || hasRemoteUrlParam) &&
+      configContext?.configInput
+    ) {
       navigate('/');
       setShouldNavigate(false);
     }
-  }, [shouldNavigate, configContext?.configInput, navigate]);
+  }, [shouldNavigate, currentConflict, configContext?.configInput, navigate]);
 
   // Prune deleted configs on mount
   useEffect(() => {
@@ -567,6 +598,14 @@ const Welcome = () => {
 
   const handleSelectExample = async (configValue: string) => {
     if (configContext) {
+      importRequestIdRef.current += 1;
+      clearConflicts();
+      setIsRepoLoading(false);
+      setIsLocalLoading(false);
+      if (hasPendingImportRef.current) {
+        hasPendingImportRef.current = false;
+        configContext.setIsGenerating(false);
+      }
       // Determine if this is the empty config
       const isEmptyConfig = configValue === emptyConfig;
 
@@ -599,6 +638,14 @@ const Welcome = () => {
     if (configContext) {
       const cfg = configContext.configs.find((c) => c.id === id);
       if (cfg) {
+        importRequestIdRef.current += 1;
+        clearConflicts();
+        setIsRepoLoading(false);
+        setIsLocalLoading(false);
+        if (hasPendingImportRef.current) {
+          hasPendingImportRef.current = false;
+          configContext.setIsGenerating(false);
+        }
         configContext.selectConfig(id);
         trackEvent('saved_config_loaded', {
           stored_configs_count: configContext.configs.length,
@@ -669,6 +716,7 @@ const Welcome = () => {
   };
 
   const handleConflictCancel = () => {
+    hasPendingImportRef.current = false;
     handleConflictCancelBase();
     setIsLocalLoading(false);
     setIsRepoLoading(false);
@@ -678,6 +726,9 @@ const Welcome = () => {
   const handleGitProvider = () => {
     if (!repoInput || !configContext) return;
     const { setError, clearError, setIsGenerating } = configContext;
+    const requestId = ++importRequestIdRef.current;
+    clearConflicts();
+    setIsLocalLoading(false);
     setIsRepoLoading(true);
     setIsGenerating(true); // Show progress bar during loading
     clearError();
@@ -689,14 +740,19 @@ const Welcome = () => {
 
     const target = repositoryUrl(provider, repoInput);
     if ('error' in target) {
+      hasPendingImportRef.current = false;
       setError(target.error);
       setIsRepoLoading(false);
       setIsGenerating(false);
       return;
     }
 
+    hasPendingImportRef.current = true;
     fetchConfigFromUrl(target.url)
       .then(async (result) => {
+        if (!isMountedRef.current || requestId !== importRequestIdRef.current) {
+          return;
+        }
         if (configContext) {
           // Show rate limit warning if present
           if (result.rateLimitWarning) {
@@ -704,9 +760,7 @@ const Welcome = () => {
           }
 
           try {
-            configContext.createNewConfig(result.config);
-
-            // Process footprints with conflict resolution
+            // Process footprints with conflict resolution before creating config
             await processInjections(
               result.footprints,
               result.outlines,
@@ -722,6 +776,10 @@ const Welcome = () => {
         }
       })
       .catch((e) => {
+        if (!isMountedRef.current || requestId !== importRequestIdRef.current) {
+          return;
+        }
+        hasPendingImportRef.current = false;
         const providerName =
           provider === 'github'
             ? 'GitHub'
@@ -737,8 +795,9 @@ const Welcome = () => {
         setIsGenerating(false);
       })
       .finally(() => {
-        setIsRepoLoading(false);
-        // Note: isGenerating will be reset by generateNow or needs explicit reset on error
+        if (isMountedRef.current && requestId === importRequestIdRef.current) {
+          setIsRepoLoading(false);
+        }
       });
   };
 
@@ -753,8 +812,12 @@ const Welcome = () => {
     if (!configContext) return;
 
     const { setError, clearError, setIsGenerating } = configContext;
+    const requestId = ++importRequestIdRef.current;
+    clearConflicts();
+    setIsRepoLoading(false);
     setIsLocalLoading(true);
     setIsGenerating(true); // Show progress bar during file loading
+    hasPendingImportRef.current = true;
     clearError();
 
     // Report only a fixed file type, never any part of the local filename
@@ -763,15 +826,13 @@ const Welcome = () => {
       file_size: file.size,
     });
 
-    // Reset any pending conflict resolution state from previous loads
-    // Note: currentConflict is managed by the hook, so we only reset local state
-
     try {
       const result = await loadLocalFile(file);
+      if (!isMountedRef.current || requestId !== importRequestIdRef.current) {
+        return;
+      }
 
-      configContext.createNewConfig(result.config);
-
-      // Process footprints with conflict resolution
+      // Process footprints with conflict resolution before creating config
       await processInjections(
         result.footprints,
         result.outlines,
@@ -779,6 +840,10 @@ const Welcome = () => {
         result.config
       );
     } catch (error) {
+      if (!isMountedRef.current || requestId !== importRequestIdRef.current) {
+        return;
+      }
+      hasPendingImportRef.current = false;
       setError(
         `Failed to load local file: ${error instanceof Error ? error.message : 'Unknown error'}`
       );
@@ -787,8 +852,9 @@ const Welcome = () => {
       setIsLocalLoading(false);
       setIsGenerating(false);
     } finally {
-      setIsLocalLoading(false);
-      // Note: isGenerating will be reset by generateNow or needs explicit reset on error
+      if (isMountedRef.current && requestId === importRequestIdRef.current) {
+        setIsLocalLoading(false);
+      }
     }
   };
 

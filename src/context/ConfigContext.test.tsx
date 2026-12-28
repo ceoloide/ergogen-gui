@@ -4099,4 +4099,92 @@ pcbs:
       expect(autorouter.calls[0].options.signal?.aborted).toBe(true);
     });
   });
+
+  describe('synchronous config switch followed by generateNow', () => {
+    it('generates the newly created config in the same tick when autoGen is false and another config was active', async () => {
+      // Arrange
+      let contextValue!: NonNullable<ReturnType<typeof useConfigContext>>;
+      const Harness = () => {
+        const ctx = useConfigContext();
+        if (ctx) contextValue = ctx;
+        return null;
+      };
+
+      render(
+        <ConfigContextProvider>
+          <Harness />
+        </ConfigContextProvider>
+      );
+      act(() => {
+        contextValue.setAutoGen(false);
+        contextValue.createNewConfig('points: { mine: {} }');
+      });
+      mockErgogenWorker.postMessage.mockClear();
+
+      // Act: create a new config and call generateNow in the same tick
+      // (the same sequence Welcome uses after conflict resolution).
+      const importedConfig = 'points: { imported: {} }';
+      await act(async () => {
+        contextValue.createNewConfig(importedConfig);
+        await contextValue.generateNow(importedConfig, [], {
+          pointsonly: false,
+        });
+      });
+
+      // Assert: the worker receives the newly created config, not the stale active config
+      const generateCalls = mockErgogenWorker.postMessage.mock.calls
+        .map(([msg]) => msg)
+        .filter((msg) => msg?.type === 'generate');
+      expect(generateCalls).toHaveLength(1);
+      expect(generateCalls[0].inputConfig).toEqual({
+        points: { imported: {} },
+      });
+    });
+
+    it('generates the newly selected saved config in the same tick when autoGen is false', async () => {
+      // Arrange
+      let contextValue!: NonNullable<ReturnType<typeof useConfigContext>>;
+      const Harness = () => {
+        const ctx = useConfigContext();
+        if (ctx) contextValue = ctx;
+        return null;
+      };
+
+      render(
+        <ConfigContextProvider>
+          <Harness />
+        </ConfigContextProvider>
+      );
+
+      let firstId = '';
+      let secondId = '';
+      const secondConfig = 'points: { second: {} }';
+      act(() => {
+        contextValue.setAutoGen(false);
+        firstId = contextValue.createNewConfig('points: { first: {} }');
+        secondId = contextValue.createNewConfig(secondConfig);
+      });
+      act(() => {
+        contextValue.selectConfig(firstId);
+      });
+      mockErgogenWorker.postMessage.mockClear();
+
+      // Act: select secondId and generateNow in the same tick
+      await act(async () => {
+        contextValue.selectConfig(secondId);
+        await contextValue.generateNow(secondConfig, [], {
+          pointsonly: false,
+        });
+      });
+
+      // Assert
+      const generateCalls = mockErgogenWorker.postMessage.mock.calls
+        .map(([msg]) => msg)
+        .filter((msg) => msg?.type === 'generate');
+      expect(generateCalls).toHaveLength(1);
+      expect(generateCalls[0].inputConfig).toEqual({
+        points: { second: {} },
+      });
+    });
+  });
 });
