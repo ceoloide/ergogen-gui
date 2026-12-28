@@ -134,10 +134,13 @@ export const readInstalledEngine = (lockfile: string) => {
   const match = /^ {6}ergogen:\n {8}specifier: (.+)\n {8}version: (.+)$/m.exec(
     lockfile
   );
-  if (!match) throw new Error('The lockfile has no ergogen dependency.');
+  const [, rawSpecifier, rawVersion] = match ?? [];
+  if (!rawSpecifier || !rawVersion) {
+    throw new Error('The lockfile has no ergogen dependency.');
+  }
   const unquote = (text: string) => text.replace(/^(['"])(.*)\1$/, '$2');
-  const specifier = unquote(match[1]);
-  const version = unquote(match[2]);
+  const specifier = unquote(rawSpecifier);
+  const version = unquote(rawVersion);
   const tarball =
     /^https:\/\/codeload\.github\.com\/([^/]+)\/([^/]+)\/tar\.gz\/([0-9a-f]{40})$/.exec(
       version
@@ -177,7 +180,8 @@ export const verifyEngine = (
   const { source, commit } = github;
   if (
     request &&
-    (request[1].toLowerCase() !== source.toLowerCase() || request[2] !== commit)
+    (request[1]?.toLowerCase() !== source.toLowerCase() ||
+      request[2] !== commit)
   ) {
     throw new Error(
       `Installed ergogen from ${source} at ${commit}, expected ${request[1]} at ${request[2]}.`
@@ -218,10 +222,15 @@ const main = (command: string | undefined) => {
     const installedPackage = JSON.parse(
       readFileSync(join(root, 'node_modules/ergogen/package.json'), 'utf8')
     ) as { version: string };
+    const expected =
+      process.env.ERGOGEN_VERSION || manifest.dependencies.ergogen;
+    if (!expected) {
+      throw new Error('package.json has no ergogen dependency.');
+    }
     report(
       verifyEngine(
         readFileSync(join(root, 'node_modules/.pnpm/lock.yaml'), 'utf8'),
-        process.env.ERGOGEN_VERSION || manifest.dependencies.ergogen,
+        expected,
         installedPackage.version
       )
     );

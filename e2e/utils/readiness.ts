@@ -12,7 +12,8 @@ export const sampleMachine = (): MachineSample => {
     cpu.busy += times.user + times.nice + times.sys + times.irq;
     cpu.idle += times.idle;
   }
-  return { cpu, load: os.loadavg()[0] };
+  const [load = 0] = os.loadavg();
+  return { cpu, load };
 };
 
 // The app's own console lines for worker start-up, generation and STL work, and

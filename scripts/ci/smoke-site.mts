@@ -57,11 +57,11 @@ export function referencedFiles(
 ): { files: string[]; problems: string[] } {
   const files = new Set<string>();
   const problems: string[] = [];
-  for (const [, reference] of indexHtml.matchAll(
+  for (const [, reference = ''] of indexHtml.matchAll(
     /\s(?:src|href)=["']([^"']+)["']/g
   )) {
     if (/^[a-z][a-z\d+.-]*:|^\/\//i.test(reference)) continue;
-    const path = reference.split(/[?#]/)[0];
+    const [path = ''] = reference.split(/[?#]/);
     if (!path.startsWith(basePath)) {
       problems.push(`index.html references ${path} outside ${basePath}`);
     } else if (path.length > basePath.length) {

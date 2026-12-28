@@ -45,7 +45,7 @@ import { pathToFileURL } from 'node:url';
 export interface Stage {
   name: string;
   /** The program and its arguments. */
-  command: readonly string[];
+  command: readonly [program: string, ...args: string[]];
   /** Stages that must pass before this one starts. Each comes earlier. */
   after: readonly string[];
 }

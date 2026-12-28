@@ -112,26 +112,30 @@ export function checkReproducibleBuild({
     for (let run = 1; run <= runs; run += 1) {
       build(run);
       const hashes = hashFiles(output);
+      const [first] = builds;
       builds.push(hashes);
-      if (run === 1) {
+      if (first === undefined) {
         renameSync(output, firstBuild);
         print(`Build 1 of ${runs}: ${hashes.size} files.`);
         continue;
       }
-      const changed = findDifferences([builds[0], hashes]);
+      const changed = findDifferences([first, hashes]);
       for (const {
         path,
         hashes: [, hash],
       } of changed) {
-        if (hash !== null) keep(output, path, hash);
+        if (hash) keep(output, path, hash);
       }
       print(
         `Build ${run} of ${runs}: ${hashes.size} files, ${changed.length} not the same as in build 1.`
       );
     }
     differences = findDifferences(builds);
-    for (const { path, hashes } of differences) {
-      if (hashes[0] !== null) keep(firstBuild, path, hashes[0]);
+    for (const {
+      path,
+      hashes: [hash],
+    } of differences) {
+      if (hash) keep(firstBuild, path, hash);
     }
   } finally {
     rmSync(firstBuild, { recursive: true, force: true });

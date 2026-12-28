@@ -224,13 +224,13 @@ export async function assessPullRequest(
   const expected = validationRuns(head, attempt);
   for (const contractRun of expected) {
     const found = jobs.filter((job) => job.name === contractRun.name);
-    if (found.length !== 1) {
+    const [job] = found;
+    if (job === undefined || found.length !== 1) {
       problem(
         `attempt ${attempt} has ${found.length} ${contractRun.name} jobs`
       );
       continue;
     }
-    const job = found[0];
     result.jobs.push({
       name: contractRun.name,
       id: field(job, 'id', 'number', 'job'),
@@ -239,10 +239,11 @@ export async function assessPullRequest(
     const steps = list(job, 'steps', 'job');
     for (const step of contractRun.job.steps) {
       const matching = steps.filter((candidate) => candidate.name === step);
-      if (matching.length !== 1) {
+      const [match] = matching;
+      if (match === undefined || matching.length !== 1) {
         problem(`${contractRun.name} has ${matching.length} "${step}" steps`);
-      } else if (matching[0].conclusion !== 'success') {
-        problem(`step "${step}" concluded ${String(matching[0].conclusion)}`);
+      } else if (match.conclusion !== 'success') {
+        problem(`step "${step}" concluded ${String(match.conclusion)}`);
       }
     }
   }
@@ -252,11 +253,12 @@ export async function assessPullRequest(
   // is its check run id, so a same-named check from any other workflow,
   // app or attempt makes the result ambiguous.
   const required = jobs.filter((job) => job.name === requiredJob);
-  if (required.length !== 1) {
+  const [onlyRequired] = required;
+  if (onlyRequired === undefined || required.length !== 1) {
     problem(`attempt ${attempt} has ${required.length} ${requiredJob} jobs`);
     return finish(result);
   }
-  const jobId = field(required[0], 'id', 'number', 'job');
+  const jobId = field(onlyRequired, 'id', 'number', 'job');
   const checks = list(
     await github.json(
       `${api}/commits/${head}/check-runs?check_name=${requiredJob}&filter=latest&per_page=100`
@@ -290,11 +292,11 @@ export async function assessPullRequest(
       'artifacts',
       'artifacts'
     ).filter((artifact) => artifact.name === name);
-    if (artifacts.length !== 1) {
+    const [artifact] = artifacts;
+    if (artifact === undefined || artifacts.length !== 1) {
       problem(`run ${runId} has ${artifacts.length} artifacts named ${name}`);
       continue;
     }
-    const artifact = artifacts[0];
     const artifactId = field(artifact, 'id', 'number', 'artifact');
     const digest = optionalString(artifact, 'digest') ?? '';
     result.artifacts.push({ id: artifactId, name, digest });

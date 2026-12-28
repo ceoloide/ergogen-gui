@@ -143,7 +143,7 @@ test('downloads the outputs and configurations that the user chooses', async ({
       'the archive holds the pasted configuration'
     ).toBe(config);
     expect(
-      dxfGeometry(files['outputs/outlines/plate.dxf']),
+      dxfGeometry(files['outputs/outlines/plate.dxf'] ?? ''),
       'the lines of plate.dxf in the archive'
     ).toEqual(plateGeometry);
     journey.observe('archive', { name: file.name, files: sortedNames(files) });

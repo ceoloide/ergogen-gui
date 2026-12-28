@@ -60,10 +60,17 @@ async function difference(page: Page, picture: Buffer, slide: Buffer) {
         context.drawImage(bitmap, 0, 0);
         return context.getImageData(0, 0, bitmap.width, bitmap.height);
       };
-      const [a, b] = await Promise.all(images.map(decode));
+      const [a, b] = await Promise.all([
+        decode(images.picture),
+        decode(images.slide),
+      ]);
       const channel = (x: number, y: number, c: number) => {
         const i = (y * a.width + x) * 4 + c;
-        return Math.abs(a.data[i] - b.data[i]);
+        const [levelA, levelB] = [a.data[i], b.data[i]];
+        if (levelA === undefined || levelB === undefined) {
+          throw new Error('The pictures do not have the same size');
+        }
+        return Math.abs(levelA - levelB);
       };
       let sum = 0;
       for (let y = 0; y < a.height; y++) {
@@ -84,7 +91,10 @@ async function difference(page: Page, picture: Buffer, slide: Buffer) {
       return { mean: sum / (a.width * a.height * 3), corner };
     },
     {
-      images: [picture, slide].map((png) => png.toString('base64')),
+      images: {
+        picture: picture.toString('base64'),
+        slide: slide.toString('base64'),
+      },
       corners,
     }
   );

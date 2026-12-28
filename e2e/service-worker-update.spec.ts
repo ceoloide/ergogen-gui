@@ -90,7 +90,8 @@ test.describe('Service worker update', () => {
     const proxyRequests: string[] = [];
     const proxy = net.createServer((socket) =>
       socket.once('data', (data) => {
-        proxyRequests.push(data.toString().split('\r\n')[0]);
+        const [requestLine = ''] = data.toString().split('\r\n');
+        proxyRequests.push(requestLine);
         socket.destroy();
       })
     );

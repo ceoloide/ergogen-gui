@@ -318,8 +318,11 @@ export async function main(
       allowPositionals: true,
       options: { 'metrics-file': { type: 'string' } },
     });
-    if (positionals.length !== 1) throw new Error('Give one site.');
-    url = resolveSite(positionals[0], env);
+    const [site] = positionals;
+    if (site === undefined || positionals.length !== 1) {
+      throw new Error('Give one site.');
+    }
+    url = resolveSite(site, env);
     const file = values['metrics-file'];
     metrics = file === undefined ? undefined : readMetrics(file, url);
   } catch (error) {

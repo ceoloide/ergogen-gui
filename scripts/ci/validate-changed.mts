@@ -101,6 +101,9 @@ export function listChanges(directory: string): {
     .filter((field) => field !== '');
   for (let index = 0; index < diff.length; index += 2) {
     const [status, path] = [diff[index], diff[index + 1]];
+    if (path === undefined) {
+      throw new Error(`git diff gave the status ${status} without a path.`);
+    }
     changes.set(
       path,
       status === 'A' ? 'added' : status === 'D' ? 'deleted' : 'modified'
@@ -461,7 +464,7 @@ function lintPlan(
   lintScript: string,
   changes: readonly ChangedFile[],
   files: readonly string[]
-): { command: string[]; lines: string[] } {
+): { command: Stage['command']; lines: string[] } {
   const steps = lintScript.split(' && ');
   if (!steps.includes('pnpm lint:js')) {
     throw new Error(
@@ -526,7 +529,11 @@ export function planStages(
     plan.stages.push(validationStage(name));
     plan.lines.push(`${name} runs in full: ${reason}.`);
   };
-  const runOnChanges = (name: string, command: string[], line: string) => {
+  const runOnChanges = (
+    name: string,
+    command: Stage['command'],
+    line: string
+  ) => {
     plan.stages.push({ ...validationStage(name), command });
     plan.lines.push(line);
   };
@@ -546,7 +553,8 @@ export function planStages(
     runOnChanges(
       'format:check',
       [
-        ...['pnpm', 'exec', 'prettier', '--check', '--ignore-unknown'],
+        'pnpm',
+        ...['exec', 'prettier', '--check', '--ignore-unknown'],
         ...present.map(argument),
       ],
       `format:check runs Prettier on ${changedFiles(present.length)}.`
@@ -556,7 +564,7 @@ export function planStages(
   const lint = triggered(fullRunTriggers.lint);
   if (lint) runInFull('lint', lint);
   else {
-    const { command, lines } = lintPlan(scripts.lint, changes, present);
+    const { command, lines } = lintPlan(scripts.lint ?? '', changes, present);
     plan.stages.push({ ...validationStage('lint'), command });
     plan.lines.push(...lines);
   }
@@ -566,7 +574,8 @@ export function planStages(
     plan.stages.push({
       ...validationStage(name),
       command: [
-        ...['pnpm', 'run', name, '--incremental', '--tsBuildInfoFile'],
+        'pnpm',
+        ...['run', name, '--incremental', '--tsBuildInfoFile'],
         `${typeScriptCache}/${project}.tsbuildinfo`,
       ],
     });
@@ -613,7 +622,8 @@ export function planStages(
     runOnChanges(
       'test:unit',
       [
-        ...['pnpm', 'exec', 'vitest', 'related', '--run', '--passWithNoTests'],
+        'pnpm',
+        ...['exec', 'vitest', 'related', '--run', '--passWithNoTests'],
         '--reporter=default',
         ...present.map(argument),
         ...readers.map(({ test }) => argument(test)),

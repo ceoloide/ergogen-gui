@@ -375,12 +375,16 @@ export interface StageResult {
   passed: boolean;
 }
 
+/** The median of whole numbers, rounded to a whole number. */
 const median = (values: readonly number[]) => {
   const sorted = [...values].sort((a, b) => a - b);
   const middle = Math.floor(sorted.length / 2);
-  return sorted.length % 2 === 1
-    ? sorted[middle]
-    : Math.round((sorted[middle - 1] + sorted[middle]) / 2);
+  const upper = sorted[middle];
+  const lower = sorted.length % 2 === 1 ? upper : sorted[middle - 1];
+  if (lower === undefined || upper === undefined) {
+    throw new Error('An empty list has no median');
+  }
+  return Math.round((lower + upper) / 2);
 };
 
 /**
@@ -560,7 +564,8 @@ async function main() {
   const commit = git('rev-parse', 'HEAD').trim();
   const dirty = git('status', '--porcelain').trim() !== '';
   const counts = countPatterns(readSourceFiles());
-  const loadAverage = Number(loadavg()[0].toFixed(2));
+  const [load = 0] = loadavg();
+  const loadAverage = Number(load.toFixed(2));
   const runs: ValidationRun[] = [];
   for (let round = 1; round <= rounds; round++) {
     process.stderr.write(`\n[metrics] Round ${round} of ${rounds}\n`);

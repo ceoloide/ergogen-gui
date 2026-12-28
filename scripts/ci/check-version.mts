@@ -54,8 +54,11 @@ function parseVersion(value: unknown, source: string): Version {
       `The package.json of ${source} has ${found}. A version is three numbers separated by dots, such as 0.19.4.`
     );
   }
-  const [major, minor, patch] = match.slice(1).map(Number);
-  return { major, minor, patch };
+  return {
+    major: Number(match[1]),
+    minor: Number(match[2]),
+    patch: Number(match[3]),
+  };
 }
 
 const format = ({ major, minor, patch }: Version) =>
@@ -88,8 +91,10 @@ export function checkVersion(
   );
   const changes = changedFiles.some(changesWebApp);
   const steps = stepsAbove(baseVersion).map(format);
-  const [nextPatch] = steps;
-  const accepted = changes ? [nextPatch] : [format(baseVersion), ...steps];
+  // The first step is the next patch.
+  const accepted = changes
+    ? steps.slice(0, 1)
+    : [format(baseVersion), ...steps];
   return {
     base: format(baseVersion),
     pullRequest: pullRequestVersion,
@@ -150,13 +155,13 @@ function readComparison(
 
   let merged: string;
   try {
-    merged = git(
+    [merged = ''] = git(
       'merge-tree',
       '--write-tree',
       '--no-messages',
       baseCommit,
       headCommit
-    ).split('\n')[0];
+    ).split('\n');
   } catch (error) {
     const { status, stderr } = error as { status?: number; stderr?: string };
     throw new CannotCheckError(

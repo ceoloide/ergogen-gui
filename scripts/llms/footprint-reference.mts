@@ -85,15 +85,15 @@ function describeParam(definition: unknown): Param {
 // The leading comment of a source file, without its comment markers.
 function headerCommentOf(source: string): string[] {
   const lines = source.split('\n');
-  if (lines[0].trimStart().startsWith('/*')) {
+  const [firstLine = ''] = lines;
+  if (firstLine.trimStart().startsWith('/*')) {
     const end = lines.findIndex((line) => line.includes('*/'));
-    const comment = lines.slice(0, end === -1 ? lines.length : end + 1);
-    comment[0] = comment[0].replace(/^\s*\/\*/, '');
-    comment[comment.length - 1] = comment[comment.length - 1].replace(
-      /\*\/.*$/,
-      ''
-    );
-    return comment;
+    return lines
+      .slice(0, end === -1 ? lines.length : end + 1)
+      .join('\n')
+      .replace(/^\s*\/\*/, '')
+      .replace(/\*\/.*$/, '')
+      .split('\n');
   }
   const end = lines.findIndex((line) => !line.trimStart().startsWith('//'));
   return lines
@@ -213,11 +213,11 @@ function readFootprintIndex(): FootprintIndex {
   const names = Object.keys(index);
   return {
     commit,
-    ceoloide: names
-      .filter((name) => name.startsWith(CEOLOIDE_PREFIX))
-      .map((name) => ({
+    ceoloide: Object.entries(index)
+      .filter(([name]) => name.startsWith(CEOLOIDE_PREFIX))
+      .map(([name, { params }]) => ({
         name,
-        params: index[name].params ?? {},
+        params: params ?? {},
         source: readFileSync(join(footprints, `${name}.js`), 'utf8'),
       })),
     builtIn: names.filter((name) => !name.includes('/')),
