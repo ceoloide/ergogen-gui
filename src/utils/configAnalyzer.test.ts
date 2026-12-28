@@ -261,8 +261,7 @@ points:
       'K50;10;15',
     ].join('|');
 
-    const expectedInput = `sweep|david|${expectedPointsStr}`;
-    const expectedHash = sha256(expectedInput).substring(0, 12);
+    const expectedHash = sha256(expectedPointsStr).substring(0, 12);
     expect(payload.config_id).toBe(expectedHash);
   });
 
@@ -289,7 +288,7 @@ pt_a:
     expect(payload.config_id).toBeDefined();
   });
 
-  it('hashes the meta name, the author, and each point as its type, x, y and r rounded to hundredths', () => {
+  it('hashes only the points, each as its type, x, y and r rounded to hundredths', () => {
     // Arrange
     const canonical = `
 meta:
@@ -325,28 +324,43 @@ thumb:
     const payload = analyzeConfiguration(canonical, points, 0);
 
     // Assert
-    expect(payload.config_id).toBe(
-      configIdOf('sweep|david|K1.01;-2.5;15|A30;4;0')
-    );
+    expect(payload.config_id).toBe(configIdOf('K1.01;-2.5;15|A30;4;0'));
   });
 
-  it('hashes a configuration without meta under the names no_name and no_author', () => {
+  it('gives one config_id to the same key positions under any name and author', () => {
     // Arrange
-    const points = `
-thumb:
-  x: 1
-  y: 2
-  r: 0
-  meta:
-    zone:
-      name: thumb
-`;
+    const renamed = sampleCanonical
+      .replace('name: sweep', 'name: corne')
+      .replace('author: david', 'author: foostan');
+    const withoutMeta = sampleCanonical.replace(
+      /meta:\n {2}name: .*\n {2}author: .*\n/,
+      ''
+    );
+    expect(yaml.load(renamed)).toHaveProperty('meta', {
+      name: 'corne',
+      author: 'foostan',
+    });
+    expect(yaml.load(withoutMeta)).not.toHaveProperty('meta');
 
     // Act
-    const payload = analyzeConfiguration('points: {}', points, 0);
+    const [original, ...others] = [sampleCanonical, renamed, withoutMeta].map(
+      (canonical) => analyzeConfiguration(canonical, samplePoints, 0).config_id
+    );
 
     // Assert
-    expect(payload.config_id).toBe(configIdOf('no_name|no_author|A1;2;0'));
+    expect(others).toEqual([original, original]);
+  });
+
+  it('gives different key positions different config_id values under one name and author', () => {
+    // Arrange
+    const movedPoints = samplePoints.replace('x: 50', 'x: 51');
+
+    // Act
+    const original = analyzeConfiguration(sampleCanonical, samplePoints, 0);
+    const moved = analyzeConfiguration(sampleCanonical, movedPoints, 0);
+
+    // Assert
+    expect(moved.config_id).not.toBe(original.config_id);
   });
 
   it('hashes a point without data or metadata as a point outside every zone', () => {
@@ -368,9 +382,7 @@ no_meta:
     const payload = analyzeConfiguration('', points, 0);
 
     // Assert
-    expect(payload.config_id).toBe(
-      configIdOf('no_name|no_author|A0;0;0|A1;2;0|A3;4;0')
-    );
+    expect(payload.config_id).toBe(configIdOf('A0;0;0|A1;2;0|A3;4;0'));
   });
 
   it('counts the outlines whose names do not start with an underscore', () => {
