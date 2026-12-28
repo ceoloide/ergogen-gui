@@ -63,7 +63,11 @@ interface Workflow {
 const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const packageJson = JSON.parse(
   readFileSync(resolve(projectRoot, 'package.json'), 'utf8')
-) as { scripts: Record<string, string> };
+) as {
+  scripts: Record<string, string>;
+  dependencies: Record<string, string>;
+  devDependencies: Record<string, string>;
+};
 
 const readWorkflow = (name: string) =>
   yaml.load(
@@ -75,7 +79,16 @@ const mutation = readWorkflow('mutation.yaml');
 const gallery = readWorkflow('gallery.yaml');
 const preview = readWorkflow('preview.yaml');
 const title = readWorkflow('title.yaml');
-const workflows = [ci, deployment, mutation, gallery, preview, title];
+const dependabotAutoMerge = readWorkflow('dependabot-auto-merge.yaml');
+const workflows = [
+  ci,
+  dependabotAutoMerge,
+  deployment,
+  mutation,
+  gallery,
+  preview,
+  title,
+];
 const { build, deploy, rollback, smoke } = deployment.jobs;
 const writeJobs = ['deploy', 'rollback'];
 // Every job whose token may do more than read the repository, and what it may
@@ -84,6 +97,10 @@ const widerAccess = new Map<Job, Record<string, string>>([
   [deploy, { contents: 'write' }],
   [rollback, { contents: 'write' }],
   [preview.jobs.deploy, { 'pull-requests': 'write' }],
+  [
+    dependabotAutoMerge.jobs['auto-merge'],
+    { contents: 'write', 'pull-requests': 'write' },
+  ],
 ]);
 const action = (job: Job, name: string) =>
   job.steps.find((step) => step.uses?.startsWith(name + '@'));
@@ -153,6 +170,7 @@ describe('HC-013a deployment policy', () => {
       readdirSync(resolve(projectRoot, '.github/workflows')).sort()
     ).toEqual([
       'ci.yaml',
+      'dependabot-auto-merge.yaml',
       'deploy.yaml',
       'gallery.yaml',
       'mutation.yaml',
@@ -794,6 +812,114 @@ describe('pull request title check', () => {
       group: 'title-${{ github.event.pull_request.number }}',
       'cancel-in-progress': true,
     });
+  });
+});
+
+describe('Dependabot updates', () => {
+  interface Group {
+    patterns?: string[];
+    'dependency-type'?: string;
+    'update-types'?: string[];
+  }
+  const { updates } = yaml.load(
+    readFileSync(resolve(projectRoot, '.github/dependabot.yml'), 'utf8')
+  ) as {
+    updates: {
+      'package-ecosystem': string;
+      ignore?: unknown;
+      groups: Record<string, Group>;
+    }[];
+  };
+  const npm = updates.find((entry) => entry['package-ecosystem'] === 'npm')!;
+  const job = dependabotAutoMerge.jobs['auto-merge'];
+  const [metadata, merge] = job.steps;
+
+  it('groups minor and patch updates of development dependencies apart from the major updates of each family', () => {
+    // Arrange
+    const { development, ...families } = npm.groups;
+
+    // Assert: a family that took minor updates would take them from the group
+    // that merges on its own, and could mix in production dependencies.
+    expect(development).toEqual({
+      'dependency-type': 'development',
+      'update-types': ['minor', 'patch'],
+    });
+    expect(Object.keys(families)).toEqual([
+      'vite',
+      'vitest',
+      'eslint',
+      'react',
+    ]);
+    for (const family of Object.values(families)) {
+      expect(family['update-types']).toEqual(['major']);
+    }
+  });
+
+  it('names a direct dependency with each pattern of a group', () => {
+    // Arrange
+    const names = Object.keys({
+      ...packageJson.dependencies,
+      ...packageJson.devDependencies,
+    });
+    const patterns = Object.values(npm.groups).flatMap(
+      (group) => group.patterns ?? []
+    );
+
+    // Act
+    const unused = patterns.filter((pattern) => {
+      const [start, end] = pattern.split('*');
+      return !names.some((name) =>
+        end === undefined ? name === pattern : name.startsWith(start)
+      );
+    });
+
+    // Assert
+    expect(patterns.length).toBeGreaterThan(0);
+    expect(unused).toEqual([]);
+  });
+
+  it('holds only TypeScript 7', () => {
+    // Assert
+    expect(npm.ignore).toEqual([
+      { 'dependency-name': 'typescript', versions: ['>= 7.0.0'] },
+    ]);
+  });
+
+  it('runs auto-merge only for a pull request to main that Dependabot opened and last pushed, in the repository with the ruleset', () => {
+    // Assert: pull_request_target would give a fork a write token.
+    expect(dependabotAutoMerge.on).toEqual({
+      pull_request: { branches: ['main'] },
+    });
+    expect(Object.keys(dependabotAutoMerge.jobs)).toEqual(['auto-merge']);
+    expect(job.if).toBe(
+      "github.repository == 'ceoloide/ergogen-gui' && github.event.pull_request.user.login == 'dependabot[bot]' && github.event.sender.login == 'dependabot[bot]'"
+    );
+  });
+
+  it('turns on auto-merge only for minor and patch updates of npm development dependencies', () => {
+    // Assert: the metadata step has no input, so it verifies the author and
+    // the signature of the commit, and fails the job when they are wrong.
+    expect(job.steps).toHaveLength(2);
+    expect(metadata.uses).toMatch(/^dependabot\/fetch-metadata@/);
+    expect(metadata.id).toBe('metadata');
+    expect(metadata.with).toBeUndefined();
+    expect(merge.if).toBe(
+      "steps.metadata.outputs.package-ecosystem == 'npm_and_yarn' && steps.metadata.outputs.dependency-type == 'direct:development' && (steps.metadata.outputs.update-type == 'version-update:semver-minor' || steps.metadata.outputs.update-type == 'version-update:semver-patch')"
+    );
+    for (const step of [job, ...job.steps]) {
+      expect(step['continue-on-error']).toBeUndefined();
+    }
+  });
+
+  it('leaves the merge to the required checks, and passes the token only to that step', () => {
+    // Assert: --auto waits for the ruleset, and --admin would bypass it.
+    expect(merge.run).toBe('gh pr merge --auto --squash "$PR_URL"');
+    expect(merge.env).toEqual({
+      GH_TOKEN: '${{ github.token }}',
+      PR_URL: '${{ github.event.pull_request.html_url }}',
+    });
+    expect(job.env).toBeUndefined();
+    expect(metadata.env).toBeUndefined();
   });
 });
 
