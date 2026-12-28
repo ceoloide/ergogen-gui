@@ -352,10 +352,9 @@ const AppContent = ({
       }
     },
     getCurrentInjections: () => configContext?.injectionInput || [],
-    onComplete: async (config, injections) => {
+    onComplete: async (_config, injections) => {
       // Store merged result in localStorage to persist
       localStorage.setItem('ergogen:injection', JSON.stringify(injections));
-      configContext?.loadPreview(config);
     },
     setError: (error) => configContext?.setError(error),
   });

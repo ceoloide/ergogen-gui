@@ -1,5 +1,30 @@
 # Changelog
 
+## Share Links and Switching Keep Your Work Intact
+
+December 28, 2026
+
+A share link that carried its own footprints could open without its PCB, or
+with no outputs at all. An edit from the moment before you opened another
+configuration or link could replace what you had just opened.
+
+Now a share link always shows everything it generates, and each configuration
+keeps its own text and thumbnail when you move between them.
+
+**What changed:**
+
+- **Share links with libraries**: The outputs of the link appear, also with
+  **Auto-generate** or **Auto-generate PCB & 3D** turned off.
+- **Shared previews**: A preview no longer changes the thumbnail of a saved
+  configuration, and it stays open when you delete one.
+- **Switching while you type**: An edit that was not saved yet no longer lands
+  in the configuration or link that you open next.
+- **New configurations**: An example or a saved configuration that you open
+  after **New** generates at once, also with **Auto-generate** turned off.
+- **PCBs when you open**: With **Auto-generate PCB & 3D** turned off, a
+  configuration that you reload or open from the Welcome page keeps its PCBs
+  and 3D models until you edit it.
+
 ## Route Your PCB in the Browser (Experimental)
 
 December 21, 2026

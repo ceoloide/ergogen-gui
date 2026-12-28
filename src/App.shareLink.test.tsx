@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import guiPkg from '../package.json';
 import { encodeConfig } from './utils/share';
@@ -13,9 +13,15 @@ const [major, minor, patch] = guiPkg.version.split('.').map(Number);
 const newerGuiVersion = `${major}.${minor + 1}.${patch}`;
 
 // App reads the hash once per module instance, so each test imports a new one.
-const openLink = async (hash: string) => {
+const openLink = async (hash: string, ergogenWorker?: Worker) => {
   vi.resetModules();
   const { default: App } = await import('./App');
+  if (ergogenWorker) {
+    const workerFactory = await import('./workers/workerFactory');
+    vi.spyOn(workerFactory, 'createErgogenWorker').mockReturnValue(
+      ergogenWorker
+    );
+  }
   window.history.replaceState({}, '', `/#${hash}`);
   render(
     <MemoryRouter initialEntries={['/']}>
@@ -132,5 +138,77 @@ describe('App opening a share link', () => {
       screen.getByText(/The shared configuration link is invalid or corrupted/)
     ).toBeInTheDocument();
     expect(window.location.hash).toBe('');
+  });
+
+  describe('with a footprint', () => {
+    const sharedBoard = 'points: {zones: {shared: {}}}\npcbs: {board: {}}';
+
+    // Answers each request after a second, longer than auto-generation waits,
+    // with the PCBs that the request asked for.
+    const createSlowWorker = () => {
+      const worker = Object.assign(new EventTarget(), {
+        onmessage: null as Worker['onmessage'],
+        onmessageerror: null,
+        onerror: null,
+        terminate: vi.fn(),
+        postMessage: vi.fn(
+          (request: {
+            requestId: string;
+            inputConfig: { pcbs?: Record<string, unknown> };
+          }) => {
+            const pcbs = Object.keys(request.inputConfig.pcbs ?? {});
+            setTimeout(() => {
+              worker.onmessage?.call(
+                worker,
+                new MessageEvent('message', {
+                  data: {
+                    type: 'success',
+                    requestId: request.requestId,
+                    warnings: [],
+                    results: {
+                      demo: { svg: '<svg></svg>' },
+                      pcbs: Object.fromEntries(
+                        pcbs.map((name) => [name, '(kicad_pcb)'])
+                      ),
+                    },
+                  },
+                })
+              );
+            }, 1000);
+          }
+        ),
+      });
+      return worker;
+    };
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+    });
+
+    it.each([
+      ['Auto-generate', { autoGen: false, autoGen3D: true }],
+      ['Auto-generate PCB & 3D', { autoGen: true, autoGen3D: false }],
+    ])('lists the PCB of the link while %s is off', async (_name, settings) => {
+      localStorage.setItem('ergogen:settings', JSON.stringify(settings));
+
+      await openLink(
+        encodeConfig(sharedBoard, [footprint('shared content')]),
+        createSlowWorker()
+      );
+      // The effects of one step start the timers of the next.
+      for (let step = 0; step < 4; step += 1) {
+        await act(() => vi.advanceTimersByTimeAsync(1000));
+      }
+
+      expect(screen.getByText('board.kicad_pcb')).toBeInTheDocument();
+      expect(
+        JSON.parse(localStorage.getItem('ergogen:injection') ?? 'null')
+      ).toEqual([footprint('shared content')]);
+    });
   });
 }, 20000);

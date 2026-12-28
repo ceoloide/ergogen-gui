@@ -1,6 +1,6 @@
 import type { Mock } from 'vitest';
 import React from 'react';
-import { render } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import ConfigEditor from './ConfigEditor';
 import { useConfigContext } from '../context/ConfigContext';
 import { trackEvent } from '../utils/analytics';
@@ -11,7 +11,7 @@ const mockEditor = {
   getValue: vi.fn(() => mockEditorValue),
   setValue: vi.fn(),
   hasTextFocus: vi.fn(() => false),
-  onDidBlurEditorText: vi.fn(),
+  onDidBlurEditorText: vi.fn((_onBlur: () => void) => {}),
   addAction: vi.fn((action: { run: () => void }) => {
     capturedAction = action;
   }),
@@ -23,12 +23,31 @@ const mockMonaco = {
 };
 
 vi.mock('@monaco-editor/react', () => ({
-  Editor: ({ onMount }: { onMount?: (e: unknown, m: unknown) => void }) => {
+  Editor: ({
+    onMount,
+    onChange,
+    defaultValue,
+  }: {
+    onMount?: (e: unknown, m: unknown) => void;
+    onChange?: (value: string) => void;
+    defaultValue?: string;
+  }) => {
     const onMountRef = React.useRef(onMount);
     React.useEffect(() => {
       onMountRef.current?.(mockEditor, mockMonaco);
     }, []);
-    return <div data-testid="monaco-mock" />;
+    // The browser blurs a focused editor when React removes it.
+    React.useLayoutEffect(
+      () => () => mockEditor.onDidBlurEditorText.mock.lastCall?.[0](),
+      []
+    );
+    return (
+      <textarea
+        aria-label="Editor content"
+        defaultValue={defaultValue}
+        onChange={(event) => onChange?.(event.target.value)}
+      />
+    );
   },
 }));
 
@@ -90,6 +109,73 @@ describe('ConfigEditor', () => {
     );
     expect(trackEvent).toHaveBeenCalledWith('shortcut_used', {
       action: 'generate',
+    });
+  });
+
+  describe('with an edit that is not saved yet', () => {
+    const setConfigInput = vi.fn();
+    let latestText: string | undefined;
+    const open = (document: { configInput: string }) => {
+      latestText = document.configInput;
+      (useConfigContext as Mock).mockReturnValue({
+        getRealtimeConfigInput: () => latestText,
+        updateRealtimeConfigInput: (text: string) => {
+          latestText = text;
+        },
+        setConfigInput,
+        injectionInput: [],
+        generateNow: vi.fn(),
+        isPreview: false,
+        previewVersion: 0,
+        ...document,
+      });
+    };
+    const editor = () =>
+      screen.getByRole('textbox', { name: 'Editor content' });
+    const type = (value: string) =>
+      fireEvent.change(editor(), { target: { value } });
+    const waitPastSave = () => act(() => vi.advanceTimersByTime(1000));
+
+    const configA = { activeConfigId: 'cfg-a', configInput: 'a: 1' };
+    const configB = { activeConfigId: 'cfg-b', configInput: 'b: 1' };
+    // A preview keeps the ID of the configuration that was open before it.
+    const previewB = { ...configA, isPreview: true, previewVersion: 1 };
+    const previewC = { ...previewB, configInput: 'c: 1', previewVersion: 2 };
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('saves the edit while the same configuration stays open', () => {
+      open(configA);
+      const { rerender } = render(<ConfigEditor />);
+
+      type('a: 2');
+      rerender(<ConfigEditor />);
+      waitPastSave();
+
+      expect(setConfigInput.mock.calls).toEqual([['a: 2']]);
+    });
+
+    it.each([
+      ['another configuration', configA, configB],
+      ['a shared preview', configA, { ...previewB, configInput: 'b: 1' }],
+      ['a second shared preview', previewB, previewC],
+    ])('drops the edit when %s opens', (_name, before, after) => {
+      open(before);
+      const { rerender } = render(<ConfigEditor />);
+
+      type('a: 2');
+      open(after);
+      rerender(<ConfigEditor />);
+      waitPastSave();
+
+      expect(setConfigInput).not.toHaveBeenCalled();
+      expect(editor()).toHaveValue(after.configInput);
     });
   });
 });

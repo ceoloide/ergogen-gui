@@ -3,6 +3,7 @@ import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
 import SideNavigation from './SideNavigation';
 import { useConfigContext } from '../context/ConfigContext';
+import { theme } from '../theme/theme';
 import guiPkg from '../../package.json';
 import { getSemverFromErgogenVersion } from '../utils/version';
 
@@ -152,6 +153,59 @@ describe('SideNavigation', () => {
       expect.stringContaining('Keyboard Alpha')
     );
     expect(mockContextValue.deleteConfig).toHaveBeenCalledWith('1');
+  });
+
+  describe('while a shared preview is open', () => {
+    const openPreview = (configs = mockConfigs) =>
+      (useConfigContext as Mock).mockReturnValue({
+        ...mockContextValue,
+        configs,
+        isPreview: true,
+      });
+
+    it('highlights no saved configuration', () => {
+      const { unmount } = renderComponent();
+      expect(screen.getByTitle('Keyboard Alpha')).toHaveStyle({
+        fontWeight: theme.fontWeights.semiBold,
+      });
+      unmount();
+
+      openPreview();
+      renderComponent();
+
+      expect(screen.getByTitle('Keyboard Alpha')).toHaveStyle({
+        fontWeight: theme.fontWeights.regular,
+      });
+    });
+
+    it.each([
+      ['the configuration that was open before', mockConfigs],
+      ['the last configuration', mockConfigs.slice(0, 1)],
+    ])('stays on the preview after deleting %s', (_name, configs) => {
+      openPreview(configs);
+      renderComponent();
+
+      fireEvent.click(
+        screen.getByRole('button', {
+          name: 'Delete configuration Keyboard Alpha',
+        })
+      );
+
+      expect(mockContextValue.deleteConfig).toHaveBeenCalledWith('1');
+      expect(mockNavigate).not.toHaveBeenCalled();
+    });
+  });
+
+  it('opens the welcome page after deleting the open configuration', () => {
+    renderComponent();
+
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Delete configuration Keyboard Alpha',
+      })
+    );
+
+    expect(mockNavigate).toHaveBeenCalledWith('/new');
   });
 
   it('sorts configurations by updatedAt desc, then createdAt desc, then name asc', () => {

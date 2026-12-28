@@ -2793,6 +2793,183 @@ pcbs:
     });
   });
 
+  describe('Workspace switches', () => {
+    const savedConfigs = [
+      { id: 'cfg-1', name: 'Board One', config: 'points: {one: {}}' },
+      { id: 'cfg-2', name: 'Board Two', config: 'points: {two: {}}' },
+    ];
+    const sharedConfig = 'points: {shared: {}}';
+
+    let context: any = null;
+    const CaptureContext = () => {
+      context = useConfigContext();
+      return null;
+    };
+
+    const openApp = (configs = savedConfigs) => {
+      const savedAt = new Date().toISOString();
+      localStorage.setItem(
+        'ergogen:multi-config',
+        JSON.stringify({
+          version: 2,
+          activeConfigId: configs[0].id,
+          configs: configs.map((config) => ({
+            ...config,
+            createdAt: savedAt,
+            updatedAt: savedAt,
+          })),
+        })
+      );
+      render(
+        <ConfigContextProvider>
+          <CaptureContext />
+        </ConfigContextProvider>
+      );
+    };
+
+    const generate = (config: string) =>
+      context.generateNow(config, undefined, { pointsonly: false });
+
+    const replyWithDemo = () =>
+      act(() => {
+        mockErgogenWorker.onmessage({
+          data: {
+            type: 'success',
+            requestId: getLatestErgogenRequestId(),
+            results: { demo: { svg: '<svg></svg>' } },
+          },
+        });
+      });
+
+    const storage = () =>
+      JSON.parse(localStorage.getItem('ergogen:multi-config')!);
+
+    it.each([
+      [
+        'a new configuration',
+        (config: string) => context.createNewConfig(config),
+      ],
+      ['a saved configuration', () => context.selectConfig('cfg-2')],
+      ['a duplicate', () => context.duplicateConfig('cfg-2')],
+      ['a shared preview', (config: string) => context.loadPreview(config)],
+      ['a loaded file', (config: string) => context.setConfigInput(config)],
+    ])(
+      'generates %s that opens right after New, with its own text',
+      (_name, openConfig) => {
+        openApp();
+        act(() => context.selectConfig(null));
+        mockErgogenWorker.postMessage.mockClear();
+
+        act(() => {
+          openConfig('points: {two: {}}');
+          generate('points: {two: {}}');
+        });
+
+        expect(mockErgogenWorker.postMessage.mock.calls).toEqual([
+          [expect.objectContaining({ inputConfig: { points: { two: {} } } })],
+        ]);
+        expect(context.getRealtimeConfigInput()).toBe('points: {two: {}}');
+      }
+    );
+
+    it('generates the text of a shared preview, not an unsaved edit of the same configuration', () => {
+      openApp();
+      mockErgogenWorker.postMessage.mockClear();
+      act(() => context.updateRealtimeConfigInput('points: {unsaved: {}}'));
+
+      act(() => {
+        context.loadPreview(savedConfigs[0].config);
+        generate(savedConfigs[0].config);
+      });
+
+      expect(mockErgogenWorker.postMessage.mock.calls).toEqual([
+        [expect.objectContaining({ inputConfig: { points: { one: {} } } })],
+      ]);
+    });
+
+    it('stores the thumbnail of a loaded file on the configuration that the file created', () => {
+      openApp();
+      act(() => context.selectConfig(null));
+
+      act(() => {
+        context.setConfigInput(sharedConfig);
+        generate(sharedConfig);
+      });
+      replyWithDemo();
+
+      const thumbnails = storage().configs.map(
+        ({ name, previewSvg }: { name: string; previewSvg?: string }) => [
+          name,
+          previewSvg !== undefined,
+        ]
+      );
+      expect(thumbnails).toEqual([
+        ['Board One', false],
+        ['Board Two', false],
+        ['Untitled 1', true],
+      ]);
+    });
+
+    it('keeps the results of a shared preview out of the saved configurations', () => {
+      openApp();
+
+      act(() => {
+        context.loadPreview(sharedConfig);
+        generate(sharedConfig);
+      });
+      replyWithDemo();
+
+      expect(context.results.demo.svg).toBe('<svg></svg>');
+      for (const config of [...context.configs, ...storage().configs]) {
+        expect(config.previewSvg).toBeUndefined();
+      }
+    });
+
+    it('stores an edit right after a shared preview opens as a new configuration', () => {
+      openApp();
+
+      act(() => {
+        context.loadPreview(sharedConfig);
+        context.setConfigInput('points: {edited: {}}');
+      });
+
+      expect(
+        storage().configs.map(({ config }: { config: string }) => config)
+      ).toEqual([
+        ...savedConfigs.map(({ config }) => config),
+        'points: {edited: {}}',
+      ]);
+      expect(context.isPreview).toBe(false);
+    });
+
+    it.each([
+      ['the configuration that was open before', savedConfigs, 'cfg-1', null],
+      ['another configuration', savedConfigs, 'cfg-2', 'cfg-1'],
+      ['the last configuration', savedConfigs.slice(0, 1), 'cfg-1', null],
+    ])(
+      'keeps a shared preview open when the user deletes %s',
+      (_name, configs, deletedId, activeId) => {
+        openApp(configs);
+        act(() => {
+          context.loadPreview(sharedConfig);
+          generate(sharedConfig);
+        });
+        replyWithDemo();
+
+        act(() => context.deleteConfig(deletedId));
+
+        expect(context.isPreview).toBe(true);
+        expect(context.configInput).toBe(sharedConfig);
+        expect(context.getRealtimeConfigInput()).toBe(sharedConfig);
+        expect(context.results.demo.svg).toBe('<svg></svg>');
+        expect(storage().activeConfigId).toBe(activeId);
+        expect(storage().configs.map(({ id }: { id: string }) => id)).toEqual(
+          configs.map(({ id }) => id).filter((id) => id !== deletedId)
+        );
+      }
+    );
+  });
+
   describe('Autorouting', () => {
     type Autorouter = ReturnType<typeof createAutorouter>;
     type RouteOptions = Parameters<Autorouter['routePcb']>[1];

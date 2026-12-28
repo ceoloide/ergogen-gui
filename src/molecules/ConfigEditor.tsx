@@ -52,6 +52,7 @@ const ConfigEditor = ({
     ) => {}) as unknown as React.Dispatch<
       React.SetStateAction<string | undefined>
     >,
+    getRealtimeConfigInput: () => undefined as string | undefined,
     updateRealtimeConfigInput: (_val: string | undefined) => {},
     injectionInput: undefined as string[][] | undefined,
     generateNow: (async () => {}) as (
@@ -60,16 +61,26 @@ const ConfigEditor = ({
       options?: { pointsonly?: boolean; isManual?: boolean }
     ) => Promise<void>,
     activeConfigId: null as string | null,
+    isPreview: false,
+    previewVersion: 0,
   };
 
   const {
     configInput,
+    getRealtimeConfigInput,
     updateRealtimeConfigInput,
     setConfigInput,
     injectionInput,
     generateNow,
     activeConfigId,
+    isPreview,
+    previewVersion,
   } = configContext ?? defaults;
+
+  // Names the document in the editor. A new one gets a new editor.
+  const documentKey = isPreview
+    ? `preview-${previewVersion}`
+    : (activeConfigId ?? 'new');
 
   const latestPropsRef = useRef({
     updateRealtimeConfigInput,
@@ -87,16 +98,19 @@ const ConfigEditor = ({
   // Create a debounced setConfigInput to avoid updating context on every keystroke
   const debouncedSetConfigInput = useRef(
     debounce((val: string) => {
-      setConfigInput(val);
+      // The text is no longer the latest once another document opens. React
+      // then removes the old editor, whose blur flushes this save before the
+      // effect below can cancel it.
+      if (val === getRealtimeConfigInput()) setConfigInput(val);
     }, 500)
   ).current;
 
-  // Cleanup debounce on unmount
+  // Cancel a pending save when another document opens and on unmount
   useEffect(() => {
     return () => {
       debouncedSetConfigInput.cancel();
     };
-  }, [debouncedSetConfigInput]);
+  }, [debouncedSetConfigInput, documentKey]);
 
   // Sync editor value with context configInput (only when changed from outside)
   useEffect(() => {
@@ -169,7 +183,7 @@ const ConfigEditor = ({
   return (
     <div className={className} data-testid={dataTestId} aria-label={ariaLabel}>
       <Editor
-        key={activeConfigId || 'preview'}
+        key={documentKey}
         height="100%"
         defaultLanguage="yaml"
         language="yaml"

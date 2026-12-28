@@ -175,6 +175,8 @@ type ContextProps = {
   activeConfigId: string | null;
   activeConfigName: string;
   isPreview: boolean;
+  /** Grows each time a shared preview opens, so it identifies the open one. */
+  previewVersion: number;
   selectConfig: (id: string | null) => void;
   createNewConfig: (content: string, name?: string) => string;
   renameConfig: (id: string, newName: string) => boolean;
@@ -503,7 +505,7 @@ const ConfigContextProvider = ({
     () => multiConfig.activeConfigId
   );
   const [isPreview, setIsPreview] = useState<boolean>(false);
-  const [previewConfig, setPreviewConfig] = useState<string | null>(null);
+  const [previewVersion, setPreviewVersion] = useState<number>(0);
 
   const [configInputState, setConfigInputState] = useState<string | undefined>(
     () => {
@@ -520,28 +522,43 @@ const ConfigContextProvider = ({
   const configsRef = useRef<SavedConfig[]>(configs);
   const activeConfigIdRef = useRef<string | null>(activeConfigId);
   const isPreviewRef = useRef<boolean>(isPreview);
-  const previewConfigRef = useRef<string | null>(previewConfig);
+  const previewConfigRef = useRef<string | null>(null);
   const configInputRef = useRef<string | undefined>(configInputState);
+  const realtimeConfigInputRef = useRef<string | undefined>(configInputState);
 
   useEffect(() => {
     configsRef.current = configs;
   }, [configs]);
-  useEffect(() => {
-    activeConfigIdRef.current = activeConfigId;
-    isPreviewRef.current = isPreview;
-  }, [activeConfigId, isPreview]);
-  useEffect(() => {
-    previewConfigRef.current = previewConfig;
-  }, [previewConfig]);
-  useEffect(() => {
-    configInputRef.current = configInputState;
-  }, [configInputState]);
 
-  const realtimeConfigInputRef = useRef<string | undefined>(configInputState);
+  // A generation can start right after a change to the workspace, before React
+  // renders it, and reads the refs. So the two functions below, which make
+  // every change, set each ref together with its state.
+  const applyConfigInput = useCallback((config: string | undefined) => {
+    setConfigInputState(config);
+    configInputRef.current = config;
+    realtimeConfigInputRef.current = config;
+  }, []);
 
-  useEffect(() => {
-    realtimeConfigInputRef.current = configInputState;
-  }, [configInputState]);
+  /**
+   * Opens a saved configuration, the shared preview `previewConfig`, or, with
+   * neither, nothing. During a preview, `id` names the saved configuration that
+   * the next visit opens.
+   */
+  const openWorkspace = useCallback(
+    (
+      id: string | null,
+      config: string | undefined,
+      previewConfig: string | null = null
+    ) => {
+      setActiveConfigId(id);
+      activeConfigIdRef.current = id;
+      setIsPreview(previewConfig !== null);
+      isPreviewRef.current = previewConfig !== null;
+      previewConfigRef.current = previewConfig;
+      applyConfigInput(config);
+    },
+    [applyConfigInput]
+  );
 
   const updateRealtimeConfigInput = useCallback((val: string | undefined) => {
     realtimeConfigInputRef.current = val;
@@ -1624,17 +1641,18 @@ const ConfigContextProvider = ({
         return;
       }
       const inputInjection = filterInjectionsByFeatureFlags(injectionInput);
-      const requestKey = buildRequestKey(
-        targetInput,
-        inputInjection,
-        Boolean(options.pointsonly),
-        debug
-      );
+      const requestKeyFor = (pointsonly: boolean) =>
+        buildRequestKey(targetInput, inputInjection, pointsonly, debug);
+      const requestKey = requestKeyFor(Boolean(options.pointsonly));
+      // A full generation also gives the outputs of a points-only one, so
+      // auto-generation does not replace it with fewer outputs.
       if (
-        shouldSkipRequest(
-          generationSessionRef.current,
-          requestKey,
-          options.skipIfCurrent
+        [requestKey, requestKeyFor(false)].some((key) =>
+          shouldSkipRequest(
+            generationSessionRef.current,
+            key,
+            options.skipIfCurrent
+          )
         )
       ) {
         return;
@@ -1675,7 +1693,10 @@ const ConfigContextProvider = ({
 
         const active = beginGeneration(generationSessionRef.current, {
           requestKey,
-          targetConfigId: activeConfigIdRef.current,
+          // A shared preview has no saved configuration to give a thumbnail.
+          targetConfigId: isPreviewRef.current
+            ? null
+            : activeConfigIdRef.current,
           isManual: Boolean(options.isManual),
         });
         worker.postMessage({
@@ -1760,35 +1781,34 @@ const ConfigContextProvider = ({
     [processInput, runGeneration]
   );
 
-  const storePreview = useCallback((config: string) => {
-    const nextSharedNum = getNextIndexForPattern(
-      configsRef.current,
-      /^Shared\s+Config\s+(\d+)$/
-    );
-    const name = `Shared Config ${nextSharedNum}`;
-    const newId = generateUUID();
-    const now = new Date().toISOString();
-    const newConfig: SavedConfig = {
-      id: newId,
-      name,
-      config,
-      createdAt: now,
-      updatedAt: now,
-    };
+  const storePreview = useCallback(
+    (config: string) => {
+      const nextSharedNum = getNextIndexForPattern(
+        configsRef.current,
+        /^Shared\s+Config\s+(\d+)$/
+      );
+      const name = `Shared Config ${nextSharedNum}`;
+      const newId = generateUUID();
+      const now = new Date().toISOString();
+      const newConfig: SavedConfig = {
+        id: newId,
+        name,
+        config,
+        createdAt: now,
+        updatedAt: now,
+      };
 
-    const updatedConfigs = [...configsRef.current, newConfig];
-    setConfigs(updatedConfigs);
-    configsRef.current = updatedConfigs;
-    setActiveConfigId(newId);
-    activeConfigIdRef.current = newId;
-    isPreviewRef.current = false;
-    setIsPreview(false);
-    setPreviewConfig(null);
-    saveMultiConfigToStorage(updatedConfigs, newId);
-    if (Object.keys(routedPcbsRef.current).length) {
-      void saveRoutedPcbs(newId, routedPcbsRef.current);
-    }
-  }, []);
+      const updatedConfigs = [...configsRef.current, newConfig];
+      setConfigs(updatedConfigs);
+      configsRef.current = updatedConfigs;
+      openWorkspace(newId, config);
+      saveMultiConfigToStorage(updatedConfigs, newId);
+      if (Object.keys(routedPcbsRef.current).length) {
+        void saveRoutedPcbs(newId, routedPcbsRef.current);
+      }
+    },
+    [openWorkspace]
+  );
 
   const setConfigInput = useCallback(
     (valueOrFunc: SetStateAction<string | undefined>) => {
@@ -1800,9 +1820,8 @@ const ConfigContextProvider = ({
             )
           : valueOrFunc;
 
+      applyConfigInput(newVal);
       if (newVal === prevVal) return;
-
-      setConfigInputState(newVal);
 
       if (isPreviewRef.current) {
         if (newVal !== previewConfigRef.current) {
@@ -1821,6 +1840,7 @@ const ConfigContextProvider = ({
               : c
           );
           setConfigs(updatedConfigs);
+          configsRef.current = updatedConfigs;
           saveMultiConfigToStorage(updatedConfigs, currentActiveId);
         } else {
           const nextUntitledNum = getNextIndexForPattern(
@@ -1839,12 +1859,13 @@ const ConfigContextProvider = ({
           };
           const updatedConfigs = [...configsRef.current, newConfig];
           setConfigs(updatedConfigs);
-          setActiveConfigId(newId);
+          configsRef.current = updatedConfigs;
+          openWorkspace(newId, newVal);
           saveMultiConfigToStorage(updatedConfigs, newId);
         }
       }
     },
-    [storePreview]
+    [applyConfigInput, openWorkspace, storePreview]
   );
 
   const selectConfig = useCallback(
@@ -1852,22 +1873,12 @@ const ConfigContextProvider = ({
       resetLineage();
       clearResults();
       if (id === null) {
-        setActiveConfigId(null);
-        activeConfigIdRef.current = null;
-        setIsPreview(false);
-        setPreviewConfig(null);
-        setConfigInputState('');
-        configInputRef.current = '';
+        openWorkspace(null, '');
         saveMultiConfigToStorage(configsRef.current, null);
       } else {
         const found = configsRef.current.find((c) => c.id === id);
         if (found) {
-          setActiveConfigId(id);
-          activeConfigIdRef.current = id;
-          setIsPreview(false);
-          setPreviewConfig(null);
-          setConfigInputState(found.config);
-          configInputRef.current = found.config;
+          openWorkspace(id, found.config);
           saveMultiConfigToStorage(configsRef.current, id);
           trackEvent('config_selected', {
             stored_configs_count: configsRef.current.length,
@@ -1875,7 +1886,7 @@ const ConfigContextProvider = ({
         }
       }
     },
-    [resetLineage, clearResults]
+    [resetLineage, clearResults, openWorkspace]
   );
 
   const createNewConfig = useCallback(
@@ -1898,24 +1909,17 @@ const ConfigContextProvider = ({
       };
       const updatedConfigs = [...configsRef.current, newConfig];
       setConfigs(updatedConfigs);
-      setActiveConfigId(newId);
-      setIsPreview(false);
-      setPreviewConfig(null);
-      setConfigInputState(content);
+      configsRef.current = updatedConfigs;
+      openWorkspace(newId, content);
 
       trackEvent('config_created', {
         stored_configs_count: updatedConfigs.length,
       });
 
-      // Synchronously update the refs to avoid race conditions with consecutive calls
-      configsRef.current = updatedConfigs;
-      activeConfigIdRef.current = newId;
-      configInputRef.current = content;
-
       saveMultiConfigToStorage(updatedConfigs, newId);
       return newId;
     },
-    [resetLineage, clearResults]
+    [resetLineage, clearResults, openWorkspace]
   );
 
   const renameConfig = useCallback(
@@ -1971,23 +1975,15 @@ const ConfigContextProvider = ({
         };
         const updatedConfigs = [...configsRef.current, newConfig];
         setConfigs(updatedConfigs);
-        setActiveConfigId(newId);
-        setIsPreview(false);
-        setPreviewConfig(null);
-        setConfigInputState(found.config);
-
-        // Synchronously update the refs to avoid race conditions
         configsRef.current = updatedConfigs;
-        activeConfigIdRef.current = newId;
-        configInputRef.current = found.config;
-
+        openWorkspace(newId, found.config);
         saveMultiConfigToStorage(updatedConfigs, newId);
         trackEvent('config_duplicated', {
           stored_configs_count: updatedConfigs.length,
         });
       }
     },
-    [resetLineage, clearResults]
+    [resetLineage, clearResults, openWorkspace]
   );
 
   const deleteConfig = useCallback(
@@ -2004,15 +2000,14 @@ const ConfigContextProvider = ({
       const isLastConfig = remainingConfigs.length === 0;
 
       if (isLastConfig || isDeletingActive) {
-        clearResults();
-        setActiveConfigId(null);
-        activeConfigIdRef.current = null;
-        setConfigInputState('');
-        configInputRef.current = '';
-        saveMultiConfigToStorage(remainingConfigs, null);
-      } else {
-        saveMultiConfigToStorage(remainingConfigs, currentActiveId);
+        if (isPreviewRef.current) {
+          openWorkspace(null, configInputRef.current, previewConfigRef.current);
+        } else {
+          clearResults();
+          openWorkspace(null, '');
+        }
       }
+      saveMultiConfigToStorage(remainingConfigs, activeConfigIdRef.current);
 
       if (deletedConfigObj) {
         saveToDeletedStorage(deletedConfigObj);
@@ -2023,18 +2018,17 @@ const ConfigContextProvider = ({
         stored_configs_count: remainingConfigs.length,
       });
     },
-    [resetLineage, clearResults]
+    [resetLineage, clearResults, openWorkspace]
   );
 
   const loadPreview = useCallback(
     (config: string) => {
       resetLineage();
       clearResults();
-      setIsPreview(true);
-      setPreviewConfig(config);
-      setConfigInputState(config);
+      openWorkspace(activeConfigIdRef.current, config, config);
+      setPreviewVersion((version) => version + 1);
     },
-    [resetLineage, clearResults]
+    [resetLineage, clearResults, openWorkspace]
   );
 
   const savePreviewConfig = useCallback(() => {
@@ -2203,6 +2197,7 @@ const ConfigContextProvider = ({
       activeConfigId,
       activeConfigName,
       isPreview,
+      previewVersion,
       selectConfig,
       createNewConfig,
       renameConfig,
@@ -2282,6 +2277,7 @@ const ConfigContextProvider = ({
       activeConfigId,
       activeConfigName,
       isPreview,
+      previewVersion,
       selectConfig,
       createNewConfig,
       renameConfig,

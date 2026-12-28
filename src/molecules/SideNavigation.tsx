@@ -42,12 +42,17 @@ const SideNavigation: React.FC<SideNavigationProps> = ({
   const {
     configs,
     activeConfigId,
+    isPreview,
     selectConfig,
     renameConfig,
     duplicateConfig,
     deleteConfig,
     setIsBulkDownloadOpen,
   } = configContext || {};
+
+  // During a shared preview, activeConfigId still names the configuration that
+  // was open before it.
+  const openConfigId = isPreview ? null : activeConfigId;
 
   const [searchQuery, setSearchQuery] = useState('');
   const [renamingId, setRenamingId] = useState<string | null>(null);
@@ -135,9 +140,9 @@ const SideNavigation: React.FC<SideNavigationProps> = ({
     if (window.confirm(`Are you sure you want to delete "${name}"?`)) {
       if (deleteConfig) {
         deleteConfig(id);
-        const isDeletingActive = activeConfigId === id;
+        const isDeletingOpen = openConfigId === id;
         const isLastConfig = configs && configs.length <= 1;
-        if (isDeletingActive || isLastConfig) {
+        if (isDeletingOpen || (isLastConfig && !isPreview)) {
           navigate('/new');
           onClose();
         }
@@ -384,7 +389,7 @@ const SideNavigation: React.FC<SideNavigationProps> = ({
 
           <ConfigList>
             {filteredConfigs.map((cfg) => {
-              const isActive = cfg.id === activeConfigId;
+              const isActive = cfg.id === openConfigId;
               const isRenaming = renamingId === cfg.id;
 
               return (
