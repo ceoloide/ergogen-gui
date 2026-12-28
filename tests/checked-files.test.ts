@@ -21,8 +21,9 @@ import { isShellScript } from '../scripts/ci/lint-shell.mts';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 // The files that no check covers, by reason. An entry is a path or a glob for
-// matchesGlob from node:path. Its first segment must be a literal name, so no
-// entry can match a file in a new top-level folder.
+// matchesGlob from node:path. Its first segment must be a literal name, and no
+// segment can be . or .., which matchesGlob resolves, so no entry can match a
+// file in a new top-level folder.
 const UNCHECKED: Record<string, readonly string[]> = {
   'Plain text that no check parses': [
     '.gitignore',
@@ -94,6 +95,14 @@ function problems(
       .map(
         (entry) =>
           `${entry}: an UNCHECKED entry must start with a literal folder or file name.`
+      ),
+    ...entries
+      .filter((entry) =>
+        entry.split('/').some((segment) => segment === '.' || segment === '..')
+      )
+      .map(
+        (entry) =>
+          `${entry}: an UNCHECKED entry must not have a . or .. segment.`
       ),
     ...entries
       .filter((entry) => !coverage.some(({ file }) => matchesGlob(file, entry)))
@@ -234,6 +243,27 @@ describe('checked files', () => {
       '*/logo.png: an UNCHECKED entry must start with a literal folder or file name.',
       'public/missing.png: no file matches this UNCHECKED entry.',
       'docs/guide.md: Prettier checks this file, so UNCHECKED must not match it with docs/guide.md.',
+    ]);
+  });
+
+  it('rejects an entry with a . or .. segment, which can match a new top-level folder', () => {
+    const files: Coverage[] = [
+      { file: 'public/logo.png', checks: [] },
+      { file: 'new-top-level-folder/logo.png', checks: [] },
+    ];
+
+    const result = problems(files, {
+      Images: [
+        'public/../*/*.png',
+        'public/./logo.png',
+        'public/images/../logo.png',
+      ],
+    });
+
+    expect(result).toEqual([
+      'public/../*/*.png: an UNCHECKED entry must not have a . or .. segment.',
+      'public/./logo.png: an UNCHECKED entry must not have a . or .. segment.',
+      'public/images/../logo.png: an UNCHECKED entry must not have a . or .. segment.',
     ]);
   });
 });
