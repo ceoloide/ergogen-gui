@@ -19,10 +19,10 @@ initAnalytics();
 const AppContainer = styled.div`
   display: flex;
   flex-direction: column;
-  color: #ffffff;
+  color: ${theme.colors.text};
   height: 100%;
   width: 100%;
-  font-family: 'Roboto', sans-serif;
+  font-family: ${theme.fonts.body};
 `;
 
 const GlobalStyle = createGlobalStyle`

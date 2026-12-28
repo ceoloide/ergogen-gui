@@ -8,6 +8,7 @@ import jest from 'eslint-plugin-jest';
 import jsxA11y from 'eslint-plugin-jsx-a11y';
 import importPlugin from 'eslint-plugin-import';
 import path from 'node:path';
+import { ergogenPlugin } from './scripts/eslint/ergogen-rules.mjs';
 
 const LAYER_ORDER = [
   'types',
@@ -116,6 +117,7 @@ export default tseslint.config(
     plugins: {
       'jsx-a11y': jsxA11y,
       import: importPlugin,
+      ergogen: ergogenPlugin,
     },
     rules: {
       'react/react-in-jsx-scope': 'off',
@@ -130,6 +132,7 @@ export default tseslint.config(
       ...jsxA11y.configs.recommended.rules,
       'import/no-cycle': 'error',
       'import/no-restricted-paths': layerOrderRule([]),
+      'ergogen/no-hardcoded-hex-colors': 'error',
     },
     // eslint-plugin-import skips modules it cannot resolve, and by default it
     // resolves only .js files, so without these both rules pass silently.
@@ -152,6 +155,18 @@ export default tseslint.config(
     files: [file],
     rules: { 'import/no-restricted-paths': layerOrderRule(exceptions) },
   })),
+  {
+    // Theme definitions, example configs, and vendored SVG brand marks define
+    // their own palette values.
+    files: [
+      'src/theme/**/*.ts',
+      'src/examples/**/*.ts',
+      'src/atoms/CodebergIcon.tsx',
+    ],
+    rules: {
+      'ergogen/no-hardcoded-hex-colors': 'off',
+    },
+  },
   {
     files: ['src/**/*.test.{ts,tsx}', 'src/setupTests.tsx'],
     ...jest.configs['flat/recommended'],
