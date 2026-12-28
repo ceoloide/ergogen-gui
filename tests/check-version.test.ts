@@ -22,10 +22,10 @@ describe('checkVersion', () => {
     ['0.19.4', 'fails'],
     ['0.19.3', 'fails'],
     ['0.19.6', 'fails'],
+    ['0.20.0', 'fails'],
     ['0.20.1', 'fails'],
+    ['1.0.0', 'fails'],
     ['0.19.5', 'passes'],
-    ['0.20.0', 'passes'],
-    ['1.0.0', 'passes'],
   ])(
     'with a change to the web app and a base of 0.19.4, %s %s',
     (version, verdict) => {
@@ -93,13 +93,28 @@ describe('checkVersion', () => {
     }
   );
 
-  it('fails with the base, the pull request, the accepted versions and the rule', () => {
+  it.each([['0.19.4'], ['0.20.0'], ['1.0.0']])(
+    'names the rule and the one version that passes when a change to the web app has %s',
+    (version) => {
+      // Act
+      const verdict = renderVerdict(checkVersion('0.19.4', version, appChange));
+
+      // Assert
+      expect(verdict).toBe(
+        `Version ${version} fails. The pull request changes the web app, so it must raise the patch number of 0.19.4, the version of the base, by one: 0.19.5. A pull request that falls behind its base raises the version again from the new base. See the section "## Version" of DEVELOPMENT.md.`
+      );
+    }
+  );
+
+  it('names every version that passes when no change is to the web app', () => {
     // Act
-    const verdict = renderVerdict(checkVersion('0.19.4', '0.19.4', appChange));
+    const verdict = renderVerdict(
+      checkVersion('0.19.4', '0.19.6', otherChange)
+    );
 
     // Assert
-    expect(verdict).toBe(
-      'Version 0.19.4 fails. The pull request changes the web app, so its version must be one step above 0.19.4, the version of the base: 0.19.5, 0.20.0, or 1.0.0. A pull request that falls behind its base raises the version again from the new base. See the section "## Version" of DEVELOPMENT.md.'
+    expect(verdict).toContain(
+      'The pull request does not change the web app, so its version must be 0.19.4, the version of the base, or one step above it: 0.19.4, 0.19.5, 0.20.0, or 1.0.0.'
     );
   });
 

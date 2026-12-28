@@ -1357,13 +1357,15 @@ The app shows `version` from `package.json`, writes it to share links, and sends
 it with analytics events. A pull request raises it at most once, from the version
 on `main`:
 
-- A pull request that changes the web app (a fix, or any other change under
-  `src/`, `public/`, or `index.html`) raises the patch number by one.
-- A pull request with a change that users can see (a new feature, or a changed
-  screen or behavior) raises the minor number by one and sets the patch number
-  to 0.
+- A pull request that changes the web app (a feature, a fix, or any other change
+  under `src/`, `public/`, or `index.html`) raises the patch number by one. It
+  never raises the minor or major number.
 - A pull request that changes only CI, tests, tooling, docs, or agent skills
   keeps the version.
+- A release pull request changes no web app file. It raises the minor number by
+  one and sets the patch number to 0, or raises the major number by one and sets
+  the minor and patch numbers to 0. The name of the milestone is the version of
+  the release.
 
 A file under `src/` that holds only tests does not change the web app. These
 files are the `*.test.ts` and `*.test.tsx` files and `src/setupTests.tsx`.
@@ -1376,11 +1378,11 @@ runs it for every pull request against the base branch of that pull request,
 so each pull request of a stack raises the version once from its parent. The
 check merges the pull request into its base, as GitHub does, and compares the
 result with the base. A pull request that changes the web app passes only when
-its version is one step above the version of the base. One step is the patch
-number plus one, the minor number plus one with the patch number 0, or the
-major number plus one with the minor and patch numbers 0. Any other pull
-request passes when its version equals the version of the base or is one step
-above it. The check also fails when a version is not three numbers separated
+its version is the version of the base with the patch number plus one. Any other
+pull request passes when its version equals the version of the base or is one
+step above it. One step is the patch number plus one, the minor number plus one
+with the patch number 0, or the major number plus one with the minor and patch
+numbers 0. The check also fails when a version is not three numbers separated
 by dots.
 
 A pull request that raises the version and falls behind `main` raises it again

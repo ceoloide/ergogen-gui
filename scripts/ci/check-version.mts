@@ -88,7 +88,8 @@ export function checkVersion(
   );
   const changes = changedFiles.some(changesWebApp);
   const steps = stepsAbove(baseVersion).map(format);
-  const accepted = changes ? steps : [format(baseVersion), ...steps];
+  const [nextPatch] = steps;
+  const accepted = changes ? [nextPatch] : [format(baseVersion), ...steps];
   return {
     base: format(baseVersion),
     pullRequest: pullRequestVersion,
@@ -105,7 +106,7 @@ const anyOf = (versions: string[]) =>
 export function renderVerdict(check: VersionCheck): string {
   const { base, pullRequest, accepted } = check;
   const rule = check.changesWebApp
-    ? `The pull request changes the web app, so its version must be one step above ${base}, the version of the base: ${anyOf(accepted)}.`
+    ? `The pull request changes the web app, so it must raise the patch number of ${base}, the version of the base, by one: ${anyOf(accepted)}.`
     : `The pull request does not change the web app, so its version must be ${base}, the version of the base, or one step above it: ${anyOf(accepted)}.`;
   if (check.passed) return `Version ${pullRequest} passes. ${rule}`;
   return [
