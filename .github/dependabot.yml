@@ -12,6 +12,13 @@ updates:
     commit-message:
       prefix: chore
       include: scope
+    ignore:
+      # TypeScript 7 drops the classic JS compiler API that five repository
+      # scripts and tests use, and typescript-eslint caps its typescript peer
+      # below 6.1.0. Remove this hold when #578 has moved those five off the
+      # API and typescript-eslint supports TypeScript 7.
+      - dependency-name: typescript
+        versions: ['>= 7.0.0']
     groups:
       development:
         dependency-type: development

@@ -305,6 +305,9 @@ export const changedFileReader =
 /** How a module reaches beyond itself into the program. */
 type GlobalReach = 'augmentation' | 'script' | 'directive';
 
+// TypeScript 6 ignores this directive and leaves it out of the parsed file.
+const noDefaultLib = /^\/\/\/\s*<reference\s+no-default-lib\s*=\s*(["'])true\1/;
+
 function globalReach(path: string, text: string): GlobalReach | undefined {
   const file = ts.createSourceFile(path, text, ts.ScriptTarget.Latest);
   const addsToAModule = file.statements.some(
@@ -319,7 +322,9 @@ function globalReach(path: string, text: string): GlobalReach | undefined {
     file.referencedFiles.length > 0 ||
     file.typeReferenceDirectives.length > 0 ||
     file.libReferenceDirectives.length > 0 ||
-    file.hasNoDefaultLib;
+    (ts.getLeadingCommentRanges(text, 0) ?? []).some(({ pos, end }) =>
+      noDefaultLib.test(text.slice(pos, end))
+    );
   return hasDirective ? 'directive' : undefined;
 }
 
