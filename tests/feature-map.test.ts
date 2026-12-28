@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 import { JOURNEY_SUFFIX } from '../scripts/verify/proof.mts';
-import { codeSpansOf } from './markdown';
+import { codeSpansOf, headingsOf } from './markdown';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const mapDir = '.agents/skills/verify-ergogen-gui/features';
@@ -247,6 +247,122 @@ describe('findMapGaps', () => {
   });
 });
 
+const REQUIRED_FEATURE_HEADINGS = [
+  'Sub-features',
+  'How to get to it (user POV)',
+  'Driving it with pnpm verify',
+  'Gotchas',
+];
+
+const sectionBodyOf = (markdown: string, h2Title: string): string => {
+  const lines = markdown.split('\n');
+  const start = lines.findIndex((line) => line.trim() === `## ${h2Title}`);
+  if (start === -1) return '';
+  let end = lines.length;
+  for (let index = start + 1; index < lines.length; index++) {
+    if (/^ {0,3}##[ \t]+/.test(lines[index])) {
+      end = index;
+      break;
+    }
+  }
+  return lines.slice(start + 1, end).join('\n');
+};
+
+const findFeatureContractProblems = (
+  entries: { file: string; markdown: string }[],
+  journeys: string[],
+  readmeMarkdown: string
+): string[] => {
+  const problems: string[] = [];
+  const featureNames = new Set(
+    entries.map(({ file }) => basename(file, '.md'))
+  );
+  const journeyNames = new Set(
+    journeys.map((file) => basename(file, JOURNEY_SUFFIX))
+  );
+
+  for (const name of journeyNames) {
+    if (!featureNames.has(name)) {
+      problems.push(
+        `e2e/journeys/${name}${JOURNEY_SUFFIX} has no feature file ${mapDir}/${name}.md`
+      );
+    }
+  }
+  for (const name of featureNames) {
+    if (!journeyNames.has(name)) {
+      problems.push(
+        `${mapDir}/${name}.md has no journey e2e/journeys/${name}${JOURNEY_SUFFIX}`
+      );
+    }
+    if (!readmeMarkdown.includes(`./${name}.md`)) {
+      problems.push(`${mapDir}/README.md does not link ./${name}.md`);
+    }
+  }
+
+  for (const { file, markdown } of entries) {
+    const firstNonEmptyLine = markdown
+      .split('\n')
+      .find((line) => line.trim() !== '');
+    if (!firstNonEmptyLine || !/^# [^\s]/.test(firstNonEmptyLine)) {
+      problems.push(`${file} must start with an H1 heading`);
+    }
+    const headings = headingsOf(markdown);
+    const h2 = headings
+      .filter(({ level }) => level === 2)
+      .map(({ text }) => text);
+    if (h2.join('|') !== REQUIRED_FEATURE_HEADINGS.join('|')) {
+      problems.push(
+        `${file}: H2 headings must be exactly [${REQUIRED_FEATURE_HEADINGS.join(', ')}], got [${h2.join(', ')}]`
+      );
+    }
+    const drivingSection = sectionBodyOf(
+      markdown,
+      'Driving it with pnpm verify'
+    );
+    if (!/^Preconditions:/m.test(drivingSection)) {
+      problems.push(
+        `${file}: "Driving it with pnpm verify" must include "Preconditions:"`
+      );
+    }
+  }
+  return problems;
+};
+
+describe('findFeatureContractProblems', () => {
+  it('rejects unpaired files, missing index links, preamble before H1, wrong H2 order, and misplaced Preconditions', () => {
+    const brokenEntry = [
+      'Preamble before title',
+      '',
+      '# Sample',
+      '',
+      '## Sub-features',
+      '',
+      '## Driving it with pnpm verify',
+      '',
+      'No preconditions here.',
+      '',
+      '## Gotchas',
+      '',
+      'Preconditions: wrongly placed in Gotchas.',
+    ].join('\n');
+
+    const problems = findFeatureContractProblems(
+      [{ file: `${mapDir}/sample.md`, markdown: brokenEntry }],
+      ['e2e/journeys/other.journey.ts'],
+      '# Map\n'
+    );
+
+    expect(problems).toEqual([
+      `e2e/journeys/other${JOURNEY_SUFFIX} has no feature file ${mapDir}/other.md`,
+      `${mapDir}/sample.md has no journey e2e/journeys/sample${JOURNEY_SUFFIX}`,
+      `${mapDir}/README.md does not link ./sample.md`,
+      `${mapDir}/sample.md must start with an H1 heading`,
+      `${mapDir}/sample.md: H2 headings must be exactly [Sub-features, How to get to it (user POV), Driving it with pnpm verify, Gotchas], got [Sub-features, Driving it with pnpm verify, Gotchas]`,
+      `${mapDir}/sample.md: "Driving it with pnpm verify" must include "Preconditions:"`,
+    ]);
+  });
+});
+
 describe('Feature map', () => {
   it('names each route of src/App.tsx and each spec in e2e/', () => {
     const routes = routesOf(
@@ -271,6 +387,26 @@ describe('Feature map', () => {
     expect(
       gaps,
       `Name each one in a feature file, as ${mapDir}/README.md says`
+    ).toEqual([]);
+  });
+
+  it('enforces the four-section feature entry contract and 1:1 journey pairing', () => {
+    const journeys = listedFiles('e2e/journeys').filter((file) =>
+      file.endsWith(JOURNEY_SUFFIX)
+    );
+    const entries = listedFiles(mapDir)
+      .filter((file) => file.endsWith('.md') && basename(file) !== 'README.md')
+      .map((file) => ({
+        file,
+        markdown: readFileSync(join(root, file), 'utf8'),
+      }));
+    const readmeMarkdown = readFileSync(
+      join(root, mapDir, 'README.md'),
+      'utf8'
+    );
+
+    expect(
+      findFeatureContractProblems(entries, journeys, readmeMarkdown)
     ).toEqual([]);
   });
 });
