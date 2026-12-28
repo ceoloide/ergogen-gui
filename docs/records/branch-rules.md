@@ -298,10 +298,25 @@ Follow-up observations from the drill and merge:
 
 ## Rollback
 
-Rollback restores the saved snapshot. In a new shell, first set `repo` and
-`snap` to the recorded directory from step 1, and do not rerun the `snap=` line
-from step 1. Run these commands to remove the ruleset, restore the Actions
-defaults, and compare the live settings with the snapshot:
+Rollback restores the saved snapshot. Before you delete the ruleset, stop
+auto-merge. Without the ruleset no check is required, so
+`dependabot-auto-merge.yaml` would merge a pull request at once, even while its
+checks run or after they fail. See
+[Dependabot updates](../../DEVELOPMENT.md#dependabot-updates). Disable the
+workflow and list the open pull requests that already have auto-merge on:
+
+```shell
+gh workflow disable dependabot-auto-merge.yaml -R ceoloide/ergogen-gui
+gh pr list -R ceoloide/ergogen-gui -L 100 --json number,autoMergeRequest --jq '.[] | select(.autoMergeRequest) | .number'
+```
+
+For each number that it prints, run
+`gh pr merge --disable-auto <number> -R ceoloide/ergogen-gui`.
+
+In a new shell, first set `repo` and `snap` to the recorded directory from step
+1, and do not rerun the `snap=` line from step 1. Run these commands to remove
+the ruleset, restore the Actions defaults, and compare the live settings with
+the snapshot:
 
 ```shell
 gh api --method DELETE "$repo/rulesets/$(cat "$snap/ruleset-id")"
@@ -310,12 +325,20 @@ diff <(gh api "$repo/rulesets?includes_parents=false") "$snap/rulesets.json"
 diff <(gh api "$repo/actions/permissions/workflow") "$snap/workflow-permissions.json"
 ```
 
-You can run either of the first two commands alone to undo only its stage. If a
-problem outside the repository, such as a GitHub outage, prevents pull requests
-from passing the required check, delete the ruleset with the first command.
-Later, recreate it with step 4, which records the new ID, and run
-`pnpm check:settings`. Because `scripts/ci/ruleset-proposal.json` holds the
-whole ruleset, nothing else needs saving.
+You can run either of the first two of these commands alone to undo only its
+stage. If a problem outside the repository, such as a GitHub outage, prevents
+pull requests from passing the required check, stop auto-merge as above, then
+delete the ruleset with the `DELETE` command. Later, recreate it with step 4,
+which records the new ID, and run `pnpm check:settings`. Because
+`scripts/ci/ruleset-proposal.json` holds the whole ruleset, nothing else needs
+saving.
+
+Only when `pnpm check:settings` reports `ENFORCED` again, turn the workflow back
+on:
+
+```shell
+gh workflow enable dependabot-auto-merge.yaml -R ceoloide/ergogen-gui
+```
 
 To change the required check itself, such as renaming the job, change
 `scripts/ci/contract.mts`, `.github/workflows/ci.yaml`, and

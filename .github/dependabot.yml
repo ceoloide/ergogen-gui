@@ -19,10 +19,37 @@ updates:
       # API and typescript-eslint supports TypeScript 7.
       - dependency-name: typescript
         versions: ['>= 7.0.0']
+    # dependabot-auto-merge.yaml merges the pull requests of development. The
+    # other groups take only major updates, which a person merges, so they take
+    # no minor or patch update from it.
     groups:
       development:
         dependency-type: development
         update-types: [minor, patch]
+      vite:
+        patterns: [vite, '@vitejs/*', vite-plugin-*]
+        update-types: [major]
+      # The Vitest runner of Stryker needs the exact version of its core.
+      vitest:
+        patterns: [vitest, '@testing-library/*', jsdom, '@stryker-mutator/*']
+        update-types: [major]
+      eslint:
+        patterns:
+          - eslint
+          - '@eslint/*'
+          - eslint-*
+          - typescript-eslint
+          - '@typescript-eslint/*'
+          - globals
+        update-types: [major]
+      react:
+        patterns:
+          - react
+          - react-dom
+          - '@types/react'
+          - '@types/react-dom'
+          - '@react-three/*'
+        update-types: [major]
   - package-ecosystem: github-actions
     directory: /
     cooldown:

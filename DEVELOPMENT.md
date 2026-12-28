@@ -928,6 +928,10 @@ GitHub Actions runs validation and deployment under these rules:
   `repository_dispatch`, and never on pull requests. Its `build`, `deploy`, and
   `smoke` jobs build once and publish that exact build, as
   [Releases and rollback](#releases-and-rollback) describes.
+- `dependabot-auto-merge.yaml` runs on every pull request to `main`. Its
+  `auto-merge` job, the only one that merges a pull request, runs only for
+  Dependabot, as [Dependabot updates](#dependabot-updates) describes. It is not
+  a required check.
 - `gallery.yaml` runs on every pull request with a read-only token and no
   secret. Its `gallery` job is not a required check. It builds the screenshot
   gallery as [Screenshot gallery in CI](#screenshot-gallery-in-ci) describes.
@@ -1217,6 +1221,54 @@ review every change to workflows and scripts. As the owner, run
 [Branch rules in docs/records](docs/records/branch-rules.md) holds their limits,
 the cutover record, and the procedures to change the required checks and to
 apply, re-apply, or roll back the settings.
+
+### Dependabot updates
+
+Each week, Dependabot opens pull requests for the npm packages and the GitHub
+Actions that have a newer version, at least seven days old, as
+`.github/dependabot.yml` configures. It groups the npm updates:
+
+| Group                               | Updates                                          | Merged by  |
+| ----------------------------------- | ------------------------------------------------ | ---------- |
+| `development`                       | Minor and patch, of all development dependencies | Auto-merge |
+| `vite`, `vitest`, `eslint`, `react` | Major, of the packages of that family            | A person   |
+
+Every other npm update gets a pull request of its own, which a person merges.
+An entry under `ignore` holds a package back, and its comment says when to
+remove it.
+
+`dependabot-auto-merge.yaml` turns on auto-merge, with squash, for a pull
+request that Dependabot opened and last pushed, when `dependabot/fetch-metadata`
+reports only minor and patch updates of npm development dependencies. It never
+does so for a production dependency, a major update, or a GitHub Action. GitHub
+then merges the pull request when it meets the [branch rules](#branch-rules), so
+a failed required check blocks it. Note these limits:
+
+- A minor update of a `0.x` version, such as `0.21` to `0.22`, counts as minor,
+  although it can break its users.
+- Development dependencies such as `vite` build the site, so an update can
+  change what users get.
+- GitHub starts no workflow for a push that the token of a workflow causes, so
+  this merge does not start `deploy.yaml`. The next merge by a person releases
+  it, or [release main again](#releasing-main-again).
+- A pull request that falls behind `main` waits until Dependabot rebases it, on
+  its weekly run or after the comment `@dependabot rebase`.
+- Auto-merge stays on when someone with write access pushes to the pull request.
+  To stop it, run `gh pr merge --disable-auto <number>`. The next push by
+  Dependabot, such as a rebase, turns it on again. To hold an update, close the
+  pull request or leave a review conversation on it unresolved.
+- `gh pr merge --auto` merges at once when no check is required. Disable the
+  workflow before you roll back the ruleset. The workflow runs only in
+  `ceoloide/ergogen-gui`, because another repository may have no ruleset.
+
+The owner sets up two things once. Under **Settings > Advanced Security**,
+enable Dependabot version updates, which GitHub leaves off in a fork such as
+this repository. Then allow auto-merge, without which the `auto-merge` job
+fails:
+
+```shell
+gh api --method PATCH repos/ceoloide/ergogen-gui -F allow_auto_merge=true
+```
 
 ### Pull request previews
 
