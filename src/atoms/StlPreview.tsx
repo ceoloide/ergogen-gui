@@ -1,5 +1,5 @@
 import React, { Suspense } from 'react';
-import { Canvas, useThree } from '@react-three/fiber';
+import { Canvas, useThree, _roots } from '@react-three/fiber';
 import { OrbitControls, Html } from '@react-three/drei';
 import { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import styled from 'styled-components';
@@ -71,6 +71,20 @@ class CanvasErrorBoundary extends React.Component<
     return this.props.children;
   }
 }
+
+/**
+ * Keeps the canvas from reporting an error that a boundary in it caught. React
+ * Three Fiber passes it to reportError, so analytics would record it as
+ * unhandled, and also throws it to CanvasErrorBoundary, which records it. Canvas
+ * takes no option for this, so this sets the callback of its React root. Render
+ * it before the scene, so that it is in place when the scene throws.
+ */
+const IgnoreCaughtErrorReport: React.FC = () => {
+  const canvas = useThree((state) => state.gl.domElement);
+  const root = _roots.get(canvas);
+  if (root) root.fiber.onCaughtError = () => {};
+  return null;
+};
 
 /**
  * Debug display component for camera orientation
@@ -482,6 +496,7 @@ const StlPreview: React.FC<StlPreviewProps> = ({
     <CanvasContainer aria-label={ariaLabel} data-testid={dataTestId}>
       <CanvasErrorBoundary>
         <Canvas camera={{ position: [50, 50, 50], fov: 30 }}>
+          <IgnoreCaughtErrorReport />
           <Suspense fallback={null}>
             {/* eslint-disable-next-line react/no-unknown-property */}
             <ambientLight intensity={1.5} />

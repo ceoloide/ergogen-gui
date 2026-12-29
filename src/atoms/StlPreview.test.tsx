@@ -9,6 +9,7 @@ const canvas = vi.hoisted(() => ({ controls: null as object | null }));
 vi.mock('@react-three/fiber', async () => {
   const THREE = await vi.importActual<typeof import('three')>('three');
   return {
+    _roots: new Map(),
     Canvas: ({ children }: { children: React.ReactNode }) => (
       <div data-testid="mock-canvas">{children}</div>
     ),

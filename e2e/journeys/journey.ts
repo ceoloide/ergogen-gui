@@ -6,6 +6,7 @@ import { test as base, expect } from '../fixtures';
 import { waitForGenerationEnd } from '../utils/generation';
 import { ReadinessLog } from '../utils/readiness';
 import { isAnalyticsHost } from './app';
+import { undoHiddenScroll } from './hiddenScroll';
 import type { JourneyResult, StepProof } from '../../scripts/verify/proof.mts';
 
 /** What scripts/verify/playwright.config.mts gives each journey. */
@@ -67,6 +68,7 @@ const HIDE_EDITOR_TIMERS =
   ' .monaco-scrollable-element > .scrollbar { visibility: hidden !important; }';
 
 async function settledScreenshot(page: Page) {
+  await undoHiddenScroll(page);
   const deadline = Date.now() + SETTLE_TIMEOUT_MS;
   let previous = await page.screenshot({ style: HIDE_EDITOR_TIMERS });
   for (;;) {

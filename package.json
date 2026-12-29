@@ -1,6 +1,6 @@
 {
   "name": "ergogen-gui",
-  "version": "0.22.7",
+  "version": "0.22.8",
   "description": "A web-based GUI for Ergogen, the ergonomic keyboard layout generator.",
   "license": "MIT",
   "private": false,
@@ -68,7 +68,7 @@
     "lint:md": "markdownlint \"**/*.md\" \".agents/**/*.md\"",
     "lint:workflows": "actionlint -shellcheck=shellcheck -pyflakes=",
     "lint:budgets": "node scripts/ci/check-budgets.mts",
-    "lint": "pnpm lint:md && pnpm lint:js && pnpm knip && pnpm lint:workflows && pnpm lint:security && pnpm lint:shell && pnpm lint:budgets",
+    "lint": "node scripts/ci/lint.mts",
     "precommit": "pnpm validate:fast",
     "tools:install": "sh scripts/install-ci-tools.sh",
     "format:check": "prettier --check .",
