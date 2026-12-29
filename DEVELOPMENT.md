@@ -1771,8 +1771,11 @@ the next section describes.
 `gallery.yaml` builds the gallery of each pull request in one job. The job
 checks out the merge commit that GitHub makes of the pull request and runs
 `pnpm verify --gallery --base HEAD^1`, which runs every journey at the desktop
-and the phone size on both sides, two journeys at a time. `HEAD^1` is the tip of the base branch, so
-the page names the merge commit as this checkout and that tip as the base.
+and the phone size on both sides. By default, `pnpm verify` uses four workers
+in CI and one locally. Set `VERIFY_WORKERS` to a whole number from 1 to 64
+to change how many journeys can run at once. `HEAD^1` is the tip of the base
+branch, so the page names the merge commit as this checkout and that tip as
+the base.
 The job then uploads `reports/gallery/` as the artifact
 `gallery-<PR head>-attempt-<n>`, also when a journey fails. A journey that
 fails at either size fails the job, but the job is not a required check. A newer push to the pull
