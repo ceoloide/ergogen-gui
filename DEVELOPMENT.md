@@ -203,7 +203,8 @@ starts only one preview server and one dev server for each project.
 its expected ID. Playwright runs these projects:
 
 - `chromium` serves `dist/` at base `/` and runs all specs except the update
-  drill.
+  drill. The build has the analytics tag ID `G-TESTE2E`, so the app asks for
+  the analytics script, and the shared fixture blocks that request.
 - `chromium-subpath` serves `dist-subpath/` at base `/ergogen-gui/` and runs
   `base-path.spec.ts` and `service-worker.spec.ts`.
 - `chromium-subpath-update` serves `dist-subpath-served/`, a fresh copy of
@@ -217,9 +218,10 @@ the service worker sets `test.use({ serviceWorkers: 'allow' })`. With the block,
 the app logs `SERVICE_WORKER_FAILED` in the console. The journeys of
 `pnpm verify` have their own configuration and keep service workers.
 
-The update drill copies `dist-subpath-next/`, built with the same base path and
-another build ID, over `dist-subpath-served/`, which `vite preview` reads on
-each request. It verifies that the real service worker waits, shows
+`scripts/ci/stamp-build-id.mts` makes `dist-subpath-next/`: it copies
+`dist-subpath/` and gives the copy another build ID, with the same bytes as a
+second build. The update drill copies `dist-subpath-next/` over
+`dist-subpath-served/`, which `vite preview` reads on each request. It verifies that the real service worker waits, shows
 **Update Available**, activates on click, and installs no other worker. Each
 drill modifies `dist-subpath-served/`, so run it in a fresh `pnpm test:e2e`
 invocation, without `--repeat-each` or retries.

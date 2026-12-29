@@ -204,11 +204,14 @@ async function capture(
 }
 
 function readScreenshot(file: string): Buffer {
+  let png;
   try {
-    return readFileSync(file);
+    png = readFileSync(file);
   } catch (error) {
     throw new UsageError((error as Error).message);
   }
+  pngSize(png); // Throws when the file is not a PNG file.
+  return png;
 }
 
 async function loadSteps(file: string): Promise<Steps> {
@@ -223,6 +226,19 @@ async function loadSteps(file: string): Promise<Steps> {
     throw new UsageError(`${file} must export a function as its default.`);
   }
   return steps as Steps;
+}
+
+/** Reads the input files, and returns how to get the screenshot. */
+async function readSource(
+  source: Source
+): Promise<(browser: Browser) => Promise<Buffer>> {
+  if ('screenshot' in source) {
+    const screenshot = readScreenshot(source.screenshot);
+    return () => Promise.resolve(screenshot);
+  }
+  const { url, steps: file } = source;
+  const steps = file === undefined ? undefined : await loadSteps(file);
+  return (browser) => capture(browser, url, steps);
 }
 
 const isFourNumbers = (
@@ -301,24 +317,18 @@ async function main(args: string[]) {
     return 2;
   }
   const { source, out, composition } = command;
-  const browser = await chromium.launch();
+  let browser: Browser | undefined;
   try {
-    const screenshot =
-      'url' in source
-        ? await capture(
-            browser,
-            source.url,
-            source.steps === undefined
-              ? undefined
-              : await loadSteps(source.steps)
-          )
-        : readScreenshot(source.screenshot);
+    // A wrong input file fails here, before Chromium starts.
+    const getScreenshot = await readSource(source);
+    browser = await chromium.launch();
+    const screenshot = await getScreenshot(browser);
     writeFileSync(out, await compose(browser, screenshot, composition));
   } catch (error) {
     process.stderr.write(`${(error as Error).message}\n`);
     return error instanceof UsageError ? 2 : 1;
   } finally {
-    await browser.close();
+    await browser?.close();
   }
   process.stdout.write(`Wrote ${out}\n`);
   return 0;
