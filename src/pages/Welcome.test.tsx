@@ -139,7 +139,7 @@ describe('Welcome examples', () => {
 
     // Assert
     await waitFor(() => expect(generateNow).toHaveBeenCalledTimes(1));
-    const [config] = generateNow.mock.calls[0];
+    const config = generateNow.mock.calls[0]?.[0];
     expect(createNewConfig).toHaveBeenCalledWith(config);
     expect(config).toContain('\n  engine: 4.2.1\n');
   });

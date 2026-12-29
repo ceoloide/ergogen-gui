@@ -1142,8 +1142,8 @@ describe('the commit that a repository pins for a submodule', () => {
 
   // The requests that list the root of the submodule `shared` at `ref` and
   // read its footprint.
-  const sharedReads = (host: Host, ref: string) =>
-    ({
+  const sharedReads = (host: Host, ref: string) => {
+    const reads: Record<Host, [string, string]> = {
       GitHub: [
         `https://api.github.com/repos/owner/shared/contents/?ref=${ref}`,
         `https://raw.githubusercontent.com/owner/shared/${ref}/diode.js`,
@@ -1156,7 +1156,9 @@ describe('the commit that a repository pins for a submodule', () => {
         `${forgejoHost}/api/v1/repos/owner/shared/contents?ref=${ref}`,
         `${forgejoHost}/api/v1/repos/owner/shared/raw/diode.js?ref=${ref}`,
       ],
-    })[host];
+    };
+    return reads[host];
+  };
   const sharedRequests = (requests: string[]) =>
     requests.filter((address) => address.includes('/owner/shared/'));
 
@@ -1320,7 +1322,7 @@ describe('the commit that a repository pins for a submodule', () => {
 
   // Answers of a host whose read at a commit fails for another reason than a
   // missing commit.
-  const failures: Record<string, () => Response> = {
+  const failures = {
     '400': () => new Response('Bad Request', { status: 400 }),
     '403': () => new Response('Forbidden', { status: 403 }),
     '422': () => new Response('Unprocessable Entity', { status: 422 }),
@@ -1328,7 +1330,7 @@ describe('the commit that a repository pins for a submodule', () => {
     'a network error': () => {
       throw new TypeError('Failed to fetch');
     },
-  };
+  } satisfies Record<string, () => Response>;
   const newerSharedFootprint = {
     name: 'shared/diode',
     content: 'newer diode footprint',
@@ -1336,11 +1338,13 @@ describe('the commit that a repository pins for a submodule', () => {
 
   it.each(
     (['GitHub', 'Codeberg', 'Forgejo'] as const).flatMap((host) =>
-      Object.keys(failures).map((failure) => [host, failure] as const)
+      Object.entries(failures).map(
+        ([failure, answer]) => [host, failure, answer] as const
+      )
     )
   )(
     'reads main, and says so, when the listing on %s at that commit fails with %s',
-    async (host, failure) => {
+    async (host, _failure, answer) => {
       // Arrange
       const parent = `${hosts[host]}/owner/keyboard`;
       const submodule = `${hosts[host]}/owner/shared`;
@@ -1353,7 +1357,7 @@ describe('the commit that a repository pins for a submodule', () => {
         {
           commits: { [pinned]: { [submodule]: shared } },
           pins: { [parent]: { 'footprints/shared': pinned } },
-          answers: { [pinnedListing]: failures[failure] },
+          answers: { [pinnedListing]: answer },
         }
       );
 
@@ -1686,17 +1690,23 @@ describe('a rate limit of the host', () => {
 
   it.each(
     (['Codeberg', 'Forgejo', 'GitHub'] as const).flatMap((host) =>
-      [
-        ['a number of seconds', '120', 'Please wait 2 minutes'],
+      (
         [
-          'an HTTP date',
-          'Tue, 01 Dec 2026 12:00:45 GMT',
-          'Please wait 45 seconds',
-        ],
-        ['a date that is past', 'Tue, 01 Dec 2026 11:59:00 GMT', 'Please wait'],
-        ['a broken value', 'in a while', 'Please wait'],
-        ['no value', null, 'Please wait'],
-      ].map(([form, value, wait]) => [host, form, value, wait] as const)
+          ['a number of seconds', '120', 'Please wait 2 minutes'],
+          [
+            'an HTTP date',
+            'Tue, 01 Dec 2026 12:00:45 GMT',
+            'Please wait 45 seconds',
+          ],
+          [
+            'a date that is past',
+            'Tue, 01 Dec 2026 11:59:00 GMT',
+            'Please wait',
+          ],
+          ['a broken value', 'in a while', 'Please wait'],
+          ['no value', null, 'Please wait'],
+        ] as const
+      ).map(([form, value, wait]) => [host, form, value, wait] as const)
     )
   )(
     'on %s, gives the wait of a Retry-After header with %s',

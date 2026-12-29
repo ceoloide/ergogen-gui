@@ -1,4 +1,6 @@
 // @vitest-environment node
+import { assert } from 'vitest';
+
 const mockClientsClaim = vi.fn();
 const mockPrecacheAndRoute = vi.fn();
 const mockCreateHandlerBoundToURL = vi.fn(
@@ -131,10 +133,12 @@ describe('Service Worker registration and route wiring', () => {
   it('deletes the legacy offline analytics queue on activation and waits for it', async () => {
     // Arrange
     expect(activateHandlers.length).toBe(1);
+    const [activate] = activateHandlers;
+    assert(activate);
     let pending: Promise<unknown> | undefined;
 
     // Act
-    activateHandlers[0]({
+    activate({
       waitUntil: (promise) => {
         pending = promise;
       },
@@ -155,7 +159,7 @@ describe('Service Worker registration and route wiring', () => {
   });
 
   it('routes SPA navigations to index.html while skipping internal paths and static files', () => {
-    const [spaMatcher] = mockRegisterRoute.mock.calls[0];
+    const spaMatcher = mockRegisterRoute.mock.calls[0]?.[0];
 
     expect(
       spaMatcher({
@@ -181,7 +185,9 @@ describe('Service Worker registration and route wiring', () => {
 
   it('calls skipWaiting when receiving SKIP_WAITING message', () => {
     expect(messageHandlers.length).toBe(1);
-    messageHandlers[0]({ data: { type: 'SKIP_WAITING' } });
+    const [receiveMessage] = messageHandlers;
+    assert(receiveMessage);
+    receiveMessage({ data: { type: 'SKIP_WAITING' } });
     expect(mockSkipWaiting).toHaveBeenCalledTimes(1);
   });
 });
@@ -194,11 +200,14 @@ describe.each([
 ])('Service worker runtime routes below $base', ({ base, app }) => {
   const originalSelf = (globalThis as Record<string, unknown>).self;
   let matchers: Record<string, RouteMatcher>;
-  const matches = (cacheName: string, path: string) =>
-    matchers[cacheName]({
+  const matches = (cacheName: string, path: string) => {
+    const matcher = matchers[cacheName];
+    assert(matcher, `No route uses the cache ${cacheName}`);
+    return matcher({
       request: { mode: 'no-cors' } as Request,
       url: new URL(path, app),
     });
+  };
 
   beforeAll(async () => {
     // Arrange: load the worker as built for this base, served below it

@@ -36,7 +36,7 @@ describe('buildRuleOptionsFromSettings', () => {
     const [rules] = buildRuleOptionsFromSettings(settings);
 
     // Assert
-    expect(rules.allNetClasses?.width).toBe(250);
+    expect(rules?.allNetClasses?.width).toBe(250);
   });
 
   it('lays the advanced rules over the rules of the settings', () => {

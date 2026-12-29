@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { assert } from 'vitest';
 import {
   AUTOROUTE_FAILURE_REASONS,
   AutorouteFailure,
@@ -26,9 +27,10 @@ class FakeWorker extends EventTarget {
   terminate = vi.fn();
 
   reply(response: Reply) {
-    const id = this.requests[0].id;
+    const [request] = this.requests;
+    assert(request, 'The worker got no request');
     this.dispatchEvent(
-      new MessageEvent('message', { data: { ...response, id } })
+      new MessageEvent('message', { data: { ...response, id: request.id } })
     );
   }
 }
@@ -62,7 +64,19 @@ const setup = () => {
       return watchdog.signal;
     },
   });
-  return { autorouter, createWorker, workers, watchdog, watchdogDelays };
+  const workerAt = (index: number): FakeWorker => {
+    const worker = workers.at(index);
+    assert(worker, `The autorouter started no worker ${index}`);
+    return worker;
+  };
+  return {
+    autorouter,
+    createWorker,
+    workers,
+    workerAt,
+    watchdog,
+    watchdogDelays,
+  };
 };
 
 const failureOf = (promise: Promise<unknown>) =>
@@ -76,24 +90,24 @@ const failureOf = (promise: Promise<unknown>) =>
 describe('createAutorouter', () => {
   it('posts the board and settings to a fresh worker and returns its result', async () => {
     // Arrange
-    const { autorouter, workers } = setup();
+    const { autorouter, workerAt } = setup();
 
     // Act
     const routing = autorouter.routePcb('(kicad_pcb)', { settings });
-    workers[0].reply({ type: 'success', result: ROUTED });
+    workerAt(0).reply({ type: 'success', result: ROUTED });
     const routed = await routing;
 
     // Assert
-    expect(workers[0].requests).toEqual([
+    expect(workerAt(0).requests).toEqual([
       { type: 'route', id: expect.any(Number), pcb: '(kicad_pcb)', settings },
     ]);
     expect(routed).toEqual({ ...ROUTED, durationMs: expect.any(Number) });
-    expect(workers[0].terminate).toHaveBeenCalledTimes(1);
+    expect(workerAt(0).terminate).toHaveBeenCalledTimes(1);
   });
 
   it('passes a partial result through with its unrouted count', async () => {
     // Arrange
-    const { autorouter, workers } = setup();
+    const { autorouter, workerAt } = setup();
     const partial = {
       ...ROUTED,
       status: 'partial' as const,
@@ -103,7 +117,7 @@ describe('createAutorouter', () => {
 
     // Act
     const routing = autorouter.routePcb('(kicad_pcb)', { settings });
-    workers[0].reply({ type: 'success', result: partial });
+    workerAt(0).reply({ type: 'success', result: partial });
 
     // Assert
     await expect(routing).resolves.toMatchObject({
@@ -115,7 +129,7 @@ describe('createAutorouter', () => {
 
   it('reports progress', async () => {
     // Arrange
-    const { autorouter, workers } = setup();
+    const { autorouter, workerAt } = setup();
     const onProgress = vi.fn();
     const progress = {
       phase: 'route' as const,
@@ -131,8 +145,8 @@ describe('createAutorouter', () => {
       settings,
       onProgress,
     });
-    workers[0].reply({ type: 'progress', progress });
-    workers[0].reply({ type: 'success', result: ROUTED });
+    workerAt(0).reply({ type: 'progress', progress });
+    workerAt(0).reply({ type: 'success', result: ROUTED });
     await routing;
 
     // Assert
@@ -142,7 +156,7 @@ describe('createAutorouter', () => {
 
   it('terminates the worker once and rejects with the abort reason when cancelled', async () => {
     // Arrange
-    const { autorouter, workers } = setup();
+    const { autorouter, workerAt } = setup();
     const controller = new AbortController();
 
     // Act
@@ -156,10 +170,10 @@ describe('createAutorouter', () => {
     // Assert
     expect(error).toBeInstanceOf(DOMException);
     expect(error).toHaveProperty('name', 'AbortError');
-    expect(workers[0].terminate).toHaveBeenCalledTimes(1);
+    expect(workerAt(0).terminate).toHaveBeenCalledTimes(1);
     // A late answer of the terminated worker changes nothing.
-    workers[0].reply({ type: 'success', result: ROUTED });
-    expect(workers[0].terminate).toHaveBeenCalledTimes(1);
+    workerAt(0).reply({ type: 'success', result: ROUTED });
+    expect(workerAt(0).terminate).toHaveBeenCalledTimes(1);
   });
 
   it('starts no worker for a signal that is already aborted', async () => {
@@ -181,7 +195,7 @@ describe('createAutorouter', () => {
 
   it('terminates a cancelled worker at once and routes again in a new worker in the same turn', async () => {
     // Arrange: the first worker never answers
-    const { autorouter, createWorker, workers } = setup();
+    const { autorouter, createWorker, workerAt } = setup();
     const controller = new AbortController();
     const first = failureOf(
       autorouter.routePcb('(kicad_pcb)', {
@@ -192,9 +206,9 @@ describe('createAutorouter', () => {
 
     // Act: cancel and route again without waiting for the cancelled job
     controller.abort();
-    const terminationsOnCancel = workers[0].terminate.mock.calls.length;
+    const terminationsOnCancel = workerAt(0).terminate.mock.calls.length;
     const second = autorouter.routePcb('(kicad_pcb)', { settings });
-    const newestWorker = workers[workers.length - 1];
+    const newestWorker = workerAt(-1);
     newestWorker.reply({ type: 'success', result: ROUTED });
 
     // Assert
@@ -202,13 +216,13 @@ describe('createAutorouter', () => {
     expect(terminationsOnCancel).toBe(1);
     await expect(first).resolves.toHaveProperty('name', 'AbortError');
     expect(createWorker).toHaveBeenCalledTimes(2);
-    expect(workers[0].terminate).toHaveBeenCalledTimes(1);
-    expect(workers[1].terminate).toHaveBeenCalledTimes(1);
+    expect(workerAt(0).terminate).toHaveBeenCalledTimes(1);
+    expect(workerAt(1).terminate).toHaveBeenCalledTimes(1);
   });
 
   it('routes again in the same turn as dispose, and a later dispose cancels the new job', async () => {
     // Arrange: the first worker never answers
-    const { autorouter, workers } = setup();
+    const { autorouter, workers, workerAt } = setup();
     const first = failureOf(autorouter.routePcb('(kicad_pcb)', { settings }));
 
     // Act: dispose and route again, let the first job settle, then dispose again
@@ -222,8 +236,8 @@ describe('createAutorouter', () => {
     expect(firstError).toHaveProperty('name', 'AbortError');
     expect(secondError).toHaveProperty('name', 'AbortError');
     expect(workers).toHaveLength(2);
-    expect(workers[0].terminate).toHaveBeenCalledTimes(1);
-    expect(workers[1].terminate).toHaveBeenCalledTimes(1);
+    expect(workerAt(0).terminate).toHaveBeenCalledTimes(1);
+    expect(workerAt(1).terminate).toHaveBeenCalledTimes(1);
   });
 
   it('terminates the worker at once when it cannot take the request', async () => {
@@ -264,7 +278,7 @@ describe('createAutorouter', () => {
 
   it('times out after the time limit and a grace period, terminating a worker that hangs', async () => {
     // Arrange
-    const { autorouter, workers, watchdog, watchdogDelays } = setup();
+    const { autorouter, workerAt, watchdog, watchdogDelays } = setup();
 
     // Act
     const routing = autorouter.routePcb('(kicad_pcb)', {
@@ -277,12 +291,12 @@ describe('createAutorouter', () => {
     expect(watchdogDelays).toEqual([80_000]);
     expect(error).toBeInstanceOf(AutorouteFailure);
     expect(error).toMatchObject({ reason: 'timeout' });
-    expect(workers[0].terminate).toHaveBeenCalledTimes(1);
+    expect(workerAt(0).terminate).toHaveBeenCalledTimes(1);
   });
 
   it('cancels the running job on dispose', async () => {
     // Arrange
-    const { autorouter, workers } = setup();
+    const { autorouter, workerAt } = setup();
     const routing = autorouter.routePcb('(kicad_pcb)', { settings });
 
     // Act
@@ -291,7 +305,7 @@ describe('createAutorouter', () => {
 
     // Assert
     expect(error).toHaveProperty('name', 'AbortError');
-    expect(workers[0].terminate).toHaveBeenCalledTimes(1);
+    expect(workerAt(0).terminate).toHaveBeenCalledTimes(1);
   });
 
   it('is unavailable when no worker can start', async () => {
@@ -311,16 +325,16 @@ describe('createAutorouter', () => {
     'reports a worker crash on %s and terminates the worker',
     async (type) => {
       // Arrange
-      const { autorouter, workers } = setup();
+      const { autorouter, workerAt } = setup();
 
       // Act
       const routing = autorouter.routePcb('(kicad_pcb)', { settings });
-      workers[0].dispatchEvent(new Event(type));
+      workerAt(0).dispatchEvent(new Event(type));
       const error = await failureOf(routing);
 
       // Assert
       expect(error).toMatchObject({ reason: 'worker_crash' });
-      expect(workers[0].terminate).toHaveBeenCalledTimes(1);
+      expect(workerAt(0).terminate).toHaveBeenCalledTimes(1);
     }
   );
 
@@ -348,18 +362,18 @@ describe('createAutorouter', () => {
     [{ name: 'TypeError', message: 'x is undefined' }, 'unknown'],
   ])('maps the worker error %j to %s', async (workerError, reason) => {
     // Arrange
-    const { autorouter, workers } = setup();
+    const { autorouter, workerAt } = setup();
 
     // Act
     const routing = autorouter.routePcb('(kicad_pcb)', { settings });
-    workers[0].reply({ type: 'error', error: workerError });
+    workerAt(0).reply({ type: 'error', error: workerError });
     const error = await failureOf(routing);
 
     // Assert
     expect(error).toBeInstanceOf(AutorouteFailure);
     expect(error).toMatchObject({ reason });
     expect(AUTOROUTE_FAILURE_REASONS).toContain(reason);
-    expect(workers[0].terminate).toHaveBeenCalledTimes(1);
+    expect(workerAt(0).terminate).toHaveBeenCalledTimes(1);
   });
 
   it.each([
@@ -375,11 +389,11 @@ describe('createAutorouter', () => {
 
   it('tells the user to use the kicad8 template for a KiCad 5 board', async () => {
     // Arrange
-    const { autorouter, workers } = setup();
+    const { autorouter, workerAt } = setup();
 
     // Act
     const routing = autorouter.routePcb('(kicad_pcb)', { settings });
-    workers[0].reply({
+    workerAt(0).reply({
       type: 'error',
       error: {
         name: 'KicadPcbError',

@@ -86,8 +86,8 @@ describe('github utilities', () => {
       // Assert
       expect(result.config).toBe('points: {}');
       expect(result.footprints).toHaveLength(1);
-      expect(result.footprints[0].name).toBe('ceoloide/test_footprint');
-      expect(result.footprints[0].content).toBe('module.exports = {}');
+      expect(result.footprints[0]?.name).toBe('ceoloide/test_footprint');
+      expect(result.footprints[0]?.content).toBe('module.exports = {}');
     });
 
     it('should handle submodules with nested folders', async () => {
@@ -169,7 +169,7 @@ describe('github utilities', () => {
 
       // Assert
       expect(result.footprints).toHaveLength(1);
-      expect(result.footprints[0].name).toBe('external/switches/mx');
+      expect(result.footprints[0]?.name).toBe('external/switches/mx');
     });
 
     it('should skip submodules that are not in the footprints folder', async () => {

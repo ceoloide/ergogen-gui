@@ -1,4 +1,4 @@
-import type { Mock, MockInstance } from 'vitest';
+import { assert, type Mock, type MockInstance } from 'vitest';
 import { DiagnosticError } from '../diagnostics/diagnostic';
 import {
   trackEvent,
@@ -256,7 +256,9 @@ describe('Analytics Utility', () => {
         const configIndex = entries.findIndex((entry) => entry[0] === 'config');
         expect(setIndex).toBeGreaterThanOrEqual(0);
         expect(setIndex).toBeLessThan(configIndex);
-        expect(entries[configIndex][2]).not.toHaveProperty('page_location');
+        const configEntry = entries[configIndex];
+        assert(configEntry);
+        expect(configEntry[2]).not.toHaveProperty('page_location');
       } finally {
         window.history.pushState({}, '', '/');
       }
@@ -328,8 +330,8 @@ describe('Analytics Utility', () => {
         const expectedLocation = `${window.location.origin}/new`;
         const calls = (window.gtag as Mock).mock.calls;
         expect(calls[0]).toEqual(['set', { page_location: expectedLocation }]);
-        expect(calls[1][0]).toBe('event');
-        expect(calls[1][2]).toEqual(
+        expect(calls[1]?.[0]).toBe('event');
+        expect(calls[1]?.[2]).toEqual(
           expect.objectContaining({ page_location: expectedLocation })
         );
       } finally {
@@ -373,9 +375,9 @@ describe('Analytics Utility', () => {
 
       trackEvent('test_event');
 
-      expect((window.gtag as Mock).mock.calls[1][2]).not.toHaveProperty(
-        'event_category'
-      );
+      const eventCall = (window.gtag as Mock).mock.calls[1];
+      assert(eventCall);
+      expect(eventCall[2]).not.toHaveProperty('event_category');
     });
 
     it('should reflect custom Ergogen versions from environment variables', () => {
@@ -549,7 +551,7 @@ describe('Analytics Utility', () => {
         trackError(err, false, 'unhandled_error');
 
         // Assert
-        const params = (window.gtag as Mock).mock.calls[1][2];
+        const params = (window.gtag as Mock).mock.calls[1]?.[2];
         expect(params.description).toBe('[unhandled_error] UNCLASSIFIED');
         expect(params.error_stack.startsWith('at analyze')).toBe(true);
         expect(params.error_stack.length).toBeLessThanOrEqual(100);
@@ -674,7 +676,7 @@ describe('Analytics Utility', () => {
       trackError(err, false, 'unhandled_error');
 
       // Assert
-      const params = (window.gtag as Mock).mock.calls[1][2];
+      const params = (window.gtag as Mock).mock.calls[1]?.[2];
       expect(err.stack).toMatch(/at MarkerFunction/);
       expect(params.error_stack).toMatch(/^at /);
       expect(JSON.stringify(params)).not.toMatch(/marker/i);
@@ -714,8 +716,8 @@ describe('Analytics Utility', () => {
         trackError(error, false, 'ergogen_worker', fallbackCode);
 
         // Assert
-        expect(consoleError.mock.calls[0][0]).toMatch(/^Error: .*Marker/m);
-        const params = (window.gtag as Mock).mock.calls[1][2];
+        expect(consoleError.mock.calls[0]?.[0]).toMatch(/^Error: .*Marker/m);
+        const params = (window.gtag as Mock).mock.calls[1]?.[2];
         expect(params).toMatchObject({
           error_code: code,
           error_kind: kind,
@@ -740,7 +742,7 @@ describe('Analytics Utility', () => {
       trackError('Worker crash', false, 'jscad_worker', 'STL_WORKER_FAILED');
 
       expect(consoleError).toHaveBeenCalledTimes(1);
-      const lines = String(consoleError.mock.calls[0][0]).split('\n');
+      const lines = String(consoleError.mock.calls[0]?.[0]).split('\n');
       expect(lines[0]).toMatch(/^STL_WORKER_FAILED: /);
       expect(lines[1]).toBe('Error: Worker crash');
       expect(lines[2]).toBe('Location: jscad_worker');

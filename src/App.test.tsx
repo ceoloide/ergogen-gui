@@ -1,4 +1,4 @@
-import type { Mock } from 'vitest';
+import { assert, type Mock } from 'vitest';
 import React from 'react';
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import App, { type PwaState } from './App';
@@ -8,6 +8,7 @@ import guiPkg from '../package.json';
 // Parse dynamic package versions for mock matching
 const currentGuiVersion = guiPkg.version;
 const [major, minor, patch] = currentGuiVersion.split('.').map(Number);
+assert(minor !== undefined, 'The GUI version has no minor number');
 const newerGuiVersion = `${major}.${minor + 1}.${patch}`;
 const olderGuiVersion = `${major}.${minor - 1 >= 0 ? minor - 1 : 0}.${patch}`;
 
