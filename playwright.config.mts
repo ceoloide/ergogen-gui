@@ -75,7 +75,16 @@ const rootProject = {
 };
 
 const rootServer = {
-  env: { VITE_BUILD_ID: buildId, VITE_PUBLIC_URL: '', PUBLIC_URL: '' },
+  env: {
+    VITE_BUILD_ID: buildId,
+    // A tag ID that starts with G-TEST makes the app send usage metrics from
+    // this loopback host, as a real one does from a public host. The fixture
+    // of e2e/fixtures.ts blocks those requests, and release-image.spec.ts
+    // checks that `pnpm release:image` blocks them too.
+    VITE_GTAG_ID: 'G-TESTE2E',
+    VITE_PUBLIC_URL: '',
+    PUBLIC_URL: '',
+  },
   command: `pnpm build && ${preview('dist', 'PLAYWRIGHT_TEST_PORT')}`,
   url: `${baseURL}/build-id.txt`,
   reuseExistingServer: false,
@@ -83,8 +92,9 @@ const rootServer = {
 };
 
 // A build below a subpath, as on a GitHub project page, and the next build of
-// the same base for the update drill. The drill gets its own server and copy
-// of the build, because it deploys the next build over the files it serves.
+// the same base for the update drill, a copy of the first build with another
+// build ID. The drill gets its own server and copy of the first build, because
+// it deploys the next build over the files it serves.
 const subpathProjectsAndServers = () => {
   const subpath = '/ergogen-gui/';
   const subpathEnv = { VITE_PUBLIC_URL: subpath, PUBLIC_URL: '' };
@@ -125,7 +135,7 @@ const subpathProjectsAndServers = () => {
         env: { ...subpathEnv, VITE_BUILD_ID: subpathBuildId },
         command:
           `pnpm exec vite build --outDir dist-subpath` +
-          ` && VITE_BUILD_ID=${nextBuildId} pnpm exec vite build --outDir dist-subpath-next` +
+          ` && node scripts/ci/stamp-build-id.mts dist-subpath dist-subpath-next ${nextBuildId}` +
           ` && ${preview('dist-subpath', 'PLAYWRIGHT_SUBPATH_PORT')}`,
         url: `${subpathURL}build-id.txt`,
         reuseExistingServer: false,

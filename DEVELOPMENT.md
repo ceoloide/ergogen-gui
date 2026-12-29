@@ -61,8 +61,8 @@ These commands run validation and tests:
   of each feature in Chromium, and keeps screenshots and a JSON result in
   `reports/verify/`, as [Verification](#verification) describes.
 - `pnpm check:reproducible-build` runs ten production builds and fails when a
-  file in `dist` differs between them, as
-  [Reproducible build](#reproducible-build) describes.
+  file differs between them, as [Reproducible build](#reproducible-build)
+  describes.
 - `pnpm fix` applies Prettier and supported ESLint and markdownlint fixes.
 - `pnpm exec vitest run <path> --reporter=verbose` runs one test file with
   per-test output. `pnpm test:unit --verbose` is not a valid form.
@@ -203,7 +203,8 @@ starts only one preview server and one dev server for each project.
 its expected ID. Playwright runs these projects:
 
 - `chromium` serves `dist/` at base `/` and runs all specs except the update
-  drill.
+  drill. The build has the analytics tag ID `G-TESTE2E`, so the app asks for
+  the analytics script, and the shared fixture blocks that request.
 - `chromium-subpath` serves `dist-subpath/` at base `/ergogen-gui/` and runs
   `base-path.spec.ts` and `service-worker.spec.ts`.
 - `chromium-subpath-update` serves `dist-subpath-served/`, a fresh copy of
@@ -217,9 +218,10 @@ the service worker sets `test.use({ serviceWorkers: 'allow' })`. With the block,
 the app logs `SERVICE_WORKER_FAILED` in the console. The journeys of
 `pnpm verify` have their own configuration and keep service workers.
 
-The update drill copies `dist-subpath-next/`, built with the same base path and
-another build ID, over `dist-subpath-served/`, which `vite preview` reads on
-each request. It verifies that the real service worker waits, shows
+`scripts/ci/stamp-build-id.mts` makes `dist-subpath-next/`: it copies
+`dist-subpath/` and gives the copy another build ID, with the same bytes as a
+second build. The update drill copies `dist-subpath-next/` over
+`dist-subpath-served/`, which `vite preview` reads on each request. It verifies that the real service worker waits, shows
 **Update Available**, activates on click, and installs no other worker. Each
 drill modifies `dist-subpath-served/`, so run it in a fresh `pnpm test:e2e`
 invocation, without `--repeat-each` or retries.
@@ -300,19 +302,21 @@ build-time settings:
 ### Reproducible build
 
 Two runs of `pnpm build` on one commit in one checkout give the same bytes.
-`pnpm check:reproducible-build` checks this. It runs `pnpm build` ten times,
-computes the SHA-256 of every file in `dist` after each build, and fails when a
-file differs between two builds or exists after only some of them. The files
-include `service-worker.js` and the precache list inside it. `--runs <n>` sets
-the number of builds. Ten builds take several minutes, so neither
-`pnpm validate` nor CI runs the command. Run it after you change the build
-configuration or a package that the build bundles.
+`pnpm check:reproducible-build` checks this. It prepares the engine once and
+then runs `vite build` ten times, up to five at the same time, each into a
+folder of its own, so `dist` stays as it is. It computes the SHA-256 of every
+file of each build, and fails when a file differs between two builds or exists
+in only some of them. The files include `service-worker.js` and the precache
+list inside it. `--runs <n>` sets the number of builds. Five builds at the same
+time use about 2.5 GB of memory, and ten builds still take longer than most
+checks, so neither `pnpm validate` nor CI runs the command. Run it after you
+change the build configuration or a package that the build bundles.
 
 The command writes the hashes of every build to
 `reports/reproducible-build/hashes.json`, with the log of each build. Of each
 file that differs, it keeps one copy of each version in
 `reports/reproducible-build/files/<sha256>/<path>`. It keeps no other copy of
-`dist`.
+a build, also when a build fails or you stop the command.
 
 Rolldown, the bundler of Vite 8, puts each CommonJS module that it bundles in a
 function that runs on its first `require`, as Node.js does. This needs no

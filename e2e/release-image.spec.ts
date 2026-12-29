@@ -1,8 +1,7 @@
-import { execFile, spawn } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { execFile } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import type { Page } from '@playwright/test';
@@ -153,70 +152,6 @@ const listen = async (server: Server) => {
   return (server.address() as AddressInfo).port;
 };
 
-// A tag ID that starts with G-TEST makes the app send usage metrics from a
-// loopback host, as a real tag ID does from a public host
-// (isLiveTelemetryBlocked in src/utils/analytics.ts). The analytics journey
-// builds the app in the same way.
-const PLACEHOLDER_TAG_ID = 'G-TESTRELEASEIMAGE';
-
-// Builds the app with the placeholder tag ID into a temporary folder and
-// serves it with `vite preview` on a free loopback port, beside the servers of
-// playwright.config.mts. The build of the root server there has already
-// prepared the engine.
-async function serveAppWithTag() {
-  const outDir = mkdtempSync(path.join(tmpdir(), 'ergogen-gui-release-image-'));
-  await run(
-    'pnpm',
-    ['exec', 'vite', 'build', '--outDir', outDir, '--emptyOutDir'],
-    {
-      cwd: root,
-      env: {
-        ...process.env,
-        VITE_GTAG_ID: PLACEHOLDER_TAG_ID,
-        VITE_PUBLIC_URL: '',
-        PUBLIC_URL: '',
-      },
-    }
-  );
-  const probe = createServer();
-  const port = await listen(probe);
-  await new Promise((resolve) => probe.close(resolve));
-  const url = `http://127.0.0.1:${port}/`;
-  // In its own process group, so that close() stops vite as well as pnpm.
-  const server = spawn(
-    'pnpm',
-    [
-      'exec',
-      'vite',
-      'preview',
-      '--outDir',
-      outDir,
-      '--host',
-      '127.0.0.1',
-      '--port',
-      String(port),
-      '--strictPort',
-      '--bypass-lock',
-    ],
-    { cwd: root, detached: true, stdio: 'ignore' }
-  );
-  const close = () => {
-    process.kill(-server.pid!);
-    rmSync(outDir, { recursive: true, force: true });
-  };
-  try {
-    await expect
-      .poll(async () => (await fetch(url).catch(() => undefined))?.ok, {
-        timeout: 30_000,
-      })
-      .toBe(true);
-  } catch (error) {
-    close();
-    throw error;
-  }
-  return { url, close };
-}
-
 // An HTTP proxy that records the host of each request it receives and
 // refuses it. A browser that the environment points at this proxy sends it
 // each request to a host on the network, so no request leaves the machine.
@@ -248,17 +183,26 @@ async function recordingProxy() {
   };
 }
 
-test('captures an app with an analytics tag and sends no usage metrics', async () => {
-  test.setTimeout(180_000);
+// playwright.config.mts builds the app with a tag ID that makes it send usage
+// metrics from a loopback host.
+test('captures an app with an analytics tag and sends no usage metrics', async ({
+  baseURL,
+}) => {
   const testInfo = test.info();
   const out = testInfo.outputPath('capture-with-tag.png');
   const observations = testInfo.outputPath('observations.json');
-  const app = await serveAppWithTag();
   const proxy = await recordingProxy();
 
   try {
     await releaseImage(
-      ['--url', app.url, '--steps', fixture('observe-steps.mts'), '--out', out],
+      [
+        '--url',
+        `${baseURL}/`,
+        '--steps',
+        fixture('observe-steps.mts'),
+        '--out',
+        out,
+      ],
       {
         ...process.env,
         ...proxy.env,
@@ -266,7 +210,6 @@ test('captures an app with an analytics tag and sends no usage metrics', async (
       }
     );
   } finally {
-    app.close();
     await proxy.close();
   }
 
@@ -286,23 +229,29 @@ test('captures an app with an analytics tag and sends no usage metrics', async (
   );
 });
 
-test('exits with 2 when an input file is missing', async () => {
+test('exits with 2 before it starts Chromium when an input file is wrong', async () => {
   const missing = test.info().outputPath('missing');
   const out = test.info().outputPath('never.png');
+  // The script finds no Chromium here, and exits with 1 if it starts one.
+  const env = { ...process.env, PLAYWRIGHT_BROWSERS_PATH: missing };
 
-  await expect(
-    releaseImage(['--screenshot', `${missing}.png`, '--out', out]),
-    'a missing screenshot'
-  ).rejects.toMatchObject({ code: 2 });
-  await expect(
-    releaseImage([
+  const wrongInputs = {
+    'a missing screenshot': ['--screenshot', `${missing}.png`],
+    'a screenshot that is not a PNG file': ['--screenshot', __filename],
+    'a missing module of steps': [
       '--url',
       'about:blank',
       '--steps',
       `${missing}.mts`,
-      '--out',
-      out,
-    ]),
-    'a missing module of steps'
-  ).rejects.toMatchObject({ code: 2 });
+    ],
+  };
+
+  await Promise.all(
+    Object.entries(wrongInputs).map(([name, args]) =>
+      expect(
+        releaseImage([...args, '--out', out], env),
+        name
+      ).rejects.toMatchObject({ code: 2 })
+    )
+  );
 });
