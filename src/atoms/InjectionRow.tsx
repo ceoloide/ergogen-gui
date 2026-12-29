@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type JSX } from 'react';
 import styled, { css } from 'styled-components';
 import { theme } from '../theme/theme';
 import { injectionFileExtension } from '../utils/svgOutline';

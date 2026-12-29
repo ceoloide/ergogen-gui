@@ -109,6 +109,11 @@ const DebugDisplay: React.FC = () => {
     };
   }, [camera, controls]);
 
+  // Html renders into a React root of its own. When it mounts together with the
+  // scene, the second mount of Strict Mode comes before React can unmount the
+  // first root, and the overlay stays empty in development.
+  if (!orientation) return null;
+
   return (
     <Html>
       <div

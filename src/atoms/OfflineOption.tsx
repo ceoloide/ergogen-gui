@@ -56,7 +56,7 @@ const OfflineOption = ({
   isInstalled,
   isInstalling,
   onInstall,
-}: Props): JSX.Element => {
+}: Props): React.JSX.Element => {
   let descriptionNode: React.ReactNode;
   let buttonNode: React.ReactNode;
 
