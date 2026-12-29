@@ -1,6 +1,11 @@
 import { cpSync } from 'node:fs';
 import type { Page } from '@playwright/test';
-import { waitForServiceWorkerControl } from '../utils/baseAssets';
+import {
+  appBase,
+  expectDecodedImages,
+  waitForServiceWorkerControl,
+  welcomeImages,
+} from '../utils/baseAssets';
 import { download, pasteIntoEditor } from './app';
 import { test, expect } from './journey';
 
@@ -55,8 +60,24 @@ const fetchBuildId = (page: Page) =>
     )
   );
 
+// Asks for the logo of the header as a page does, and waits until the service
+// worker has cached it. The worker caches an image only when a page that it
+// controls asks for it. The first visit usually loads the logo before that, and
+// whether a later step asks for it again is a race.
+async function cacheLogo(page: Page) {
+  await page.evaluate(() => fetch('/ergogen.png'));
+  await expect
+    .poll(
+      () =>
+        page.evaluate(async () => Boolean(await caches.match('/ergogen.png'))),
+      'the logo in the cache of the service worker'
+    )
+    .toBe(true);
+}
+
 test('works offline and updates to the next version that the user applies', async ({
   page,
+  baseURL,
   journey,
 }) => {
   const { buildId, nextBuildId, nextBuildDir, servedDir } = test.info().project
@@ -73,6 +94,7 @@ test('works offline and updates to the next version that the user applies', asyn
     ).toBeVisible();
     // The app works offline once its service worker controls the page.
     journey.observe('serviceWorker', await waitForServiceWorkerControl(page));
+    await cacheLogo(page);
   });
 
   await journey.step('Choose Empty Configuration', async () => {
@@ -99,6 +121,10 @@ test('works offline and updates to the next version that the user applies', asyn
     expect(offlineAnswer, 'build-id.txt while offline').toBe('network error');
     journey.observe('offlineBuildIdFetch', offlineAnswer);
     await expect(headerName(page)).toBeAttached({ timeout: 30_000 });
+    await expectDecodedImages(
+      welcomeImages(page).logo,
+      `${appBase(baseURL)}ergogen.png`
+    );
     // Only a generation in the page, without the network, gives the output.
     await expect(downloadTravel(page)).toBeVisible({ timeout: 30_000 });
     await expect(errorBanner).toBeHidden();
