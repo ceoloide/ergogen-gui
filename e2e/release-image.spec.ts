@@ -160,8 +160,9 @@ const listen = async (server: Server) => {
 const PLACEHOLDER_TAG_ID = 'G-TESTRELEASEIMAGE';
 
 // Builds the app with the placeholder tag ID into a temporary folder and
-// serves it with `vite preview` on a free loopback port. The build of the
-// root server of playwright.config.mts has already prepared the engine.
+// serves it with `vite preview` on a free loopback port, beside the servers of
+// playwright.config.mts. The build of the root server there has already
+// prepared the engine.
 async function serveAppWithTag() {
   const outDir = mkdtempSync(path.join(tmpdir(), 'ergogen-gui-release-image-'));
   await run(
@@ -195,6 +196,7 @@ async function serveAppWithTag() {
       '--port',
       String(port),
       '--strictPort',
+      '--bypass-lock',
     ],
     { cwd: root, detached: true, stdio: 'ignore' }
   );

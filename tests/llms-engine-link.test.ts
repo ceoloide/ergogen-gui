@@ -344,7 +344,7 @@ describe('the llms.txt of vite.config.mts', { timeout: viteTimeout }, () => {
       plugins: [await loadPlugin()],
       build: {
         outDir: join(directory, 'dist'),
-        rollupOptions: { input: join(directory, 'main.js') },
+        rolldownOptions: { input: join(directory, 'main.js') },
       },
     });
     return readFileSync(join(directory, 'dist/llms.txt'), 'utf8');

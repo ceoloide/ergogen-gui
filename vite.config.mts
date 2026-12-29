@@ -1,4 +1,4 @@
-import packageJson from './package.json';
+import packageJson from './package.json' with { type: 'json' };
 import { viteStaticCopy } from 'vite-plugin-static-copy';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -77,6 +77,26 @@ const llmsEngineLink = (specifier: string): Plugin => {
   };
 };
 
+/**
+ * Marks the vendored OpenJSCAD bundle as an ES module in the worker build. The
+ * bundle sets the global that src/workers/openjscad.ts reads only when it finds
+ * no CommonJS `exports`, and Rolldown gives `exports` to each file that names
+ * it and has no ES module syntax.
+ */
+const openJscadModule: Plugin = {
+  name: 'openjscad-module',
+  transform: {
+    filter: { id: /\/public\/dependencies\/openjscad\.js$/ },
+    handler: (code) => ({ code: `${code}\nexport {};\n`, map: null }),
+  },
+};
+
+/**
+ * Packages that get a chunk of their own. Each name also matches the packages
+ * whose path holds it, such as `@react-three/fiber` and `three-stdlib`.
+ */
+const ownChunks = ['three', 'makerjs', 'jszip', 'js-yaml'];
+
 // We will use standard React plugin and PWA plugin in injectManifest mode
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
@@ -133,8 +153,16 @@ export default defineConfig(({ mode }) => {
       },
       llmsEngineLink(engineVersion || engineSpecifier),
       // Copy the pinned prebuilt editor instead of rebuilding its compiler.
+      // The plugin keeps the path of each file below `dest`, so strip the three
+      // folders above `vs`.
       viteStaticCopy({
-        targets: [{ src: 'node_modules/monaco-editor/min/vs', dest: 'monaco' }],
+        targets: [
+          {
+            src: 'node_modules/monaco-editor/min/vs',
+            dest: 'monaco',
+            rename: { stripBase: 3 },
+          },
+        ],
       }),
       // React support
       react(),
@@ -205,39 +233,32 @@ export default defineConfig(({ mode }) => {
     },
     build: {
       outDir: 'dist',
-      // Wrap every CommonJS module. The default, 'auto', decides which modules
-      // to wrap from the order in which they finish loading, so two builds of
-      // one commit could differ (see "Reproducible build" in DEVELOPMENT.md).
-      commonjsOptions: { strictRequires: true },
-      rollupOptions: {
+      rolldownOptions: {
         output: {
-          manualChunks(id) {
-            if (id.includes('node_modules')) {
-              if (
-                id.includes('three') ||
-                id.includes('@react-three') ||
-                id.includes('three-stdlib') ||
-                id.includes('three-mesh-bvh')
-              ) {
-                return 'three';
-              }
-              if (id.includes('makerjs')) {
-                return 'makerjs';
-              }
-              if (id.includes('jszip')) {
-                return 'jszip';
-              }
-              if (id.includes('js-yaml')) {
-                return 'js-yaml';
-              }
-              return 'vendor';
-            }
+          codeSplitting: {
+            groups: [
+              // A group also takes the packages that its modules import, unless
+              // an earlier group has them. Keep this one first, or the chunk
+              // `three` takes React.
+              {
+                name: 'vendor',
+                test: (id) =>
+                  id.includes('node_modules') &&
+                  !ownChunks.some((name) => id.includes(name)),
+              },
+              ...ownChunks.map((name) => ({
+                name,
+                test: (id: string) =>
+                  id.includes('node_modules') && id.includes(name),
+              })),
+            ],
           },
         },
       },
     },
     worker: {
       format: 'iife',
+      plugins: () => [openJscadModule],
     },
   };
 });
