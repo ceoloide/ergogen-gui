@@ -34,18 +34,18 @@ type Props = {
   fileName: string;
   extension: string;
   content: string | ArrayBuffer | Uint8Array;
-  preview?: Preview;
+  preview?: Preview | undefined;
   setPreview: (preview: Preview) => void;
   previewKey: string;
   pending?: boolean;
-  freshness?: 'stale' | 'orphaned';
+  freshness?: 'stale' | 'orphaned' | undefined;
   onAutoroute?: () => void;
-  autorouteDisabled?: 'busy' | 'unsupported';
-  onRefresh?: () => void;
+  autorouteDisabled?: 'busy' | 'unsupported' | undefined;
+  onRefresh?: (() => void) | undefined;
   onDelete?: () => void;
   onCancel?: () => void;
   progressLabel?: string;
-  'data-testid'?: string;
+  'data-testid'?: string | undefined;
 };
 
 const FRESHNESS_MESSAGES = {

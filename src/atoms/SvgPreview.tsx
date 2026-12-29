@@ -17,7 +17,7 @@ type Props = {
   width: number | string;
   height: number | string;
   'aria-label'?: string;
-  'data-testid'?: string;
+  'data-testid'?: string | undefined;
 };
 
 /**

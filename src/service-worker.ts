@@ -30,7 +30,7 @@
  *   activates, and all clients are refreshed.
  */
 
-import { clientsClaim } from 'workbox-core';
+import { clientsClaim, type WorkboxPlugin } from 'workbox-core';
 import { ExpirationPlugin } from 'workbox-expiration';
 import { precacheAndRoute, createHandlerBoundToURL } from 'workbox-precaching';
 import { registerRoute } from 'workbox-routing';
@@ -38,6 +38,21 @@ import { CacheFirst, StaleWhileRevalidate } from 'workbox-strategies';
 import { CacheableResponsePlugin } from 'workbox-cacheable-response';
 
 declare const self: ServiceWorkerGlobalScope;
+
+// The constructors of these Workbox plugins always set their callbacks, but
+// the type declarations of Workbox 7.4 say that a callback can be undefined,
+// which `exactOptionalPropertyTypes` rejects in a list of plugins. These
+// subclasses correct only the types: a `declare` field emits no code.
+class CacheableResponses extends CacheableResponsePlugin {
+  declare cacheWillUpdate: NonNullable<WorkboxPlugin['cacheWillUpdate']>;
+}
+
+class Expiration extends ExpirationPlugin {
+  declare cachedResponseWillBeUsed: NonNullable<
+    WorkboxPlugin['cachedResponseWillBeUsed']
+  >;
+  declare cacheDidUpdate: NonNullable<WorkboxPlugin['cacheDidUpdate']>;
+}
 
 // The app's path with a trailing slash, such as `/` or `/ergogen-gui/`. Vite's
 // BASE_URL already ends with a slash; resolving it against this worker's own
@@ -99,8 +114,8 @@ registerRoute(
   new CacheFirst({
     cacheName: 'public-dependencies-v1',
     plugins: [
-      new CacheableResponsePlugin({ statuses: [0, 200] }),
-      new ExpirationPlugin({
+      new CacheableResponses({ statuses: [0, 200] }),
+      new Expiration({
         maxEntries: 20,
         // 30-day cache — these files only change when we update the project.
         maxAgeSeconds: 60 * 60 * 24 * 30,
@@ -126,8 +141,8 @@ registerRoute(
   new CacheFirst({
     cacheName: 'autorouter-worker-v1',
     plugins: [
-      new CacheableResponsePlugin({ statuses: [200] }),
-      new ExpirationPlugin({ maxEntries: 2 }),
+      new CacheableResponses({ statuses: [200] }),
+      new Expiration({ maxEntries: 2 }),
     ],
   })
 );
@@ -143,8 +158,8 @@ registerRoute(
   new CacheFirst({
     cacheName: 'public-images-v1',
     plugins: [
-      new CacheableResponsePlugin({ statuses: [0, 200] }),
-      new ExpirationPlugin({
+      new CacheableResponses({ statuses: [0, 200] }),
+      new Expiration({
         maxEntries: 50,
         // 30-day cache — static assets that rarely change.
         maxAgeSeconds: 60 * 60 * 24 * 30,
@@ -167,7 +182,7 @@ registerRoute(
   new StaleWhileRevalidate({
     cacheName: 'google-fonts-stylesheets',
     plugins: [
-      new ExpirationPlugin({
+      new Expiration({
         maxEntries: 10,
         maxAgeSeconds: 60 * 60 * 24 * 365,
       }),
@@ -180,8 +195,8 @@ registerRoute(
   new CacheFirst({
     cacheName: 'google-fonts-webfonts',
     plugins: [
-      new CacheableResponsePlugin({ statuses: [0, 200] }),
-      new ExpirationPlugin({
+      new CacheableResponses({ statuses: [0, 200] }),
+      new Expiration({
         maxEntries: 30,
         maxAgeSeconds: 60 * 60 * 24 * 365,
       }),

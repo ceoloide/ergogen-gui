@@ -76,9 +76,10 @@ async function serveGitHubRepository(
     `https://raw.githubusercontent.com/${repository}/main/**`,
     (route) => {
       const path = pathAfter(route, `/${repository}/main/`);
-      if (!(path in files)) return notFound(route);
+      const body = files[path];
+      if (body === undefined) return notFound(route);
       read.push(path);
-      return route.fulfill({ body: files[path] });
+      return route.fulfill({ body });
     }
   );
   await page.route(
@@ -111,9 +112,10 @@ async function serveForgejoRepository(
       const [kind, ...rest] = url.pathname.slice(api.length).split('/');
       const path = rest.join('/');
       if (url.searchParams.get('ref') !== 'main') return notFound(route);
-      if (kind === 'raw' && path in files) {
+      const body = files[path];
+      if (kind === 'raw' && body !== undefined) {
         read.push(path);
-        return route.fulfill({ body: files[path] });
+        return route.fulfill({ body });
       }
       const items = kind === 'contents' ? filesIn(files, path) : [];
       return items.length ? route.fulfill({ json: items }) : notFound(route);

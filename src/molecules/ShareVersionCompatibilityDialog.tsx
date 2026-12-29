@@ -5,19 +5,11 @@ import Button from '../atoms/Button';
 
 export interface VersionCompatibilityReport {
   isCompatible: boolean;
-  guiWarning?: {
-    current: string;
-    shared: string;
-  };
-  ergogenWarning?: {
-    current: string;
-    shared: string;
-  };
-  customErgogenWarning?: {
-    shared: string;
-    url: string;
-    label: string;
-  };
+  guiWarning?: { current: string; shared: string } | undefined;
+  ergogenWarning?: { current: string; shared: string } | undefined;
+  customErgogenWarning?:
+    | { shared: string; url: string; label: string }
+    | undefined;
 }
 
 type ShareVersionCompatibilityDialogProps = {

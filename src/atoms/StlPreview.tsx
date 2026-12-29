@@ -17,7 +17,7 @@ import { trackError } from '../utils/analytics';
 interface StlPreviewProps {
   stl: string | ArrayBuffer | Uint8Array;
   'aria-label'?: string;
-  'data-testid'?: string;
+  'data-testid'?: string | undefined;
 }
 
 /**

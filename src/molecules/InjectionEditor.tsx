@@ -18,13 +18,13 @@ type EditorOptions = {
  * Props for the InjectionEditor component.
  * @typedef {object} Props
  * @property {string} [className] - An optional CSS class name for the component's container.
- * @property {EditorOptions} [options] - Optional settings for the Monaco Editor.
+ * @property {EditorOptions} options - The settings for the Monaco Editor.
  * @property {Injection} injection - The injection object to be edited.
  * @property {Dispatch<SetStateAction<Injection>>} setInjection - Function to update the injection state.
  */
 type Props = {
   className?: string;
-  options?: EditorOptions;
+  options: EditorOptions;
   injection: Injection;
   setInjection: Dispatch<SetStateAction<Injection>>;
   'data-testid'?: string;
@@ -79,7 +79,7 @@ const InjectionEditor = ({
         onChange={handleChange}
         value={injection.content}
         theme={'ergogen-theme'}
-        options={options || undefined}
+        options={options}
       />
     </EditorWrapper>
   );

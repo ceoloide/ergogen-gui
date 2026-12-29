@@ -158,7 +158,7 @@ export default defineConfig({
   retries: 0,
   timeout: 120_000,
   reporter: [['list']],
-  globalSetup: deployed ? undefined : join(root, 'e2e', 'global-setup.ts'),
+  ...(!deployed && { globalSetup: join(root, 'e2e', 'global-setup.ts') }),
   use: { trace: 'retain-on-failure', screenshot: 'off' },
   projects: [
     {

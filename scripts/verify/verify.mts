@@ -243,7 +243,7 @@ export async function verify(
     size = 'desktop',
     builds,
   }: {
-    url?: string;
+    url?: string | undefined;
     tagged?: boolean;
     size?: Size;
     builds?: SideBuilds;

@@ -6,7 +6,7 @@ import type { DiagnosticCode } from '../diagnostics/catalog';
 export type WorkerRequest = {
   type: 'generate';
   inputConfig: string | object;
-  injectionInput?: string[][];
+  injectionInput?: string[][] | undefined;
   /** Unique id to correlate requests and responses */
   requestId: string;
   options: {

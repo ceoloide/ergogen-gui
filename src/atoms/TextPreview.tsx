@@ -5,7 +5,7 @@ import Editor from '@monaco-editor/react';
  * Props for the TextPreview component.
  * @typedef {object} Props
  * @property {string} content - The text content to display.
- * @property {string} [language] - The programming language for syntax highlighting.
+ * @property {string} language - The programming language for syntax highlighting.
  * @property {string} [className] - An optional CSS class for the container.
  * @property {string} [height] - The height of the editor.
  * @property {EditorProps['options']} [options] - Optional Monaco Editor options.
@@ -14,12 +14,12 @@ import Editor from '@monaco-editor/react';
  */
 type Props = {
   content: string;
-  language?: string;
+  language: string;
   className?: string;
   height?: string;
   options?: EditorProps['options'];
   'aria-label'?: string;
-  'data-testid'?: string;
+  'data-testid'?: string | undefined;
 };
 
 const TextPreview = ({

@@ -39,7 +39,7 @@ export interface Row {
   change: Change;
   /** The pictures, as paths inside the gallery folder. */
   head?: string;
-  base?: string;
+  base?: string | undefined;
 }
 
 /** The steps of a feature at one size. */
@@ -61,7 +61,7 @@ type Logs = Record<'head' | 'base', { size: Size; path: string }[]>;
 
 interface Shot {
   step: string;
-  screenshot?: string;
+  screenshot?: string | undefined;
 }
 
 const FAILURE_STEP = 'The page when the journey failed';
@@ -119,7 +119,7 @@ function pairShots(head: Shot[], base: Shot[]) {
   const baseShots = keyed(base);
   const inHead = new Set(headShots.map(({ key }) => key));
   const baseIndex = new Map(baseShots.map(({ key }, index) => [key, index]));
-  const pairs: { step: string; head?: Shot; base?: Shot }[] = [];
+  const pairs: { step: string; head?: Shot; base?: Shot | undefined }[] = [];
   let nextBase = 0;
   const placeBaseOnly = (end: number) => {
     for (const { key, shot } of baseShots.slice(nextBase, end)) {
