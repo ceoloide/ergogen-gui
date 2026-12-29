@@ -73,7 +73,9 @@ interface Props {
   text?: string;
 }
 
-const PreviewLoader = ({ text = 'Loading Preview' }: Props): JSX.Element => {
+const PreviewLoader = ({
+  text = 'Loading Preview',
+}: Props): React.JSX.Element => {
   return (
     <LoaderContainer data-testid="preview-loader">
       <SpinnerWrapper>
