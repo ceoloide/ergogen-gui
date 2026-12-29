@@ -11,7 +11,7 @@
     "@react-three/fiber": "^9.8.2",
     "ergogen": "github:ergogen/ergogen#v4.3.0",
     "file-saver": "^2.0.5",
-    "js-yaml": "^4.1.0",
+    "js-yaml": "^4.3.2",
     "jszip": "^3.10.1",
     "lodash.debounce": "^4.0.8",
     "lz-string": "^1.5.0",
