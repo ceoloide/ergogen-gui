@@ -4,6 +4,8 @@ import { test, expect } from './fixtures';
 import { makeShooter } from './utils/screenshots';
 import { waitForServiceWorkerControl } from './utils/baseAssets';
 
+test.use({ serviceWorkers: 'allow' });
+
 // Runs only in the chromium-subpath-update project, whose server reads the
 // files of its own build copy on every request (see playwright.config.mts).
 test.describe('Service worker update', () => {
