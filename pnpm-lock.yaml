@@ -27,8 +27,8 @@ importers:
         specifier: ^2.0.5
         version: 2.0.5
       js-yaml:
-        specifier: ^4.1.0
-        version: 4.1.1
+        specifier: ^4.3.2
+        version: 4.3.2
       jszip:
         specifier: ^3.10.1
         version: 3.10.1
@@ -6148,7 +6148,7 @@ snapshots:
       globals: 14.0.0
       ignore: 5.3.2
       import-fresh: 3.3.1
-      js-yaml: 4.1.1
+      js-yaml: 4.3.2
       minimatch: 3.1.5
       strip-json-comments: 3.1.1
     transitivePeerDependencies:
