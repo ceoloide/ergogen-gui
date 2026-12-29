@@ -47,8 +47,11 @@ import {
 const root = fileURLToPath(new URL('../..', import.meta.url));
 
 // Chooses free loopback ports. Each socket stays open until every port is
-// chosen, so no port repeats.
-async function freeLoopbackPorts(count: number) {
+// chosen, so no port repeats. The share journey shows a link that holds the
+// port. The fonts of the app draw each digit with the same width, except the
+// pair 11, whose digits stand closer. So no port holds that pair, and the link
+// has the same width in every run.
+async function freeLoopbackPorts(count: number): Promise<string[]> {
   const servers = await Promise.all(
     Array.from(
       { length: count },
@@ -67,10 +70,14 @@ async function freeLoopbackPorts(count: number) {
     }
     return String(address.port);
   });
+  // Ports that are still open cannot come back from the next call.
+  const even = ports.filter((port) => !port.includes('11'));
+  const others =
+    even.length < count ? await freeLoopbackPorts(count - even.length) : [];
   await Promise.all(
     servers.map((server) => new Promise((resolve) => server.close(resolve)))
   );
-  return ports;
+  return [...even, ...others];
 }
 
 // Playwright loads this file again in its worker process. The worker inherits
@@ -100,6 +107,7 @@ const size = (env.VERIFY_SIZE ?? 'desktop') as Size;
 if (!(size in SIZES)) {
   throw new Error(`No size ${size} in SIZES of scripts/verify/proof.mts`);
 }
+const { use } = SIZES[size];
 const proofDir = join(root, proofPath(size));
 const deployed = env.VERIFY_URL !== undefined;
 const baseURL = env.VERIFY_URL ?? `http://127.0.0.1:${env.VERIFY_PORT}`;
@@ -161,7 +169,7 @@ export default defineConfig({
         deployed,
         tagged: env.VERIFY_TAGGED === 'true',
       },
-      use: { ...SIZES[size].use, baseURL },
+      use: { ...use, baseURL },
     },
     ...(runsOffline
       ? [
@@ -179,9 +187,11 @@ export default defineConfig({
             // The requests of its service worker to other hosts fail here, not
             // in the fixture (see e2e/fixtures.ts).
             use: {
-              ...SIZES[size].use,
+              ...use,
               baseURL: offlineURL,
-              launchOptions: { args: reachNoHostName },
+              launchOptions: {
+                args: [...use.launchOptions.args, ...reachNoHostName],
+              },
             },
           },
         ]

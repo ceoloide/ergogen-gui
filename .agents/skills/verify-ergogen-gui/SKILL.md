@@ -85,9 +85,11 @@ on this checkout pass at both sizes, 1 on failure, 2 if the lockfile,
 `pnpm-workspace.yaml`, or `patch/` differs from base (use
 `--base-proof <folder>` outside `reports/` instead).
 
-Step labels: **Changed** (≥1 byte diff; ignore tiny 1–2 px anti-aliasing noise
-after checking the diff image), **Same as the base**, **Only this checkout /
-the base has a picture**, **Neither side has a picture**. See
+Step labels: **Changed** (≥1 byte diff), **Same as the base**, **Only this
+checkout / the base has a picture**, **Neither side has a picture**. Two runs of
+the same code draw the same pictures: the flags in `SIZES` of
+`scripts/verify/proof.mts` turn off what Chromium draws differently from run to
+run. So look for the cause of each mark, also of a small one. See
 [Screenshot gallery in CI](../../../DEVELOPMENT.md#screenshot-gallery-in-ci)
 for CI artifact downloads and `paths-ignore`.
 
