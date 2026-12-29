@@ -7,7 +7,12 @@ import { waitForGenerationEnd } from '../utils/generation';
 import { ReadinessLog } from '../utils/readiness';
 import { isAnalyticsHost } from './app';
 import { undoHiddenScroll } from './hiddenScroll';
-import type { JourneyResult, StepProof } from '../../scripts/verify/proof.mts';
+import { PhaseTimer, totalTimings } from './phaseTimer';
+import type {
+  JourneyResult,
+  StepProof,
+  StepTimings,
+} from '../../scripts/verify/proof.mts';
 
 /** What scripts/verify/playwright.config.mts gives each journey. */
 interface JourneyMetadata {
@@ -67,26 +72,48 @@ const HIDE_EDITOR_TIMERS =
   '.monaco-editor :is(.cursors-layer, .decorationsOverviewRuler, .squiggly-hint),' +
   ' .monaco-scrollable-element > .scrollbar { visibility: hidden !important; }';
 
-async function settledScreenshot(page: Page) {
+async function settledScreenshot(page: Page, attemptsMs: number[]) {
+  const attempt = async () => {
+    const started = Date.now();
+    const picture = await page.screenshot({ style: HIDE_EDITOR_TIMERS });
+    attemptsMs.push(Date.now() - started);
+    return picture;
+  };
   await undoHiddenScroll(page);
   const deadline = Date.now() + SETTLE_TIMEOUT_MS;
-  let previous = await page.screenshot({ style: HIDE_EDITOR_TIMERS });
+  let previous = await attempt();
   for (;;) {
     await page.waitForTimeout(SETTLE_INTERVAL_MS);
-    const next = await page.screenshot({ style: HIDE_EDITOR_TIMERS });
+    const next = await attempt();
     if (next.equals(previous) || Date.now() >= deadline) return next;
     previous = next;
   }
 }
 
-// Saves `<name>.png` and `<name>.aria.yml` in the folder.
-async function capture(page: Page, folder: string, name: string) {
+// Saves `<name>.png` and `<name>.aria.yml` in the folder, and keeps in
+// `timings` how long each took.
+export async function capture(
+  page: Page,
+  folder: string,
+  name: string,
+  timer: PhaseTimer,
+  timings: StepTimings
+) {
   const screenshot = `${name}.png`;
   const aria = `${name}.aria.yml`;
-  writeFileSync(join(folder, screenshot), await settledScreenshot(page));
+  const attemptsMs: number[] = [];
+  timings.screenshotAttemptsMs = attemptsMs;
+  writeFileSync(
+    join(folder, screenshot),
+    await timer.time(timings, 'screenshotMs', () =>
+      settledScreenshot(page, attemptsMs)
+    )
+  );
   writeFileSync(
     join(folder, aria),
-    await page.locator('body').ariaSnapshot({ timeout: 5000 })
+    await timer.time(timings, 'ariaMs', () =>
+      page.locator('body').ariaSnapshot({ timeout: 5000 })
+    )
   );
   return { screenshot, aria };
 }
@@ -133,6 +160,9 @@ export const test = base.extend<{ journey: Journey }>({
     let proofPage = page;
     listen(page);
     const steps: StepProof[] = [];
+    // The timings of each step, and of the proof of a failure.
+    const allTimings: StepTimings[] = [];
+    const timer = new PhaseTimer();
     // The step that runs now. A closure sets it, so TypeScript must not narrow
     // it to null.
     let running = null as { proof: StepProof; started: number } | null;
@@ -143,12 +173,21 @@ export const test = base.extend<{ journey: Journey }>({
       step: (name, body) =>
         base.step(name, async () => {
           const started = Date.now();
-          const proof: StepProof = { name, status: 'failed', durationMs: 0 };
+          const timings: StepTimings = {};
+          allTimings.push(timings);
+          const proof: StepProof = {
+            name,
+            status: 'failed',
+            durationMs: 0,
+            timings,
+          };
           steps.push(proof);
           running = { proof, started };
           try {
-            await body();
-            await waitForGenerationEnd(proofPage);
+            await timer.time(timings, 'actionMs', body);
+            await timer.time(timings, 'generationWaitMs', () =>
+              waitForGenerationEnd(proofPage)
+            );
           } finally {
             proof.durationMs = Date.now() - started;
             running = null;
@@ -156,7 +195,13 @@ export const test = base.extend<{ journey: Journey }>({
           proof.status = 'passed';
           Object.assign(
             proof,
-            await capture(proofPage, folder, stepFileName(steps.length, name))
+            await capture(
+              proofPage,
+              folder,
+              stepFileName(steps.length, name),
+              timer,
+              timings
+            )
           );
         }),
       observe: (name, value) => {
@@ -170,6 +215,7 @@ export const test = base.extend<{ journey: Journey }>({
 
     // A test that timed out stopped inside a step, which stays failed.
     if (running) running.proof.durationMs = Date.now() - running.started;
+    timer.stop();
     // A deployed app has no analytics tag, so the browser may send no request
     // to Google Analytics or Google Tag Manager. An app that can have a tag may
     // try, but each request must be blocked, so that the run adds no session.
@@ -196,10 +242,15 @@ export const test = base.extend<{ journey: Journey }>({
     const passed = testInfo.status === 'passed';
     let failure: JourneyResult['failure'];
     if (!passed) {
+      const timings: StepTimings = {};
+      allTimings.push(timings);
       try {
-        failure = await capture(proofPage, folder, 'failed');
+        failure = {
+          ...(await capture(proofPage, folder, 'failed', timer, timings)),
+          timings,
+        };
       } catch (error) {
-        failure = { captureError: String(error) };
+        failure = { captureError: String(error), timings };
       }
     }
     const result: JourneyResult = {
@@ -219,6 +270,7 @@ export const test = base.extend<{ journey: Journey }>({
       startedAt: startedAt.toISOString(),
       finishedAt: new Date().toISOString(),
       steps,
+      timings: totalTimings(allTimings),
       observed,
       pageErrors,
       readiness: readiness.summary(),

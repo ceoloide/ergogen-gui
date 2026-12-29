@@ -8,18 +8,26 @@ import {
   readFileSync,
   rmSync,
   symlinkSync,
+  utimesSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  markFile,
+  markPhase,
   proofPath,
+  readServerTimings,
   type JourneyResult,
+  type JourneyTimings,
+  type RunTimings,
   type Size,
 } from '../scripts/verify/proof.mts';
+import serversReady from '../scripts/verify/servers-ready.mts';
 import {
   type Context,
+  type GalleryTimings,
   main,
   type RunPlaywright,
   verify,
@@ -88,6 +96,29 @@ const readProof = (root: string, feature: string): JourneyResult =>
 const envOf = (env: Record<string, string>, name: string) =>
   defined(env[name], name);
 
+const JOURNEY_TIMINGS: JourneyTimings = {
+  actionMs: 200,
+  generationWaitMs: 1000,
+  screenshotMs: 160,
+  screenshotAttempts: 2,
+  ariaMs: 5,
+};
+
+/**
+ * Marks the moments of a run in its folder, in milliseconds after a fixed time,
+ * as the servers do.
+ */
+function writeMarks(
+  buildDir: string,
+  marks: Partial<Record<Parameters<typeof markPhase>[1], number>>
+) {
+  for (const mark of Object.keys(marks) as (keyof typeof marks)[]) {
+    markPhase(buildDir, mark);
+    const time = 1_800_000_000 + defined(marks[mark], mark) / 1000;
+    utimesSync(markFile(buildDir, mark), time, time);
+  }
+}
+
 /** A result with one step and its screenshot, which holds `picture`. */
 function writeStepProof(folder: string, picture: string) {
   mkdirSync(folder, { recursive: true });
@@ -105,6 +136,7 @@ function writeStepProof(folder: string, picture: string) {
           screenshot: '01-open-the-app.png',
         },
       ],
+      timings: JOURNEY_TIMINGS,
     })
   );
 }
@@ -168,6 +200,16 @@ describe('pnpm verify', () => {
     ]);
 
   const galleryPage = () => join(root, 'reports', 'gallery', 'index.html');
+
+  const readRunTimings = (): RunTimings =>
+    JSON.parse(
+      readFileSync(join(root, proofPath('desktop'), 'timings.json'), 'utf8')
+    );
+
+  const readGalleryTimings = (): GalleryTimings =>
+    JSON.parse(
+      readFileSync(join(root, 'reports', 'gallery', 'timings.json'), 'utf8')
+    );
 
   beforeEach(() => {
     ({ root, commit } = fakeRepository(['generate', 'share']));
@@ -404,6 +446,105 @@ describe('pnpm verify', () => {
     // Assert
     await expect(run).rejects.toThrow('spawn pnpm ENOENT');
     expect(existsSync(envOf(runAt(0).env, 'VERIFY_BUILD_DIR'))).toBe(false);
+  });
+
+  it('writes the times of the builds, the servers, and each journey that has timings', async () => {
+    // Arrange: a run of both servers, and a journey from before the timings
+    const journeys = (env: Record<string, string>) => {
+      writeMarks(envOf(env, 'VERIFY_BUILD_DIR'), {
+        'app-started': 0,
+        'app-built': 20_000,
+        'next-started': 21_500,
+        'next-built': 33_500,
+        'servers-ready': 35_750,
+      });
+      writeStepProof(proofFolder(root, 'generate'), 'picture');
+      writeJourneyResult(root, 'share', 'passed');
+    };
+
+    // Act
+    const status = await main([], context(0, journeys));
+
+    // Assert
+    expect(status).toBe(0);
+    expect(readRunTimings()).toEqual({
+      appBuildMs: 20_000,
+      nextBuildMs: 12_000,
+      appServerMs: 1500,
+      offlineServerMs: 2250,
+      journeys: { generate: JOURNEY_TIMINGS },
+    });
+  });
+
+  it('replaces the times of an earlier run, and keeps the exit status, when the build fails', async () => {
+    // Arrange
+    mkdirSync(join(root, proofPath('desktop')), { recursive: true });
+    writeFileSync(
+      join(root, proofPath('desktop'), 'timings.json'),
+      '{ "appBuildMs": 1, "journeys": {} }'
+    );
+
+    // Act
+    const status = await main(
+      ['generate'],
+      context(1, (env) =>
+        writeMarks(envOf(env, 'VERIFY_BUILD_DIR'), { 'app-started': 0 })
+      )
+    );
+
+    // Assert
+    expect(status).toBe(1);
+    expect(readRunTimings()).toEqual({ journeys: {} });
+  });
+
+  it('writes the times of every run and of the base setup beside the gallery', async () => {
+    // Arrange: only the first size of a side builds
+    const journeys = (env: Record<string, string>, runRoot: string) => {
+      picturesByCheckout(env, runRoot);
+      writeMarks(envOf(env, 'VERIFY_BUILD_DIR'), {
+        'app-started': 0,
+        ...(env.VERIFY_SIZE === 'desktop' && { 'app-built': 20_000 }),
+        'servers-ready': 21_000,
+      });
+    };
+
+    // Act
+    const status = await main(['--gallery', 'generate'], context(0, journeys));
+
+    // Assert
+    expect(status).toBe(0);
+    const ms = expect.any(Number);
+    const built = { appBuildMs: 20_000, appServerMs: 1000 };
+    const served = { appServerMs: 21_000 };
+    const proof = { journeys: { generate: JOURNEY_TIMINGS } };
+    expect(readGalleryTimings()).toEqual({
+      dependencyCheckMs: ms,
+      worktreeSetupMs: ms,
+      galleryMs: ms,
+      runs: [
+        { side: 'head', size: 'desktop', ...built, ...proof },
+        { side: 'head', size: 'phone', ...served, ...proof },
+        { side: 'base', size: 'desktop', ...built, ...proof },
+        { side: 'base', size: 'phone', ...served, ...proof },
+      ],
+    });
+  });
+
+  it('writes no time of a base setup with --base-proof, whose proof can lack timings', async () => {
+    // Act
+    const status = await main(
+      ['--gallery', '--base-proof', join(root, 'e2e'), 'generate'],
+      context(0, picturesByCheckout)
+    );
+
+    // Assert
+    expect(status).toBe(0);
+    const { runs: timedRuns, ...gallery } = readGalleryTimings();
+    expect(gallery).toEqual({ galleryMs: expect.any(Number) });
+    expect(timedRuns.map(({ side, size }) => [side, size])).toEqual([
+      ['head', 'desktop'],
+      ['head', 'phone'],
+    ]);
   });
 
   it('fails the doctor when Node.js differs from .node-version', async () => {
@@ -964,7 +1105,10 @@ describe('pnpm verify configuration modes', () => {
 
     // Assert
     const project = projectOf(config);
-    expect(config.globalSetup).toMatch(/global-setup\.ts$/);
+    expect(config.globalSetup).toEqual([
+      expect.stringMatching(/servers-ready\.mts$/),
+      expect.stringMatching(/global-setup\.ts$/),
+    ]);
     expect(config.webServer).toHaveLength(1);
     expect(project.use?.baseURL).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/);
     expect(project.metadata).toMatchObject({
@@ -1131,10 +1275,34 @@ describe('pnpm verify configuration modes', () => {
       expect(readdirSync(buildDir).sort()).toEqual([
         'app',
         'app.built',
+        'marks',
         'next',
         'next.built',
         'served',
       ]);
+    });
+
+    it('marks the builds and the servers of a run, and no build that an earlier run made', async () => {
+      // Arrange
+      const buildsDir = join(folder, 'builds');
+      const timedRun = async (buildDir: string) => {
+        await runServers({
+          VERIFY_BUILDS_DIR: buildsDir,
+          VERIFY_BUILD_DIR: buildDir,
+        });
+        serversReady();
+        return readServerTimings(buildDir);
+      };
+
+      // Act
+      const first = await timedRun(join(folder, 'first'));
+      const second = await timedRun(join(folder, 'second'));
+
+      // Assert
+      const ms = expect.any(Number);
+      const servers = { appServerMs: ms, offlineServerMs: ms };
+      expect(first).toEqual({ appBuildMs: ms, nextBuildMs: ms, ...servers });
+      expect(second).toEqual(servers);
     });
   });
 

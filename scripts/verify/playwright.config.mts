@@ -18,6 +18,9 @@
 // size serves the same build. The copy that the offline journey writes to is
 // always in the folder of the run.
 //
+// The servers mark in the folder of the run when each build starts and ends and
+// when the servers answer (see readServerTimings in proof.mts).
+//
 // With VERIFY_URL, which `pnpm verify --url` sets, the journeys run against
 // the app at that URL, such as the preview of a pull request. The
 // configuration then builds and serves nothing and checks no build ID, and
@@ -32,13 +35,14 @@ import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { createServer, type Server } from 'node:net';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from '@playwright/test';
 import { reachNoHostName } from '../../e2e/utils/hostNames';
 import {
   gitState,
   JOURNEY_SUFFIX,
+  markFile,
   proofPath,
   SIZES,
   type Size,
@@ -131,14 +135,21 @@ const buildEnv = {
 const serve = (dir: string, port: string | undefined) =>
   `pnpm exec vite preview --outDir ${JSON.stringify(dir)}` +
   ` --host 127.0.0.1 --port ${port} --strictPort --bypass-lock`;
-// The build command, followed by the creation of its marker, or nothing when
-// the marker exists. `&&` creates the marker only when the build succeeds.
-const buildOnce = (dir: string, build: string) => {
+// Marks the start, then runs the build command, followed by the creation of its
+// marker, or no build when the marker exists. `&&` creates the marker only when
+// the build succeeds.
+const buildOnce = (name: 'app' | 'next', dir: string, build: string) => {
   const marker = `${dir}.built`;
-  return existsSync(marker)
-    ? ''
-    : `${build} --outDir ${JSON.stringify(dir)} --emptyOutDir` +
-        ` && touch ${JSON.stringify(marker)} && `;
+  const started = markFile(buildDir, `${name}-started`);
+  const built = markFile(buildDir, `${name}-built`);
+  return (
+    `mkdir -p ${JSON.stringify(dirname(started))}` +
+    ` && touch ${JSON.stringify(started)} && ` +
+    (existsSync(marker)
+      ? ''
+      : `${build} --outDir ${JSON.stringify(dir)} --emptyOutDir` +
+        ` && touch ${JSON.stringify(marker)} ${JSON.stringify(built)} && `)
+  );
 };
 const runMetadata = {
   proofDir,
@@ -158,7 +169,12 @@ export default defineConfig({
   retries: 0,
   timeout: 120_000,
   reporter: [['list']],
-  ...(!deployed && { globalSetup: join(root, 'e2e', 'global-setup.ts') }),
+  ...(!deployed && {
+    globalSetup: [
+      join(root, 'scripts', 'verify', 'servers-ready.mts'),
+      join(root, 'e2e', 'global-setup.ts'),
+    ],
+  }),
   use: { trace: 'retain-on-failure', screenshot: 'off' },
   projects: [
     {
@@ -208,7 +224,8 @@ export default defineConfig({
 function localServers() {
   return [
     {
-      command: buildOnce(appDir, 'pnpm build') + serve(appDir, env.VERIFY_PORT),
+      command:
+        buildOnce('app', appDir, 'pnpm build') + serve(appDir, env.VERIFY_PORT),
       cwd: root,
       env: { ...buildEnv, VITE_BUILD_ID: buildId },
       url: `${baseURL}/build-id.txt`,
@@ -219,9 +236,8 @@ function localServers() {
       ? [
           {
             command:
-              buildOnce(nextBuildDir, 'pnpm exec vite build') +
-              `mkdir -p ${JSON.stringify(buildDir)}` +
-              ` && cp -R ${JSON.stringify(appDir)} ${JSON.stringify(servedDir)}` +
+              buildOnce('next', nextBuildDir, 'pnpm exec vite build') +
+              `cp -R ${JSON.stringify(appDir)} ${JSON.stringify(servedDir)}` +
               ` && ${serve(servedDir, env.VERIFY_OFFLINE_PORT)}`,
             cwd: root,
             env: { ...buildEnv, VITE_BUILD_ID: nextBuildId },

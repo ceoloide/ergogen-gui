@@ -27,6 +27,13 @@
 // output of Playwright, and reports/verify/traces/ the trace of each failed
 // journey. The script keeps all proof after it stops.
 //
+// result.json holds how long each phase of each step took: the action, the
+// wait for a generation, the screenshot, and the ARIA snapshot.
+// reports/verify/timings.json holds how long the builds and the servers of the
+// run took, and the phases of each journey (see RunTimings in proof.mts).
+// With --gallery, reports/gallery/timings.json holds the timings of every run
+// and of the work around them (see GalleryTimings).
+//
 // --url runs the journeys of the features against the app at the URL, such
 // as the preview of a pull request, and builds and serves nothing. That app
 // has no analytics tag, so a journey there also fails when the browser sends
@@ -105,10 +112,16 @@ import {
   PROOF_PATH,
   proofPath,
   readResult,
+  readServerTimings,
+  readTimings,
   SIZE_NAMES,
   SIZES,
+  TIMINGS_FILE,
   writeResult,
+  writeTimings,
   type JourneyResult,
+  type RunTimings,
+  type ServerTimings,
   type Size,
 } from './proof.mts';
 
@@ -135,7 +148,24 @@ export const DEPENDENCY_INPUTS = [
 ];
 
 /** Where the gallery takes the proof of the base from. */
-type Base = { ref: string; commit: string } | { proofDir: string };
+type Base =
+  | { ref: string; commit: string; dependencyCheckMs: number }
+  | { proofDir: string };
+
+/**
+ * The content of reports/gallery/timings.json, in milliseconds. With
+ * --base-proof, no base is checked or set up.
+ */
+export interface GalleryTimings {
+  /** The comparison of DEPENDENCY_INPUTS with the base. */
+  dependencyCheckMs?: number | undefined;
+  /** The checkout of the base as a worktree, and the links to its packages. */
+  worktreeSetupMs?: number | undefined;
+  /** The comparison and the copies of the pictures, and index.html. */
+  galleryMs: number;
+  /** The runs whose proof the gallery shows. */
+  runs: ({ side: 'head' | 'base'; size: Size } & RunTimings)[];
+}
 
 /**
  * The builds that every size of one side of a gallery serves: their build IDs
@@ -255,12 +285,14 @@ export async function verify(
     rmSync(join(proofDir, feature), { recursive: true, force: true });
   }
   mkdirSync(proofDir, { recursive: true });
+  rmSync(join(proofDir, TIMINGS_FILE), { force: true });
   const log = join(proofDir, 'playwright.log');
   const buildId = builds?.buildId ?? randomUUID();
   // The folder of the run is new for each run, also when the builds are not.
   const buildDir = join(tmpdir(), `ergogen-gui-verify-${randomUUID()}`);
 
   let status: number;
+  let servers: ServerTimings;
   try {
     status = await context.runPlaywright({
       root,
@@ -286,11 +318,13 @@ export async function verify(
       },
       log,
     });
+    servers = readServerTimings(buildDir);
   } finally {
     rmSync(buildDir, { recursive: true, force: true });
   }
 
   let failed = 0;
+  const journeys: RunTimings['journeys'] = {};
   for (const feature of chosen) {
     const folder = join(proofDir, feature);
     let result = readResult(folder);
@@ -299,8 +333,10 @@ export async function verify(
       writeResult(folder, result);
     }
     if (result.status !== 'passed') failed += 1;
+    if (result.timings) journeys[feature] = result.timings;
     print(`${feature}: ${result.status}. Proof in ${relative(root, folder)}/.`);
   }
+  writeTimings(proofDir, { ...servers, journeys } satisfies RunTimings);
   if (failed > 0) return 1;
   if (status !== 0) {
     print(
@@ -417,16 +453,47 @@ async function gallery(
         }
       }
     });
-    const write = (baseDir: string, baseName: string) =>
-      writeGallery({
-        headDir: join(root, PROOF_PATH),
+    const write = (
+      baseDir: string,
+      baseName: string,
+      setup: Pick<GalleryTimings, 'dependencyCheckMs' | 'worktreeSetupMs'> = {}
+    ) => {
+      const headDir = join(root, PROOF_PATH);
+      const started = Date.now();
+      const galleries = writeGallery({
+        headDir,
         baseDir,
         baseName,
         features: chosen,
         outDir,
       });
-    const runBase = (ref: string, commit: string) =>
-      withCheckout(root, commit, async (checkout) => {
+      const galleryMs = Date.now() - started;
+      const runs = (
+        [
+          ['head', headDir],
+          ['base', baseDir],
+        ] as const
+      ).flatMap(([side, dir]) =>
+        SIZE_NAMES.flatMap((size) => {
+          const timings = readTimings(join(dir, SIZES[size].folder));
+          return timings ? [{ side, size, ...timings }] : [];
+        })
+      );
+      writeTimings(outDir, {
+        ...setup,
+        galleryMs,
+        runs,
+      } satisfies GalleryTimings);
+      return galleries;
+    };
+    const runBase = (
+      ref: string,
+      commit: string,
+      dependencyCheckMs: number
+    ) => {
+      const setupStarted = Date.now();
+      return withCheckout(root, commit, async (checkout) => {
+        const worktreeSetupMs = Date.now() - setupStarted;
         const shared = features(checkout).filter((feature) =>
           chosen.includes(feature)
         );
@@ -440,14 +507,20 @@ async function gallery(
             );
           }
         });
-        return stopped ? null : write(join(checkout, PROOF_PATH), ref);
+        return stopped
+          ? null
+          : write(join(checkout, PROOF_PATH), ref, {
+              dependencyCheckMs,
+              worktreeSetupMs,
+            });
       });
+    };
     let galleries = null;
     if (!stopped) {
       galleries =
         'proofDir' in base
           ? write(base.proofDir, relative(root, base.proofDir))
-          : await runBase(base.ref, base.commit);
+          : await runBase(base.ref, base.commit, base.dependencyCheckMs);
     }
     if (!galleries) {
       print('The run stopped before the gallery.');
@@ -556,6 +629,7 @@ function chooseBase(
   } catch {
     return `No commit ${name} for the base. Name another with --base <ref>.`;
   }
+  const checkStarted = Date.now();
   try {
     git(root, 'diff', '--quiet', commit, '--', ...DEPENDENCY_INPUTS);
   } catch {
@@ -564,7 +638,7 @@ function chooseBase(
       ` Run pnpm verify in a checkout of the base, and pass its reports/verify folder with --base-proof.`
     );
   }
-  return { ref: name, commit };
+  return { ref: name, commit, dependencyCheckMs: Date.now() - checkStarted };
 }
 
 // Why the features cannot run against the URL of --url, or null.
