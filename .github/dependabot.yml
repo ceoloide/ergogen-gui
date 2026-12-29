@@ -19,6 +19,14 @@ updates:
       # API and typescript-eslint supports TypeScript 7.
       - dependency-name: typescript
         versions: ['>= 7.0.0']
+      # ESLint 10 crashes eslint-plugin-react@7.37.5 (getFilename is not a
+      # function), and eslint-plugin-jsx-a11y and eslint-plugin-import cap
+      # their eslint peer at 9. Remove this hold when #579 upgrades to ESLint
+      # 10.
+      - dependency-name: eslint
+        versions: ['>= 10.0.0']
+      - dependency-name: '@eslint/js'
+        versions: ['>= 10.0.0']
     # dependabot-auto-merge.yaml merges the pull requests of development. The
     # other groups take only major updates, which a person merges, so they take
     # no minor or patch update from it.
