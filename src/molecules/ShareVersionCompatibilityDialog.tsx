@@ -8,8 +8,7 @@ export interface VersionCompatibilityReport {
   guiWarning?: { current: string; shared: string } | undefined;
   ergogenWarning?: { current: string; shared: string } | undefined;
   customErgogenWarning?:
-    | { shared: string; url: string; label: string }
-    | undefined;
+    { shared: string; url: string; label: string } | undefined;
 }
 
 type ShareVersionCompatibilityDialogProps = {

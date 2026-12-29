@@ -188,11 +188,7 @@ export function readResult(featureDirectory: string): JourneyResult | null {
  * when every server answers.
  */
 type Mark =
-  | 'app-started'
-  | 'app-built'
-  | 'next-started'
-  | 'next-built'
-  | 'servers-ready';
+  'app-started' | 'app-built' | 'next-started' | 'next-built' | 'servers-ready';
 
 /** The file whose modification time is the moment, in the folder of the run. */
 export const markFile = (buildDir: string, mark: Mark) =>

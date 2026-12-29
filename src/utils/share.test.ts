@@ -735,9 +735,7 @@ describe('share utilities', () => {
         outlines: {
           board: {
             base: { what: 'rectangle' },
-            derived: {
-              /* no what field — uses ergogen default at runtime */
-            },
+            derived: {/* no what field — uses ergogen default at runtime */},
           },
         },
       };

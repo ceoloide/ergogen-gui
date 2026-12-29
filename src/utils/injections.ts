@@ -24,8 +24,7 @@ export type ConflictResolutionStrategy = 'skip' | 'overwrite' | 'keep-both';
  * Result of checking for a conflict.
  */
 type ConflictCheckResult =
-  | { hasConflict: false }
-  | { hasConflict: true; conflictingName: string };
+  { hasConflict: false } | { hasConflict: true; conflictingName: string };
 
 /**
  * Validates that an injection has the correct format: [type, name, content]

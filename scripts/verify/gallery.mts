@@ -28,11 +28,7 @@ export const GALLERY_PATH = join('reports', 'gallery');
  * leaves a step unmarked.
  */
 export type Change =
-  | 'same'
-  | 'changed'
-  | 'only-head'
-  | 'only-base'
-  | 'no-picture';
+  'same' | 'changed' | 'only-head' | 'only-base' | 'no-picture';
 
 export interface Row {
   step: string;

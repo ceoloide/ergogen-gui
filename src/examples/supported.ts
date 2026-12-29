@@ -16,9 +16,7 @@ import { exampleOptions, type ConfigOption } from './index';
  */
 export const requiredEngine = (example: ConfigOption): unknown => {
   const config = yaml.load(example.value) as
-    | { meta?: { engine?: unknown }; 'meta.engine'?: unknown }
-    | null
-    | undefined;
+    { meta?: { engine?: unknown }; 'meta.engine'?: unknown } | null | undefined;
   const engine = config?.meta?.engine ?? config?.['meta.engine'];
   return engine === null ? undefined : engine;
 };

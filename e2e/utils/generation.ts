@@ -23,7 +23,7 @@ export async function waitForGenerationEnd(page: Page) {
       const deadline = Date.now() + timeoutMs;
       // Counts timers of the page, not time: a busy page delays the timers of
       // the app and these alike, so the count cannot overtake the app.
-      for (let quiet = 0; quiet < quietTicks; ) {
+      for (let quiet = 0; quiet < quietTicks;) {
         if (Date.now() >= deadline) return false;
         await new Promise((resolve) => setTimeout(resolve, tickMs));
         quiet = document.querySelector(loadingBar) ? 0 : quiet + 1;

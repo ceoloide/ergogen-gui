@@ -1727,7 +1727,7 @@ describe each field.
 
 `pnpm verify --gallery` runs the journeys at two sizes and writes
 `reports/gallery/index.html`. The desktop size is a window of 1280 × 720, as
-`pnpm verify` runs. The phone size is the Pixel 10 of Playwright 1.65,
+`pnpm verify` runs. The phone size is the Pixel 10 of Playwright 1.66,
 `devices['Pixel 10']`: a viewport of 360 × 732 at a pixel ratio of 3, with
 touch and the user agent of Chrome on Android. The phone size runs second,
 with a server of its own, and keeps its proof in
