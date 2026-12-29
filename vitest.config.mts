@@ -1,5 +1,5 @@
 import { availableParallelism } from 'node:os';
-import { defineConfig, type ViteUserConfig } from 'vitest/config';
+import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import { engineAliases } from './vite.config.mts';
 
@@ -28,15 +28,14 @@ export default defineConfig(({ mode }) => {
 
   return {
     resolve: { alias: engineAliases },
-    // Vitest 2 depends on its own Vite 5, whose plugin type differs from the
-    // type of the Vite 7 that builds the app. The plugin supports both.
-    plugins: [react()] as ViteUserConfig['plugins'],
+    plugins: [react()],
     test: {
       globals: true,
+      // Vitest 5 otherwise clears every mock before each test. Tests that read
+      // the calls a mock got in beforeAll or while a module loaded then fail,
+      // or pass without checking anything when they loop over those calls.
+      clearMocks: false,
       maxWorkers,
-      // Vitest 2 otherwise keeps its default minimum, one per core but one, and
-      // fails to start when that is above the maximum.
-      minWorkers: 1,
       include: [
         'src/**/*.test.{ts,tsx}',
         'tests/**/*.test.ts',

@@ -1,5 +1,5 @@
 // @vitest-environment node
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import yaml from 'js-yaml';
 import { analyzeConfiguration } from './configAnalyzer';
 
@@ -58,8 +58,8 @@ const configId = (namedPoints: [string, Point][]) =>
   ).config_id;
 
 describe('config_id properties', () => {
-  it('does not depend on the order of the points in points.yaml', () => {
-    fc.assert(
+  it('does not depend on the order of the points in points.yaml', async () => {
+    await fc.assert(
       fc.property(
         pointsAndPermutation(fc.constantFrom('matrix', 'thumb')),
         ([points, order]) => {
@@ -77,8 +77,8 @@ describe('config_id properties', () => {
     );
   });
 
-  it('does not depend on the names of the keys of one zone', () => {
-    fc.assert(
+  it('does not depend on the names of the keys of one zone', async () => {
+    await fc.assert(
       fc.property(
         pointsAndPermutation(fc.constant('matrix')),
         ([points, names]) => {

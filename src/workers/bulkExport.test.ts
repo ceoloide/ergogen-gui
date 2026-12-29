@@ -72,7 +72,9 @@ describe('exportConfigsProgressively', () => {
         .fn()
         .mockResolvedValue(new Blob(['mock progressive zip'])),
     };
-    (JSZip as unknown as Mock).mockImplementation(() => mockZip);
+    (JSZip as unknown as Mock).mockImplementation(function () {
+      return mockZip;
+    });
     mockCreateErgogenWorker.mockReset().mockReturnValue(null);
     mockCreateJscadWorker.mockReset().mockReturnValue(null);
     mockCreateAutorouterWorker.mockReset().mockReturnValue(null);

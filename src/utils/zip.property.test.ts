@@ -1,5 +1,5 @@
 // @vitest-environment node
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { getUniqueName } from './zip';
 
 // Property tests for the folder and file names in bulk export archives
@@ -20,8 +20,8 @@ const archiveSafeName = name.filter(
 );
 
 describe('archive name properties', () => {
-  it('never returns a name that is already used', () => {
-    fc.assert(
+  it('never returns a name that is already used', async () => {
+    await fc.assert(
       fc.property(fc.array(name), name, (used, rawName) => {
         const usedNames = new Set(used);
         const usedBefore = new Set(usedNames);
@@ -34,8 +34,8 @@ describe('archive name properties', () => {
     );
   });
 
-  it('keeps a free name that is safe in an archive', () => {
-    fc.assert(
+  it('keeps a free name that is safe in an archive', async () => {
+    await fc.assert(
       fc.property(fc.array(name), archiveSafeName, (used, rawName) => {
         const usedNames = new Set(
           used.filter((usedName) => usedName !== rawName)
@@ -47,8 +47,8 @@ describe('archive name properties', () => {
     );
   });
 
-  it('gives every name in a list its own folder', () => {
-    fc.assert(
+  it('gives every name in a list its own folder', async () => {
+    await fc.assert(
       fc.property(fc.array(name, { maxLength: 12 }), (rawNames) => {
         const usedNames = new Set<string>();
 

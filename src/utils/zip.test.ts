@@ -49,7 +49,9 @@ describe('createZip', () => {
       generateAsync: vi.fn().mockResolvedValue(new Blob(['mock zip content'])),
     };
 
-    (JSZip as unknown as Mock).mockImplementation(() => mockZip);
+    (JSZip as unknown as Mock).mockImplementation(function () {
+      return mockZip;
+    });
   });
 
   it('should include root files: config.yaml and demo.svg', async () => {

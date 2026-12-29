@@ -99,9 +99,7 @@ describe('localFiles utilities', () => {
         // Arrange
         const fileContent = 'points:\n  - [0, 0]';
         const file = createMockFile('config.yaml', fileContent, 'text/yaml');
-        global.FileReader = vi.fn(
-          () => new (createMockFileReader(fileContent))()
-        ) as any;
+        global.FileReader = createMockFileReader(fileContent) as any;
 
         // Act
         const resultPromise = loadLocalFile(file);
@@ -117,9 +115,7 @@ describe('localFiles utilities', () => {
         // Arrange
         const fileContent = 'points:\n  - [0, 0]';
         const file = createMockFile('config.yml', fileContent, 'text/yaml');
-        global.FileReader = vi.fn(
-          () => new (createMockFileReader(fileContent))()
-        ) as any;
+        global.FileReader = createMockFileReader(fileContent) as any;
 
         // Act
         const resultPromise = loadLocalFile(file);
@@ -139,9 +135,7 @@ describe('localFiles utilities', () => {
           fileContent,
           'application/json'
         );
-        global.FileReader = vi.fn(
-          () => new (createMockFileReader(fileContent))()
-        ) as any;
+        global.FileReader = createMockFileReader(fileContent) as any;
 
         // Act
         const resultPromise = loadLocalFile(file);
@@ -156,9 +150,7 @@ describe('localFiles utilities', () => {
       it('handles FileReader errors', async () => {
         // Arrange
         const file = createMockFile('config.yaml', 'content', 'text/yaml');
-        global.FileReader = vi.fn(
-          () => new (createMockFileReader('', true))()
-        ) as any;
+        global.FileReader = createMockFileReader('', true) as any;
 
         // Act & Assert
         const resultPromise = loadLocalFile(file);
@@ -439,9 +431,7 @@ describe('localFiles utilities', () => {
         // Arrange
         const fileContent = 'points: {}';
         const file = createMockFile('config.YAML', fileContent, 'text/yaml');
-        global.FileReader = vi.fn(
-          () => new (createMockFileReader(fileContent))()
-        ) as any;
+        global.FileReader = createMockFileReader(fileContent) as any;
 
         // Act
         const resultPromise = loadLocalFile(file);
@@ -456,9 +446,7 @@ describe('localFiles utilities', () => {
         // Arrange
         const fileContent = 'points: {}';
         const file = createMockFile('config.YaMl', fileContent, 'text/yaml');
-        global.FileReader = vi.fn(
-          () => new (createMockFileReader(fileContent))()
-        ) as any;
+        global.FileReader = createMockFileReader(fileContent) as any;
 
         // Act
         const resultPromise = loadLocalFile(file);

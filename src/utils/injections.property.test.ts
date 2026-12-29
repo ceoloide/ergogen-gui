@@ -1,5 +1,5 @@
 // @vitest-environment node
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { generateUniqueInjectionName } from './injections';
 
 // Property tests for the name that an injection gets when the user keeps both
@@ -49,8 +49,8 @@ const conflict = fc
   );
 
 describe('injection conflict name properties', () => {
-  it('names the new injection after the first number that no injection of its type has', () => {
-    fc.assert(
+  it('names the new injection after the first number that no injection of its type has', async () => {
+    await fc.assert(
       fc.property(conflict, ({ type: injectionType, name, existing }) => {
         const taken = new Set(
           existing
@@ -76,8 +76,8 @@ describe('injection conflict name properties', () => {
     );
   });
 
-  it('keeps the name when there are no injections', () => {
-    fc.assert(
+  it('keeps the name when there are no injections', async () => {
+    await fc.assert(
       fc.property(
         type,
         baseName,
