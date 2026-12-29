@@ -10,6 +10,7 @@ import { theme } from '../theme/theme';
 import { createZip } from '../utils/zip';
 import { getLatestConfigInput } from '../utils/generationHelpers';
 import { trackEvent } from '../utils/analytics';
+import { reportRejection } from '../utils/reportRejection';
 import ShareDialog from '../molecules/ShareDialog';
 
 /**
@@ -247,7 +248,7 @@ const Header = ({ onUpdate }: HeaderProps): JSX.Element => {
         deleteConfig(activeConfigId);
         const isLastConfig = configs && configs.length <= 1;
         if (isLastConfig || activeConfigId) {
-          navigate('/new');
+          void navigate('/new');
         }
       }
     }
@@ -263,7 +264,7 @@ const Header = ({ onUpdate }: HeaderProps): JSX.Element => {
   const handleNewClick = () => {
     configContext?.setShowSettings(false);
     configContext?.selectConfig(null);
-    navigate('/new');
+    void navigate('/new');
   };
 
   const latestConfigInput = getLatestConfigInput(configContext);
@@ -289,6 +290,8 @@ const Header = ({ onUpdate }: HeaderProps): JSX.Element => {
       configContext.injectionInput,
       configContext.debug,
       configContext.stlPreview
+    ).catch(
+      reportRejection(configContext.setError, 'Failed to create the archive')
     );
   };
 

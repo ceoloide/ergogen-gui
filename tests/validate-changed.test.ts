@@ -659,7 +659,7 @@ describe('planStages', () => {
     ['eslint.config.mjs', ['lint', 'test:unit']],
     ['vitest.config.mts', ['test:unit']],
     ['vite.config.mts', ['test:unit']],
-    ['tsconfig.json', ['test:unit']],
+    ['tsconfig.json', ['lint', 'test:unit']],
     ['src/setupTests.tsx', ['test:unit']],
     // `**` in a pattern also reaches a folder whose name starts with a dot.
     ['.agents/tool/package.json', ['format:check', 'lint', 'test:unit']],

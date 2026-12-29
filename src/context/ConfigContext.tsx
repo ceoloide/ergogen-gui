@@ -23,6 +23,7 @@ import {
   setSendUsageMetricsEnabled,
   trackError,
 } from '../utils/analytics';
+import { reportRejection } from '../utils/reportRejection';
 import { diagnosticCatalog, type DiagnosticCode } from '../diagnostics/catalog';
 import {
   analyzeConfiguration,
@@ -197,7 +198,7 @@ type ContextProps = {
         textInput: string | undefined,
         injectionInput: string[][] | undefined,
         options?: ProcessOptions
-      ) => Promise<void>
+      ) => void
     >
   >;
   generateNow: (
@@ -1812,10 +1813,12 @@ const ConfigContextProvider = ({
           if (!ergogenWorkerRef.current) {
             return;
           }
-          return runGeneration(textInput, injectionInput, {
+          // Caught here, because a debounced call returns the promise of the
+          // run before it.
+          runGeneration(textInput, injectionInput, {
             ...options,
             skipIfCurrent: true,
-          });
+          }).catch(reportRejection(setError, 'Failed to generate'));
         },
         300
       ),
@@ -2218,7 +2221,9 @@ const ConfigContextProvider = ({
     const queryParameters = new URLSearchParams(window.location.search);
     if (!repositoryParameter(queryParameters) && configInputState) {
       loadGenerationConfigIdRef.current = activeConfigIdRef.current;
-      generateNow(configInputState, injectionInput, { pointsonly: false });
+      generateNow(configInputState, injectionInput, {
+        pointsonly: false,
+      }).catch(reportRejection(setError, 'Failed to generate'));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isConfigLoading]);
@@ -2239,7 +2244,7 @@ const ConfigContextProvider = ({
       if (configInputState) {
         generateNow(configInputState, injectionInput, {
           pointsonly: !autoGen3D,
-        });
+        }).catch(reportRejection(setError, 'Failed to generate'));
       }
     }
     prevShowSettingsRef.current = showSettings;

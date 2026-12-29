@@ -10,10 +10,15 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 describe('custom Ergogen ESLint rules', () => {
   let eslint: ESLint;
 
-  beforeAll(() => {
+  // The first lint of a file in src/ loads the TypeScript project, which takes
+  // longer than the default timeout on a busy machine.
+  beforeAll(async () => {
     eslint = new ESLint({ cwd: root });
-  });
+    await eslint.lintFiles('src/utils/platform.ts');
+  }, 60_000);
 
+  // A file in src/ must exist, because ESLint reads its types from the project
+  // of tsconfig.json. The test lints `code` in place of the file's content.
   const lintRuleIds = async (code: string, relativePath: string) => {
     const [result] = await eslint.lintText(code, {
       filePath: join(root, relativePath),
@@ -31,7 +36,7 @@ describe('custom Ergogen ESLint rules', () => {
         '  color: #ff00aa;',
         '`;',
       ].join('\n'),
-      'src/atoms/Probe.tsx'
+      'src/atoms/DevChip.tsx'
     );
     const badInterpolation = await lintRuleIds(
       [
@@ -40,19 +45,19 @@ describe('custom Ergogen ESLint rules', () => {
         "  color: ${({ $ok }) => ($ok ? '#00ff00' : '#ff0000')};",
         '`;',
       ].join('\n'),
-      'src/atoms/Probe.tsx'
+      'src/atoms/DevChip.tsx'
     );
     const badJsxProp = await lintRuleIds(
       'export const Dot = () => <circle stroke="#123456" />;\n',
-      'src/atoms/Probe.tsx'
+      'src/atoms/DevChip.tsx'
     );
     const badPaletteObj = await lintRuleIds(
       "export const COLORS = { ready: { bg: '#ecfdf5' } };\n",
-      'src/atoms/Probe.tsx'
+      'src/atoms/DevChip.tsx'
     );
     const goodThemeFile = await lintRuleIds(
       "export const t = { colors: { accent: '#28a745' } };\n",
-      'src/theme/probeTheme.ts'
+      'src/theme/theme.ts'
     );
     const goodConsumer = await lintRuleIds(
       [
@@ -62,7 +67,7 @@ describe('custom Ergogen ESLint rules', () => {
         '  color: ${theme.colors.text};',
         '`;',
       ].join('\n'),
-      'src/atoms/Probe.tsx'
+      'src/atoms/DevChip.tsx'
     );
 
     expect(badTemplate).toContain('ergogen/no-hardcoded-hex-colors');
@@ -81,7 +86,7 @@ describe('custom Ergogen ESLint rules', () => {
         '  opacity: ${({ active }) => (active ? 1 : 0.5)};',
         '`;',
       ].join('\n'),
-      'src/atoms/Probe.tsx'
+      'src/atoms/DevChip.tsx'
     );
     const badTypeAlias = await lintRuleIds(
       [
@@ -91,7 +96,7 @@ describe('custom Ergogen ESLint rules', () => {
         '  opacity: ${({ active }) => (active ? 1 : 0.5)};',
         '`;',
       ].join('\n'),
-      'src/atoms/Probe.tsx'
+      'src/atoms/DevChip.tsx'
     );
     const badInterfaceAndAttrs = await lintRuleIds(
       [
@@ -101,7 +106,7 @@ describe('custom Ergogen ESLint rules', () => {
         '  opacity: ${({ active }) => (active ? 1 : 0.5)};',
         '`;',
       ].join('\n'),
-      'src/atoms/Probe.tsx'
+      'src/atoms/DevChip.tsx'
     );
     const badIntersection = await lintRuleIds(
       [
@@ -110,7 +115,7 @@ describe('custom Ergogen ESLint rules', () => {
         '  opacity: ${({ $ok, active }) => ($ok && active ? 1 : 0.5)};',
         '`;',
       ].join('\n'),
-      'src/atoms/Probe.tsx'
+      'src/atoms/DevChip.tsx'
     );
     const badCallForm = await lintRuleIds(
       [
@@ -119,7 +124,7 @@ describe('custom Ergogen ESLint rules', () => {
         '  opacity: active ? 1 : 0.5,',
         '}));',
       ].join('\n'),
-      'src/atoms/Probe.tsx'
+      'src/atoms/DevChip.tsx'
     );
     const good = await lintRuleIds(
       [
@@ -133,7 +138,7 @@ describe('custom Ergogen ESLint rules', () => {
         '  display: block;',
         '`;',
       ].join('\n'),
-      'src/atoms/Probe.tsx'
+      'src/atoms/DevChip.tsx'
     );
 
     expect(badInline).toContain('ergogen/styled-transient-props');
@@ -147,11 +152,11 @@ describe('custom Ergogen ESLint rules', () => {
   it('requires accessible labels on interactive controls in src/', async () => {
     const bad = await lintRuleIds(
       'export const Upload = () => <input type="file" />;\n',
-      'src/atoms/Probe.tsx'
+      'src/atoms/DevChip.tsx'
     );
     const good = await lintRuleIds(
       'export const Upload = () => <input type="file" aria-label="Upload file" />;\n',
-      'src/atoms/Probe.tsx'
+      'src/atoms/DevChip.tsx'
     );
 
     expect(bad).toContain('jsx-a11y/control-has-associated-label');
@@ -161,19 +166,19 @@ describe('custom Ergogen ESLint rules', () => {
   it('rejects CSS imports in src/ and allows styled-components', async () => {
     const bad = await lintRuleIds(
       "import './styles.css';\nexport const x = 1;\n",
-      'src/atoms/Probe.tsx'
+      'src/atoms/DevChip.tsx'
     );
     const badDynamic = await lintRuleIds(
       "export const load = () => import('./styles.scss');\n",
-      'src/atoms/Probe.tsx'
+      'src/atoms/DevChip.tsx'
     );
     const badReExport = await lintRuleIds(
       "export * from './styles.css';\n",
-      'src/atoms/Probe.tsx'
+      'src/atoms/DevChip.tsx'
     );
     const good = await lintRuleIds(
       "import styled from 'styled-components';\nexport const Box = styled.div``;\n",
-      'src/atoms/Probe.tsx'
+      'src/atoms/DevChip.tsx'
     );
 
     expect(bad).toContain('ergogen/no-css-imports');
@@ -185,15 +190,15 @@ describe('custom Ergogen ESLint rules', () => {
   it('rejects inline /* eslint ... */ and /* eslint-env ... */ rule configuration comments', async () => {
     const badRule = await lintRuleIds(
       '/* eslint no-console: "off" */\nexport const x = 1;\n',
-      'src/utils/probe.ts'
+      'src/utils/platform.ts'
     );
     const badEnv = await lintRuleIds(
       '/* eslint-env browser */\nexport const x = 1;\n',
-      'src/utils/probe.ts'
+      'src/utils/platform.ts'
     );
     const allowedDisable = await lintRuleIds(
       '// eslint-disable-next-line no-console\nconsole.log(1);\n',
-      'src/utils/probe.ts'
+      'src/utils/platform.ts'
     );
 
     expect(badRule).toContain('ergogen/no-inline-eslint-config');
@@ -208,7 +213,7 @@ describe('custom Ergogen ESLint rules', () => {
     );
     const badOnly = await lintRuleIds(
       "it.only('focused', () => {});\n",
-      'src/utils/probe.test.ts'
+      'src/utils/platform.test.ts'
     );
     const badFixme = await lintRuleIds(
       "test.fixme('later', async () => {});\n",
@@ -216,7 +221,7 @@ describe('custom Ergogen ESLint rules', () => {
     );
     const badXit = await lintRuleIds(
       "xit('disabled', () => {});\n",
-      'src/utils/probe.test.ts'
+      'src/utils/platform.test.ts'
     );
     const badSkipEach = await lintRuleIds(
       "it.skip.each([1])('case %i', () => {});\n",
@@ -238,11 +243,11 @@ describe('custom Ergogen ESLint rules', () => {
   it('rejects window and document globals inside web workers', async () => {
     const badWindow = await lintRuleIds(
       'export const href = window.location.href;\n',
-      'src/workers/probe.worker.ts'
+      'src/workers/ergogen.worker.ts'
     );
     const badDocument = await lintRuleIds(
       'export const title = document.title;\n',
-      'src/workers/probe.worker.ts'
+      'src/workers/ergogen.worker.ts'
     );
 
     expect(badWindow).toContain('no-restricted-globals');
@@ -263,9 +268,9 @@ describe('custom Ergogen ESLint rules', () => {
     );
     const typeOnly = await lintRuleIds(
       autorouterType,
-      'src/workers/probe.worker.ts'
+      'src/workers/ergogen.worker.ts'
     );
-    const badKicanvas = await lintRuleIds(kicanvas, 'src/atoms/Probe.tsx');
+    const badKicanvas = await lintRuleIds(kicanvas, 'src/atoms/DevChip.tsx');
     const badReExport = await lintRuleIds(
       "export * from '../public/dependencies/openjscad.js';\n",
       'tests/probe.test.ts'
@@ -283,6 +288,54 @@ describe('custom Ergogen ESLint rules', () => {
     expect(badReExport).toContain('no-restricted-imports');
     expect(badScript).toContain('no-restricted-imports');
     expect(wrapper).not.toContain('no-restricted-imports');
+  });
+
+  it('rejects unhandled promises and incomplete switches in src/', async () => {
+    const declarations = [
+      'declare const save: () => Promise<void>;',
+      "declare const kind: 'pcb' | 'case';",
+    ];
+    const floating = await lintRuleIds(
+      [...declarations, 'export const run = () => {', '  save();', '};'].join(
+        '\n'
+      ),
+      'src/utils/platform.ts'
+    );
+    const misused = await lintRuleIds(
+      [
+        ...declarations,
+        'export const Save = () => <button onClick={save}>Save</button>;',
+      ].join('\n'),
+      'src/atoms/DevChip.tsx'
+    );
+    const incompleteSwitch = await lintRuleIds(
+      [
+        ...declarations,
+        'export const run = () => {',
+        '  switch (kind) {',
+        "    case 'pcb':",
+        '      return 1;',
+        '  }',
+        '};',
+      ].join('\n'),
+      'src/utils/platform.ts'
+    );
+    const handled = await lintRuleIds(
+      [
+        ...declarations,
+        'export const run = () => {',
+        '  save().catch(console.error);',
+        '};',
+      ].join('\n'),
+      'src/utils/platform.ts'
+    );
+
+    expect(floating).toContain('@typescript-eslint/no-floating-promises');
+    expect(misused).toContain('@typescript-eslint/no-misused-promises');
+    expect(incompleteSwitch).toContain(
+      '@typescript-eslint/switch-exhaustiveness-check'
+    );
+    expect(handled).not.toContain('@typescript-eslint/no-floating-promises');
   });
 
   it('enforces Playwright journey invariants', async () => {

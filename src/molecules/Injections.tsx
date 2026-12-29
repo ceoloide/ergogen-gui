@@ -9,6 +9,7 @@ import { useInjectionConflictResolution } from '../hooks/useInjectionConflictRes
 import ConflictResolutionDialog from './ConflictResolutionDialog';
 import Title from '../atoms/Title';
 import { classifyInjectionType, trackEvent } from '../utils/analytics';
+import { reportRejection } from '../utils/reportRejection';
 import { isFeatureEnabled } from '../utils/featureFlags';
 import { newOutlineCode } from '../utils/svgOutline';
 
@@ -295,13 +296,25 @@ const Injections = ({
     event.target.value = '';
   };
 
+  const reportLoadFailure = reportRejection(
+    configContext.setError,
+    'Failed to load the custom libraries'
+  );
+
   return (
     <InjectionsContainer data-testid={dataTestId}>
       {currentConflict && (
         <ConflictResolutionDialog
           injectionName={currentConflict.name}
           injectionType={currentConflict.type}
-          onResolve={handleConflictResolution}
+          onResolve={(action, applyToAll) => {
+            handleConflictResolution(action, applyToAll).catch(
+              reportRejection(
+                configContext.setError,
+                'Failed to resolve the library conflict'
+              )
+            );
+          }}
           onCancel={handleConflictCancel}
           data-testid="conflict-resolution-dialog"
         />
@@ -529,7 +542,9 @@ const Injections = ({
       <input
         type="file"
         ref={fileInputRef}
-        onChange={handleLoadFiles}
+        onChange={(event) => {
+          handleLoadFiles(event).catch(reportLoadFailure);
+        }}
         accept={activeUploadType === 'outline' ? '.js,.svg' : '.js'}
         multiple
         aria-label="Upload custom library files"
@@ -538,7 +553,9 @@ const Injections = ({
       <input
         type="file"
         ref={attachFolderInput}
-        onChange={handleLoadFolder}
+        onChange={(event) => {
+          handleLoadFolder(event).catch(reportLoadFailure);
+        }}
         accept={activeUploadType === 'outline' ? '.js,.svg' : '.js'}
         aria-label="Upload custom library folder"
         style={{ display: 'none' }}

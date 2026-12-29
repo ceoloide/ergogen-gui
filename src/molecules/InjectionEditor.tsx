@@ -54,8 +54,8 @@ const InjectionEditor = ({
    * Updates the parent component's injection state with the new content.
    * @param {string | undefined} textInput - The new text content from the editor.
    */
-  const handleChange = async (textInput: string | undefined) => {
-    if (!textInput) return null;
+  const handleChange = (textInput: string | undefined) => {
+    if (!textInput) return;
     const newInjection = { ...injection, content: textInput };
     setInjection(newInjection);
   };

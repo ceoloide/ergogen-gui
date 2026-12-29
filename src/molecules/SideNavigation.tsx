@@ -89,7 +89,7 @@ const SideNavigation: React.FC<SideNavigationProps> = ({
     if (selectConfig) {
       selectConfig(null);
     }
-    navigate('/new');
+    void navigate('/new');
     onClose();
   };
 
@@ -106,7 +106,7 @@ const SideNavigation: React.FC<SideNavigationProps> = ({
   const handleSelectConfig = (id: string) => {
     if (selectConfig) {
       selectConfig(id);
-      navigate('/');
+      void navigate('/');
       onClose();
     }
   };
@@ -139,7 +139,7 @@ const SideNavigation: React.FC<SideNavigationProps> = ({
         const isDeletingActive = activeConfigId === id;
         const isLastConfig = configs && configs.length <= 1;
         if (!isPreview && (isDeletingActive || isLastConfig)) {
-          navigate('/new');
+          void navigate('/new');
           onClose();
         }
       }

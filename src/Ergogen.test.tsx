@@ -107,7 +107,7 @@ vi.mock('./molecules/ResizablePanel', () => {
 });
 
 // Mock zip, share, and analytics utils
-const mockCreateZip = vi.fn();
+const mockCreateZip = vi.fn().mockResolvedValue(undefined);
 vi.mock('./utils/zip', () => ({
   createZip: (...args: any[]) => mockCreateZip(...args),
 }));
@@ -144,7 +144,7 @@ describe('Ergogen Subheader Buttons', () => {
     setShowSideNav: vi.fn(),
     setShowConfig: vi.fn(),
     setShowDownloads: vi.fn(),
-    generateNow: vi.fn(),
+    generateNow: vi.fn().mockResolvedValue(undefined),
   };
 
   beforeEach(() => {
@@ -193,6 +193,64 @@ describe('Ergogen Subheader Buttons', () => {
   });
 });
 
+describe('Ergogen failures of work that a button starts', () => {
+  const setError = vi.fn();
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('shows an error when the archive cannot be created', async () => {
+    // Arrange
+    mockCreateZip.mockRejectedValueOnce(new Error('Out of memory'));
+    (useConfigContext as Mock).mockReturnValue({
+      configInput: 'points: {}',
+      injectionInput: [],
+      results: { canonical: 'canonical_yaml' },
+      showConfig: false,
+      setError,
+    });
+    render(<Ergogen />);
+
+    // Act
+    fireEvent.click(
+      screen.getByLabelText('Download archive of all generated files')
+    );
+
+    // Assert
+    await vi.waitFor(() =>
+      expect(setError).toHaveBeenCalledWith(
+        'Failed to create the archive: Out of memory'
+      )
+    );
+  });
+
+  it('shows an error when a generation cannot start', async () => {
+    // Arrange
+    (useConfigContext as Mock).mockReturnValue({
+      configInput: 'points: {}',
+      injectionInput: [],
+      results: null,
+      showConfig: true,
+      generateNow: vi.fn().mockRejectedValue(new Error('Invalid request')),
+      setError,
+    });
+    render(<Ergogen />);
+
+    // Act
+    fireEvent.click(
+      screen.getAllByRole('button', { name: 'Generate configuration' })[0]
+    );
+
+    // Assert
+    await vi.waitFor(() =>
+      expect(setError).toHaveBeenCalledWith(
+        'Failed to generate: Invalid request'
+      )
+    );
+  });
+});
+
 describe('Ergogen preview_loaded tracking', () => {
   const baseContext = {
     configs: [],
@@ -214,7 +272,7 @@ describe('Ergogen preview_loaded tracking', () => {
     setShowSideNav: vi.fn(),
     setShowConfig: vi.fn(),
     setShowDownloads: vi.fn(),
-    generateNow: vi.fn(),
+    generateNow: vi.fn().mockResolvedValue(undefined),
   };
 
   const countPreviewLoadedCalls = () =>
@@ -320,7 +378,7 @@ describe('Ergogen Privacy settings', () => {
     setShowSideNav: vi.fn(),
     setShowConfig: vi.fn(),
     setShowDownloads: vi.fn(),
-    generateNow: vi.fn(),
+    generateNow: vi.fn().mockResolvedValue(undefined),
   };
 
   beforeEach(() => {
@@ -413,7 +471,7 @@ describe('Ergogen realtime editor input, shortcut gating, and pure preview resol
     setShowSideNav: vi.fn(),
     setShowConfig: vi.fn(),
     setShowDownloads: vi.fn(),
-    generateNow: vi.fn(),
+    generateNow: vi.fn().mockResolvedValue(undefined),
   };
 
   beforeEach(() => {
@@ -578,7 +636,7 @@ describe('Ergogen autorouting', () => {
     setShowSideNav: vi.fn(),
     setShowConfig: vi.fn(),
     setShowDownloads: vi.fn(),
-    generateNow: vi.fn(),
+    generateNow: vi.fn().mockResolvedValue(undefined),
   };
 
   beforeEach(() => {

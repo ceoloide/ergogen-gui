@@ -9,7 +9,7 @@ vi.mock('../context/ConfigContext', () => ({
   useConfigContext: vi.fn(),
 }));
 
-const mockCreateZip = vi.fn();
+const mockCreateZip = vi.fn().mockResolvedValue(undefined);
 vi.mock('../utils/zip', () => ({
   createZip: (...args: any[]) => mockCreateZip(...args),
 }));
@@ -198,6 +198,32 @@ describe('Header', () => {
       expect.objectContaining({
         source: 'header',
       })
+    );
+  });
+
+  it('shows an error when the archive cannot be created', async () => {
+    // Arrange
+    const setError = vi.fn();
+    mockCreateZip.mockRejectedValueOnce(new Error('Out of memory'));
+    (useConfigContext as Mock).mockReturnValue({
+      ...mockContextValue,
+      results: { canonical: 'canonical_yaml' },
+      setError,
+    });
+    renderComponent();
+
+    // Act
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Download archive of all generated files',
+      })
+    );
+
+    // Assert
+    await vi.waitFor(() =>
+      expect(setError).toHaveBeenCalledWith(
+        'Failed to create the archive: Out of memory'
+      )
     );
   });
 

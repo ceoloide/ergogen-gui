@@ -2,10 +2,10 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import styled, { createGlobalStyle } from 'styled-components';
-import { loader } from '@monaco-editor/react';
+import { loader, type Monaco } from '@monaco-editor/react';
 import App from './App';
 import { defineErgogenTheme } from './utils/monaco';
-import { initAnalytics } from './utils/analytics';
+import { initAnalytics, trackError } from './utils/analytics';
 import { theme } from './theme/theme';
 
 // Initialize Google Analytics stub/consent synchronously before React renders
@@ -82,7 +82,7 @@ const GlobalStyle = createGlobalStyle`
 
 // Serve the pinned editor and workers from this build, including under a base path.
 loader.config({ paths: { vs: `${import.meta.env.BASE_URL}monaco/vs` } });
-loader.init().then((monaco) => {
+const renderApp = (monaco: Monaco) => {
   defineErgogenTheme(monaco);
 
   // This is the main entry point for the React application.
@@ -106,4 +106,16 @@ loader.init().then((monaco) => {
       </BrowserRouter>
     </React.StrictMode>
   );
-});
+};
+
+loader
+  .init()
+  .then(renderApp)
+  .catch((error: unknown) => {
+    // Nothing is on screen yet, so there is no error state to show this in.
+    trackError(
+      error instanceof Error ? error : String(error),
+      true,
+      'unhandled_rejection'
+    );
+  });

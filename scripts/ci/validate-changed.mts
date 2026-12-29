@@ -43,6 +43,11 @@
 // when a file was deleted, because no import leads to a file that is gone,
 // and when a changed file is neither a TypeScript module in src/ nor a test
 // file.
+//
+// Some ESLint rules for src/ read types, such as no-floating-promises. A
+// changed type can break such a rule in a file that did not change, which
+// this command and lint-staged do not lint. `pnpm lint` in CI lints every file
+// and catches it.
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join, matchesGlob } from 'node:path';
@@ -198,6 +203,10 @@ const fullRunTriggers = {
     {
       pattern: 'scripts/eslint/**',
       because: 'eslint.config.mjs loads custom rules from it for every file',
+    },
+    {
+      pattern: 'tsconfig.json',
+      because: 'the ESLint rules that read types use it for every file in src',
     },
   ],
   'test:unit': [

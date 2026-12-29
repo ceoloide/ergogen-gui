@@ -61,8 +61,8 @@ describe('ConfigEditor', () => {
   });
 
   it('uses the latest injectionInput and generateNow in the Monaco Ctrl/Cmd+Enter action after prop updates', () => {
-    const initialGenerateNow = vi.fn();
-    const updatedGenerateNow = vi.fn();
+    const initialGenerateNow = vi.fn().mockResolvedValue(undefined);
+    const updatedGenerateNow = vi.fn().mockResolvedValue(undefined);
     const updateRealtimeConfigInput = vi.fn();
     const setConfigInput = vi.fn();
     const updatedInjections = [
