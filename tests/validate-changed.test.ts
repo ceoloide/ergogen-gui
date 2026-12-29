@@ -22,6 +22,7 @@ import {
   testFilePatterns,
   type ChangedFile,
 } from '../scripts/ci/validate-changed.mts';
+import { lintSteps } from '../scripts/ci/lint.mts';
 import { defined } from './defined';
 
 const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -266,10 +267,28 @@ const deleted = (path: string): ChangedFile => ({ path, status: 'deleted' });
 
 /** Each changed file that exists is a module that adds nothing global. */
 const plan = (...changes: ChangedFile[]) =>
-  planStages(changes, scripts, () => 'export const value = 1;\n');
+  planStages(changes, () => 'export const value = 1;\n');
 const commandOf = (changes: ChangedFile[], name: string) =>
   plan(...changes).stages.find((stage) => stage.name === name)?.command;
 const full = (name: string) => ['pnpm', 'run', name];
+const isLintStep = (name: string) =>
+  lintSteps.some((step) => step.name === name);
+/** The stages of the lint steps that check these changes, without `after`. */
+const lintStagesOf = (...changes: ChangedFile[]) =>
+  plan(...changes)
+    .stages.filter(({ name }) => isLintStep(name))
+    .map(({ name, command }) => ({ name, command }));
+const eslintOn = (...files: string[]) => ({
+  name: 'lint:js',
+  command: ['eslint', '--max-warnings', '0', '--no-warn-ignored', ...files],
+});
+const lintStep = (name: string) => {
+  const { command } = defined(
+    lintSteps.find((step) => step.name === name),
+    `the lint step ${name}`
+  );
+  return { name, command };
+};
 /** A type check that reuses the results of its last run. */
 const incremental = (project: string) => [
   ...full(`typecheck:${project}`),
@@ -290,7 +309,9 @@ describe('planStages', () => {
     expect(stages.map(({ name, after }) => ({ name, after }))).toEqual([
       { name: 'build-ergogen', after: [] },
       { name: 'format:check', after: [] },
-      { name: 'lint', after: ['build-ergogen'] },
+      { name: 'lint:js', after: ['build-ergogen'] },
+      { name: 'knip', after: ['build-ergogen'] },
+      { name: 'lint:budgets', after: ['build-ergogen'] },
       { name: 'typecheck:app', after: [] },
       { name: 'typecheck:tooling', after: [] },
       { name: 'typecheck:declarations', after: [] },
@@ -310,12 +331,10 @@ describe('planStages', () => {
       ...['pnpm', 'exec', 'prettier', '--check', '--ignore-unknown'],
       './src/utils/object.ts',
     ]);
-    expect(commandOf(changes, 'lint')).toEqual([
-      'sh',
-      '-c',
-      'pnpm exec eslint --max-warnings 0 --no-warn-ignored "$@" && pnpm knip && pnpm lint:budgets',
-      'sh',
-      './src/utils/object.ts',
+    expect(lintStagesOf(...changes)).toEqual([
+      eslintOn('./src/utils/object.ts'),
+      lintStep('knip'),
+      lintStep('lint:budgets'),
     ]);
     expect(commandOf(changes, 'typecheck:app')).toEqual(incremental('app'));
     expect(commandOf(changes, 'typecheck:tooling')).toEqual(
@@ -355,23 +374,21 @@ describe('planStages', () => {
     ];
 
     // Act
-    const command = commandOf(changes, 'lint')!;
+    const stages = lintStagesOf(...changes);
 
     // Assert
-    expect(command).toEqual([
-      'sh',
-      '-c',
-      defined(scripts.lint, 'the lint script').replace(
-        'pnpm lint:js',
-        'pnpm exec eslint --max-warnings 0 --no-warn-ignored "$@"'
-      ),
-      'sh',
+    const eslint = eslintOn(
       './src/utils/a b.ts',
       './src/utils/c.ts',
       './README.md',
       './.github/workflows/ci.yaml',
-      './scripts/install-ci-tools.sh',
-    ]);
+      './scripts/install-ci-tools.sh'
+    );
+    expect(stages).toEqual(
+      lintSteps.map(({ name }) =>
+        name === 'lint:js' ? eslint : lintStep(name)
+      )
+    );
   });
 
   it.each([
@@ -399,13 +416,12 @@ describe('planStages', () => {
     const scoped = ['lint:md', 'lint:workflows', 'lint:security', 'lint:shell'];
 
     // Act
-    const { lines } = plan(...changes);
+    const { stages, lines } = plan(...changes);
 
     // Assert
-    const script = defined(commandOf(changes, 'lint')?.[2], 'the lint command');
-    scoped.forEach((step) =>
-      expect(script.includes(`pnpm ${step}`)).toBe(steps.includes(step))
-    );
+    expect(
+      stages.map(({ name }) => name).filter((name) => scoped.includes(name))
+    ).toEqual(steps);
     steps.forEach((step) =>
       expect(
         lines.filter((line) =>
@@ -466,7 +482,7 @@ describe('planStages', () => {
       const changes = [modified('src/utils/object.ts')];
 
       // Act
-      const { stages, lines } = planStages(changes, scripts, () => text);
+      const { stages, lines } = planStages(changes, () => text);
 
       // Assert
       expect(stages.map(({ name }) => name)).toContain(
@@ -488,7 +504,7 @@ describe('planStages', () => {
     };
 
     // Act
-    const { lines } = planStages(changes, scripts, read);
+    const { lines } = planStages(changes, read);
 
     // Assert
     expect(lines).toContain(
@@ -510,7 +526,7 @@ describe('planStages', () => {
       const text = `${directive}\r\nexport const value = 1;\r\n`;
 
       // Act
-      const { lines } = planStages(changes, scripts, () => text);
+      const { lines } = planStages(changes, () => text);
 
       // Assert
       expect(lines).toContain(
@@ -543,7 +559,7 @@ describe('planStages', () => {
         at === 'merge base' ? before : 'export const value = 1;\n';
 
       // Act
-      const { stages, lines } = planStages(changes, scripts, read);
+      const { stages, lines } = planStages(changes, read);
 
       // Assert
       expect(stages.map(({ name }) => name)).toContain(
@@ -566,7 +582,7 @@ describe('planStages', () => {
     };
 
     // Act
-    const { lines } = planStages(changes, scripts, read);
+    const { lines } = planStages(changes, read);
 
     // Assert
     expect(lines).toContain(
@@ -583,7 +599,7 @@ describe('planStages', () => {
     };
 
     // Act
-    const { stages } = planStages(changes, scripts, read);
+    const { stages } = planStages(changes, read);
 
     // Assert
     expect(stages.map(({ name }) => name)).not.toContain(
@@ -611,12 +627,10 @@ describe('planStages', () => {
       ...['pnpm', 'exec', 'prettier', '--check', '--ignore-unknown'],
       './src/utils/new.ts',
     ]);
-    expect(commandOf(changes, 'lint')).toEqual([
-      'sh',
-      '-c',
-      'pnpm exec eslint --max-warnings 0 --no-warn-ignored "$@" && pnpm knip && pnpm lint:budgets',
-      'sh',
-      './src/utils/new.ts',
+    expect(lintStagesOf(...changes)).toEqual([
+      eslintOn('./src/utils/new.ts'),
+      lintStep('knip'),
+      lintStep('lint:budgets'),
     ]);
     expect(commandOf(changes, 'test:unit')).toEqual(full('test:unit'));
     expect(lines).toContain(
@@ -633,11 +647,9 @@ describe('planStages', () => {
 
     // Assert
     expect(stages.map(({ name }) => name)).not.toContain('format:check');
-    expect(commandOf(changes, 'lint')).toEqual([
-      'sh',
-      '-c',
-      'pnpm knip && pnpm lint:budgets',
-      'sh',
+    expect(lintStagesOf(...changes)).toEqual([
+      lintStep('knip'),
+      lintStep('lint:budgets'),
     ]);
     expect(commandOf(changes, 'test:unit')).toEqual(full('test:unit'));
     expect(lines).toEqual(
@@ -799,11 +811,7 @@ describe('the declaration check for the files of a repository', () => {
 
   const runsDeclarationCheck = () => {
     const { base, changes } = listChanges(repository);
-    const { stages } = planStages(
-      changes,
-      scripts,
-      changedFileReader(repository, base)
-    );
+    const { stages } = planStages(changes, changedFileReader(repository, base));
     return stages.some(({ name }) => name === 'typecheck:declarations');
   };
 

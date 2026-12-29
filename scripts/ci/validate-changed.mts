@@ -13,14 +13,15 @@
 // it does for `scripts/ci/validate.mts`.
 //
 // scripts/ci/validate.mts runs the stages. They have the names and the order
-// of the stages of `pnpm validate:fast`:
+// of the stages of `pnpm validate:fast`, except that each check of `pnpm lint`
+// is a stage of its own when lint does not run in full:
 //
 // - build-ergogen runs as in `pnpm validate:fast`.
 // - format:check runs Prettier on the changed files that exist.
 // - lint runs ESLint on the changed files that exist, and knip and
 //   lint:budgets on the whole repository. `scopedLintSteps` lists the files
-//   that each other step of `pnpm lint` reads. Such a step runs when one of
-//   its files changed and is skipped otherwise.
+//   that each other step of `lintSteps` in scripts/ci/lint.mts reads. Such a
+//   step runs when one of its files changed and is skipped otherwise.
 // - typecheck:app and typecheck:tooling run in full, because a change in one
 //   file can break the types of every file that uses it. Each passes
 //   --incremental to tsc with a build info file in node_modules/.cache/tsc,
@@ -54,6 +55,7 @@ import { join, matchesGlob } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import ts from 'typescript';
 import { isShellScript } from './lint-shell.mts';
+import { lintSteps, type LintStepName } from './lint.mts';
 import {
   parseMaxParallel,
   passed,
@@ -228,33 +230,34 @@ const ciTools: Trigger = {
 };
 
 /**
- * The steps of `pnpm lint` that read only some files, as the lint script of
- * package.json writes them. Each runs when a changed file is one of its
- * files, and is skipped otherwise. A step that is not listed always runs in
- * full, such as knip, which follows the imports of every module, or
- * lint:budgets, which counts patterns in every source file.
+ * The steps of `lintSteps` that read only some files. Each runs when a changed
+ * file is one of its files, and is skipped otherwise. A step that is not listed
+ * always runs in full, such as knip, which follows the imports of every module,
+ * or lint:budgets, which counts patterns in every source file.
  */
-const scopedLintSteps: Readonly<Record<string, readonly Trigger[]>> = {
-  'pnpm lint:md': [
+const scopedLintSteps: Readonly<
+  Partial<Record<LintStepName, readonly Trigger[]>>
+> = {
+  'lint:md': [
     { pattern: '**/*.md', because: 'markdownlint checks it' },
     {
       pattern: '**/.markdownlint*',
       because: 'markdownlint reads it for every file',
     },
   ],
-  'pnpm lint:workflows': [
+  'lint:workflows': [
     {
       pattern: '.github/**',
       because: 'actionlint checks the workflows and reads .github',
     },
     ciTools,
   ],
-  'pnpm lint:security': [
+  'lint:security': [
     { pattern: '.github/**', because: 'zizmor checks .github' },
     { pattern: '**/zizmor.*', because: 'zizmor reads its configuration' },
     ciTools,
   ],
-  'pnpm lint:shell': [
+  'lint:shell': [
     { pattern: isShellScript, because: 'ShellCheck checks it' },
     {
       pattern: 'scripts/ci/lint-shell.mts',
@@ -464,41 +467,45 @@ const listOf = (names: readonly string[]) =>
     : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
 
 /**
- * The command that runs the steps of `pnpm lint` for these changes, and what
- * it runs and skips. ESLint checks the files that exist, and does not run
+ * The steps of `lintSteps` that check these changes, as stages, and what runs
+ * and what is skipped. ESLint checks the files that exist, and does not run
  * without one. A step of `scopedLintSteps` runs only when one of its files
  * changed. Every other step runs in full.
  */
 function lintPlan(
-  lintScript: string,
   changes: readonly ChangedFile[],
   files: readonly string[]
-): { command: Stage['command']; lines: string[] } {
-  const steps = lintScript.split(' && ');
-  if (!steps.includes('pnpm lint:js')) {
-    throw new Error(
-      `pnpm lint must run "pnpm lint:js" as one of its steps, not "${lintScript}".`
-    );
-  }
-  // The flags of `pnpm lint:js`. --no-warn-ignored skips a file that ESLint
-  // ignores or has no configuration for, as `eslint .` does.
-  const eslint = 'pnpm exec eslint --max-warnings 0 --no-warn-ignored "$@"';
-  const run: string[] = [];
+): Plan {
+  const { after } = validationStage('lint');
+  const stages: Stage[] = [];
   const inFull: string[] = [];
   const skipped: string[] = [];
   const triggeredLines: string[] = [];
-  for (const step of steps) {
-    const name = step.replace(/^pnpm /, '');
-    const inputs = scopedLintSteps[step];
-    if (step === 'pnpm lint:js') {
-      if (files.length > 0) run.push(eslint);
+  for (const { name, command } of lintSteps) {
+    const inputs = scopedLintSteps[name];
+    if (name === 'lint:js') {
+      if (files.length === 0) continue;
+      // The files replace the "." of `pnpm lint:js`. --no-warn-ignored skips a
+      // file that ESLint ignores or has no configuration for, as `eslint .`
+      // does.
+      const [eslint, ...flags] = command.filter((part) => part !== '.');
+      stages.push({
+        name,
+        command: [
+          eslint,
+          ...flags,
+          '--no-warn-ignored',
+          ...files.map(argument),
+        ],
+        after,
+      });
     } else if (inputs === undefined) {
-      run.push(step);
+      stages.push({ name, command, after });
       inFull.push(name);
     } else {
       const reason = firstTrigger(changes, inputs);
       if (reason) {
-        run.push(step);
+        stages.push({ name, command, after });
         triggeredLines.push(`lint runs ${name}: ${reason}.`);
       } else skipped.push(name);
     }
@@ -517,20 +524,15 @@ function lintPlan(
         ]
       : []),
   ];
-  return {
-    command: ['sh', '-c', run.join(' && '), 'sh', ...files.map(argument)],
-    lines,
-  };
+  return { stages, lines };
 }
 
 /**
- * The stages that check these changes. The lint stage reads the steps of
- * `pnpm lint` from `scripts`, the scripts of package.json. `read` reads a
- * changed module, now or at the merge base, for the declaration check.
+ * The stages that check these changes. `read` reads a changed module, now or
+ * at the merge base, for the declaration check.
  */
 export function planStages(
   changes: readonly ChangedFile[],
-  scripts: Readonly<Record<string, string>>,
   read: ReadChangedFile
 ): Plan {
   const plan: Plan = { stages: [validationStage('build-ergogen')], lines: [] };
@@ -573,8 +575,8 @@ export function planStages(
   const lint = triggered(fullRunTriggers.lint);
   if (lint) runInFull('lint', lint);
   else {
-    const { command, lines } = lintPlan(scripts.lint ?? '', changes, present);
-    plan.stages.push({ ...validationStage('lint'), command });
+    const { stages, lines } = lintPlan(changes, present);
+    plan.stages.push(...stages);
     plan.lines.push(...lines);
   }
 
@@ -672,14 +674,7 @@ async function main() {
 
   print(`${changedFiles(changes.length)} since ${since}:`);
   changes.forEach(({ path, status }) => print(`  ${status} ${path}`));
-  const { scripts } = JSON.parse(readFileSync('package.json', 'utf8')) as {
-    scripts: Record<string, string>;
-  };
-  const plan = planStages(
-    changes,
-    scripts,
-    changedFileReader(process.cwd(), base)
-  );
+  const plan = planStages(changes, changedFileReader(process.cwd(), base));
   plan.lines.forEach(print);
   print(
     'A pull request still runs every check in full. Run pnpm precommit to run them all here.'
