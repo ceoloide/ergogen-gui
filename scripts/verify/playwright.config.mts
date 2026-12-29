@@ -9,7 +9,10 @@
 // journey deploys the next version over the files of its server.
 // e2e/global-setup.ts stops the run unless each server answers with the build
 // ID of the first build. Chromium then runs the journeys of e2e/journeys/ one
-// at a time, or two at a time when CI is set, without retries.
+// at a time, or four at a time when CI is set, without retries. VERIFY_WORKERS
+// sets another number of journeys at a time. The steps of one journey always
+// run in order. The offline journey starts first, because its own project comes
+// first and Playwright starts the journeys in the order of the projects.
 //
 // The builds go to VERIFY_BUILDS_DIR, which `pnpm verify --gallery` sets to
 // one folder for every size of one side, or else to VERIFY_BUILD_DIR, the
@@ -88,7 +91,7 @@ async function freeLoopbackPorts(count: number): Promise<string[]> {
 // these variables, so both processes see the same run.
 const env = process.env;
 if (env.VERIFY_PORT === undefined || env.VERIFY_OFFLINE_PORT === undefined) {
-  [env.VERIFY_PORT, env.VERIFY_OFFLINE_PORT] = await freeLoopbackPorts(2);
+  [env.VERIFY_OFFLINE_PORT, env.VERIFY_PORT] = await freeLoopbackPorts(2);
 }
 const buildId = (env.VERIFY_BUILD_ID ??= randomUUID());
 const nextBuildId = (env.VERIFY_NEXT_BUILD_ID ??= randomUUID());
@@ -112,6 +115,12 @@ if (!(size in SIZES)) {
   throw new Error(`No size ${size} in SIZES of scripts/verify/proof.mts`);
 }
 const { use } = SIZES[size];
+const workers = env.VERIFY_WORKERS ?? (env.CI ? '4' : '1');
+if (!/^[1-9]\d*$/.test(workers)) {
+  throw new Error(
+    `VERIFY_WORKERS must be a positive whole number, not "${workers}"`
+  );
+}
 const proofDir = join(root, proofPath(size));
 const deployed = env.VERIFY_URL !== undefined;
 const baseURL = env.VERIFY_URL ?? `http://127.0.0.1:${env.VERIFY_PORT}`;
@@ -165,7 +174,7 @@ export default defineConfig({
   outputDir: join(proofDir, 'traces'),
   forbidOnly: true,
   fullyParallel: false,
-  workers: env.CI ? 2 : 1,
+  workers: Number(workers),
   retries: 0,
   timeout: 120_000,
   reporter: [['list']],
@@ -177,18 +186,6 @@ export default defineConfig({
   }),
   use: { trace: 'retain-on-failure', screenshot: 'off' },
   projects: [
-    {
-      name: 'verify',
-      testIgnore: offlineJourney,
-      metadata: {
-        ...runMetadata,
-        buildId: deployed ? '' : buildId,
-        baseURL,
-        deployed,
-        tagged: env.VERIFY_TAGGED === 'true',
-      },
-      use: { ...use, baseURL },
-    },
     ...(runsOffline
       ? [
           {
@@ -214,6 +211,18 @@ export default defineConfig({
           },
         ]
       : []),
+    {
+      name: 'verify',
+      testIgnore: offlineJourney,
+      metadata: {
+        ...runMetadata,
+        buildId: deployed ? '' : buildId,
+        baseURL,
+        deployed,
+        tagged: env.VERIFY_TAGGED === 'true',
+      },
+      use: { ...use, baseURL },
+    },
   ],
   webServer: deployed ? [] : localServers(),
 });
