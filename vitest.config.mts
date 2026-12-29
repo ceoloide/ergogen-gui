@@ -46,6 +46,11 @@ export default defineConfig(({ mode }) => {
         junit: contractRun ? './reports/contract.xml' : './reports/unit.xml',
       },
       environment: 'jsdom',
+      // styled-components reads this when it loads. Outside a production
+      // build it otherwise appends each rule as a text node of a <style> tag,
+      // and jsdom then parses the whole sheet again. "false" makes it call
+      // insertRule, as a production build does.
+      env: { SC_DISABLE_SPEEDY: 'false' },
       setupFiles: './src/setupTests.tsx',
       css: true,
       exclude: [
