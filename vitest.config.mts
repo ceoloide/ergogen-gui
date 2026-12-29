@@ -10,10 +10,12 @@ import { engineAliases } from './vite.config.mts';
 // contract tests".
 const contractTests = 'tests/engine-contract/**';
 
-// At most 8 workers. Each one loads jsdom, and one per core of a large machine
-// exhausts it while other checks run. A machine with 9 cores or fewer keeps
-// Vitest's own count for a single run: one worker per core but one.
-const maxWorkers = Math.max(1, Math.min(8, availableParallelism() - 1));
+// At most 16 workers. Each one loads jsdom, so memory use grows with the count,
+// and one per core of a large machine can exhaust it while other checks run.
+// A machine with 17 cores or fewer keeps Vitest's own count for a single run:
+// one worker per core but one. Vitest reads VITEST_MAX_WORKERS itself and uses
+// it instead of this value.
+const maxWorkers = Math.max(1, Math.min(16, availableParallelism() - 1));
 
 export default defineConfig(({ mode }) => {
   const contractRun = mode === 'contract';
