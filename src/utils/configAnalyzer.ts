@@ -31,10 +31,11 @@ export function sha256(ascii: string): string {
 
   const words: number[] = [];
 
-  const hash = [
-    0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c,
-    0x1f83d9ab, 0x5be0cd19,
-  ];
+  const hash: [number, number, number, number, number, number, number, number] =
+    [
+      0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c,
+      0x1f83d9ab, 0x5be0cd19,
+    ];
 
   const k = [
     0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1,
@@ -53,11 +54,13 @@ export function sha256(ascii: string): string {
   const utf8 = unescape(encodeURIComponent(ascii));
   for (let idx = 0; idx < utf8.length; idx++) {
     const charCode = utf8.charCodeAt(idx);
-    words[idx >> 2] |= charCode << (24 - (idx % 4) * 8);
+    words[idx >> 2] =
+      (words[idx >> 2] ?? 0) | (charCode << (24 - (idx % 4) * 8));
   }
 
   const byteLength = utf8.length;
-  words[byteLength >> 2] |= 0x80 << (24 - (byteLength % 4) * 8);
+  words[byteLength >> 2] =
+    (words[byteLength >> 2] ?? 0) | (0x80 << (24 - (byteLength % 4) * 8));
 
   const blocksCount = ((byteLength + 8) >> 6) + 1;
   words[blocksCount * 16 - 1] = byteLength * 8;
@@ -68,15 +71,13 @@ export function sha256(ascii: string): string {
       w[i] = words[blockIndex * 16 + i] || 0;
     }
     for (let i = 16; i < 64; i++) {
-      const s0 =
-        rightRotate(w[i - 15], 7) ^
-        rightRotate(w[i - 15], 18) ^
-        (w[i - 15] >>> 3);
-      const s1 =
-        rightRotate(w[i - 2], 17) ^
-        rightRotate(w[i - 2], 19) ^
-        (w[i - 2] >>> 10);
-      w[i] = (w[i - 16] + s0 + w[i - 7] + s1) | 0;
+      const w2 = w[i - 2] ?? 0;
+      const w7 = w[i - 7] ?? 0;
+      const w15 = w[i - 15] ?? 0;
+      const w16 = w[i - 16] ?? 0;
+      const s0 = rightRotate(w15, 7) ^ rightRotate(w15, 18) ^ (w15 >>> 3);
+      const s1 = rightRotate(w2, 17) ^ rightRotate(w2, 19) ^ (w2 >>> 10);
+      w[i] = (w16 + s0 + w7 + s1) | 0;
     }
 
     let a = hash[0];
@@ -91,7 +92,7 @@ export function sha256(ascii: string): string {
     for (let i = 0; i < 64; i++) {
       const S1 = rightRotate(e, 6) ^ rightRotate(e, 11) ^ rightRotate(e, 25);
       const ch = (e & f) ^ (~e & g);
-      const temp1 = (h + S1 + ch + k[i] + w[i]) | 0;
+      const temp1 = (h + S1 + ch + (k[i] ?? 0) + (w[i] ?? 0)) | 0;
       const S0 = rightRotate(a, 2) ^ rightRotate(a, 13) ^ rightRotate(a, 22);
       const maj = (a & b) ^ (a & c) ^ (b & c);
       const temp2 = (S0 + maj) | 0;
@@ -117,8 +118,7 @@ export function sha256(ascii: string): string {
   }
 
   let hex = '';
-  for (let i = 0; i < 8; i++) {
-    const word = hash[i];
+  for (const word of hash) {
     hex += ((word >>> 24) & 0xff).toString(16).padStart(2, '0');
     hex += ((word >>> 16) & 0xff).toString(16).padStart(2, '0');
     hex += ((word >>> 8) & 0xff).toString(16).padStart(2, '0');

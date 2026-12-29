@@ -221,8 +221,8 @@ const isRepositoryName = (name: string) =>
  * segments.
  */
 const ownerAndRepository = (segments: string[]) => {
-  if (segments.length !== 2) return null;
   const [owner, repoWithSuffix] = segments;
+  if (segments.length !== 2 || !owner || !repoWithSuffix) return null;
   const repo = repoWithSuffix.replace(/\.git$/, '');
   if (!isRepositoryName(owner) || !isRepositoryName(repo)) return null;
   return { owner, repo };
@@ -253,6 +253,7 @@ const locateSshRepository = (
   const match = form.exec(url);
   if (!match) return null;
   const [, host, path] = match;
+  if (!host || !path) return null;
   const repository = ownerAndRepository(path.replace(/\/$/, '').split('/'));
   if (!repository) return null;
 
@@ -659,36 +660,23 @@ export abstract class BaseGitProvider implements GitProvider {
                 host
               );
 
-              if (configYamls.length > 0) {
-                const selectedPath = configYamls[0];
-                configText = await this.fetchFileContent(
-                  owner,
-                  repo,
-                  selectedPath,
-                  targetBranch,
-                  host
-                );
-                configPath = selectedPath.includes('/')
-                  ? selectedPath.substring(0, selectedPath.lastIndexOf('/'))
-                  : '';
-              } else if (anyYamls.length > 0) {
-                const selectedPath = anyYamls[0];
-                configText = await this.fetchFileContent(
-                  owner,
-                  repo,
-                  selectedPath,
-                  targetBranch,
-                  host
-                );
-                configPath = selectedPath.includes('/')
-                  ? selectedPath.substring(0, selectedPath.lastIndexOf('/'))
-                  : '';
-                shouldLoadFootprints = false;
-              } else {
+              const selectedPath = configYamls[0] ?? anyYamls[0];
+              if (selectedPath === undefined) {
                 throw new Error(
                   'No YAML configuration files found in repository'
                 );
               }
+              configText = await this.fetchFileContent(
+                owner,
+                repo,
+                selectedPath,
+                targetBranch,
+                host
+              );
+              configPath = selectedPath.includes('/')
+                ? selectedPath.substring(0, selectedPath.lastIndexOf('/'))
+                : '';
+              shouldLoadFootprints = configYamls.length > 0;
             }
           }
         }
@@ -926,9 +914,10 @@ export abstract class BaseGitProvider implements GitProvider {
 
         // If we found any yaml files at the current level, and we have no more items
         // in the queue at the same depth, we can stop to avoid unnecessary deep scanning.
+        const nextInQueue = queue[0];
         if (
           anyYamls.length > 0 &&
-          (queue.length === 0 || queue[0].depth > depth)
+          (!nextInQueue || nextInQueue.depth > depth)
         ) {
           break;
         }

@@ -400,10 +400,12 @@ export const filterInjectionsForSharing = (
 
   return injections.filter((injection) => {
     const [type, name] = injection;
+    const isUsed = (names: Set<string>) =>
+      name !== undefined && names.has(name);
 
-    if (type === 'footprint') return usedInjections.footprints.has(name);
-    if (type === 'template') return usedInjections.templates.has(name);
-    if (type === 'outline') return usedInjections.outlines.has(name);
+    if (type === 'footprint') return isUsed(usedInjections.footprints);
+    if (type === 'template') return isUsed(usedInjections.templates);
+    if (type === 'outline') return isUsed(usedInjections.outlines);
 
     // Unknown injection types are included by default
     return true;

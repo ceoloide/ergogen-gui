@@ -14,13 +14,13 @@ class CodebergProvider extends BaseGitProvider {
     let filePath: string | undefined;
     const pathSegments = parseLink(url).pathname.split('/').filter(Boolean);
 
-    if (pathSegments.length < 2) {
+    const [owner, repoSegment] = pathSegments;
+    if (!owner || !repoSegment) {
       throw new Error(
         'Invalid Codeberg URL. Must contain owner and repository name.'
       );
     }
-    const owner = pathSegments[0];
-    let repo = pathSegments[1];
+    let repo = repoSegment;
 
     const isRepoRoot =
       pathSegments.length === 2 ||
@@ -34,13 +34,13 @@ class CodebergProvider extends BaseGitProvider {
         pathSegments[2] === 'src' &&
         (pathSegments[3] === 'branch' || pathSegments[3] === 'commit')
       ) {
-        branch = pathSegments[4];
+        branch = pathSegments[4] ?? branch;
         filePath = pathSegments.slice(5).join('/');
       } else {
         filePath = pathSegments.slice(2).join('/');
       }
     } else if (pathSegments.length === 5) {
-      branch = pathSegments[4];
+      branch = pathSegments[4] ?? branch;
     }
 
     if (repo.endsWith('.git')) {

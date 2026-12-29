@@ -33,7 +33,9 @@ type ConflictCheckResult =
  * @param inj - The injection to validate
  * @returns True if the injection is valid (array of 3 strings), false otherwise
  */
-export const isValidInjection = (inj: unknown): inj is string[] => {
+export const isValidInjection = (
+  inj: unknown
+): inj is [type: string, name: string, content: string] => {
   return (
     Array.isArray(inj) &&
     inj.length === 3 &&

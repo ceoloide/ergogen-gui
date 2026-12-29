@@ -176,17 +176,21 @@ export const mergeRoutedPcbs = (
   }
 
   const pcbs: Record<string, string> = {};
+  const addRoutedPcb = (entry: RoutedEntry) => {
+    const exposedName = routedExposedNames[entry.routedName];
+    if (exposedName !== undefined) pcbs[exposedName] = entry.pcb;
+  };
   for (const [name, pcb] of Object.entries(rawPcbs)) {
     pcbs[name] = pcb;
     for (const entry of entries) {
       if (entry.sourceName === name) {
-        pcbs[routedExposedNames[entry.routedName]] = entry.pcb;
+        addRoutedPcb(entry);
       }
     }
   }
   for (const entry of entries) {
     if (!Object.hasOwn(rawPcbs, entry.sourceName)) {
-      pcbs[routedExposedNames[entry.routedName]] = entry.pcb;
+      addRoutedPcb(entry);
     }
   }
 
