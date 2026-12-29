@@ -10,11 +10,11 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 describe('custom Ergogen ESLint rules', () => {
   let eslint: ESLint;
 
-  // The first lint of a file in src/ loads the TypeScript project, which takes
-  // longer than the default timeout on a busy machine.
+  // The first lint of a .ts and of a .tsx file in src/ loads the TypeScript
+  // project, which takes longer than the default timeout on a busy machine.
   beforeAll(async () => {
     eslint = new ESLint({ cwd: root });
-    await eslint.lintFiles('src/utils/platform.ts');
+    await eslint.lintFiles(['src/utils/platform.ts', 'src/atoms/DevChip.tsx']);
   }, 60_000);
 
   // A file in src/ must exist, because ESLint reads its types from the project
@@ -389,4 +389,4 @@ describe('custom Ergogen ESLint rules', () => {
     expect(forEachJourney).toContain('ergogen/journey-rules');
     expect(goodJourney).not.toContain('ergogen/journey-rules');
   });
-});
+}, 30_000);
