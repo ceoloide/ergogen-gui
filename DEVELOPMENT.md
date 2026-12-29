@@ -773,12 +773,19 @@ The installed `ergogen` package is read-only. `pnpm build-ergogen` runs
 `patch/patch_ergogen.sh`, which also runs from `postinstall`, `predev`,
 `prestart`, `prebuild`, `pretest:unit`, and `pretest:contract`. The script
 copies `ergogen` to `node_modules/.ergogen-engine`, links its installed
-dependencies, fetches both footprint libraries at pinned full commit SHAs,
-installs `patch/footprints_index.js`, and verifies that the engine loads. It
-never runs a nested install or build and never changes Git configuration. An
-input stamp skips repeat runs when inputs are unchanged, and changed inputs
-clear the Vite cache. Vite and Vitest alias `ergogen` and its subpaths to
-`node_modules/.ergogen-engine`.
+dependencies, fetches both footprint libraries at pinned full commit SHAs, and
+verifies that the engine and every community footprint load. It leaves the
+footprint index of the engine as it is. It never runs a nested install or build
+and never changes Git configuration. An input stamp skips repeat runs when
+inputs are unchanged, and changed inputs clear the Vite cache. Vite and Vitest
+alias `ergogen` and its subpaths to `node_modules/.ergogen-engine`.
+
+`src/workers/communityFootprints.ts` is the registry of the community
+footprints. The Ergogen worker adds them to the engine once, with
+`ergogen.inject`, before it injects the footprints of a user, so a footprint of
+a user replaces a community footprint with the same name. Scripts that run in
+Node load the registry through `scripts/community-footprints.js`. To bundle
+another footprint of either library, add it to the registry.
 
 `patch/patch_ergogen.sh` defines the default footprint pins and repository URLs.
 To override them for a single run, set `CEOLOIDE_FOOTPRINTS_COMMIT` or
@@ -889,10 +896,11 @@ them.
 to `public/llms-full.txt`. Vite copies both files to the root of the build, so
 the site serves them at its base path. Write the text of `llms-full.txt` above
 the heading `## Bundled footprint reference` by hand. `pnpm generate-llms`
-writes everything from that heading to the end of the file, from the footprint
-index of the prepared engine and the default commit of @ceoloide's footprint
-library in `patch/patch_ergogen.sh`. Run it, and commit the result, whenever
-you change `patch/footprints_index.js` or a footprint pin. It formats what it
+writes everything from that heading to the end of the file, from the registry
+of the community footprints, the footprint index of the prepared engine, and
+the default commit of @ceoloide's footprint library in
+`patch/patch_ergogen.sh`. Run it, and commit the result, whenever you change
+`src/workers/communityFootprints.ts` or a footprint pin. It formats what it
 writes with Prettier, fails when the heading is missing, and a second run
 changes nothing:
 

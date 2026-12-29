@@ -22,7 +22,7 @@ import {
 } from './corpus/inspect';
 
 // A small semantic fixture exercises the same prepared engine as the browser,
-// including a vendor footprint that the unmodified dependency does not expose.
+// including a vendor footprint that the worker adds to the engine.
 const twoKeys = {
   points: {
     zones: { matrix: { columns: { one: {}, two: {} }, rows: { row: {} } } },
@@ -48,8 +48,11 @@ let output: {
 };
 
 beforeAll(async () => {
-  // Act: run the real engine, with no worker or engine mock.
-  output = await ergogen.process(twoKeys, { svg: true, debug: true });
+  // Act: run the real engine through the real worker handler, which adds the
+  // community footprints that the tests below use.
+  const response = await generate(JSON.stringify(twoKeys));
+  assert(response.type === 'success', 'the two keys generate');
+  output = response.results as typeof output;
 }, 20000);
 
 describe('prepared engine semantic corpus', () => {
@@ -317,6 +320,51 @@ describe('staggered thumb corpus through the app worker', () => {
     expect(withoutPcbGenerationDate(again.pcbs.board)).toBe(
       withoutPcbGenerationDate(results().pcbs.board)
     );
+  });
+});
+
+describe('community footprints through the app worker', () => {
+  const placing = (...names: string[]) =>
+    JSON.stringify({
+      points: { zones: { matrix: {} } },
+      pcbs: {
+        board: {
+          footprints: Object.fromEntries(
+            names.map((what, index) => [
+              `placed_${index}`,
+              { what, where: true },
+            ])
+          ),
+        },
+      },
+    });
+  const boardOf = (response: WorkerResponse) =>
+    successfulResults(response).pcbs.board;
+
+  it('give way to a footprint of the user with the same name, in each generation', async () => {
+    // Arrange
+    const replaced = 'ceoloide/utility_text';
+    const kept = 'ceoloide/mounting_hole_npth';
+    const config = placing(replaced, kept);
+    const injections = [
+      [
+        'footprint',
+        replaced,
+        'module.exports = { params: {}, body: () => \'(footprint "user:text")\' };',
+      ],
+    ];
+    const bundled = boardOf(await generate(config));
+
+    // Act
+    const first = boardOf(await generate(config, injections));
+    const second = boardOf(await generate(config, injections));
+
+    // Assert
+    expect(bundled).not.toContain('user:text');
+    for (const board of [first, second]) {
+      expect(board.match(/user:text/g)).toHaveLength(1);
+      expect(board).toContain('ceoloide:mounting_hole_npth');
+    }
   });
 });
 

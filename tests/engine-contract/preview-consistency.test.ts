@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import * as ergogen from 'ergogen';
 import { describe, expect, it } from 'vitest';
 import { exampleOptions } from '../../src/examples';
+import { registerCommunityFootprints } from '../../src/workers/communityFootprints';
 import { segmentDifferences, svgOutlineGeometry } from './corpus/inspect';
 
 /**
@@ -16,6 +17,8 @@ import { segmentDifferences, svgOutlineGeometry } from './corpus/inspect';
  * fails. Path direction and start vertex are ignored: an identical outline can
  * be traversed differently by different makerjs runs.
  */
+
+registerCommunityFootprints(ergogen);
 
 const projectRoot = resolve(
   dirname(fileURLToPath(import.meta.url)),

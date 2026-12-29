@@ -1,9 +1,10 @@
 const fs = require('fs');
 const path = require('path');
 const { exampleOptions } = require('../src/examples/index.ts');
+const { loadCommunityFootprints } = require('./community-footprints.js');
 
 // Use the engine prepared by `pnpm run build-ergogen` (patch/patch_ergogen.sh),
-// which includes the bundled footprint libraries, not the raw installed package.
+// which holds the files of the community footprints, not the installed package.
 const engineDir = path.join(process.cwd(), 'node_modules', '.ergogen-engine');
 if (!fs.existsSync(path.join(engineDir, 'package.json'))) {
   console.error(
@@ -12,6 +13,7 @@ if (!fs.existsSync(path.join(engineDir, 'package.json'))) {
   process.exit(1);
 }
 const ergogen = require(engineDir);
+loadCommunityFootprints(engineDir).registerCommunityFootprints(ergogen);
 
 const previewsDir = path.join(process.cwd(), 'public', 'images', 'previews');
 if (!fs.existsSync(previewsDir)) {

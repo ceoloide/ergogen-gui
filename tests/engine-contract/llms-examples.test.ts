@@ -5,11 +5,14 @@ import { fileURLToPath } from 'node:url';
 import * as ergogen from 'ergogen';
 import yaml from 'js-yaml';
 import { describe, expect, it } from 'vitest';
+import { registerCommunityFootprints } from '../../src/workers/communityFootprints';
 import { yamlBlocksOf } from '../markdown';
 
 // Each complete configuration in public/llms-full.txt, one with meta.engine,
 // must generate with the prepared engine. The example asks for the engine
 // that the text describes, so the test asks for the engine under test instead.
+
+registerCommunityFootprints(ergogen);
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const text = readFileSync(join(root, 'public/llms-full.txt'), 'utf8');

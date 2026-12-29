@@ -1,5 +1,6 @@
 import * as ergogen from 'ergogen';
 import * as engineOutlines from 'ergogen/src/outlines';
+import { registerCommunityFootprints } from './communityFootprints';
 import { WorkerRequest } from './ergogen.worker.types';
 import {
   ENGINE_FEATURES,
@@ -11,6 +12,9 @@ import {
 } from '../utils/injectionEvaluator';
 
 console.log('<-> Ergogen worker module starting...');
+
+// Once per worker, before any request, so that the injections of a user win.
+registerCommunityFootprints(ergogen);
 
 let activeRequestId: string | undefined;
 

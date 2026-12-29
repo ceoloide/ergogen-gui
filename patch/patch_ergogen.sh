@@ -4,9 +4,11 @@
 # The installed package (node_modules/ergogen) lives in pnpm's virtual store and
 # its files are hard links into the shared, content-addressable pnpm store, so
 # it is treated as read-only. Instead, this script copies it into a
-# checkout-owned folder (ENGINE_DIR), adds the @ceoloide and @infused-kim
-# footprint libraries at pinned commits and replaces the footprint index.
-# Bundlers and scripts import the engine from ENGINE_DIR.
+# checkout-owned folder (ENGINE_DIR) and adds the files of the @ceoloide and
+# @infused-kim footprint libraries at pinned commits. The footprint index of the
+# engine stays as it is: src/workers/communityFootprints.ts imports the files,
+# and the app and the scripts inject them into the engine. Bundlers and scripts
+# import the engine from ENGINE_DIR.
 #
 # The script never installs packages, builds Ergogen or changes Git
 # configuration. It rebuilds the engine only when one of its inputs changes.
@@ -85,7 +87,7 @@ expected_stamp=$(
   echo "ergogen=$INSTALLED_ERGOGEN_REAL@$INSTALLED_VERSION"
   echo "ceoloide=$CEOLOIDE_FOOTPRINTS_URL@$CEOLOIDE_FOOTPRINTS_COMMIT"
   echo "infused-kim=$INFUSED_KIM_FOOTPRINTS_URL@$INFUSED_KIM_FOOTPRINTS_COMMIT"
-  echo "index=$(cksum < "$PATCH_DIR/footprints_index.js")"
+  echo "registry=$(cksum < "$PATCH_DIR/../src/workers/communityFootprints.ts")"
   echo "script=$(cksum < "$0")"
 )
 
@@ -133,10 +135,6 @@ fetch_footprints() {
 fetch_footprints ceoloide "$CEOLOIDE_FOOTPRINTS_URL" "$CEOLOIDE_FOOTPRINTS_COMMIT"
 fetch_footprints infused-kim "$INFUSED_KIM_FOOTPRINTS_URL" "$INFUSED_KIM_FOOTPRINTS_COMMIT"
 
-echo "Installing the footprint index..."
-rm -f "$STAGING_DIR/src/footprints/index.js"
-cp "$PATCH_DIR/footprints_index.js" "$STAGING_DIR/src/footprints/index.js"
-
 # Inline package.json so bundled worker code does not need to resolve it.
 echo "Inlining package.json in ergogen.js and io.js..."
 node -e '
@@ -164,10 +162,16 @@ node -e '
   }
 ' "$STAGING_DIR"
 
-# Loading the engine resolves every footprint in the index and every runtime
-# dependency, so a missing file fails here instead of in the browser.
+# Loading the engine and the registry resolves every runtime dependency and
+# every community footprint, so a missing file fails here instead of in the
+# browser.
 echo "Verifying the engine loads..."
-if ! node -e 'require(process.argv[1])' "$STAGING_DIR" >/dev/null; then
+if ! node -e '
+  const [engine, loader] = process.argv.slice(1);
+  require(loader)
+    .loadCommunityFootprints(engine)
+    .registerCommunityFootprints(require(engine));
+' "$STAGING_DIR" "$PATCH_DIR/../scripts/community-footprints.js" >/dev/null; then
   fail "the prepared engine failed to load; see the error above."
 fi
 

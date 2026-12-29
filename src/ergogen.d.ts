@@ -10,4 +10,8 @@ declare module 'ergogen/src/filter';
 declare module 'ergogen/src/svg';
 declare module 'ergogen/src/io';
 declare module 'ergogen/src/footprints';
+declare module 'ergogen/src/footprints/*' {
+  const footprint: { params: Record<string, unknown>; body: unknown };
+  export default footprint;
+}
 declare module 'ergogen/src/outlines';

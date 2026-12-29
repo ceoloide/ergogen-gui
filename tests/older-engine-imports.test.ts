@@ -14,6 +14,7 @@ import { optionalEngineModules } from '../vite.config.mts';
  * `src/` of Ergogen v4.2.1 (commit 8286e18), the last release before 4.3.0. To
  * use a newer module, add it to `optionalEngineModules` in vite.config.mts,
  * which resolves it to a module that exports nothing when the engine lacks it.
+ * patch/patch_ergogen.sh adds the community footprints to every engine.
  */
 const ERGOGEN_4_2_1_MODULES = new Set([
   'anchor',
@@ -33,6 +34,8 @@ const ERGOGEN_4_2_1_MODULES = new Set([
   'units',
   'utils',
 ]);
+
+const COMMUNITY_FOOTPRINT = /^footprints\/(?:ceoloide|infused-kim)\//;
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const engineModulePrefix = 'ergogen/src/';
@@ -102,6 +105,7 @@ describe('imports of engine modules', () => {
           const name = moduleName(specifier);
           return (
             !ERGOGEN_4_2_1_MODULES.has(name) &&
+            !COMMUNITY_FOOTPRINT.test(name) &&
             !optionalEngineModules.includes(name)
           );
         })
