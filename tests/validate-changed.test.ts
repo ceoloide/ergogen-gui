@@ -920,6 +920,17 @@ describe('the commands of validate:changed', () => {
     expect(config.test?.setupFiles).toBe('./src/setupTests.tsx');
   });
 
+  it('leave the tests that need a browser to pnpm test:browser', async () => {
+    // Act
+    const config = await vitestConfig({ command: 'serve', mode: 'test' });
+
+    // Assert: a run without --mode browser matches none, so it starts none.
+    expect(scripts['test:unit']).toBe('vitest run');
+    expect(scripts['test:browser']).toBe('vitest run --mode browser');
+    expect(config.test?.browser).toBeUndefined();
+    expect(config.test?.exclude).toContain('src/**/*.browser.test.{ts,tsx}');
+  });
+
   it('pass when vitest related finds no test for the changed files', () => {
     // Arrange: no test imports a declaration file. The run must not see the
     // variables of the Vitest run that holds this test.

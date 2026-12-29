@@ -40,6 +40,22 @@ export const engineAliases = [
 ];
 
 /**
+ * Serves the pinned prebuilt editor, and copies it into the build, instead of
+ * rebuilding its compiler. The plugin keeps the path of each file below `dest`,
+ * so strip the three folders above `vs`. vitest.config.mts serves it too.
+ */
+export const monacoFiles = () =>
+  viteStaticCopy({
+    targets: [
+      {
+        src: 'node_modules/monaco-editor/min/vs',
+        dest: 'monaco',
+        rename: { stripBase: 3 },
+      },
+    ],
+  });
+
+/**
  * Serves and builds llms.txt with the link of the engine that the site runs.
  * public/llms.txt links the canonical engine; this plugin links `specifier`
  * and the version of the prepared engine instead (see DEVELOPMENT.md,
@@ -152,18 +168,7 @@ export default defineConfig(({ mode }) => {
         },
       },
       llmsEngineLink(engineVersion || engineSpecifier),
-      // Copy the pinned prebuilt editor instead of rebuilding its compiler.
-      // The plugin keeps the path of each file below `dest`, so strip the three
-      // folders above `vs`.
-      viteStaticCopy({
-        targets: [
-          {
-            src: 'node_modules/monaco-editor/min/vs',
-            dest: 'monaco',
-            rename: { stripBase: 3 },
-          },
-        ],
-      }),
+      monacoFiles(),
       // React support
       react(),
 

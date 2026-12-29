@@ -132,6 +132,11 @@ const validationSteps: Record<
     id: 'unit',
     run: `pnpm test:unit --shard="$SHARD/${contractJob('unit').shards}"`,
   },
+  component: {
+    name: 'Component tests',
+    id: 'component',
+    run: 'pnpm test:browser',
+  },
   'e2e-root': {
     name: 'Browser acceptance',
     id: 'browser',
@@ -1980,7 +1985,7 @@ describe('HC-014 validation evidence contract', () => {
   const jobs = validationJobs.map((job) => [job.id, job] as const);
   const shardedJobs = jobs.filter(([, job]) => job.shards !== undefined);
   const singleJobs = jobs.filter(([, job]) => job.shards === undefined);
-  const browserJobs = ['e2e-root', 'e2e-extras', 'journey'];
+  const browserJobs = ['component', 'e2e-root', 'e2e-extras', 'journey'];
   const gate = jobOf(ci, requiredJob);
   const gateStep = defined(gate.steps[0], 'the step of the required job');
 

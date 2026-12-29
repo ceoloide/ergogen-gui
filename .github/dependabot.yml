@@ -48,9 +48,15 @@ updates:
       vite:
         patterns: [vite, '@vitejs/*', vite-plugin-*]
         update-types: [major]
-      # The Vitest runner of Stryker needs the exact version of its core.
+      # The Vitest runner of Stryker needs the exact version of its core, and
+      # the Playwright provider the exact version of Vitest.
       vitest:
-        patterns: [vitest, '@testing-library/*', jsdom, '@stryker-mutator/*']
+        patterns:
+          - vitest
+          - '@vitest/browser-playwright'
+          - '@testing-library/*'
+          - jsdom
+          - '@stryker-mutator/*'
         update-types: [major]
       eslint:
         patterns:

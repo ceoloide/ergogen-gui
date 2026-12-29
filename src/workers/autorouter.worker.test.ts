@@ -13,7 +13,7 @@ import { registerCommunityFootprints } from './communityFootprints';
 
 /**
  * Runs the real autorouter worker module, with the real autorouter, in the
- * test process: Vitest has no Web Worker, so only the transport is replaced.
+ * test process: Node has no Web Worker, so only the transport is replaced.
  * The boards come from the prepared engine, as the app generates them.
  */
 

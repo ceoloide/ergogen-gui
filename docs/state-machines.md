@@ -348,7 +348,7 @@ by user impact (P0 → P2), grouping closely related root causes.
 - **Regression tests**:
   - `src/App.shareLink.test.tsx`: `keeps the generation session alive for a share link with injections when auto-generate is off`, `does not overwrite share-link PCBs with a points-only auto-run when autoGen is true and autoGen3D is false`
   - `src/context/ConfigContext.test.tsx`: `synchronizes realtimeConfigInputRef across selectConfig(null) and createNewConfig + immediate generateNow`, `does not overwrite a saved config previewSvg when generating a shared preview, and keeps the preview open when deleting a saved config`
-  - `src/molecules/ConfigEditor.test.tsx`: `cancels a pending debounced edit when switching configurations so the old text cannot overwrite the new config`, `drops a blur-flushed edit when the document version advances before Monaco unmounts`, `drops a pending debounced edit when switching from one shared preview to another`
+  - `src/molecules/ConfigEditor.browser.test.tsx`: `cancels a pending debounced edit when switching configurations so the old text cannot overwrite the new config`, `drops a blur-flushed edit when the document version advances before Monaco unmounts`, `drops a pending debounced edit when switching from one shared preview to another`
   - `src/molecules/SideNavigation.test.tsx`: `does not navigate to /new when deleting a saved configuration while viewing a shared preview`
   - `src/utils/generationSession.test.ts`: `skips an automatic points-only request when a full request for the same config is active or settled`
 

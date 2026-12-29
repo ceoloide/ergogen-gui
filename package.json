@@ -48,6 +48,7 @@
     "build": "vite build",
     "test:unit": "vitest run",
     "test:unit:watch": "vitest",
+    "test:browser": "vitest run --mode browser",
     "test:contract": "vitest run --mode contract tests/engine-contract",
     "test:mutation": "stryker run",
     "test:e2e": "playwright test",
@@ -82,10 +83,11 @@
     "validate:changed": "node scripts/ci/validate-changed.mts",
     "validate": "node scripts/ci/validate.mts",
     "typecheck": "node scripts/ci/validate.mts typecheck:app typecheck:tooling typecheck:declarations",
-    "validate:extended": "pnpm validate:fast && pnpm test:e2e && pnpm test:reports",
+    "validate:extended": "pnpm validate:fast && pnpm test:browser && pnpm test:e2e && pnpm test:reports",
     "metrics": "node scripts/ci/metrics.mts",
     "predev": "pnpm run build-ergogen",
     "pretest:unit": "./patch/patch_ergogen.sh",
+    "pretest:browser": "./patch/patch_ergogen.sh",
     "pretest:contract": "./patch/patch_ergogen.sh"
   },
   "browserslist": {
@@ -117,6 +119,7 @@
     "@types/three": "0.180.0",
     "@typescript-eslint/eslint-plugin": "^8.77.0",
     "@vitejs/plugin-react": "^6.4.0",
+    "@vitest/browser-playwright": "^5.1.2",
     "@vitest/eslint-plugin": "^1.6.29",
     "baseline-browser-mapping": "^2.11.0",
     "eslint": "^9.36.0",

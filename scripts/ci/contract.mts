@@ -62,6 +62,17 @@ export const validationJobs: readonly ValidationJob[] = [
     reports: [{ name: 'unit', path: 'reports/unit.xml', projects: [] }],
   },
   {
+    id: 'component',
+    steps: [
+      'Component tests',
+      'Check test reports',
+      'Upload validation reports',
+    ],
+    reports: [
+      { name: 'component', path: 'reports/component.xml', projects: [] },
+    ],
+  },
+  {
     id: 'e2e-root',
     shards: 2,
     steps: [

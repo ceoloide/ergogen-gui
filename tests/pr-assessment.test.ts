@@ -291,8 +291,9 @@ describe('PR assessment', () => {
         name: artifact,
       })),
     });
-    // The unit shards each write a unit report, and the browser jobs each a
-    // browser report; the checks and journey jobs write none.
+    // The unit shards each write a unit report, the component job a component
+    // report, and the e2e jobs each a browser report; the checks and journey
+    // jobs write none.
     expect(
       result.reports.map(({ job, path, summary }) => [
         job,
@@ -302,6 +303,7 @@ describe('PR assessment', () => {
     ).toEqual([
       ['unit (1)', 'reports/unit.xml', 11],
       ['unit (2)', 'reports/unit.xml', 11],
+      ['component', 'reports/component.xml', 4],
       ['e2e-root (1)', 'reports/browser.xml', 25],
       ['e2e-root (2)', 'reports/browser.xml', 25],
       ['e2e-extras', 'reports/browser.xml', 25],
