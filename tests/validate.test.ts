@@ -14,6 +14,7 @@ import {
   validationStages,
   type Stage,
 } from '../scripts/ci/validate.mts';
+import { defined } from './defined';
 
 const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -124,8 +125,9 @@ describe('the stages of pnpm validate', () => {
     ) as { scripts: Record<string, string> };
     const runner = 'node scripts/ci/validate.mts';
     const stagesOf = (script: string) => {
-      expect(scripts[script].startsWith(runner)).toBe(true);
-      const names = scripts[script].slice(runner.length).split(' ');
+      const command = defined(scripts[script], `the script ${script}`);
+      expect(command.startsWith(runner)).toBe(true);
+      const names = command.slice(runner.length).split(' ');
       return selectStages(validationStages, names.filter(Boolean));
     };
 

@@ -258,14 +258,9 @@ const sectionBodyOf = (markdown: string, h2Title: string): string => {
   const lines = markdown.split('\n');
   const start = lines.findIndex((line) => line.trim() === `## ${h2Title}`);
   if (start === -1) return '';
-  let end = lines.length;
-  for (let index = start + 1; index < lines.length; index++) {
-    if (/^ {0,3}##[ \t]+/.test(lines[index])) {
-      end = index;
-      break;
-    }
-  }
-  return lines.slice(start + 1, end).join('\n');
+  const body = lines.slice(start + 1);
+  const end = body.findIndex((line) => /^ {0,3}##[ \t]+/.test(line));
+  return (end === -1 ? body : body.slice(0, end)).join('\n');
 };
 
 const findFeatureContractProblems = (

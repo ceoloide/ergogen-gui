@@ -22,6 +22,7 @@ import {
   siteUrl,
   smokeSite,
 } from '../scripts/ci/smoke-site.mts';
+import { defined } from './defined';
 
 /**
  * Runs the deploy workflow's own shell steps (read from deploy.yaml, not
@@ -44,7 +45,7 @@ const workflow = yaml.load(
   readFileSync(join(projectRoot, '.github/workflows/deploy.yaml'), 'utf8')
 ) as { jobs: Record<string, { steps: Step[] }> };
 const workflowStep = (job: string, name: string) => {
-  const step = workflow.jobs[job].steps.find((s) => s.name === name);
+  const step = workflow.jobs[job]?.steps.find((s) => s.name === name);
   if (!step?.run) throw new Error(`deploy.yaml has no ${job} step ${name}`);
   return step as Step & { run: string; env: Record<string, string> };
 };
@@ -766,9 +767,11 @@ describe('post-publication smoke check', () => {
       // the second poll saw the release.
       expect(problems).toEqual([]);
       expect(retries).toHaveLength(1);
-      const firstPoll = /\((\S+) returned HTTP 200 "previous"/.exec(retries[0]);
-      expect(firstPoll, retries[0]).not.toBeNull();
-      expect(await (await fetch(firstPoll![1])).text()).toBe('previous');
+      const retry = defined(retries[0], 'a retry');
+      const firstPoll = /\((\S+) returned HTTP 200 "previous"/.exec(retry);
+      expect(firstPoll, retry).not.toBeNull();
+      const firstUrl = defined(firstPoll?.[1], 'the URL of the first poll');
+      expect(await (await fetch(firstUrl)).text()).toBe('previous');
     } finally {
       await pages.close();
     }

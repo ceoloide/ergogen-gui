@@ -25,6 +25,7 @@ import {
 } from '../scripts/ci/contract.mts';
 import { selectStages, validationStages } from '../scripts/ci/validate.mts';
 import { DEPENDENCY_INPUTS } from '../scripts/verify/verify.mts';
+import { defined } from './defined';
 
 interface Step {
   name?: string;
@@ -89,16 +90,22 @@ const workflows = [
   preview,
   title,
 ];
-const { build, deploy, rollback, smoke } = deployment.jobs;
+/** A job of a workflow, which must exist. */
+const jobOf = (workflow: Workflow, id: string) =>
+  defined(workflow.jobs[id], `the job ${id}`);
+const build = jobOf(deployment, 'build');
+const deploy = jobOf(deployment, 'deploy');
+const rollback = jobOf(deployment, 'rollback');
+const smoke = jobOf(deployment, 'smoke');
 const writeJobs = ['deploy', 'rollback'];
 // Every job whose token may do more than read the repository, and what it may
 // do. Every other job runs with { contents: 'read' }.
 const widerAccess = new Map<Job, Record<string, string>>([
   [deploy, { contents: 'write' }],
   [rollback, { contents: 'write' }],
-  [preview.jobs.deploy, { 'pull-requests': 'write' }],
+  [jobOf(preview, 'deploy'), { 'pull-requests': 'write' }],
   [
-    dependabotAutoMerge.jobs['auto-merge'],
+    jobOf(dependabotAutoMerge, 'auto-merge'),
     { contents: 'write', 'pull-requests': 'write' },
   ],
 ]);
@@ -140,6 +147,9 @@ const validationSteps: Record<
     run: 'pnpm verify analytics',
   },
 };
+
+const validationStepOf = (id: string) =>
+  defined(validationSteps[id], `the validation step of ${id}`);
 
 describe('workflow validation tools', () => {
   it('runs actionlint from the shared lint command', () => {
@@ -269,7 +279,7 @@ describe('HC-013a deployment policy', () => {
     expect(packageJson.scripts.verify).toBe('node scripts/verify/verify.mts');
     expect(commands.map(([id]) => id)).toEqual(validationIds);
     for (const [id, command] of commands) {
-      const job = ci.jobs[id];
+      const job = jobOf(ci, id);
       expect(job.if).toBeUndefined();
       expect(job.needs).toBeUndefined();
       expect(job['continue-on-error']).toBeUndefined();
@@ -297,7 +307,7 @@ describe('HC-013a deployment policy', () => {
 
   it('checks the version against the base before validation, and the check can fail the job', () => {
     // Arrange
-    const job = ci.jobs.checks;
+    const job = jobOf(ci, 'checks');
     const commands = job.steps.map((step) => step.run);
     const command = 'pnpm check:version HEAD^1';
     const step = job.steps.find((candidate) => candidate.run === command);
@@ -322,14 +332,14 @@ describe('HC-013a deployment policy', () => {
   it('builds with VITE_GTAG_ID as the only analytics tag variable', () => {
     // Arrange: vite.config.mts reads only VITE_GTAG_ID, so GitHub builds must
     // pass only the matching repository variable.
-    const checks = ci.jobs.checks.steps.find(
+    const checks = jobOf(ci, 'checks').steps.find(
       (step) => step.run === checksValidation
     );
     const validations = [
       checks,
       build.steps.find((step) => step.run === 'pnpm validate'),
     ];
-    const journey = ci.jobs.journey.steps.find(
+    const journey = jobOf(ci, 'journey').steps.find(
       (step) => step.run === 'pnpm verify analytics'
     );
     const ciStepsWithTag = Object.values(ci.jobs)
@@ -370,7 +380,7 @@ describe('HC-013a deployment policy', () => {
     ]);
     expect(rollback.steps.map((step) => step.uses)).toEqual([undefined]);
     for (const name of writeJobs) {
-      const job = deployment.jobs[name];
+      const job = jobOf(deployment, name);
       expect(job['continue-on-error']).not.toBe(true);
       expect(job.concurrency).toBeUndefined();
       for (const step of job.steps) {
@@ -448,7 +458,7 @@ describe('HC-013a deployment policy', () => {
 
   it('records who requested a rollback and passes it only fixed inputs', () => {
     // Assert
-    expect(rollback.steps[0].env).toEqual({
+    expect(rollback.steps[0]?.env).toEqual({
       ROLLBACK_TO: '${{ inputs.rollback_to }}',
       REQUESTED_BY: '${{ github.triggering_actor }}',
       RUN_URL:
@@ -554,7 +564,7 @@ describe('HC-013a deployment policy', () => {
 });
 
 describe('pull request screenshot gallery', () => {
-  const job = gallery.jobs.gallery;
+  const job = jobOf(gallery, 'gallery');
   const buildStep = job.steps.find((step) => step.name === 'Build the gallery');
   const dependencyCheck = `git diff --quiet HEAD^1 -- ${DEPENDENCY_INPUTS.join(' ')}`;
   const galleryCommand = 'pnpm verify --gallery --base HEAD^1';
@@ -715,7 +725,7 @@ describe('pull request screenshot gallery', () => {
 });
 
 describe('pull request title check', () => {
-  const job = title.jobs['conventional-commits'];
+  const job = jobOf(title, 'conventional-commits');
   const check = job.steps.find((step) => step.name === 'Check the title')!;
 
   /** Runs the script of the check step as GitHub does, with its environment. */
@@ -831,8 +841,9 @@ describe('Dependabot updates', () => {
     }[];
   };
   const npm = updates.find((entry) => entry['package-ecosystem'] === 'npm')!;
-  const job = dependabotAutoMerge.jobs['auto-merge'];
-  const [metadata, merge] = job.steps;
+  const job = jobOf(dependabotAutoMerge, 'auto-merge');
+  const metadata = defined(job.steps[0], 'the metadata step');
+  const merge = defined(job.steps[1], 'the merge step');
 
   it('groups minor and patch updates of development dependencies apart from the major updates of each family', () => {
     // Arrange
@@ -921,9 +932,9 @@ describe('Dependabot updates', () => {
 });
 
 describe('pull request previews', () => {
-  const previewDecide = preview.jobs.decide;
-  const previewBuild = preview.jobs.build;
-  const previewDeploy = preview.jobs.deploy;
+  const previewDecide = jobOf(preview, 'decide');
+  const previewBuild = jobOf(preview, 'build');
+  const previewDeploy = jobOf(preview, 'deploy');
   const stepOf = (job: Job, name: string) =>
     job.steps.find((candidate) => candidate.name === name)!;
   const decide = stepOf(previewDecide, 'Decide on a preview');
@@ -1599,7 +1610,7 @@ describe('pull request previews', () => {
   });
 
   describe('journey job', () => {
-    const journey = preview.jobs.journey;
+    const journey = jobOf(preview, 'journey');
     const checkUrl = stepOf(journey, 'Check the preview URL');
     const wait = stepOf(journey, 'Wait for the preview');
     const runJourney = stepOf(journey, 'Run the journey against the preview');
@@ -1729,7 +1740,7 @@ describe('pull request previews', () => {
 });
 
 describe('nightly mutation testing', () => {
-  const job = mutation.jobs.mutation;
+  const job = jobOf(mutation, 'mutation');
   const readText = (name: string) =>
     readFileSync(resolve(projectRoot, '.github/workflows', name), 'utf8');
 
@@ -1863,8 +1874,9 @@ describe('deployment engine selection', () => {
     expect(text).not.toContain('ERGOGEN_VERSION');
     for (const id of validationIds) {
       expect(
-        ci.jobs[id].steps.find((s) => s.name === 'Install locked dependencies')
-          ?.run
+        jobOf(ci, id).steps.find(
+          (s) => s.name === 'Install locked dependencies'
+        )?.run
       ).toBe(frozenInstall);
     }
   });
@@ -1943,7 +1955,8 @@ describe('HC-014 validation evidence contract', () => {
   const shardedJobs = jobs.filter(([, job]) => job.shards !== undefined);
   const singleJobs = jobs.filter(([, job]) => job.shards === undefined);
   const browserJobs = ['e2e-root', 'e2e-extras', 'journey'];
-  const gate = ci.jobs[requiredJob];
+  const gate = jobOf(ci, requiredJob);
+  const gateStep = defined(gate.steps[0], 'the step of the required job');
 
   it('runs the jobs of the contract and then the required job', () => {
     // Assert: the required job is the check name that branch rules require.
@@ -1954,7 +1967,7 @@ describe('HC-014 validation evidence contract', () => {
 
   it.each(jobs)('checks out the merge commit and its parents in %s', (id) => {
     // Assert
-    expect(action(ci.jobs[id], 'actions/checkout')?.with).toEqual({
+    expect(action(jobOf(ci, id), 'actions/checkout')?.with).toEqual({
       'fetch-depth': 2,
       'persist-credentials': false,
     });
@@ -1964,7 +1977,7 @@ describe('HC-014 validation evidence contract', () => {
     'runs %s as one check run for each shard of the contract, all to the end',
     (id, { shards }) => {
       // Arrange
-      const job = ci.jobs[id];
+      const job = jobOf(ci, id);
 
       // Assert
       expect(job.name).toBe(`${id} (${shard})`);
@@ -1972,14 +1985,16 @@ describe('HC-014 validation evidence contract', () => {
         'fail-fast': false,
         matrix: { shard: Array.from({ length: shards! }, (_, i) => i + 1) },
       });
-      expect(step(id, validationSteps[id].name)?.env).toEqual({ SHARD: shard });
+      expect(step(id, validationStepOf(id).name)?.env).toEqual({
+        SHARD: shard,
+      });
     }
   );
 
   it.each(singleJobs)('runs %s as a single check run', (id) => {
     // Assert: the job id is then the check run name.
-    expect(ci.jobs[id].name).toBeUndefined();
-    expect(ci.jobs[id].strategy).toBeUndefined();
+    expect(jobOf(ci, id).name).toBeUndefined();
+    expect(jobOf(ci, id).strategy).toBeUndefined();
   });
 
   it.each(jobs)(
@@ -1990,7 +2005,7 @@ describe('HC-014 validation evidence contract', () => {
       const positions = job.steps.map((name) => names.indexOf(name));
 
       // Assert
-      expect(job.steps).toContain(validationSteps[id].name);
+      expect(job.steps).toContain(validationStepOf(id).name);
       expect(positions.every((position) => position >= 0)).toBe(true);
       expect([...positions].sort((a, b) => a - b)).toEqual(positions);
       for (const name of job.steps) {
@@ -2003,7 +2018,7 @@ describe('HC-014 validation evidence contract', () => {
     'names the validation step of %s and the id that the report check reads',
     (id) => {
       // Arrange
-      const { name, id: stepId, run } = validationSteps[id];
+      const { name, id: stepId, run } = validationStepOf(id);
 
       // Assert
       expect(step(id, name)?.run).toBe(run);
@@ -2022,7 +2037,7 @@ describe('HC-014 validation evidence contract', () => {
         'pnpm exec playwright install --only-shell chromium'
       );
       expect(names.indexOf('Install browser')).toBeLessThan(
-        names.indexOf(validationSteps[id].name)
+        names.indexOf(validationStepOf(id).name)
       );
     }
   );
@@ -2039,7 +2054,7 @@ describe('HC-014 validation evidence contract', () => {
     (id) => {
       // Arrange
       const check = step(id, 'Check test reports');
-      const stepId = validationSteps[id].id;
+      const stepId = validationStepOf(id).id;
 
       // Assert
       expect(check?.if).toBe('${{ !cancelled() }}');
@@ -2086,8 +2101,8 @@ describe('HC-014 validation evidence contract', () => {
     expect(gate.if).toBe('${{ always() }}');
     expect(gate.strategy).toBeUndefined();
     expect(gate.steps).toHaveLength(1);
-    expect(gate.steps[0].uses).toBeUndefined();
-    expect(gate.steps[0].env).toEqual({
+    expect(gateStep.uses).toBeUndefined();
+    expect(gateStep.env).toEqual({
       RESULTS: "${{ join(needs.*.result, ' ') }}",
     });
   });
@@ -2095,7 +2110,7 @@ describe('HC-014 validation evidence contract', () => {
   describe('required job script', () => {
     /** Runs the script as GitHub runs a step without a shell, `bash -e`. */
     const runGate = (results: string) =>
-      spawnSync('bash', ['-e', '-c', gate.steps[0].run!], {
+      spawnSync('bash', ['-e', '-c', gateStep.run!], {
         env: { PATH: process.env.PATH, RESULTS: results },
         encoding: 'utf8',
       });

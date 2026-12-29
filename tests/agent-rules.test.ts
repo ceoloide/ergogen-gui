@@ -6,6 +6,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { ENGINE_FEATURES } from '../src/utils/engineRequirements';
+import { defined } from './defined';
 import { codeSpansOf, withoutCodeBlocks } from './markdown';
 
 /**
@@ -90,7 +91,7 @@ export function extractPnpmCommands(
       for (const match of lineText.matchAll(
         /(?:^|[\s;&|(])pnpm\s+(?:(?:-[a-zA-Z0-9-]+\s+)*)(?:run\s+)?([a-zA-Z0-9:_-]+)(?=\s|$|[`'")|;&])/g
       )) {
-        const command = match[1];
+        const command = defined(match[1], 'a pnpm command');
         if (command.startsWith('-')) continue;
         results.push({ command, line: baseLine + offset });
       }
@@ -106,19 +107,19 @@ export function extractPnpmCommands(
   let openFence: { marker: string; startLine: number } | undefined;
   let blockLines: string[] = [];
   markdown.split('\n').forEach((lineText, index) => {
-    const opening = /^ {0,3}(`{3,}|~{3,})/.exec(lineText);
+    const opening = /^ {0,3}(`{3,}|~{3,})/.exec(lineText)?.[1];
     if (openFence === undefined) {
-      if (opening !== null) {
-        openFence = { marker: opening[1], startLine: index + 2 };
+      if (opening !== undefined) {
+        openFence = { marker: opening, startLine: index + 2 };
         blockLines = [];
       }
       return;
     }
-    const closing = /^ {0,3}(`{3,}|~{3,})\s*$/.exec(lineText);
+    const closing = /^ {0,3}(`{3,}|~{3,})\s*$/.exec(lineText)?.[1];
     if (
-      closing !== null &&
-      closing[1][0] === openFence.marker[0] &&
-      closing[1].length >= openFence.marker.length
+      closing !== undefined &&
+      closing[0] === openFence.marker[0] &&
+      closing.length >= openFence.marker.length
     ) {
       checkCommandText(blockLines.join('\n'), openFence.startLine);
       openFence = undefined;
@@ -258,7 +259,7 @@ describe('repository rules from AGENTS.md and DEVELOPMENT.md', () => {
     for (const file of agentAndContributorDocs()) {
       const prose = withoutCodeBlocks(read(file));
       for (const { text, line } of codeSpansOf(prose)) {
-        const target = text.trim().split('#')[0];
+        const target = defined(text.trim().split('#')[0], 'a path');
         if (!REPO_PATH_PREFIX_RE.test(target)) continue;
         if (/[<>*{}]/.test(target)) continue;
         if (ALLOWED_NONEXISTENT_DOC_PATHS.has(target)) continue;

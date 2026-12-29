@@ -8,6 +8,7 @@ import {
   loadProposal,
   renderSettingsCheck,
 } from '../scripts/ci/check-settings.mts';
+import { defined } from './defined';
 
 type Json = Record<string, unknown>;
 type Responses = Record<string, unknown>;
@@ -430,7 +431,8 @@ describe('repository settings check', () => {
   it('cannot run on a branch rule without a ruleset ID', async () => {
     // Arrange
     const responses = applied();
-    delete (responses[`${base}/rules/branches/main`] as Json[])[0].ruleset_id;
+    const [rule] = responses[`${base}/rules/branches/main`] as Json[];
+    delete defined(rule, 'a rule of main').ruleset_id;
 
     // Act and assert
     await expect(check(responses)).rejects.toThrow(

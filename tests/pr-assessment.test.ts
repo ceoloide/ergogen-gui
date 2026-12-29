@@ -11,6 +11,7 @@ import {
   type GitHubReader,
 } from '../scripts/ci/assess-pr.mts';
 import { requiredJob, validationRuns } from '../scripts/ci/contract.mts';
+import { defined } from './defined';
 
 // tests/ci/github holds real GitHub REST responses, reduced to the fields the
 // assessor reads: PR #238, CI run 43552613099 that tested its final head
@@ -108,7 +109,7 @@ interface Upload {
 function scenario() {
   const pull = recorded('pull');
   pull.state = 'open';
-  const [recordedJob] = recorded('jobs').jobs;
+  const recordedJob = defined(recorded('jobs').jobs[0], 'the recorded job');
   const job = (id: number, name: string, steps: readonly string[]): Job => ({
     ...structuredClone(recordedJob),
     id,
@@ -128,7 +129,10 @@ function scenario() {
     ),
     job(jobId, requiredJob, ['Require every validation job to succeed']),
   ];
-  const [recordedArtifact] = recorded('artifacts').artifacts;
+  const recordedArtifact = defined(
+    recorded('artifacts').artifacts[0],
+    'the recorded artifact'
+  );
   const uploads = contractRuns.map(
     (run, index): Upload => ({
       run: run.name,
@@ -168,6 +172,9 @@ function scenario() {
 }
 type Scenario = ReturnType<typeof scenario>;
 
+/** The one recorded CI run in a response that lists runs. */
+const runOf = (runs: Responses['runs']) =>
+  defined(runs.workflow_runs[0], 'the recorded run');
 const jobOf = (world: Scenario, name: string) =>
   world.jobs.jobs.find((job) => job.name === name)!;
 const uploadOf = (world: Scenario, run: string) =>
@@ -180,7 +187,7 @@ const changeEvidence = (
 ) => {
   const { files } = uploadOf(world, run);
   files['reports/evidence.json'] = JSON.stringify(
-    change(JSON.parse(files['reports/evidence.json']))
+    change(JSON.parse(defined(files['reports/evidence.json'], 'the evidence')))
   );
 };
 
@@ -347,29 +354,29 @@ describe('PR assessment', () => {
       'a newer head without a CI run (stale evidence)',
       (world) => {
         world.pull.head.sha = 'a'.repeat(40);
-        world.runs.workflow_runs[0].head_sha = head;
+        runOf(world.runs).head_sha = head;
       },
       `no .github/workflows/ci.yaml pull_request run exists for head ${'a'.repeat(40)}`,
     ],
     [
       'a run of another workflow file named CI',
       (world) => {
-        world.runs.workflow_runs[0].path = '.github/workflows/spoof.yaml';
+        runOf(world.runs).path = '.github/workflows/spoof.yaml';
       },
       `no .github/workflows/ci.yaml pull_request run exists for head ${head}`,
     ],
     [
       'a pending run',
       (world) => {
-        world.runs.workflow_runs[0].status = 'in_progress';
-        world.runs.workflow_runs[0].conclusion = null;
+        runOf(world.runs).status = 'in_progress';
+        runOf(world.runs).conclusion = null;
       },
       `run ${runId} attempt 1 is still in_progress`,
     ],
     [
       'a cancelled run',
       (world) => {
-        world.runs.workflow_runs[0].conclusion = 'cancelled';
+        runOf(world.runs).conclusion = 'cancelled';
         jobOf(world, 'e2e-root (2)').conclusion = 'cancelled';
         jobOf(world, requiredJob).conclusion = 'failure';
       },
@@ -427,7 +434,7 @@ describe('PR assessment', () => {
       'a same-named check from another workflow',
       (world) => {
         world.checks.check_runs.push({
-          ...world.checks.check_runs[0],
+          ...defined(world.checks.check_runs[0], 'the recorded check'),
           id: 999,
           details_url:
             'https://github.com/ceoloide/ergogen-gui/actions/runs/1/job/999',
@@ -438,7 +445,10 @@ describe('PR assessment', () => {
     [
       'a check with the job id from another app',
       (world) => {
-        world.checks.check_runs[0].app = { id: 1, slug: 'spoof' };
+        defined(world.checks.check_runs[0], 'the recorded check').app = {
+          id: 1,
+          slug: 'spoof',
+        };
       },
       `another lint-and-test check exists on ${head}`,
     ],
@@ -452,21 +462,21 @@ describe('PR assessment', () => {
     [
       'an artifact uploaded before the current attempt started',
       (world) => {
-        world.runs.workflow_runs[0].run_started_at = '2026-11-14T04:00:00Z';
+        runOf(world.runs).run_started_at = '2026-11-14T04:00:00Z';
       },
       'artifact 14096694474 predates attempt 1',
     ],
     [
       'a rerun whose only artifact is from the first attempt',
       (world) => {
-        world.runs.workflow_runs[0].run_attempt = 2;
+        runOf(world.runs).run_attempt = 2;
       },
       `run ${runId} has 0 artifacts named validation-${head}-attempt-2-checks`,
     ],
     [
       'jobs listed for another attempt',
       (world) => {
-        world.runs.workflow_runs[0].run_attempt = 2;
+        runOf(world.runs).run_attempt = 2;
       },
       `job lint-and-test is not from attempt 2 of ${head}`,
     ],
@@ -570,7 +580,8 @@ describe('PR assessment', () => {
     [
       'a tested commit that does not merge this head',
       (world) => {
-        world.testedCommit.parents[1].sha = 'b'.repeat(40);
+        defined(world.testedCommit.parents[1], 'the second parent').sha =
+          'b'.repeat(40);
       },
       `tested commit ${tested} is not a merge of ${head}`,
     ],
@@ -609,7 +620,7 @@ describe('PR assessment', () => {
       'a rerun started during the assessment',
       (world) => {
         const runsAfter = structuredClone(world.runs);
-        Object.assign(runsAfter.workflow_runs[0], {
+        Object.assign(runOf(runsAfter), {
           run_attempt: 2,
           status: 'queued',
           conclusion: null,
@@ -623,7 +634,7 @@ describe('PR assessment', () => {
       (world) => {
         const runsAfter = structuredClone(world.runs);
         runsAfter.workflow_runs.push({
-          ...runsAfter.workflow_runs[0],
+          ...runOf(runsAfter),
           id: runId + 1,
           status: 'in_progress',
           conclusion: null,
@@ -687,7 +698,7 @@ describe('PR assessment', () => {
     // the PR) failed.
     const world = scenario();
     world.runs.workflow_runs.push({
-      ...world.runs.workflow_runs[0],
+      ...runOf(world.runs),
       id: runId + 1,
       conclusion: 'failure',
     });
@@ -722,7 +733,7 @@ describe('PR assessment', () => {
     failing.runsAfter = new Error('HTTP 502');
     const reshaped = scenario();
     const runsAfter = structuredClone(reshaped.runs);
-    delete runsAfter.workflow_runs[0].run_attempt;
+    delete runOf(runsAfter).run_attempt;
     reshaped.runsAfter = runsAfter;
 
     // Act and assert
@@ -735,7 +746,7 @@ describe('PR assessment', () => {
   it('refuses a response whose shape changed', async () => {
     // Arrange
     const world = scenario();
-    delete world.runs.workflow_runs[0].run_attempt;
+    delete runOf(world.runs).run_attempt;
 
     // Act and assert
     await expect(assess(world)).rejects.toThrow(

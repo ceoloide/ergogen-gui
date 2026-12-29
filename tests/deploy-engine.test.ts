@@ -11,14 +11,14 @@ import {
   resolveEngine,
   verifyEngine,
 } from '../scripts/ci/deploy-engine.mts';
+import { defined } from './defined';
 
 const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const script = join(projectRoot, 'scripts', 'ci', 'deploy-engine.mts');
-const canonical = (
-  JSON.parse(readFileSync(join(projectRoot, 'package.json'), 'utf8')) as {
-    dependencies: Record<string, string>;
-  }
-).dependencies.ergogen;
+const { dependencies } = JSON.parse(
+  readFileSync(join(projectRoot, 'package.json'), 'utf8')
+) as { dependencies: Record<string, string> };
+const canonical = defined(dependencies.ergogen, 'the ergogen dependency');
 const lockedCommit = 'a'.repeat(40);
 const freshCommit = 'b'.repeat(40);
 

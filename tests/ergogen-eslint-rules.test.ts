@@ -3,6 +3,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ESLint } from 'eslint';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { defined } from './defined';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -17,7 +18,9 @@ describe('custom Ergogen ESLint rules', () => {
     const [result] = await eslint.lintText(code, {
       filePath: join(root, relativePath),
     });
-    return result.messages.map((message) => message.ruleId);
+    return defined(result, 'a lint result').messages.map(
+      (message) => message.ruleId
+    );
   };
 
   it('rejects hardcoded hex colors outside src/theme/ and allows theme tokens', async () => {

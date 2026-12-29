@@ -4,6 +4,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, posix, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { defined } from './defined';
 import { anchorsOf, inlineCode, withoutCodeBlocks } from './markdown';
 
 /**
@@ -31,7 +32,7 @@ const linksOf = (text: string): { target: string; line: number }[] => {
   const prose = withoutInlineCode(withoutCodeBlocks(text));
   return linkPatterns.flatMap((pattern) =>
     [...prose.matchAll(pattern)].map((match) => ({
-      target: match[1].replace(/^<(.*)>$/, '$1'),
+      target: defined(match[1], 'a link target').replace(/^<(.*)>$/, '$1'),
       line: prose.slice(0, match.index).split('\n').length,
     }))
   );

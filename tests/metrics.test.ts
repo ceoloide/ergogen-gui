@@ -20,6 +20,7 @@ import {
   type StageRun,
   type ValidationRun,
 } from '../scripts/ci/validate.mts';
+import { defined } from './defined';
 
 const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -123,7 +124,7 @@ describe('stage times', () => {
             name,
             result: 'passed',
             ...timing,
-            milliseconds: [300, 100, 200][index],
+            milliseconds: defined([300, 100, 200][index], 'a lint time'),
           };
         }
         if (name === 'build' && index === 1) {
@@ -138,7 +139,7 @@ describe('stage times', () => {
         }
         return { name, result: 'passed', ...timing };
       }),
-      milliseconds: [400, 500, 900][index],
+      milliseconds: defined([400, 500, 900][index], 'a round time'),
       stopped: false,
     });
 

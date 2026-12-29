@@ -17,6 +17,7 @@ import {
   type Size,
   type StepProof,
 } from '../scripts/verify/proof.mts';
+import { defined } from './defined';
 
 // Real PNG pictures of 2 × 2 pixels: green, blue, and cyan. BLUE and CYAN
 // have the same length, 72 bytes.
@@ -261,7 +262,7 @@ describe('the screenshot gallery', () => {
       )
     ).toBeTruthy();
     expect(
-      galleries[0].sizes.map(({ size, rows }) => [
+      defined(galleries[0], 'a gallery').sizes.map(({ size, rows }) => [
         size,
         rows.map((row) => row.change),
       ])
