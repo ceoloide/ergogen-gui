@@ -157,7 +157,7 @@ describe('the stages of pnpm validate', () => {
     ]);
     expect(scripts.precommit).toBe('pnpm validate:fast');
     expect(scripts.typecheck).toBe(
-      'pnpm typecheck:app && pnpm typecheck:tooling && pnpm typecheck:declarations'
+      'node scripts/ci/validate.mts typecheck:app typecheck:tooling typecheck:declarations'
     );
     expect(scripts['typecheck:app']).toBe('tsc --project tsconfig.json');
   });
