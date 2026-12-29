@@ -77,12 +77,12 @@ type DownloadObj = {
   extension: string;
   content: string | ArrayBuffer | Uint8Array;
   previewKey?: string;
-  preview?: Preview;
+  preview?: Preview | undefined;
   pending?: boolean;
-  freshness?: 'stale' | 'orphaned';
+  freshness?: 'stale' | 'orphaned' | undefined;
   onAutoroute?: () => void;
-  autorouteDisabled?: 'busy' | 'unsupported';
-  onRefresh?: () => void;
+  autorouteDisabled?: 'busy' | 'unsupported' | undefined;
+  onRefresh?: (() => void) | undefined;
   onDelete?: () => void;
   onCancel?: () => void;
   progressLabel?: string;

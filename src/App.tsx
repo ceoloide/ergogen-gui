@@ -366,7 +366,7 @@ const AppContent = ({
 
   const [sharedConfigToConfirm, setSharedConfigToConfirm] = useState<{
     config: string;
-    injections?: string[][];
+    injections?: string[][] | undefined;
     report: VersionCompatibilityReport;
   } | null>(null);
 

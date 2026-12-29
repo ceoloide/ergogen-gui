@@ -176,9 +176,9 @@ interface RunOptions {
   /** Receives the output. By default it goes to standard output. */
   write?: (text: string) => void;
   /** Stops the run. By default SIGINT and SIGTERM stop it. */
-  stop?: AbortSignal;
+  stop?: AbortSignal | undefined;
   /** The most stages that run at once. By default there is no limit. */
-  maxParallel?: number;
+  maxParallel?: number | undefined;
 }
 
 /**

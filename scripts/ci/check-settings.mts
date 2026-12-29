@@ -34,7 +34,7 @@ export interface Proposal {
 export interface SettingsCheck {
   passed: boolean;
   repo: string;
-  rulesetId?: number;
+  rulesetId?: number | undefined;
   problems: string[];
 }
 

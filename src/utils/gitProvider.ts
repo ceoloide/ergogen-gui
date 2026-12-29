@@ -317,7 +317,7 @@ export abstract class BaseGitProvider implements GitProvider {
     owner: string;
     repo: string;
     branch: string;
-    filePath?: string;
+    filePath?: string | undefined;
     isRepoRoot: boolean;
     host?: string;
   };

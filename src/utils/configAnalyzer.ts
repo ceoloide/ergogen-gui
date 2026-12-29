@@ -17,7 +17,7 @@ export interface KeyboardAnalyticsPayload {
   matrix_keys: number;
   keyboard_keys: number;
   config_id: string;
-  previous_config_id?: string;
+  previous_config_id?: string | undefined;
   [key: string]: string | number | boolean | undefined;
 }
 

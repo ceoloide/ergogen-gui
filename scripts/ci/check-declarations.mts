@@ -215,7 +215,9 @@ const checkProject = (
     rootNames: parsed.fileNames,
     options: parsed.options,
     host: Object.assign(ts.createCompilerHost(parsed.options), files),
-    projectReferences: parsed.projectReferences,
+    ...(parsed.projectReferences && {
+      projectReferences: parsed.projectReferences,
+    }),
     configFileParsingDiagnostics: parsed.errors,
   });
   const checker = program.getTypeChecker();

@@ -34,7 +34,7 @@ type BulkDownloadDialogProps = {
    */
   isPreview?: boolean;
   /** The configuration that `routedPcbs` belongs to. */
-  activeConfigId?: string;
+  activeConfigId?: string | undefined;
   /** The boards routed for the active configuration. */
   routedPcbs?: Record<string, RoutedEntry>;
   autoroutingSettings?: AutoroutingSettings;

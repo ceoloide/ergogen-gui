@@ -14,7 +14,7 @@ interface OutlineOutput {
 
 interface CaseOutput {
   jscad?: string;
-  stl?: string | ArrayBuffer | Uint8Array;
+  stl?: string | ArrayBuffer | Uint8Array | undefined;
 }
 
 interface PcbsOutput {

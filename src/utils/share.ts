@@ -209,7 +209,7 @@ type CreateShareableUriOptions = {
   /** The YAML/JSON configuration string */
   config: string;
   /** Optional array of injections (footprints, templates, etc.) */
-  injections?: string[][];
+  injections?: string[][] | undefined;
   /**
    * Optional canonical output from Ergogen (results.canonical).
    * When provided, injections are filtered to only include those actually

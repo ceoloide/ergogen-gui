@@ -6,24 +6,13 @@ import { trackEvent } from '../utils/analytics';
 import { reportRejection } from '../utils/reportRejection';
 
 /**
- * Defines the options for the Monaco Editor instance.
- * @typedef {object} EditorOptions
- * @property {boolean} [readOnly] - If true, the editor will be in read-only mode.
- */
-type EditorOptions = {
-  readOnly?: boolean;
-};
-
-/**
  * Props for the ConfigEditor component.
  * @typedef {object} Props
  * @property {string} [className] - An optional CSS class name for the component's container.
- * @property {EditorOptions} [options] - Optional settings for the Monaco Editor.
  * @property {string} [data-testid] - An optional data-testid attribute for testing purposes.
  */
 type Props = {
   className?: string;
-  options?: EditorOptions;
   'data-testid'?: string;
   'aria-label'?: string;
 };
@@ -38,7 +27,6 @@ type Props = {
  */
 const ConfigEditor = ({
   className,
-  options,
   'data-testid': dataTestId,
   'aria-label': ariaLabel,
 }: Props) => {
@@ -198,9 +186,8 @@ const ConfigEditor = ({
         language="yaml"
         onChange={handleChange}
         onMount={handleEditorDidMount}
-        defaultValue={configInput}
+        defaultValue={configInput ?? ''}
         theme={'ergogen-theme'}
-        options={options || undefined}
       />
     </div>
   );

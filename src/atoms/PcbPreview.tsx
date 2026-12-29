@@ -85,7 +85,7 @@ const zoomToBoard = (event: Event) => {
 type Props = {
   pcb: string;
   'aria-label'?: string;
-  'data-testid'?: string;
+  'data-testid'?: string | undefined;
 };
 
 /**

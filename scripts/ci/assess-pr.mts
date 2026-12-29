@@ -47,7 +47,7 @@ export interface Assessment {
   jobs: { name: string; id: number; url: string }[];
   artifacts: { id: number; name: string; digest: string }[];
   /** The reports of each job, by check run name. */
-  reports: { job: string; path: string; summary?: JUnitSummary }[];
+  reports: { job: string; path: string; summary?: JUnitSummary | undefined }[];
   problems: string[];
 }
 
@@ -381,10 +381,10 @@ export async function assessPullRequest(
 
   // 7. The tested commit, verified as a merge of this head into the PR's
   // current base. Every job must have tested the same one.
+  const [testedSha] = testedShas;
   if (testedShas.size > 1) {
     problem(`the jobs tested different commits: ${[...testedShas].join(', ')}`);
-  } else if (testedShas.size === 1) {
-    const [testedSha] = testedShas;
+  } else if (testedSha !== undefined) {
     const tested = object(
       await github.json(`${api}/commits/${testedSha}`),
       'tested commit'

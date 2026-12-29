@@ -31,7 +31,7 @@ type Props = {
   setInjectionToEdit: (injection: Injection) => void;
   deleteInjection: (injection: Injection) => void;
   previewKey: string;
-  'data-testid'?: string;
+  'data-testid'?: string | undefined;
 };
 
 /**

@@ -109,7 +109,7 @@ export const getLatestConfigInput = (
   context:
     | {
         getRealtimeConfigInput?: () => string | undefined;
-        configInput?: string;
+        configInput?: string | undefined;
       }
     | null
     | undefined

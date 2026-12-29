@@ -71,13 +71,15 @@ interface Region extends Size {
 
 interface Composition {
   anchor: Anchor;
-  zoom?: Region;
+  zoom?: Region | undefined;
   scale: number;
 }
 
 type Steps = (page: Page) => Promise<void>;
 
-type Source = { screenshot: string } | { url: string; steps?: string };
+type Source =
+  | { screenshot: string }
+  | { url: string; steps?: string | undefined };
 
 /** The arguments or the input files are wrong. */
 class UsageError extends Error {}
