@@ -886,12 +886,16 @@ describe('Dependabot updates', () => {
     expect(unused).toEqual([]);
   });
 
-  it('holds only TypeScript 7 and ESLint 10', () => {
+  it('holds only TypeScript 7, ESLint 10, and React 19.4', () => {
     // Assert
     expect(npm.ignore).toEqual([
       { 'dependency-name': 'typescript', versions: ['>= 7.0.0'] },
       { 'dependency-name': 'eslint', versions: ['>= 10.0.0'] },
       { 'dependency-name': '@eslint/js', versions: ['>= 10.0.0'] },
+      { 'dependency-name': 'react', versions: ['>= 19.4.0'] },
+      { 'dependency-name': 'react-dom', versions: ['>= 19.4.0'] },
+      { 'dependency-name': '@types/react', versions: ['>= 19.4.0'] },
+      { 'dependency-name': '@types/react-dom', versions: ['>= 19.4.0'] },
     ]);
   });
 
