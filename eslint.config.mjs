@@ -4,7 +4,7 @@ import reactRecommended from 'eslint-plugin-react/configs/recommended.js';
 import prettierConfig from 'eslint-config-prettier';
 import eslint from '@eslint/js';
 import reactHooks from 'eslint-plugin-react-hooks';
-import jest from 'eslint-plugin-jest';
+import vitest from '@vitest/eslint-plugin';
 import jsxA11y from 'eslint-plugin-jsx-a11y';
 import importPlugin from 'eslint-plugin-import';
 import path from 'node:path';
@@ -204,16 +204,19 @@ export default tseslint.config(
   },
   {
     files: ['src/**/*.test.{ts,tsx}', 'src/setupTests.tsx'],
-    ...jest.configs['flat/recommended'],
+    ...vitest.configs.recommended,
     languageOptions: {
       globals: {
-        ...globals.jest,
+        ...globals.vitest,
         ...globals.browser,
         ...globals.node,
       },
     },
     rules: {
-      ...jest.configs['flat/recommended'].rules,
+      ...vitest.configs.recommended.rules,
+      // Not part of the recommended set
+      'vitest/no-alias-methods': 'error',
+      'vitest/no-test-prefixes': 'error',
       '@typescript-eslint/no-require-imports': 'off',
       // Tests often use flexible types and throwaway params
       '@typescript-eslint/no-explicit-any': 'off',
