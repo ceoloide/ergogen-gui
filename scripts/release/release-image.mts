@@ -78,8 +78,7 @@ interface Composition {
 type Steps = (page: Page) => Promise<void>;
 
 type Source =
-  | { screenshot: string }
-  | { url: string; steps?: string | undefined };
+  { screenshot: string } | { url: string; steps?: string | undefined };
 
 /** The arguments or the input files are wrong. */
 class UsageError extends Error {}

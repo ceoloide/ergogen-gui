@@ -133,31 +133,29 @@ function scenario() {
     recorded('artifacts').artifacts[0],
     'the recorded artifact'
   );
-  const uploads = contractRuns.map(
-    (run, index): Upload => ({
-      run: run.name,
-      artifact: {
-        ...structuredClone(recordedArtifact),
-        id: artifactId + index,
-        name: run.artifact,
-      },
-      files: {
-        ...Object.fromEntries(
-          run.job.reports.map((report) => [report.path, read(report.path)])
-        ),
-        'reports/evidence.json': JSON.stringify({
-          schema: 2,
-          job: run.job.id,
-          pullRequest: 238,
-          headSha: head,
-          baseSha: base,
-          testedSha: tested,
-          runId,
-          runAttempt: 1,
-        }),
-      },
-    })
-  );
+  const uploads = contractRuns.map((run, index): Upload => ({
+    run: run.name,
+    artifact: {
+      ...structuredClone(recordedArtifact),
+      id: artifactId + index,
+      name: run.artifact,
+    },
+    files: {
+      ...Object.fromEntries(
+        run.job.reports.map((report) => [report.path, read(report.path)])
+      ),
+      'reports/evidence.json': JSON.stringify({
+        schema: 2,
+        job: run.job.id,
+        pullRequest: 238,
+        headSha: head,
+        baseSha: base,
+        testedSha: tested,
+        runId,
+        runAttempt: 1,
+      }),
+    },
+  }));
   return {
     pull,
     pullAfter: undefined as Pull | undefined,

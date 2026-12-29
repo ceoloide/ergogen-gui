@@ -397,8 +397,8 @@ export function summarizeRounds(
   rounds: readonly ValidationRun[]
 ) {
   const stages: StageResult[] = selected.map(({ name }) => {
-    const runs = rounds.map(
-      (round) => round.stages.find((stage) => stage.name === name)!
+    const runs = rounds.map((round) =>
+      round.stages.find((stage) => stage.name === name)!
     );
     const samples = runs.map((run) =>
       run.result === 'not run' ? 0 : Math.round(run.milliseconds)
