@@ -70,10 +70,11 @@ const runWorkerRequest = (request: WorkerRequest): Promise<WorkerResponse> => {
       console.log = originalLog;
       console.error = originalError;
     }
-    if (replies.length !== 1) {
+    const [reply] = replies;
+    if (!reply || replies.length !== 1) {
       throw new Error(`Expected one worker reply, got ${replies.length}`);
     }
-    return replies[0];
+    return reply;
   };
   const result = queue.then(run);
   queue = result.catch(() => undefined);

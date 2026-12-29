@@ -1,5 +1,5 @@
 import * as ergogen from 'ergogen';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { assert, beforeAll, describe, expect, it } from 'vitest';
 import type { WorkerResponse } from '../../src/workers/ergogen.worker.types';
 import {
   expectedKeys,
@@ -59,10 +59,10 @@ describe('prepared engine semantic corpus', () => {
       'matrix_one_row',
       'matrix_two_row',
     ]);
-    expect(
-      output.points.matrix_two_row.x - output.points.matrix_one_row.x
-    ).toBe(19);
-    expect(output.points.matrix_one_row.y).toBe(output.points.matrix_two_row.y);
+    const { matrix_one_row: one, matrix_two_row: two } = output.points;
+    assert(one && two);
+    expect(two.x - one.x).toBe(19);
+    expect(one.y).toBe(two.y);
   });
 
   it('preserves outline dimensions without a volatile SVG snapshot', () => {
@@ -177,6 +177,12 @@ const successfulResults = (response: WorkerResponse): CorpusResults => {
   return response.results as CorpusResults;
 };
 
+const outlineOf = ({ outlines }: CorpusResults, name: string) => {
+  const outline = outlines[name];
+  assert(outline, `outline ${name} is generated`);
+  return outline;
+};
+
 describe('staggered thumb corpus through the app worker', () => {
   let response: WorkerResponse;
   // A failed generation fails every case with the engine's message, rather
@@ -195,6 +201,7 @@ describe('staggered thumb corpus through the app worker', () => {
     );
     for (const key of expectedKeys) {
       const point = results().points[key.name];
+      assert(point, `${key.name} is generated`);
       expect(point.x, `${key.name} x`).toBeCloseTo(key.x, 3);
       expect(point.y, `${key.name} y`).toBeCloseTo(key.y, 3);
       expect(point.r, `${key.name} rotation`).toBeCloseTo(key.r, 3);
@@ -207,7 +214,7 @@ describe('staggered thumb corpus through the app worker', () => {
       // Arrange
       const expected = expectedRectangleUnionSize(size);
       // Act
-      const geometry = svgOutlineGeometry(results().outlines[name].svg);
+      const geometry = svgOutlineGeometry(outlineOf(results(), name).svg);
       // Assert
       expect(geometry.width, `${name} width`).toBeCloseTo(expected.width, 2);
       expect(geometry.height, `${name} height`).toBeCloseTo(expected.height, 2);
@@ -218,7 +225,7 @@ describe('staggered thumb corpus through the app worker', () => {
 
   it('fails the region count when one keycap outline is left open', () => {
     // Arrange: drop the closing side of the first keycap rectangle.
-    const svg = results().outlines.keycaps.svg;
+    const { svg } = outlineOf(results(), 'keycaps');
     const opened = svg.replace(/ L [-\d.]+ [-\d.]+ Z/, '');
     expect(opened).not.toBe(svg);
     const expected = expectedRectangleUnionSize(outlineRectangles.keycaps.size);
@@ -234,8 +241,8 @@ describe('staggered thumb corpus through the app worker', () => {
     'writes the same %s geometry to DXF and SVG',
     (name) => {
       // Act
-      const svg = svgOutlineGeometry(results().outlines[name].svg);
-      const dxf = dxfLineSegments(results().outlines[name].dxf);
+      const svg = svgOutlineGeometry(outlineOf(results(), name).svg);
+      const dxf = dxfLineSegments(outlineOf(results(), name).dxf);
       // Assert
       expect(
         segmentDifferences(dxf, svg.segments),
@@ -258,6 +265,7 @@ describe('staggered thumb corpus through the app worker', () => {
       );
       placed.forEach((footprint, index) => {
         const key = expectedKeys[index];
+        assert(key, `${footprint.reference} has an expected key`);
         const label = `${footprint.reference} on ${key.name}`;
         expect(footprint.x, `${label} x`).toBeCloseTo(key.x, 3);
         expect(footprint.y, `${label} y`).toBeCloseTo(-key.y, 3);
@@ -290,7 +298,7 @@ describe('staggered thumb corpus through the app worker', () => {
   it('cuts the PCB edge to the board outline', () => {
     // Act
     const edge = pcbEdgeCutsSize(results().pcbs.board);
-    const board = svgOutlineGeometry(results().outlines.board.svg);
+    const board = svgOutlineGeometry(outlineOf(results(), 'board').svg);
     // Assert
     expect(edge.segments).toBe(board.segments.length);
     expect(edge.width).toBeCloseTo(board.width, 2);
@@ -321,16 +329,16 @@ describe('SVG outlines through the app worker', () => {
   // x and y to 0, so every corner also moves by (2.5, 5).
   type Corner = [number, number];
   const flagAt = (x: number): [Corner, Corner][] => {
-    const corners: Corner[] = [
-      [x + 2.5, 5],
-      [x + 2.5, 7.5],
-      [x, 7.5],
-      [x, 0],
+    const right: Corner = [x + 2.5, 5];
+    const topRight: Corner = [x + 2.5, 7.5];
+    const topLeft: Corner = [x, 7.5];
+    const bottom: Corner = [x, 0];
+    return [
+      [right, topRight],
+      [topRight, topLeft],
+      [topLeft, bottom],
+      [bottom, right],
     ];
-    return corners.map((corner, index) => [
-      corner,
-      corners[(index + 1) % corners.length],
-    ]);
   };
 
   it('keeps an SVG outline with resist as drawn on the mirrored key', async () => {
@@ -354,7 +362,7 @@ outlines:
 
     // Assert
     expect(
-      segmentDifferences(dxfLineSegments(results.outlines.flag.dxf), [
+      segmentDifferences(dxfLineSegments(outlineOf(results, 'flag').dxf), [
         ...flagAt(0),
         ...flagAt(40),
       ])
@@ -404,7 +412,7 @@ outlines:
       // Assert
       expect(
         segmentDifferences(
-          dxfLineSegments(results.outlines.flag.dxf),
+          dxfLineSegments(outlineOf(results, 'flag').dxf),
           flagAt(0)
         )
       ).toEqual({ missing: [], unexpected: [] });
