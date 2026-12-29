@@ -43,8 +43,9 @@ These commands run validation and tests:
   name. The test counts are `null` unless `test:unit` runs, and the bundle
   size is `null` unless `build` runs. `--repeat <n>` runs the stages `n` times
   and keeps the median time of each.
-- `pnpm validate:extended` runs `pnpm validate:fast`, a fresh production build,
-  all Playwright tests, and `pnpm test:reports`.
+- `pnpm validate:extended` runs `pnpm validate:fast`, all Playwright tests
+  against production builds, which can come from the
+  [local build cache](#local-build-cache), and `pnpm test:reports`.
 - `pnpm test:reports` checks the JUnit reports against the
   [pull request evidence contract](#pull-request-evidence).
 - `pnpm test:e2e` runs Playwright across root, subpath, and service-worker
@@ -237,7 +238,7 @@ builds and starts, also when `CI` is set:
 
 Any other value fails when Playwright loads `playwright.config.mts`.
 `pnpm exec playwright test --project chromium-subpath` runs only that project's
-tests but still builds every server that `PLAYWRIGHT_PROJECTS` selects. The
+tests but still prepares every server that `PLAYWRIGHT_PROJECTS` selects. The
 other `PLAYWRIGHT_*` variables in `playwright.config.mts` pin ports and build
 IDs.
 
@@ -265,6 +266,30 @@ not prove the cause. A request still
 running near 100% CPU fits a starved machine. A finished generation without the
 expected outputs points to an app fault, even at 100% CPU. The console prints
 its first 300 characters, and the HTML report includes all of it.
+
+#### Local build cache
+
+When `CI` is not set, the first server runs `scripts/ci/e2e-build-cache.mts`,
+which prepares the engine and then `dist/` and `dist-subpath/` at the same time.
+It keeps a copy of each build in `node_modules/.cache/e2e-builds`, with a hash of
+everything that the build reads: `src/`, `public/`, `index.html`, the Vite and
+TypeScript configuration, the `.env` files, the package files, the installed
+packages, the prepared engine, the Node.js version, and the environment
+variables of the build. The next run reuses the copy when the hash is the same,
+and gives it a new build ID as `scripts/ci/stamp-build-id.mts` does. Any other
+run builds again. The output says `reused` or `built` for each build.
+
+The hash covers installed packages by their lockfile, so it misses an edit
+inside `node_modules`. To build again and replace the copies, set
+`PLAYWRIGHT_FORCE_BUILD=1`:
+
+```sh
+PLAYWRIGHT_FORCE_BUILD=1 pnpm test:e2e
+```
+
+When `CI` is set, Playwright never reads or writes the cache, and each server
+runs its own build. When a build starts to read another file or folder, add it to
+`inputs` in the script.
 
 ### Other test suites
 
