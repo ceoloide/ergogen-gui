@@ -240,12 +240,12 @@ describe.each([
     });
   });
 
-  it('caches images, the logo and the favicon of this app', () => {
+  it('caches previews and the favicon at runtime and leaves the logo to the precache', () => {
     // Act / Assert
     expect(matches('public-images-v1', 'images/previews/absolem.svg')).toBe(
       true
     );
-    expect(matches('public-images-v1', 'ergogen.png')).toBe(true);
+    expect(matches('public-images-v1', 'ergogen.png')).toBe(false);
     expect(matches('public-images-v1', 'favicon.ico')).toBe(true);
     expect(matches('public-images-v1', '/other-app/images/a.svg')).toBe(false);
     expect(matches('public-images-v1', 'icons/icon-192.png')).toBe(false);

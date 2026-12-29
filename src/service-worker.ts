@@ -7,7 +7,7 @@
  * Caching strategy overview:
  * - **Precache** (install-time): All built JS/CSS/HTML assets but the
  *   autorouter worker are precached automatically via `self.__WB_MANIFEST`.
- *   These include the app shell, chunks, and the entry HTML.
+ *   The manifest also includes the header logo, ergogen.png.
  * - **Runtime – public dependencies**: Vendored JS under `dependencies/`,
  *   including KiCanvas loaded via a `<script>` tag in index.html,
  *   are cached on first use with a CacheFirst strategy so they load instantly
@@ -148,12 +148,11 @@ registerRoute(
 );
 
 // --------------------------------------------------------------------------
-// Runtime – Public images (previews and logo assets)
+// Runtime - Public images (previews and favicon)
 // --------------------------------------------------------------------------
 registerRoute(
   ({ url }: { url: URL }) =>
     url.pathname.startsWith(`${basePath}images/`) ||
-    url.pathname === `${basePath}ergogen.png` ||
     url.pathname === `${basePath}favicon.ico`,
   new CacheFirst({
     cacheName: 'public-images-v1',

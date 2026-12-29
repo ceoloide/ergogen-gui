@@ -48,7 +48,7 @@ test.use({ serviceWorkers: 'allow' });
 
 // Runs against the root build and the subpath build (see playwright.config.mts).
 test.describe('Service worker', () => {
-  test('caches example previews, the logo and the favicon at runtime and serves them offline', async ({
+  test('serves the precached logo and runtime-cached previews and favicon offline', async ({
     page,
     context,
     baseURL,
@@ -74,7 +74,8 @@ test.describe('Service worker', () => {
     // Assert
     await expect
       .poll(() => cachedImageUrls(page))
-      .toEqual(expect.arrayContaining([...previewUrls, `${base}ergogen.png`]));
+      .toEqual(expect.arrayContaining(previewUrls));
+    expect(await cachedImageUrls(page)).not.toContain(`${base}ergogen.png`);
 
     // Act: the favicon is cached the same way
     expect(await fetchFromPage(page, `${base}favicon.ico`)).toEqual({
@@ -98,7 +99,7 @@ test.describe('Service worker', () => {
     });
     const documentResponse = await page.reload();
 
-    // Assert: the shell comes from the precache, the images from the runtime cache
+    // Assert: the shell and logo come from the precache, the previews from the runtime cache
     expect(documentResponse?.fromServiceWorker()).toBe(true);
     await expect(page.getByText('Ergogen Web UI')).toBeVisible();
     await expectDecodedImages(previews, `${base}images/previews/`);
@@ -127,7 +128,7 @@ test.describe('Service worker', () => {
     await shoot(`${test.info().project.name}-offline-welcome`);
   });
 
-  test('precaches the Ergogen worker but not the autorouter worker', async ({
+  test('precaches the logo and Ergogen worker but not the autorouter worker', async ({
     request,
     baseURL,
   }) => {
@@ -141,6 +142,7 @@ test.describe('Service worker', () => {
     // Assert: the precache manifest names each hashed chunk it precaches. The
     // runtime route of the autorouter worker names only its prefix.
     expect(response.status()).toBe(200);
+    expect(script).toContain('"url":"ergogen.png"');
     expect(script).toMatch(/assets\/ergogen\.worker-[\w-]+\.js/);
     expect(script).not.toMatch(/autorouter\.worker-[\w-]+\.js/);
   });
