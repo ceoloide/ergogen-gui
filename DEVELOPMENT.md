@@ -23,7 +23,8 @@ These commands run validation and tests:
 
 - `pnpm validate:fast`, alias `pnpm precommit`, runs Prettier, markdownlint,
   ESLint, Knip, actionlint, zizmor, ShellCheck, the budget check, both
-  TypeScript projects, our declaration check, and all Vitest tests. It never
+  TypeScript projects, our declaration check, and all Vitest tests except the
+  [component tests in a browser](#component-tests-in-a-browser). It never
   modifies files.
 - `pnpm validate` also runs the production build. Deployment requires it.
   Both run `scripts/ci/validate.mts`, which runs independent checks at once.
@@ -43,8 +44,9 @@ These commands run validation and tests:
   name. The test counts are `null` unless `test:unit` runs, and the bundle
   size is `null` unless `build` runs. `--repeat <n>` runs the stages `n` times
   and keeps the median time of each.
-- `pnpm validate:extended` runs `pnpm validate:fast`, all Playwright tests
-  against production builds, which can come from the
+- `pnpm validate:extended` runs `pnpm validate:fast`, the
+  [component tests in a browser](#component-tests-in-a-browser), all Playwright
+  tests against production builds, which can come from the
   [local build cache](#local-build-cache), and `pnpm test:reports`.
 - `pnpm test:reports` checks the JUnit reports against the
   [pull request evidence contract](#pull-request-evidence).
@@ -53,6 +55,9 @@ These commands run validation and tests:
   `pnpm exec playwright install chromium`.
 - `pnpm test:e2e:root` sets `PLAYWRIGHT_PROJECTS=root`, so only the root
   `dist/` builds and runs, as [Browser tests](#browser-tests) describes.
+- `pnpm test:browser` runs only the
+  [component tests in a browser](#component-tests-in-a-browser) and writes
+  `reports/component.xml`.
 - `pnpm test:contract` runs only the
   [engine contract tests](#engine-contract-tests) with the installed engine and
   writes `reports/contract.xml`.
@@ -96,6 +101,10 @@ when a change can affect files that did not change, such as a change to
 when a changed file is neither a TypeScript module in `src/` nor a test file.
 The output says why each stage or step runs in full, runs on the changed files,
 or does not run. `scripts/ci/validate-changed.mts` lists these rules.
+
+`pnpm validate:changed` runs no
+[component test in a browser](#component-tests-in-a-browser). When you change a
+module that one covers, also run `pnpm test:browser`.
 
 A pass of `pnpm validate:changed` is not a pass of `pnpm validate:fast`. It
 checks only what the changed files can break, so it assumes that the merge base
@@ -145,8 +154,10 @@ raising the ceiling. A count below its ceiling also fails and prints the new
 ceiling. After you remove a match, set that ceiling in `budgets.json` to the
 printed count in the same commit.
 
-Vitest writes `reports/unit.xml`, and `pnpm test:reports` writes
-`reports/evidence.json`. Playwright runs without retries and writes
+Vitest writes `reports/unit.xml`, `pnpm test:browser` writes
+`reports/component.xml` and a screenshot of each failed test in
+`reports/component/`, and `pnpm test:reports` writes `reports/evidence.json`.
+Playwright runs without retries and writes
 `reports/browser.xml`, an HTML report, failure traces and screenshots, and a
 [readiness summary](#browser-tests) for each failed test. `E2E_SCREENSHOTS=1`
 also saves a full-page screenshot at each test step in `e2e/screenshots/`. Git
@@ -423,6 +434,26 @@ On a shared machine with 24 logical CPUs, on 2026-12-29, a run without
 no change 47 s. The repeat reused all 934 results, with the same status for
 each mutant and the same score, 89.40%, as the first. Most of its time is the
 initial test run, which every Stryker run does.
+
+### Component tests in a browser
+
+jsdom has no WebGL, no layout, and no worker, and Monaco does not run in it. A
+test of `src/` that needs one of them has a name that ends in `.browser.test.ts`
+or `.browser.test.tsx`. `pnpm test:browser` runs these files in headless
+Chromium, with the browser mode of Vitest and the Playwright version that
+`pnpm test:e2e` uses. No other command of Vitest runs them, so `pnpm test:unit`,
+`pnpm validate`, the hooks, `deploy.yaml`, and `mutation.yaml` need no browser.
+
+Install the browser once, and pass a path to run one file:
+
+```bash
+pnpm exec playwright install --only-shell chromium
+pnpm test:browser src/atoms/StlPreview.browser.test.tsx
+```
+
+`tests/browser-setup.ts` prepares each file. It mocks nothing, so a worker
+starts for real. Keep a test of logic, or one that decides when a fake worker
+answers, in a `.test.ts` file beside it, which starts faster.
 
 ### Engine contract tests
 
@@ -849,8 +880,8 @@ colliding folder or file names such as `Board_One` and `Board_One_1`.
 
 The installed `ergogen` package is read-only. `pnpm build-ergogen` runs
 `patch/patch_ergogen.sh`, which also runs from `postinstall`, `predev`,
-`prestart`, `prebuild`, `pretest:unit`, and `pretest:contract`. The script
-copies `ergogen` to `node_modules/.ergogen-engine`, links its installed
+`prestart`, `prebuild`, `pretest:unit`, `pretest:browser`, and
+`pretest:contract`. The script copies `ergogen` to `node_modules/.ergogen-engine`, links its installed
 dependencies, fetches both footprint libraries at pinned full commit SHAs, and
 verifies that the engine and every community footprint load. It leaves the
 footprint index of the engine as it is. It never runs a nested install or build
@@ -1025,6 +1056,7 @@ GitHub Actions runs validation and deployment under these rules:
     `pnpm metrics` with every stage of `pnpm validate` except `test:unit`.
   - `unit (1)` and `unit (2)` each run half of the Vitest files with
     `pnpm test:unit --shard`.
+  - `component` runs `pnpm test:browser`.
   - `e2e-root (1)` and `e2e-root (2)` each run half of the tests of the
     `chromium` project with `PLAYWRIGHT_PROJECTS=root` and `--shard`.
   - `e2e-extras` runs the other three Playwright projects with
@@ -1247,8 +1279,8 @@ expired.
 jobs, `validationJobs`, with the shards, steps, and reports of each, and the
 required `lint-and-test` job, which passes only when they all succeeded. Every
 shard of a job must pass its named steps. Each unit shard must write
-`reports/unit.xml`, and each browser shard `reports/browser.xml`, that holds
-at least one test and no failures, errors, or skipped tests. The browser
+`reports/unit.xml`, `component` must write `reports/component.xml`, and each
+browser shard `reports/browser.xml`, that holds at least one test and no failures, errors, or skipped tests. The browser
 reports of `e2e-root` must include the `chromium` project, and the browser
 report of `e2e-extras` each of the other three projects.
 

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<testsuites name="vitest tests" tests="4" failures="0" errors="0" time="1.698">
+    <testsuite name="src/atoms/StlPreview.errors.browser.test.tsx" timestamp="2026-12-29T19:33:23.578Z" hostname="runnervmccnms" tests="2" failures="0" errors="0" skipped="0" time="0.4916000004">
+        <testcase classname="src/atoms/StlPreview.errors.browser.test.tsx" name="StlPreview errors &gt; records one exception for an error inside the canvas" time="0.4205">
+        </testcase>
+        <testcase classname="src/atoms/StlPreview.errors.browser.test.tsx" name="StlPreview errors &gt; shows the fallback and records one exception without WebGL" time="0.0648000002">
+        </testcase>
+    </testsuite>
+    <testsuite name="src/workers/autorouter.browser.test.ts" timestamp="2026-12-29T19:33:23.582Z" hostname="runnervmccnms" tests="2" failures="0" errors="0" skipped="0" time="1.2061999998">
+        <testcase classname="src/workers/autorouter.browser.test.ts" name="createAutorouter in a browser &gt; posts the board and settings to a fresh worker and returns its result" time="1.0772000008">
+        </testcase>
+        <testcase classname="src/workers/autorouter.browser.test.ts" name="createAutorouter in a browser &gt; reports progress" time="0.1218999996">
+        </testcase>
+    </testsuite>
+</testsuites>

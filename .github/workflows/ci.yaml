@@ -130,6 +130,47 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
+  component:
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Install pnpm
+        uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5.0.0
+      - name: Setup Node
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - name: Install locked dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Install browser
+        run: pnpm exec playwright install --only-shell chromium
+      # Runs the Vitest files that need a browser, src/**/*.browser.test.*, in
+      # headless Chromium.
+      - name: Component tests
+        id: component
+        run: pnpm test:browser
+      - name: Check test reports
+        if: ${{ !cancelled() }}
+        run: pnpm test:reports --job component
+        env:
+          STEP_OUTCOME_COMPONENT: ${{ steps.component.outcome }}
+      - name: Upload validation reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: validation-${{ github.event.pull_request.head.sha }}-attempt-${{ github.run_attempt }}-component
+          path: |
+            reports/
+            playwright-report/
+            test-results/
+          if-no-files-found: warn
+          retention-days: 7
+
   e2e-root:
     name: e2e-root (${{ matrix.shard }})
     runs-on: ubuntu-26.04
@@ -266,7 +307,7 @@ jobs:
   # branch rules accept a skipped required check. It checks out and runs no
   # code of the pull request.
   lint-and-test:
-    needs: [checks, unit, e2e-root, e2e-extras, journey]
+    needs: [checks, unit, component, e2e-root, e2e-extras, journey]
     if: ${{ always() }}
     runs-on: ubuntu-26.04
     steps:

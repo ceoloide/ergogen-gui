@@ -27,11 +27,6 @@ vi.mock('./workerFactory', () => ({
   createAutorouterWorker: () => mockCreateAutorouterWorker(),
 }));
 
-const mockIsFeatureEnabled = vi.fn<(feature: string) => boolean>(() => true);
-vi.mock('../utils/featureFlags', () => ({
-  isFeatureEnabled: (feature: string) => mockIsFeatureEnabled(feature),
-}));
-
 // Mock Blob since it might not be available in the test environment as expected
 if (typeof Blob === 'undefined') {
   (global as any).Blob = class MockBlob {
@@ -39,6 +34,8 @@ if (typeof Blob === 'undefined') {
   };
 }
 
+// bulkExport.browser.test.ts exports with the real workers. These tests decide
+// when a worker answers, or need none.
 describe('exportConfigsProgressively', () => {
   let mockZip: any;
   let mockFolders: Record<string, any>;
@@ -78,7 +75,6 @@ describe('exportConfigsProgressively', () => {
     mockCreateErgogenWorker.mockReset().mockReturnValue(null);
     mockCreateJscadWorker.mockReset().mockReturnValue(null);
     mockCreateAutorouterWorker.mockReset().mockReturnValue(null);
-    mockIsFeatureEnabled.mockReset().mockReturnValue(true);
   });
 
   it('returns failedCount when full-compilation configs fail and write error.txt', async () => {
@@ -106,49 +102,6 @@ describe('exportConfigsProgressively', () => {
       expect.stringContaining('Compilation failed:')
     );
   });
-
-  it.each(['CONFIG_INVALID', 'INJECTION_INVALID'])(
-    'prints the code %s of a config that fails, and keeps its message in error.txt',
-    async (code) => {
-      // Arrange
-      const consoleError = vi
-        .spyOn(console, 'error')
-        .mockImplementation(() => {});
-      const worker = {
-        postMessage: () =>
-          worker.onmessage?.({
-            data: { type: 'error', error: 'Unknown point p9', code },
-          } as MessageEvent),
-        terminate: vi.fn(),
-        onmessage: null as ((event: MessageEvent) => void) | null,
-      };
-      mockCreateErgogenWorker.mockReturnValue(worker as unknown as Worker);
-
-      // Act
-      await exportConfigsProgressively(
-        [{ name: 'Broken', config: 'points: {}' }],
-        [],
-        false,
-        false,
-        false,
-        vi.fn(),
-        () => false
-      );
-
-      // Assert
-      const printed = String(consoleError.mock.calls[0]?.[0]).split('\n');
-      consoleError.mockRestore();
-      expect(printed[0]).toMatch(new RegExp(`^${code}: `));
-      expect(printed.slice(1, 3)).toEqual([
-        'Error: Failed to compile config Broken: Unknown point p9',
-        'Location: bulk_download',
-      ]);
-      expect(mockFolders['Broken'].file).toHaveBeenCalledWith(
-        'error.txt',
-        'Compilation failed: Unknown point p9'
-      );
-    }
-  );
 
   it('includes configs in root and packages injections in configs-only mode', async () => {
     const configs = [
@@ -201,197 +154,6 @@ describe('exportConfigsProgressively', () => {
     );
   });
 
-  it('respects stlPreview=false and stlPreview=true in full compilation mode', async () => {
-    const ergogenRequests: any[] = [];
-    const jscadRequests: any[] = [];
-
-    mockCreateErgogenWorker.mockImplementation(() => {
-      const worker: any = {
-        onmessage: null,
-        onerror: null,
-        terminate: vi.fn(),
-        postMessage: vi.fn((req: any) => {
-          ergogenRequests.push(req);
-          queueMicrotask(() => {
-            worker.onmessage?.({
-              data: {
-                type: 'success',
-                requestId: req.requestId,
-                results: { cases: { left: { jscad: 'jscad-code' } } },
-                warnings: [],
-              },
-            });
-          });
-        }),
-      };
-      return worker;
-    });
-
-    mockCreateJscadWorker.mockImplementation(() => {
-      const worker: any = {
-        onmessage: null,
-        onerror: null,
-        terminate: vi.fn(),
-        postMessage: vi.fn((req: any) => {
-          jscadRequests.push(req);
-          queueMicrotask(() => {
-            worker.onmessage?.({
-              data: {
-                type: 'success',
-                results: {
-                  cases: { left: { jscad: 'jscad-code', stl: 'stl-data' } },
-                },
-                configVersion: req.configVersion,
-              },
-            });
-          });
-        }),
-      };
-      return worker;
-    });
-
-    const configs = [{ name: 'BoardA', config: 'points: {}' }];
-
-    await exportConfigsProgressively(
-      configs,
-      undefined,
-      false,
-      false,
-      false,
-      vi.fn(),
-      () => false
-    );
-
-    expect(mockCreateJscadWorker).not.toHaveBeenCalled();
-    expect(mockFolders['cases'].file).toHaveBeenCalledWith(
-      'left.jscad',
-      'jscad-code'
-    );
-    expect(mockFolders['cases'].file).not.toHaveBeenCalledWith(
-      'left.stl',
-      expect.anything()
-    );
-
-    vi.clearAllMocks();
-    mockFolders = {};
-
-    await exportConfigsProgressively(
-      configs,
-      undefined,
-      false,
-      true,
-      false,
-      vi.fn(),
-      () => false
-    );
-
-    expect(mockCreateJscadWorker).toHaveBeenCalledTimes(1);
-    expect(jscadRequests).toHaveLength(1);
-    expect(mockFolders['cases'].file).toHaveBeenCalledWith(
-      'left.stl',
-      'stl-data'
-    );
-  });
-
-  it('filters worker injections by feature flags while keeping user injections in archive and sends debug option', async () => {
-    mockIsFeatureEnabled.mockImplementation((f: string) => f !== 'outlines');
-    const ergogenRequests: any[] = [];
-
-    mockCreateErgogenWorker.mockImplementation(() => {
-      const worker: any = {
-        onmessage: null,
-        onerror: null,
-        terminate: vi.fn(),
-        postMessage: vi.fn((req: any) => {
-          ergogenRequests.push(req);
-          queueMicrotask(() => {
-            worker.onmessage?.({
-              data: {
-                type: 'success',
-                requestId: req.requestId,
-                results: {},
-                warnings: [],
-              },
-            });
-          });
-        }),
-      };
-      return worker;
-    });
-
-    const injections = [
-      ['footprint', 'fp1', 'fp-content'],
-      ['outline', 'disabled_out', 'outline-content'],
-    ];
-
-    await exportConfigsProgressively(
-      [{ name: 'FlagBoard', config: 'points: {}' }],
-      injections,
-      true,
-      false,
-      false,
-      vi.fn(),
-      () => false
-    );
-
-    expect(ergogenRequests).toHaveLength(1);
-    expect(ergogenRequests[0].injectionInput).toEqual([
-      ['footprint', 'fp1', 'fp-content'],
-    ]);
-    expect(ergogenRequests[0].options).toEqual({ debug: true });
-    expect(mockFolders['outlines'].file).toHaveBeenCalledWith(
-      'disabled_out.js',
-      'outline-content'
-    );
-  });
-
-  it('deduplicates colliding sanitized folder names in full compilation mode', async () => {
-    mockCreateErgogenWorker.mockImplementation(() => {
-      const worker: any = {
-        onmessage: null,
-        onerror: null,
-        terminate: vi.fn(),
-        postMessage: vi.fn((req: any) => {
-          queueMicrotask(() => {
-            worker.onmessage?.({
-              data: {
-                type: 'success',
-                requestId: req.requestId,
-                results: {},
-                warnings: [],
-              },
-            });
-          });
-        }),
-      };
-      return worker;
-    });
-
-    const summary = await exportConfigsProgressively(
-      [
-        { name: 'Board/A', config: 'points: { first: {} }' },
-        { name: 'Board_A', config: 'points: { second: {} }' },
-      ],
-      undefined,
-      false,
-      false,
-      false,
-      vi.fn(),
-      () => false
-    );
-
-    expect(summary).toEqual({ succeededCount: 2, failedCount: 0 });
-    expect(mockZip.folder).toHaveBeenCalledWith('Board_A');
-    expect(mockZip.folder).toHaveBeenCalledWith('Board_A_1');
-    expect(mockFolders['Board_A'].file).toHaveBeenCalledWith(
-      'config.yaml',
-      'points: { first: {} }'
-    );
-    expect(mockFolders['Board_A_1'].file).toHaveBeenCalledWith(
-      'config.yaml',
-      'points: { second: {} }'
-    );
-  });
   describe('with routed boards', () => {
     const BOARD = '(kicad_pcb (version 20240108) (net 1 "A"))';
     const settingsKey = serializeAutoroutingSettings(

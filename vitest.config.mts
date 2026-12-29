@@ -1,7 +1,7 @@
 import { availableParallelism } from 'node:os';
-import { defineConfig } from 'vitest/config';
+import { defineConfig, type ViteUserConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
-import { engineAliases } from './vite.config.mts';
+import { engineAliases, monacoFiles } from './vite.config.mts';
 
 // Tests that assert what the canonical engine generates. They run unless
 // ERGOGEN_VERSION selects another engine, as a deployment override does; that
@@ -10,12 +10,53 @@ import { engineAliases } from './vite.config.mts';
 // contract tests".
 const contractTests = 'tests/engine-contract/**';
 
+// Tests that need a real browser: WebGL, layout, Monaco or a worker. Only
+// `pnpm test:browser` (mode "browser") runs them, in headless Chromium, so
+// every other run starts no browser. See DEVELOPMENT.md, "Component tests in a
+// browser".
+const browserTests = 'src/**/*.browser.test.{ts,tsx}';
+
 // At most 8 workers. Each one loads jsdom, and one per core of a large machine
 // exhausts it while other checks run. A machine with 9 cores or fewer keeps
 // Vitest's own count for a single run: one worker per core but one.
 const maxWorkers = Math.max(1, Math.min(8, availableParallelism() - 1));
 
-export default defineConfig(({ mode }) => {
+/** The configuration of `pnpm test:browser`, which alone loads Playwright. */
+const browserConfig = async (): Promise<ViteUserConfig> => {
+  const { playwright } = await import('@vitest/browser-playwright');
+  return {
+    resolve: { alias: engineAliases },
+    plugins: [monacoFiles(), react()],
+    // Vite bundles the packages that the tests import before they run, and
+    // reloads a running test, which can then fail, when it finds one more. It
+    // does not follow `new Worker`, so name the workers. `force` looks for
+    // packages again on every run, so a new import causes no reload either.
+    optimizeDeps: { entries: ['src/workers/*.worker.ts'], force: true },
+    test: {
+      globals: true,
+      maxWorkers,
+      include: [browserTests],
+      reporters: ['default', 'junit'],
+      outputFile: { junit: './reports/component.xml' },
+      attachmentsDir: './reports/component',
+      setupFiles: './tests/browser-setup.ts',
+      expect: { poll: { timeout: 10_000 } },
+      // Monaco rejects its own promises with this error when an editor closes
+      // while it still works. Every other unhandled error fails the run.
+      onUnhandledError: ({ name, stack }) =>
+        !(name === 'Canceled' && stack?.includes('/monaco/vs/')),
+      browser: {
+        enabled: true,
+        headless: true,
+        provider: playwright(),
+        instances: [{ browser: 'chromium' }],
+      },
+    },
+  };
+};
+
+export default defineConfig(async ({ mode }) => {
+  if (mode === 'browser') return browserConfig();
   const contractRun = mode === 'contract';
   const overrideEngine = process.env.ERGOGEN_VERSION?.trim() ?? '';
   const excludeContract = !contractRun && overrideEngine !== '';
@@ -61,6 +102,7 @@ export default defineConfig(({ mode }) => {
         'e2e',
         '.generated',
         '.tools',
+        browserTests,
         ...(excludeContract ? [contractTests] : []),
       ],
     },

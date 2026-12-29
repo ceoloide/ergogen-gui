@@ -25,7 +25,8 @@ workflows:
 - **Failures**: fix failures your change introduces; report pre-existing
   failures or warnings separately with the exact command and output.
 - **Tests**: where practical, write a failing test first in arrange, act,
-  assert order. Mock heavy work and keep global setup in `src/setupTests.tsx`.
+  assert order. Mock heavy work and keep global setup in
+  `src/setupTests.tsx`, or in `tests/browser-setup.ts` for `pnpm test:browser`.
   Prefer role, accessible name, or text queries over `data-testid`.
 - **Code style**: prefer clear code over short code. Use `styled-components`
   with tokens from `src/theme/theme.ts` (including spacing), inline `style` for

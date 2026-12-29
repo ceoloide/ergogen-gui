@@ -30,19 +30,27 @@ import { defined } from './defined';
 
 // Reports in tests/ci/reports are real tool output: unit.xml and browser.xml
 // come from CI run 43552613099 (unit.xml trimmed to two suites, browser.xml
-// with the suite of the later project chromium-dev added), the others
-// from Vitest 2 and Playwright runs of small probe tests. Machine paths and
-// host names are replaced.
+// with the suite of the later project chromium-dev added), component.xml from
+// a run of `pnpm test:browser` trimmed to two suites, the others from Vitest 2
+// and Playwright runs of small probe tests. Machine paths and host names are
+// replaced.
 const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const report = (name: string) =>
   readFileSync(join(projectRoot, 'tests/ci/reports', name), 'utf8');
-const unit = defined(requiredReports[0], 'the unit test report');
-const browser = defined(requiredReports[1], 'the browser report');
+const requiredReport = (name: string) =>
+  defined(
+    requiredReports.find((required) => required.name === name),
+    `the ${name} report`
+  );
+const unit = requiredReport('unit');
+const component = requiredReport('component');
+const browser = requiredReport('browser');
 
 describe('JUnit reports', () => {
   it('accepts the reports of a real passing CI run', () => {
     // Act
     const unitResult = checkReport(unit, report('unit.xml'));
+    const componentResult = checkReport(component, report('component.xml'));
     const browserResult = checkReport(browser, report('browser.xml'));
 
     // Assert
@@ -53,6 +61,8 @@ describe('JUnit reports', () => {
       errors: 0,
       skipped: 0,
     });
+    expect(componentResult.problems).toEqual([]);
+    expect(componentResult.summary).toMatchObject({ tests: 4, skipped: 0 });
     expect(browserResult.problems).toEqual([]);
     expect(browserResult.summary).toMatchObject({
       tests: 25,
@@ -186,11 +196,12 @@ const ciEnv = {
   STEP_OUTCOME_VALIDATE: 'success',
   STEP_OUTCOME_BROWSER: 'success',
 };
-const realReports = (path: string) =>
-  ({
-    'reports/unit.xml': report('unit.xml'),
-    'reports/browser.xml': report('browser.xml'),
-  })[path];
+const realReportFiles: Record<string, string> = {
+  'reports/unit.xml': report('unit.xml'),
+  'reports/component.xml': report('component.xml'),
+  'reports/browser.xml': report('browser.xml'),
+};
+const realReports = (path: string) => realReportFiles[path];
 
 describe('validation evidence', () => {
   it('records the PR head and the tested merge commit separately', () => {
@@ -230,6 +241,7 @@ describe('validation evidence', () => {
       'step validate ended with failure',
       'step browser ended with skipped',
       'reports/unit.xml is missing',
+      'reports/component.xml is missing',
       'reports/browser.xml is missing',
     ]);
   });
@@ -331,10 +343,7 @@ describe('pnpm test:reports', { timeout: processTimeout }, () => {
 
   it('runs under Node, passes real reports and writes the evidence', async () => {
     // Act
-    const result = await runCheck({
-      'reports/unit.xml': report('unit.xml'),
-      'reports/browser.xml': report('browser.xml'),
-    });
+    const result = await runCheck(realReportFiles);
 
     // Assert
     expect(result.exitCode).toBe(0);
@@ -372,18 +381,12 @@ describe('pnpm test:reports', { timeout: processTimeout }, () => {
     ['an unknown argument', ['--jobs', 'unit']],
   ])('fails before checking anything for %s', async (_case, args) => {
     // Act
-    const result = await runCheck(
-      {
-        'reports/unit.xml': report('unit.xml'),
-        'reports/browser.xml': report('browser.xml'),
-      },
-      args
-    );
+    const result = await runCheck(realReportFiles, args);
 
     // Assert
     expect(result.exitCode).toBe(2);
     expect(result.stderr).toContain(
-      'Usage: pnpm test:reports [--job <id>], where <id> is one of: checks, unit, e2e-root, e2e-extras, journey'
+      'Usage: pnpm test:reports [--job <id>], where <id> is one of: checks, unit, component, e2e-root, e2e-extras, journey'
     );
     expect(result.evidence).toBeUndefined();
     expect(result.summary).toBe('');
@@ -392,8 +395,8 @@ describe('pnpm test:reports', { timeout: processTimeout }, () => {
   it('exits nonzero for a skipped test even though the runner exited 0', async () => {
     // Act
     const result = await runCheck({
+      ...realReportFiles,
       'reports/unit.xml': report('unit-skipped.xml'),
-      'reports/browser.xml': report('browser.xml'),
     });
 
     // Assert
@@ -410,6 +413,7 @@ describe('validation jobs', () => {
     // Assert
     expect(requiredReports.map((required) => required.path)).toEqual([
       'reports/unit.xml',
+      'reports/component.xml',
       'reports/browser.xml',
     ]);
   });
@@ -482,6 +486,7 @@ describe('validation jobs', () => {
       { name: 'checks', artifact: 'validation-abc-attempt-1-checks' },
       { name: 'unit (1)', artifact: 'validation-abc-attempt-1-unit-1' },
       { name: 'unit (2)', artifact: 'validation-abc-attempt-1-unit-2' },
+      { name: 'component', artifact: 'validation-abc-attempt-1-component' },
       { name: 'e2e-root (1)', artifact: 'validation-abc-attempt-1-e2e-root-1' },
       { name: 'e2e-root (2)', artifact: 'validation-abc-attempt-1-e2e-root-2' },
       { name: 'e2e-extras', artifact: 'validation-abc-attempt-1-e2e-extras' },

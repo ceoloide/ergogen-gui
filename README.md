@@ -187,7 +187,7 @@ Vite reads build-time settings from your shell environment or `.env*` files and
 embeds them in `dist/`. Changing environment variables on a web server does not
 reconfigure an existing build. Only Vite reads `.env*` files. However, `scripts/preinstall.js` and engine
 preparation during `postinstall`, `predev`, `prestart`, `prebuild`,
-`pretest:unit`, and `pretest:contract` also read `ERGOGEN_VERSION` from the
+`pretest:unit`, `pretest:browser`, and `pretest:contract` also read `ERGOGEN_VERSION` from the
 shell. Engine preparation fails unless `ERGOGEN_VERSION` matches the installed specifier, so setting `ERGOGEN_VERSION`
 in your shell can break a canonical frozen install. To change only the displayed
 engine identity, set `VITE_ERGOGEN_VERSION` instead.

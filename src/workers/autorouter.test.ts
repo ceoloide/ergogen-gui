@@ -87,24 +87,9 @@ const failureOf = (promise: Promise<unknown>) =>
     (error: unknown) => error
   );
 
+// autorouter.browser.test.ts routes a board in the real worker. These tests
+// decide what the worker answers, and when.
 describe('createAutorouter', () => {
-  it('posts the board and settings to a fresh worker and returns its result', async () => {
-    // Arrange
-    const { autorouter, workerAt } = setup();
-
-    // Act
-    const routing = autorouter.routePcb('(kicad_pcb)', { settings });
-    workerAt(0).reply({ type: 'success', result: ROUTED });
-    const routed = await routing;
-
-    // Assert
-    expect(workerAt(0).requests).toEqual([
-      { type: 'route', id: expect.any(Number), pcb: '(kicad_pcb)', settings },
-    ]);
-    expect(routed).toEqual({ ...ROUTED, durationMs: expect.any(Number) });
-    expect(workerAt(0).terminate).toHaveBeenCalledTimes(1);
-  });
-
   it('passes a partial result through with its unrouted count', async () => {
     // Arrange
     const { autorouter, workerAt } = setup();
@@ -125,33 +110,6 @@ describe('createAutorouter', () => {
       unrouted: 3,
       stoppedBy: 'time',
     });
-  });
-
-  it('reports progress', async () => {
-    // Arrange
-    const { autorouter, workerAt } = setup();
-    const onProgress = vi.fn();
-    const progress = {
-      phase: 'route' as const,
-      pass: 1,
-      netsTotal: 4,
-      netsRouted: 2,
-      conflicts: 0,
-      expansions: 100,
-    };
-
-    // Act
-    const routing = autorouter.routePcb('(kicad_pcb)', {
-      settings,
-      onProgress,
-    });
-    workerAt(0).reply({ type: 'progress', progress });
-    workerAt(0).reply({ type: 'success', result: ROUTED });
-    await routing;
-
-    // Assert
-    expect(onProgress).toHaveBeenCalledTimes(1);
-    expect(onProgress).toHaveBeenCalledWith(progress);
   });
 
   it('terminates the worker once and rejects with the abort reason when cancelled', async () => {
