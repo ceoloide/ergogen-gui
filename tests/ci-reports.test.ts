@@ -26,6 +26,7 @@ import {
   type Evidence,
 } from '../scripts/ci/check-reports.mts';
 import { checkReport, summarizeJUnit } from '../scripts/ci/junit.mts';
+import { defined } from './defined';
 
 // Reports in tests/ci/reports are real tool output: unit.xml and browser.xml
 // come from CI run 43552613099 (unit.xml trimmed to two suites, browser.xml
@@ -35,7 +36,8 @@ import { checkReport, summarizeJUnit } from '../scripts/ci/junit.mts';
 const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const report = (name: string) =>
   readFileSync(join(projectRoot, 'tests/ci/reports', name), 'utf8');
-const [unit, browser] = requiredReports;
+const unit = defined(requiredReports[0], 'the unit test report');
+const browser = defined(requiredReports[1], 'the browser report');
 
 describe('JUnit reports', () => {
   it('accepts the reports of a real passing CI run', () => {

@@ -17,6 +17,7 @@ import {
   checkReproducibleBuild,
   describeDifference,
 } from '../scripts/ci/check-reproducible-build.mts';
+import { defined } from './defined';
 
 const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const script = join(projectRoot, 'scripts/ci/check-reproducible-build.mts');
@@ -108,7 +109,7 @@ describe('checkReproducibleBuild', () => {
       'assets/worker-A.js',
       'assets/worker-B.js',
     ]);
-    const workerB = check.differences[2];
+    const workerB = defined(check.differences[2], 'the third difference');
     expect(workerB.hashes.map((hash) => hash !== null)).toEqual([
       false,
       true,
@@ -153,9 +154,10 @@ describe('checkReproducibleBuild', () => {
       readFileSync(join(report, 'hashes.json'), 'utf8')
     ) as { builds: Record<string, string>[] };
     expect(written.builds).toHaveLength(2);
-    expect(written.builds[0]['service-worker.js']).not.toBe(
-      written.builds[1]['service-worker.js']
+    const [first, second] = written.builds.map((hashes) =>
+      defined(hashes['service-worker.js'], 'a hash of service-worker.js')
     );
+    expect(first).not.toBe(second);
   });
 
   it('removes the copy of the first build when a later build fails', () => {

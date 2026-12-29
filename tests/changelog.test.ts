@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { defined } from './defined';
 
 /**
  * Enforces the machine-checkable structure of CHANGELOG.md documented in
@@ -53,18 +54,21 @@ export function validateChangelog(
   let previousTimestamp = Number.POSITIVE_INFINITY;
   for (const section of sections) {
     const lines = section.split('\n');
-    const title = lines[0].trim();
+    const title = defined(lines[0], 'a title line').trim();
     const dateLine = (lines[2] ?? '').trim();
-    const dateMatch = DATE_RE.exec(dateLine);
-    if (!dateMatch) {
+    const [, month, dayText, yearText] = DATE_RE.exec(dateLine) ?? [];
+    if (
+      month === undefined ||
+      dayText === undefined ||
+      yearText === undefined
+    ) {
       problems.push(
         `${title}: expected date line "Month D, YYYY", got "${dateLine}".`
       );
     } else {
-      const monthIndex = MONTHS.indexOf(dateMatch[1]);
-      const dayText = dateMatch[2];
+      const monthIndex = MONTHS.indexOf(month);
       const day = Number(dayText);
-      const year = Number(dateMatch[3]);
+      const year = Number(yearText);
       const date = new Date(Date.UTC(year, monthIndex, day));
       const isValidCalendarDate =
         date.getUTCFullYear() === year &&
@@ -76,7 +80,7 @@ export function validateChangelog(
         const timestamp = date.getTime();
         if (timestamp >= UNPADDED_CUTOFF_UTC && dayText.startsWith('0')) {
           problems.push(
-            `${title}: use an unpadded day in "${dateLine}" (e.g. "${dateMatch[1]} ${day}, ${year}").`
+            `${title}: use an unpadded day in "${dateLine}" (e.g. "${month} ${day}, ${year}").`
           );
         }
         if (timestamp > previousTimestamp) {
@@ -106,9 +110,10 @@ export function validateChangelog(
     }
 
     for (const match of section.matchAll(/!\[[^\]]*\]\((\.\/[^)]+)\)/g)) {
-      const target = match[1].replace(/^\.\//, '');
+      const image = defined(match[1], 'an image path');
+      const target = image.replace(/^\.\//, '');
       if (!fileExists(target)) {
-        problems.push(`${title}: image "${match[1]}" does not exist.`);
+        problems.push(`${title}: image "${image}" does not exist.`);
       }
     }
   }

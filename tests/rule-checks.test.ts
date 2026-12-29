@@ -85,9 +85,11 @@ function tableRows(markdown: string): Row[] {
   );
   if (header === -1) return [];
   const rows: Row[] = [];
-  for (let index = header + 2; lines[index]?.startsWith('|'); index++) {
-    const [rule, check] = cells(lines[index]);
-    rows.push({ line: index + 1, rule, check });
+  for (const [offset, line] of lines.slice(header + 2).entries()) {
+    if (!line.startsWith('|')) break;
+    // A row without a Check cell gets an empty one, which problems() reports.
+    const [rule = '', check = ''] = cells(line);
+    rows.push({ line: header + offset + 3, rule, check });
   }
   return rows;
 }
@@ -105,7 +107,7 @@ function problems(markdown: string, lookup: Lookup): string[] {
         `${row}: write the Check cell as none, or as check IDs in backticks separated by commas.`,
       ];
     }
-    return [...check.matchAll(/`([^`]+)`/g)].flatMap(([, id]) => {
+    return [...check.matchAll(/`([^`]+)`/g)].flatMap(([, id = '']) => {
       const colon = id.indexOf(':');
       const kind = id.slice(0, colon);
       if (colon === -1 || !isKind(kind)) {

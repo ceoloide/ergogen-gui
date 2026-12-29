@@ -18,6 +18,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { defined } from './defined';
 
 /**
  * These tests exercise the real engine preparation scripts against small
@@ -40,10 +41,12 @@ const requiredModules = (prefix: string) =>
     indexSource.matchAll(
       new RegExp(`require\\('\\./${prefix}/([^']+)'\\)`, 'g')
     )
-  ).map((match) => match[1].replace(/\.js$/, '') + '.js');
+  ).map(
+    (match) => defined(match[1], 'a module name').replace(/\.js$/, '') + '.js'
+  );
 const builtInFootprints = Array.from(
   indexSource.matchAll(/require\('\.\/([\w-]+)'\)/g)
-).map((match) => match[1]);
+).map((match) => defined(match[1], 'a footprint name'));
 
 const footprintStub = (name: string) =>
   `module.exports = { params: {}, body: () => '${name}' };\n`;

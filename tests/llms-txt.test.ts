@@ -16,6 +16,7 @@ import {
   renderFootprintReference,
   withFootprintReference,
 } from '../scripts/llms/footprint-reference.mts';
+import { defined } from './defined';
 import {
   canonicalEngineLink,
   engineOverridden,
@@ -85,7 +86,9 @@ describe('public/llms.txt', () => {
   it('links only to llms-full.txt, the Ergogen docs, the engine, and the footprint library', () => {
     // Act
     const targets = lines.flatMap((line) =>
-      [...line.matchAll(/\]\(([^)\s]+)\)/g)].map((match) => match[1])
+      [...line.matchAll(/\]\(([^)\s]+)\)/g)].map((match) =>
+        defined(match[1], 'a link target')
+      )
     );
 
     // Assert
