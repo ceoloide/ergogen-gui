@@ -56,7 +56,7 @@ jobs:
       - name: Install locked dependencies
         run: pnpm install --frozen-lockfile
       - name: Install browser
-        run: pnpm exec playwright install --with-deps chromium
+        run: pnpm exec playwright install --only-shell chromium
       # pnpm verify --gallery --base runs the base with the dependencies of
       # this checkout, so it stops with exit status 2 when the files in
       # DEPENDENCY_INPUTS of scripts/verify/verify.mts differ from the base.
