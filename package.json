@@ -118,7 +118,7 @@
     "@typescript-eslint/eslint-plugin": "^8.77.0",
     "@vitejs/plugin-react": "^5.2.0",
     "@vitest/eslint-plugin": "^1.6.29",
-    "baseline-browser-mapping": "^2.10.43",
+    "baseline-browser-mapping": "^2.11.0",
     "eslint": "^9.36.0",
     "eslint-config-prettier": "^10.1.8",
     "eslint-plugin-import": "^2.29.1",
