@@ -1487,12 +1487,13 @@ follows:
 
 - **Precache.** It precaches every built `.js`, `.css`, and `.html` file,
   including the local Monaco copy and `public/dependencies`, except the
-  autorouter worker. The configuration sets an 8 MiB per-file limit to fit the
-  TypeScript worker. See
+  autorouter worker. It also precaches `ergogen.png` so the header logo works
+  offline after one visit. The 8 MiB per-file limit accommodates the TypeScript
+  worker. See
   [Service worker precache](docs/records/background.md#service-worker-precache)
   for the download size.
 - **Runtime caching.** Navigations fall back to the precached `index.html`.
-  Images under `images/`, `ergogen.png`, `favicon.ico`, and any file under
+  Images under `images/`, `favicon.ico`, and any file under
   `dependencies/` missing from the precache use a cache-first strategy on first
   use. So does the autorouter worker, which `globIgnores` in `vite.config.mts`
   leaves out of the precache, so that only users who route a board download
@@ -1770,8 +1771,11 @@ the next section describes.
 `gallery.yaml` builds the gallery of each pull request in one job. The job
 checks out the merge commit that GitHub makes of the pull request and runs
 `pnpm verify --gallery --base HEAD^1`, which runs every journey at the desktop
-and the phone size on both sides, two journeys at a time. `HEAD^1` is the tip of the base branch, so
-the page names the merge commit as this checkout and that tip as the base.
+and the phone size on both sides. By default, `pnpm verify` uses four workers
+in CI and one locally. Set `VERIFY_WORKERS` to a whole number from 1 to 64
+to change how many journeys can run at once. `HEAD^1` is the tip of the base
+branch, so the page names the merge commit as this checkout and that tip as
+the base.
 The job then uploads `reports/gallery/` as the artifact
 `gallery-<PR head>-attempt-<n>`, also when a journey fails. A journey that
 fails at either size fails the job, but the job is not a required check. A newer push to the pull

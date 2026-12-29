@@ -60,21 +60,6 @@ const fetchBuildId = (page: Page) =>
     )
   );
 
-// Asks for the logo of the header as a page does, and waits until the service
-// worker has cached it. The worker caches an image only when a page that it
-// controls asks for it. The first visit usually loads the logo before that, and
-// whether a later step asks for it again is a race.
-async function cacheLogo(page: Page) {
-  await page.evaluate(() => fetch('/ergogen.png'));
-  await expect
-    .poll(
-      () =>
-        page.evaluate(async () => Boolean(await caches.match('/ergogen.png'))),
-      'the logo in the cache of the service worker'
-    )
-    .toBe(true);
-}
-
 test('works offline and updates to the next version that the user applies', async ({
   page,
   baseURL,
@@ -94,7 +79,6 @@ test('works offline and updates to the next version that the user applies', asyn
     ).toBeVisible();
     // The app works offline once its service worker controls the page.
     journey.observe('serviceWorker', await waitForServiceWorkerControl(page));
-    await cacheLogo(page);
   });
 
   await journey.step('Choose Empty Configuration', async () => {

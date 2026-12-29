@@ -179,6 +179,8 @@ export default defineConfig(({ mode }) => {
         filename: 'service-worker.ts',
         injectRegister: false, // We register manually in serviceWorkerRegistration.ts
         manifest: false, // We use the existing public/manifest.json
+        // The header can load before the worker controls the first visit.
+        includeAssets: ['ergogen.png'],
         injectManifest: {
           injectionPoint: 'self.__WB_MANIFEST',
           // Monaco's pinned TypeScript worker is about 7 MB. Keep all editor
