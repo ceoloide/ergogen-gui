@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures';
+import { isAnalyticsHost } from './journeys/app';
 import { MULTI_CONFIG_STORAGE_KEY } from '../src/context/constants';
 
 const repository = 'owner/repository';
@@ -47,10 +48,13 @@ async function seedSavedConfig(page: Page) {
   );
 }
 
+// Also leaves out the analytics script, which the root build asks for because
+// it has a tag ID (see playwright.config.mts).
 function withoutFonts(urls: string[]) {
-  return urls.filter(
-    (url) => !indexHtmlFontOrigins.includes(new URL(url).origin)
-  );
+  return urls.filter((url) => {
+    const { origin, hostname } = new URL(url);
+    return !indexHtmlFontOrigins.includes(origin) && !isAnalyticsHost(hostname);
+  });
 }
 
 function recordRequestsToOtherHosts(page: Page, appURL: string) {
