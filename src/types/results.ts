@@ -2,22 +2,22 @@
  * Shared result structures and case output definitions.
  */
 
-export interface DemoOutput {
+interface DemoOutput {
   dxf?: string;
   svg?: string;
 }
 
-export interface OutlineOutput {
+interface OutlineOutput {
   dxf?: string;
   svg?: string;
 }
 
-export interface CaseOutput {
+interface CaseOutput {
   jscad?: string;
   stl?: string | ArrayBuffer | Uint8Array;
 }
 
-export interface PcbsOutput {
+interface PcbsOutput {
   [key: string]: string;
 }
 
