@@ -76,7 +76,7 @@ from the `error` event of the `Worker` that `createJscadWorker` in
 `src/workers/workerFactory.ts` creates. The causes are the same as for
 [`GENERATION_WORKER_FAILED`](#generation_worker_failed). The module that can
 throw while it evaluates is `public/dependencies/openjscad.js`, which
-`src/workers/jscad.worker.ts` imports.
+`src/workers/jscad.worker.ts` imports through `src/workers/openjscad.ts`.
 
 The worker catches a missing OpenJSCAD convert function and a failed conversion
 itself. Those give [`STL_CONVERSION_FAILED`](#stl_conversion_failed).

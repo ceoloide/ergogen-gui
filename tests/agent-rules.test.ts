@@ -1,8 +1,8 @@
 // @vitest-environment node
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, statSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
+import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { ENGINE_FEATURES } from '../src/utils/engineRequirements';
@@ -196,24 +196,32 @@ describe('repository rules from AGENTS.md and DEVELOPMENT.md', () => {
     expect(missing).toEqual([]);
   });
 
-  it('keeps vendored public/dependencies/kicanvas.js matching the size and SHA-256 in DEVELOPMENT.md', () => {
-    const development = read('DEVELOPMENT.md');
-    const sizeMatch = development.match(
-      /Downloaded:\s+\d{4}-\d{2}-\d{2},\s+(\d+)\s+bytes/
+  it('keeps each vendored bundle matching its size and SHA-256 in public/dependencies/SOURCES.json', () => {
+    const { bundles } = JSON.parse(
+      read('public/dependencies/SOURCES.json')
+    ) as { bundles: Record<string, { bytes: number; sha256: string }> };
+
+    const recorded = Object.fromEntries(
+      Object.entries(bundles).map(([name, { bytes, sha256 }]) => [
+        name,
+        { bytes, sha256 },
+      ])
     );
-    const hashMatch = development.match(/SHA-256:\s+`([0-9a-f]{64})`/);
+    const actual = Object.fromEntries(
+      listedFiles('public/dependencies/*.js').map((file) => {
+        const content = readFileSync(join(root, file));
+        return [
+          basename(file),
+          {
+            bytes: content.length,
+            sha256: createHash('sha256').update(content).digest('hex'),
+          },
+        ];
+      })
+    );
 
-    expect(sizeMatch, 'byte size record in DEVELOPMENT.md').not.toBeNull();
-    expect(hashMatch, 'SHA-256 record in DEVELOPMENT.md').not.toBeNull();
-
-    const kicanvasPath = join(root, 'public/dependencies/kicanvas.js');
-    const actualBytes = statSync(kicanvasPath).size;
-    const actualHash = createHash('sha256')
-      .update(readFileSync(kicanvasPath))
-      .digest('hex');
-
-    expect(actualBytes).toBe(Number(sizeMatch?.[1]));
-    expect(actualHash).toBe(hashMatch?.[1]);
+    expect(Object.keys(actual).sort()).toEqual(['kicanvas.js', 'openjscad.js']);
+    expect(actual).toEqual(recorded);
   });
 
   it('references only real package.json scripts in pnpm commands across agent and contributor docs', () => {

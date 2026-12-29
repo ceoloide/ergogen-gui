@@ -3,45 +3,16 @@
 import { JscadWorkerRequest, JscadWorkerResponse } from './jscad.worker.types';
 import { Results } from '../types/results';
 import { formatDiagnostic } from '../diagnostics/diagnostic';
-
-import '../../public/dependencies/openjscad.js';
+import { getConvertFunction, type ConvertFunction } from './openjscad';
 
 console.log('<-> JSCAD worker module starting...');
-
-type ConvertOptions = {
-  source: string;
-  format?: string;
-  parameters?: Record<string, unknown>;
-  options?: Record<string, unknown>;
-};
-
-type ConvertResult = {
-  data: unknown[];
-  mimeType: string;
-};
-
-type ConvertFunction = (options: ConvertOptions) => ConvertResult;
-
-interface JscadConvertModule {
-  convert: ConvertFunction;
-}
-
-interface JscadWorkerGlobal extends DedicatedWorkerGlobalScope {
-  JscadConvert?: JscadConvertModule;
-}
-
-const workerScope = self as unknown as JscadWorkerGlobal;
 
 let convertFn: ConvertFunction | null = null;
 let initializationError: Error | null = null;
 let activeConfigVersion: number | undefined;
 
 try {
-  const module = workerScope.JscadConvert;
-  if (!module || typeof module.convert !== 'function') {
-    throw new Error('openjscad.js did not expose a convert function.');
-  }
-  convertFn = module.convert;
+  convertFn = getConvertFunction();
   console.log('<-> OpenJSCAD convert API loaded in worker');
 } catch (error) {
   initializationError =

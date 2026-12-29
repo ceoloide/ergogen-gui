@@ -1,0 +1,34 @@
+{
+  "bundles": {
+    "kicanvas.js": {
+      "name": "KiCanvas",
+      "sourceUrl": "https://kicanvas.org/kicanvas/kicanvas.js",
+      "repository": "https://github.com/theacodes/kicanvas",
+      "version": "b031159eb74aaa7eef2b026fd85d35bc05ff2095",
+      "added": "2026-12-13",
+      "bytes": 477451,
+      "sha256": "ca910f25276c3efb9aacb3a5d6341d4d9af4736d4c875fb0440d2cc856865ab7",
+      "notes": [
+        "KiCanvas has no release or tag, so the version is the head of its main branch, a commit of 2026-04-28, on the day of the download.",
+        "KiCanvas needs no typed module: index.html loads it in a script tag, and src/atoms/PcbPreview.tsx uses its <kicanvas-embed> element."
+      ]
+    },
+    "openjscad.js": {
+      "name": "OpenJSCAD",
+      "sourceUrl": null,
+      "repository": "https://github.com/ergogen/oldjscad",
+      "version": "1.6.1",
+      "added": "2025-10-11",
+      "addedInCommit": "0443ced4ad8bd71226b54899736dd433cbfc580a",
+      "bytes": 849224,
+      "sha256": "28baa8cde458276e108a9962a669d6c78f4cd8c2a265a0728f84bfa77cf126f7",
+      "notes": [
+        "No URL is known to publish this file, so the record names the commit of this repository that added these bytes. Commit 1a2176f2622587db24b779f6fd93afe6d2f063ef added the first, different build at this path.",
+        "The bundle names no version or repository. Both are inferred: its OpenJSCAD modules match the source of the repository except for formatting, and its package.json says 1.6.1. The entry module, which defines convert, is not in that repository.",
+        "src/workers/openjscad.ts is the typed module for this bundle, and lint bans other imports of it.",
+        "The engine writes JSCAD 1 scripts, so the app stays on JSCAD 1 until the engine ships its JSCAD update.",
+        "The bundle contains the @jscad code that it needs, so package.json lists no @jscad package."
+      ]
+    }
+  }
+}

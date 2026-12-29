@@ -249,6 +249,42 @@ describe('custom Ergogen ESLint rules', () => {
     expect(badDocument).toContain('no-restricted-globals');
   });
 
+  it('restricts the autorouter and the vendored bundles to the modules that wrap them', async () => {
+    const autorouter =
+      "import { route } from '@ceoloide/ergogen-autorouter';\nroute();\n";
+    const autorouterType =
+      "import type { RouteProgress } from '@ceoloide/ergogen-autorouter';\nexport type P = RouteProgress;\n";
+    const openjscad = "import '../../public/dependencies/openjscad.js';\n";
+    const kicanvas = "import '../../public/dependencies/kicanvas.js';\n";
+
+    const both = await lintRuleIds(
+      autorouter + openjscad,
+      'src/workers/jscad.worker.ts'
+    );
+    const typeOnly = await lintRuleIds(
+      autorouterType,
+      'src/workers/probe.worker.ts'
+    );
+    const badKicanvas = await lintRuleIds(kicanvas, 'src/atoms/Probe.tsx');
+    const badReExport = await lintRuleIds(
+      "export * from '../public/dependencies/openjscad.js';\n",
+      'tests/probe.test.ts'
+    );
+    const badScript = await lintRuleIds(
+      "import '../public/dependencies/openjscad.js';\n",
+      'scripts/probe.mjs'
+    );
+    const wrapper = await lintRuleIds(openjscad, 'src/workers/openjscad.ts');
+
+    expect(both).toContain('@typescript-eslint/no-restricted-imports');
+    expect(both).toContain('no-restricted-imports');
+    expect(typeOnly).not.toContain('@typescript-eslint/no-restricted-imports');
+    expect(badKicanvas).toContain('no-restricted-imports');
+    expect(badReExport).toContain('no-restricted-imports');
+    expect(badScript).toContain('no-restricted-imports');
+    expect(wrapper).not.toContain('no-restricted-imports');
+  });
+
   it('enforces Playwright journey invariants', async () => {
     const badJourney = await lintRuleIds(
       [

@@ -249,6 +249,27 @@ export default tseslint.config(
     },
   },
   {
+    // The vendored bundles have no types, so one module wraps OpenJSCAD, and
+    // index.html loads KiCanvas. This is the core rule on purpose: a second
+    // @typescript-eslint/no-restricted-imports would replace the options of
+    // the one above.
+    ignores: ['src/workers/openjscad.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              regex: '(^|/)dependencies/(kicanvas|openjscad)(\\.js)?($|\\?)',
+              message:
+                'Import OpenJSCAD from src/workers/openjscad.ts. index.html loads KiCanvas, so use its <kicanvas-embed> element.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     files: ['scripts/ga/ga-config.test.mjs'],
     languageOptions: { globals: globals.browser },
   },
