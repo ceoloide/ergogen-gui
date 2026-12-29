@@ -144,10 +144,10 @@ Check these hosting requirements before you deploy:
 - **Service worker.** The service worker registers only in production builds
   served from the same origin over HTTPS or on localhost, and it controls only
   the base path. On first visit, it precaches about 21 MB in the background,
-  including about 16 MB for the editor. It also caches example previews and the
-  logo when they first appear so later visits work offline. After you deploy a
-  new build, the app shows an **Update Available** button that reloads the page
-  into the new build.
+  including the header logo and about 16 MB for the editor. It caches example
+  previews as pages under its control load them. After you deploy a new build,
+  the app shows an **Update Available** button that reloads the page into the
+  new build.
 - **Plain text files.** Serve `llms.txt` and `llms-full.txt` as `text/plain`.
   The service worker does not cache them, so each request reaches your host.
 
