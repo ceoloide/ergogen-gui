@@ -32,7 +32,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
-import yaml from 'js-yaml';
+import { load } from 'js-yaml';
 import { readInstalledEngine } from './deploy-engine.mts';
 
 const OVERRIDE = 'github:ergogen/ergogen#v4.2.1';
@@ -97,9 +97,9 @@ async function checkFlow(
   git(root, '-c', 'advice.detachedHead=false', 'checkout', '-q', commit);
 
   const { steps } = (
-    yaml.load(
-      readFileSync(join(root, '.github/workflows/deploy.yaml'), 'utf8')
-    ) as { jobs: { build: { steps: Step[] } } }
+    load(readFileSync(join(root, '.github/workflows/deploy.yaml'), 'utf8')) as {
+      jobs: { build: { steps: Step[] } };
+    }
   ).jobs.build;
   const validateIndex = steps.findIndex(({ name }) => name === VALIDATE);
   if (validateIndex < 0 || !steps.some(({ name }) => name === INSTALL)) {

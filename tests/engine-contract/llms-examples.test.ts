@@ -3,8 +3,8 @@ import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as ergogen from 'ergogen';
-import yaml from 'js-yaml';
 import { describe, expect, it } from 'vitest';
+import { loadYaml } from '../../src/utils/yaml';
 import { registerCommunityFootprints } from '../../src/workers/communityFootprints';
 import { yamlBlocksOf } from '../markdown';
 
@@ -18,7 +18,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const text = readFileSync(join(root, 'public/llms-full.txt'), 'utf8');
 const examples = yamlBlocksOf(text).filter(
   ({ text: block }) =>
-    (yaml.load(block) as { meta?: { engine?: unknown } } | undefined)?.meta
+    (loadYaml(block) as { meta?: { engine?: unknown } } | undefined)?.meta
       ?.engine !== undefined
 );
 
@@ -32,7 +32,7 @@ describe('examples of public/llms-full.txt', () => {
     'generates the example at line %i',
     async (_line, block) => {
       // Arrange
-      const config = yaml.load(block) as {
+      const config = loadYaml(block) as {
         meta: { engine: string };
         pcbs?: Record<string, unknown>;
       };

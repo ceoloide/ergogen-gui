@@ -1,6 +1,6 @@
 import DownloadRow from '../atoms/DownloadRow';
 import { Preview } from '../types/preview';
-import yaml from 'js-yaml';
+import { dumpYaml } from '../utils/yaml';
 import styled from 'styled-components';
 import { useConfigContext } from '../context/ConfigContext';
 import { Dispatch, SetStateAction } from 'react';
@@ -155,12 +155,12 @@ const Downloads = ({
         rowKey: 'meta:canonical.yaml',
         fileName: 'canonical',
         extension: 'yaml',
-        content: yaml.dump(results.canonical),
+        content: dumpYaml(results.canonical),
         previewKey: 'canonical',
         preview: {
           key: 'canonical',
           extension: 'yaml',
-          content: yaml.dump(results.canonical),
+          content: dumpYaml(results.canonical),
         },
       },
       {
@@ -179,24 +179,24 @@ const Downloads = ({
         rowKey: 'meta:points.yaml',
         fileName: 'points',
         extension: 'yaml',
-        content: yaml.dump(results.points),
+        content: dumpYaml(results.points),
         previewKey: 'points',
         preview: {
           key: 'points',
           extension: 'yaml',
-          content: yaml.dump(results.points),
+          content: dumpYaml(results.points),
         },
       },
       {
         rowKey: 'meta:units.yaml',
         fileName: 'units',
         extension: 'yaml',
-        content: yaml.dump(results.units),
+        content: dumpYaml(results.units),
         previewKey: 'units',
         preview: {
           key: 'units',
           extension: 'yaml',
-          content: yaml.dump(results.units),
+          content: dumpYaml(results.units),
         },
       }
     );

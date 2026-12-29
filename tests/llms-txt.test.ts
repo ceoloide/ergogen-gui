@@ -4,7 +4,6 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import yaml from 'js-yaml';
 import { check, resolveConfig } from 'prettier';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
@@ -16,6 +15,7 @@ import {
   renderFootprintReference,
   withFootprintReference,
 } from '../scripts/llms/footprint-reference.mts';
+import { loadYaml } from '../src/utils/yaml';
 import { defined } from './defined';
 import {
   canonicalEngineLink,
@@ -172,7 +172,7 @@ describe('public/llms-full.txt', () => {
     // Act
     const configs = blocks.map(({ text: block, line }) => {
       try {
-        return yaml.load(block) as { meta?: { engine?: unknown } } | undefined;
+        return loadYaml(block) as { meta?: { engine?: unknown } } | undefined;
       } catch (error) {
         throw new Error(`The YAML block at line ${line} does not parse`, {
           cause: error,

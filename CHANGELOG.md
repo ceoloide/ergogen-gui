@@ -1,5 +1,31 @@
 # Changelog
 
+## A Newer YAML Reader for Your Configurations
+
+December 29, 2026
+
+The app read and wrote YAML with an old major version of its YAML library. The
+new version follows the YAML standard more strictly, and on its own it would
+have refused or changed configurations that work today.
+
+Now the app uses the new version and keeps your configurations as they are.
+Lists whose closing bracket is not indented, merged keys, dates, and numbers
+such as `1_000` load as before, and `canonical.yaml` and `points.yaml` keep
+their format. Only a few rare values differ.
+
+**What changed:**
+
+- **Impossible dates**: A date that does not exist, such as `2001-02-30`, stays
+  text. It used to become another day.
+- **Huge numbers**: A number too large to calculate with, such as `1e400`,
+  stays text instead of becoming infinity. In downloads, numbers from `1e21` up
+  are written as `1.e+21`, which is the same number.
+- **Rare text in downloads**: A text that is only `.` gets quotes, a key with a
+  line break starts with `?`, and a file whose last text ends with empty lines
+  ends with `...`. The values are the same.
+- **Safety limits**: A configuration with 100 nested levels or with more than
+  10,000 merged keys no longer loads, in the app or in Ergogen.
+
 ## Old `REACT_APP_*` Build Variables Are Gone
 
 December 28, 2026

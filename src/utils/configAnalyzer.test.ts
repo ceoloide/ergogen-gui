@@ -1,8 +1,8 @@
 // @vitest-environment node
 import { createHash } from 'node:crypto';
 import * as ergogen from 'ergogen';
-import yaml from 'js-yaml';
 import { analyzeConfiguration, sha256 } from './configAnalyzer';
+import { dumpYaml, loadYaml } from './yaml';
 
 /** The first 12 hex digits of the SHA-256 digest, as config_id holds them. */
 const configIdOf = (hashInput: string) =>
@@ -337,11 +337,11 @@ thumb:
       /meta:\n {2}name: .*\n {2}author: .*\n/,
       ''
     );
-    expect(yaml.load(renamed)).toHaveProperty('meta', {
+    expect(loadYaml(renamed)).toHaveProperty('meta', {
       name: 'corne',
       author: 'foostan',
     });
-    expect(yaml.load(withoutMeta)).not.toHaveProperty('meta');
+    expect(loadYaml(withoutMeta)).not.toHaveProperty('meta');
 
     // Act
     const [original, ...others] = [sampleCanonical, renamed, withoutMeta].map(
@@ -649,7 +649,7 @@ copy_of_pinky:
         },
         { debug: true }
       );
-      return analyzeConfiguration(yaml.dump(canonical), yaml.dump(points), 0);
+      return analyzeConfiguration(dumpYaml(canonical), dumpYaml(points), 0);
     };
 
     const mirrors: [string, unknown][] = [
@@ -719,7 +719,7 @@ copy_of_pinky:
         },
         { debug: true }
       );
-      return analyzeConfiguration(yaml.dump(canonical), yaml.dump(points), 0);
+      return analyzeConfiguration(dumpYaml(canonical), dumpYaml(points), 0);
     };
 
     // Key counts are listed in alphabetical zone order: matrix, mirror_pad.

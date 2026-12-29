@@ -1,6 +1,6 @@
 // @vitest-environment node
 import * as fc from 'fast-check';
-import yaml from 'js-yaml';
+import { dump } from 'js-yaml';
 import { analyzeConfiguration } from './configAnalyzer';
 
 // Property tests for config_id, the hash of the point layout that links the
@@ -46,7 +46,7 @@ const pointsAndPermutation = (zone: fc.Arbitrary<Point['zone']>) =>
 const configId = (namedPoints: [string, Point][]) =>
   analyzeConfiguration(
     canonical,
-    yaml.dump(
+    dump(
       Object.fromEntries(
         namedPoints.map(([name, { x, y, r, zone }]) => [
           name,

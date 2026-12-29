@@ -1,4 +1,4 @@
-import yaml from 'js-yaml';
+import { loadYaml } from '../../../src/utils/yaml';
 import type {
   WorkerRequest,
   WorkerResponse,
@@ -85,7 +85,7 @@ const runWorkerRequest = (request: WorkerRequest): Promise<WorkerResponse> => {
 // the raw text instead when parsing fails, so the engine reports the error.
 const parseLikeTheApp = (configText: string): string | object => {
   try {
-    return (yaml.load(configText) as object | undefined) ?? configText;
+    return (loadYaml(configText) as object | undefined) ?? configText;
   } catch {
     return configText;
   }

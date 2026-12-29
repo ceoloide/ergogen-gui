@@ -15,7 +15,7 @@ import { createServer, type RequestListener, type Server } from 'node:http';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import yaml from 'js-yaml';
+import { load } from 'js-yaml';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   referencedFiles,
@@ -41,7 +41,7 @@ interface Step {
   run?: string;
   env?: Record<string, string>;
 }
-const workflow = yaml.load(
+const workflow = load(
   readFileSync(join(projectRoot, '.github/workflows/deploy.yaml'), 'utf8')
 ) as { jobs: Record<string, { steps: Step[] }> };
 const workflowStep = (job: string, name: string) => {

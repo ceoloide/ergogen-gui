@@ -1,5 +1,4 @@
 import JSZip from 'jszip';
-import yaml from 'js-yaml';
 import { Results } from '../types/results';
 import {
   computeRoutedName,
@@ -20,6 +19,7 @@ import {
   getUniqueName,
   writeInjections,
 } from '../utils/zip';
+import { loadYaml } from '../utils/yaml';
 import { DiagnosticError, diagnosticDetail } from '../diagnostics/diagnostic';
 import { trackError } from '../utils/analytics';
 import {
@@ -40,7 +40,7 @@ const parseConfigForWorker = (config: string): string | object => {
     }
   } catch {
     try {
-      const parsed = yaml.load(config);
+      const parsed = loadYaml(config);
       if (parsed && typeof parsed === 'object') {
         return parsed as object;
       }

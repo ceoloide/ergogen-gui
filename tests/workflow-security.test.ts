@@ -16,7 +16,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, matchesGlob, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import yaml from 'js-yaml';
+import { load } from 'js-yaml';
 import {
   artifactName,
   githubActionsAppId,
@@ -71,7 +71,7 @@ const packageJson = JSON.parse(
 };
 
 const readWorkflow = (name: string) =>
-  yaml.load(
+  load(
     readFileSync(resolve(projectRoot, '.github/workflows', name), 'utf8')
   ) as Workflow;
 const ci = readWorkflow('ci.yaml');
@@ -831,7 +831,7 @@ describe('Dependabot updates', () => {
     'dependency-type'?: string;
     'update-types'?: string[];
   }
-  const { updates } = yaml.load(
+  const { updates } = load(
     readFileSync(resolve(projectRoot, '.github/dependabot.yml'), 'utf8')
   ) as {
     updates: {
@@ -1861,7 +1861,7 @@ describe('deployment engine selection', () => {
 
   it('allows Git subdependencies in the workspace, not per command', () => {
     // Arrange
-    const workspace = yaml.load(
+    const workspace = load(
       readFileSync(resolve(projectRoot, 'pnpm-workspace.yaml'), 'utf8')
     ) as Record<string, unknown>;
 

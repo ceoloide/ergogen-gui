@@ -1,4 +1,4 @@
-import yaml from 'js-yaml';
+import { dumpYaml } from './yaml';
 import { Preview } from '../types/preview';
 import { Results } from '../types/results';
 import { findResult } from './object';
@@ -88,7 +88,7 @@ export const resolvePreview = (
           : '';
       break;
     case 'yaml':
-      content = yaml.dump(result);
+      content = dumpYaml(result);
       break;
     case 'txt':
       content = configText;

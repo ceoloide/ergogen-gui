@@ -9,7 +9,6 @@ import React, {
   useMemo,
   useRef,
 } from 'react';
-import yaml from 'js-yaml';
 import debounce from 'lodash.debounce';
 import { useLocalStorage } from 'react-use';
 import {
@@ -23,6 +22,7 @@ import {
   setSendUsageMetricsEnabled,
   trackError,
 } from '../utils/analytics';
+import { dumpYaml, loadYaml } from '../utils/yaml';
 import { reportRejection } from '../utils/reportRejection';
 import { diagnosticCatalog, type DiagnosticCode } from '../diagnostics/catalog';
 import {
@@ -1401,8 +1401,8 @@ const ConfigContextProvider = ({
           );
 
           try {
-            const canonicalText = yaml.dump(newResults.canonical || {});
-            const pointsText = yaml.dump(newResults.points || {});
+            const canonicalText = dumpYaml(newResults.canonical || {});
+            const pointsText = dumpYaml(newResults.points || {});
             const payload: KeyboardAnalyticsPayload = analyzeConfiguration(
               canonicalText,
               pointsText,
@@ -1665,7 +1665,7 @@ const ConfigContextProvider = ({
       }
 
       try {
-        parsedConfig = yaml.load(inputString);
+        parsedConfig = loadYaml(inputString);
         type = 'yaml';
       } catch (_e: unknown) {
         // Input is not valid YAML

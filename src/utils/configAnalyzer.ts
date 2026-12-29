@@ -1,4 +1,4 @@
-import yaml from 'js-yaml';
+import { loadYaml } from './yaml';
 
 export interface KeyboardAnalyticsPayload {
   total_generation_time_ms: number;
@@ -187,11 +187,11 @@ export function analyzeConfiguration(
   totalGenerationTimeMs: number,
   previousConfigId?: string
 ): KeyboardAnalyticsPayload {
-  const canonicalObj = (yaml.load(canonicalYaml) || {}) as Record<
+  const canonicalObj = (loadYaml(canonicalYaml) || {}) as Record<
     string,
     unknown
   >;
-  const pointsObj = (yaml.load(pointsYaml) || {}) as Record<string, unknown>;
+  const pointsObj = (loadYaml(pointsYaml) || {}) as Record<string, unknown>;
 
   // 1. Outline counts
   const outlinesObj = (canonicalObj.outlines || {}) as Record<string, unknown>;

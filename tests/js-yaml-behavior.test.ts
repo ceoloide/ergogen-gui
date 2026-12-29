@@ -1,20 +1,24 @@
 // @vitest-environment node
 import { createHash } from 'node:crypto';
 import * as ergogen from 'ergogen';
-import yaml from 'js-yaml';
+import { loadAll } from 'js-yaml';
 import { beforeAll, describe, expect, it } from 'vitest';
 import Plank from '../src/examples/plank';
+import { dumpYaml, loadYaml } from '../src/utils/yaml';
 import { registerCommunityFootprints } from '../src/workers/communityFootprints';
 
-// Characterizes js-yaml 4.1 where js-yaml 5 behaves differently, so that an
-// upgrade keeps each behavior or changes its expectation on purpose.
+// Characterizes js-yaml 4.1 where js-yaml 5 behaves differently. `loadYaml`
+// keeps each behavior of `load`. Two expectations changed on purpose with
+// js-yaml 5: `loadAll` finds no document in a text without content, and `dump`
+// writes a large number with a dot, which js-yaml 4 and 5 read as the same
+// number.
 describe('js-yaml load behavior', () => {
   it.each([
     ['an empty string', ''],
     ['only spaces', '   '],
   ])('loads %s as undefined', (_name, input) => {
     // Act
-    const document = yaml.load(input);
+    const document = loadYaml(input);
 
     // Assert
     expect(document).toBeUndefined();
@@ -25,23 +29,23 @@ describe('js-yaml load behavior', () => {
     ['only a comment', '# just a comment\n'],
   ])('loads %s as null', (_name, input) => {
     // Act
-    const document = yaml.load(input);
+    const document = loadYaml(input);
 
     // Assert
     expect(document).toBeNull();
   });
 
   it.each([
-    ['an empty string', '', []],
-    ['only spaces', '   ', []],
-    ['whitespace with a line break and a tab', '   \n\t ', [null]],
-    ['only a comment', '# just a comment\n', [null]],
-  ])('loads all documents of %s', (_name, input, expected) => {
+    ['an empty string', ''],
+    ['only spaces', '   '],
+    ['whitespace with a line break and a tab', '   \n\t '],
+    ['only a comment', '# just a comment\n'],
+  ])('finds no document in %s', (_name, input) => {
     // Act
-    const documents = yaml.loadAll(input);
+    const documents = loadAll(input);
 
     // Assert
-    expect(documents).toStrictEqual(expected);
+    expect(documents).toStrictEqual([]);
   });
 
   it('merges a `<<` key, and keeps the keys of the mapping itself', () => {
@@ -49,7 +53,7 @@ describe('js-yaml load behavior', () => {
     const input = 'base: &base {a: 1, b: 2}\nmerged:\n  <<: *base\n  b: 3\n';
 
     // Act
-    const document = yaml.load(input);
+    const document = loadYaml(input);
 
     // Assert
     expect(document).toStrictEqual({
@@ -60,7 +64,7 @@ describe('js-yaml load behavior', () => {
 
   it('loads an ISO date as a Date', () => {
     // Act
-    const document = yaml.load('d: 2001-12-14\n');
+    const document = loadYaml('d: 2001-12-14\n');
 
     // Assert
     expect(document).toStrictEqual({ d: new Date('2001-12-14T00:00:00Z') });
@@ -68,7 +72,7 @@ describe('js-yaml load behavior', () => {
 
   it('loads an integer with underscores as a number', () => {
     // Act
-    const document = yaml.load('d: 1_000\n');
+    const document = loadYaml('d: 1_000\n');
 
     // Assert
     expect(document).toStrictEqual({ d: 1000 });
@@ -76,7 +80,7 @@ describe('js-yaml load behavior', () => {
 
   it('loads `!!binary` as a Uint8Array', () => {
     // Act
-    const document = yaml.load('d: !!binary aGVsbG8=\n');
+    const document = loadYaml('d: !!binary aGVsbG8=\n');
 
     // Assert
     expect(document).toStrictEqual({
@@ -86,7 +90,7 @@ describe('js-yaml load behavior', () => {
 
   it('loads `!!set` as an object with null values', () => {
     // Act
-    const document = yaml.load('d: !!set\n  ? a\n  ? b\n');
+    const document = loadYaml('d: !!set\n  ? a\n  ? b\n');
 
     // Assert
     expect(document).toStrictEqual({ d: { a: null, b: null } });
@@ -94,7 +98,7 @@ describe('js-yaml load behavior', () => {
 
   it('joins a sequence used as a mapping key into a string', () => {
     // Act
-    const document = yaml.load('? [a, b]\n: val\n');
+    const document = loadYaml('? [a, b]\n: val\n');
 
     // Assert
     expect(document).toStrictEqual({ 'a,b': 'val' });
@@ -104,10 +108,10 @@ describe('js-yaml load behavior', () => {
 describe('js-yaml dump behavior', () => {
   it('dumps a large number in exponent notation', () => {
     // Act
-    const text = yaml.dump(1e21);
+    const text = dumpYaml(1e21);
 
     // Assert
-    expect(text).toBe('1e+21\n');
+    expect(text).toBe('1.e+21\n');
   });
 });
 
@@ -125,7 +129,7 @@ describe.runIf(!process.env.ERGOGEN_VERSION?.trim())(
       // message that carries the results out of the worker.
       registerCommunityFootprints(ergogen);
       results = structuredClone(
-        await ergogen.process(yaml.load(Plank.value), {
+        await ergogen.process(loadYaml(Plank.value), {
           debug: true,
           svg: true,
         })
@@ -134,7 +138,7 @@ describe.runIf(!process.env.ERGOGEN_VERSION?.trim())(
 
     it('dumps the units byte for byte', () => {
       // Act
-      const text = yaml.dump(results.units);
+      const text = dumpYaml(results.units);
 
       // Assert
       expect(text).toBe(`U: 19.05
@@ -166,7 +170,7 @@ visual_y: 16.5
       ],
     ] as const)('dumps the %s byte for byte', (output, size, sha256) => {
       // Act
-      const text = yaml.dump(results[output]);
+      const text = dumpYaml(results[output]);
 
       // Assert
       expect({

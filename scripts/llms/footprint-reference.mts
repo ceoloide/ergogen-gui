@@ -16,7 +16,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import yaml from 'js-yaml';
+import { dump } from 'js-yaml';
 import { format, resolveConfig } from 'prettier';
 
 export const REFERENCE_HEADING = '## Bundled footprint reference';
@@ -54,7 +54,7 @@ const isPlainNumber = (text: string) =>
   text.trim() !== '' && Number.isFinite(Number(text));
 
 const asYaml = (value: unknown) =>
-  yaml.dump(value, { flowLevel: 0, lineWidth: -1 }).trimEnd();
+  dump(value, { flowLevel: 0, lineWidth: -1 }).trimEnd();
 
 const cell = (value: unknown) => `\`${asYaml(value).replaceAll('|', '\\|')}\``;
 

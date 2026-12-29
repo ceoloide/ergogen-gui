@@ -1,8 +1,8 @@
-import yaml from 'js-yaml';
 import {
   installedEngineVersion,
   meetsEngineRequirement,
 } from '../utils/engineRequirements';
+import { loadYaml } from '../utils/yaml';
 import EmptyYAML, { emptyConfiguration } from './empty_yaml';
 import { exampleOptions, type ConfigOption } from './index';
 
@@ -15,7 +15,7 @@ import { exampleOptions, type ConfigOption } from './index';
  * the engine fails on it, so no engine supports the example.
  */
 export const requiredEngine = (example: ConfigOption): unknown => {
-  const config = yaml.load(example.value) as
+  const config = loadYaml(example.value) as
     | { meta?: { engine?: unknown }; 'meta.engine'?: unknown }
     | null
     | undefined;
