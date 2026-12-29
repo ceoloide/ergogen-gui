@@ -27,6 +27,17 @@ updates:
         versions: ['>= 10.0.0']
       - dependency-name: '@eslint/js'
         versions: ['>= 10.0.0']
+      # @react-three/fiber@9.8.2 caps its react and react-dom peers at
+      # >=19 <19.4, and the types stay on the same minor as the runtime. Remove
+      # this hold when a release of @react-three/fiber accepts React 19.4.
+      - dependency-name: react
+        versions: ['>= 19.4.0']
+      - dependency-name: react-dom
+        versions: ['>= 19.4.0']
+      - dependency-name: '@types/react'
+        versions: ['>= 19.4.0']
+      - dependency-name: '@types/react-dom'
+        versions: ['>= 19.4.0']
     # dependabot-auto-merge.yaml merges the pull requests of development. The
     # other groups take only major updates, which a person merges, so they take
     # no minor or patch update from it.
