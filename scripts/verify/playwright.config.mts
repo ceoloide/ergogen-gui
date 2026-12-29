@@ -115,10 +115,11 @@ if (!(size in SIZES)) {
   throw new Error(`No size ${size} in SIZES of scripts/verify/proof.mts`);
 }
 const { use } = SIZES[size];
-const workers = env.VERIFY_WORKERS ?? (env.CI ? '4' : '1');
-if (!/^[1-9]\d*$/.test(workers)) {
+const workerCount = env.VERIFY_WORKERS ?? (env.CI ? '4' : '1');
+const workers = Number(workerCount);
+if (!/^[1-9]\d*$/.test(workerCount) || workers > 64) {
   throw new Error(
-    `VERIFY_WORKERS must be a positive whole number, not "${workers}"`
+    `VERIFY_WORKERS must be a whole number from 1 to 64, got "${workerCount}"`
   );
 }
 const proofDir = join(root, proofPath(size));
@@ -174,7 +175,7 @@ export default defineConfig({
   outputDir: join(proofDir, 'traces'),
   forbidOnly: true,
   fullyParallel: false,
-  workers: Number(workers),
+  workers,
   retries: 0,
   timeout: 120_000,
   reporter: [['list']],

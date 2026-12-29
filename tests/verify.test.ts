@@ -1143,7 +1143,15 @@ describe('pnpm verify configuration modes', () => {
     expect(ci.workers).toBe(2);
   });
 
-  it.each(['', '0', '-1', '1.5', '50%', 'four'])(
+  it.each([1, 64])('accepts VERIFY_WORKERS=%i', async (workers) => {
+    // Act
+    const config = await loadConfig({ VERIFY_WORKERS: String(workers) });
+
+    // Assert
+    expect(config.workers).toBe(workers);
+  });
+
+  it.each(['', '0', '-1', '01', '1.5', '50%', 'four', '65', '9'.repeat(400)])(
     'stops when VERIFY_WORKERS is "%s"',
     async (workers) => {
       // Act
@@ -1151,7 +1159,7 @@ describe('pnpm verify configuration modes', () => {
 
       // Assert
       await expect(config).rejects.toThrow(
-        `VERIFY_WORKERS must be a positive whole number, not "${workers}"`
+        `VERIFY_WORKERS must be a whole number from 1 to 64, got "${workers}"`
       );
     }
   );
