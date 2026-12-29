@@ -304,10 +304,6 @@ describe('PR assessment', () => {
       ['unit (2)', 'reports/unit.xml', 11],
       ['e2e-root (1)', 'reports/browser.xml', 25],
       ['e2e-root (2)', 'reports/browser.xml', 25],
-      ['e2e-root (3)', 'reports/browser.xml', 25],
-      ['e2e-root (4)', 'reports/browser.xml', 25],
-      ['e2e-root (5)', 'reports/browser.xml', 25],
-      ['e2e-root (6)', 'reports/browser.xml', 25],
       ['e2e-extras', 'reports/browser.xml', 25],
     ]);
     // Reads only; the newest run and then the PR are read again last to
@@ -400,10 +396,10 @@ describe('PR assessment', () => {
       'a run without one shard',
       (world) => {
         world.jobs.jobs = world.jobs.jobs.filter(
-          (job) => job.name !== 'e2e-root (4)'
+          (job) => job.name !== 'e2e-root (2)'
         );
       },
-      'attempt 1 has 0 e2e-root (4) jobs',
+      'attempt 1 has 0 e2e-root (2) jobs',
     ],
     [
       'a green job without the browser step',
@@ -483,9 +479,9 @@ describe('PR assessment', () => {
     [
       'an expired artifact',
       (world) => {
-        uploadOf(world, 'e2e-root (3)').artifact.expired = true;
+        uploadOf(world, 'e2e-root (2)').artifact.expired = true;
       },
-      `artifact ${artifactIdOf('e2e-root (3)')} has expired; rerun the workflow`,
+      `artifact ${artifactIdOf('e2e-root (2)')} has expired; rerun the workflow`,
     ],
     [
       'an artifact whose content does not match its digest',
@@ -570,7 +566,7 @@ describe('PR assessment', () => {
     [
       'jobs that tested different commits',
       (world) => {
-        changeEvidence(world, 'e2e-root (4)', (evidence) => ({
+        changeEvidence(world, 'e2e-root (2)', (evidence) => ({
           ...evidence,
           testedSha: 'e'.repeat(40),
         }));
