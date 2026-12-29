@@ -1,4 +1,4 @@
-import type { Mock } from 'vitest';
+import { assert, type Mock } from 'vitest';
 import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -236,11 +236,13 @@ describe('Ergogen failures of work that a button starts', () => {
       setError,
     });
     render(<Ergogen />);
+    const [generateButton] = screen.getAllByRole('button', {
+      name: 'Generate configuration',
+    });
+    assert(generateButton);
 
     // Act
-    fireEvent.click(
-      screen.getAllByRole('button', { name: 'Generate configuration' })[0]
-    );
+    fireEvent.click(generateButton);
 
     // Assert
     await vi.waitFor(() =>
@@ -534,7 +536,11 @@ describe('Ergogen realtime editor input, shortcut gating, and pure preview resol
       showConfig: false,
     });
     render(<Ergogen />);
-    fireEvent.click(screen.getAllByTestId('mobile-download-outputs-button')[0]);
+    const [downloadButton] = screen.getAllByTestId(
+      'mobile-download-outputs-button'
+    );
+    assert(downloadButton);
+    fireEvent.click(downloadButton);
     expect(mockCreateZip).toHaveBeenCalledWith(
       realtimeContext.results,
       'points: { realtime: {} }',
@@ -548,7 +554,9 @@ describe('Ergogen realtime editor input, shortcut gating, and pure preview resol
       showConfig: true,
     });
     render(<Ergogen />);
-    fireEvent.click(screen.getAllByTestId('mobile-share-button')[0]);
+    const [shareButton] = screen.getAllByTestId('mobile-share-button');
+    assert(shareButton);
+    fireEvent.click(shareButton);
     fireEvent.click(screen.getByRole('button', { name: 'Share' }));
     expect(mockCreateShareableUri).toHaveBeenCalledWith({
       config: 'points: { realtime: {} }',

@@ -135,7 +135,7 @@ describe('useServiceWorkerUpdate hook', () => {
     expect(mockPostMessage).toHaveBeenCalledWith({ type: 'SKIP_WAITING' });
 
     // Retrieve the registered callback and invoke it to test reload trigger
-    const registeredCallback = mockAddEventListener.mock.calls[0][1];
+    const registeredCallback = mockAddEventListener.mock.calls[0]?.[1];
     expect(mockReload).not.toHaveBeenCalled();
 
     act(() => {

@@ -65,11 +65,11 @@ describe('workerFactory', () => {
         // Assert
         expect(result).toBe(mockWorkerInstance);
         expect(mockWorkerConstructor).toHaveBeenCalledTimes(1);
-        expect(mockWorkerConstructor.mock.calls[0][1]).toEqual({
+        expect(mockWorkerConstructor.mock.calls[0]?.[1]).toEqual({
           type: 'module',
         });
 
-        const instantiatedUrl = mockWorkerConstructor.mock.calls[0][0];
+        const instantiatedUrl = mockWorkerConstructor.mock.calls[0]?.[0];
         expect(instantiatedUrl).toBeInstanceOf(URL);
         expect(instantiatedUrl.pathname).toContain('ergogen.worker.ts');
       } finally {
@@ -154,11 +154,11 @@ describe('workerFactory', () => {
         // Assert
         expect(result).toBe(mockWorkerInstance);
         expect(mockWorkerConstructor).toHaveBeenCalledTimes(1);
-        expect(mockWorkerConstructor.mock.calls[0][1]).toEqual({
+        expect(mockWorkerConstructor.mock.calls[0]?.[1]).toEqual({
           type: 'module',
         });
 
-        const instantiatedUrl = mockWorkerConstructor.mock.calls[0][0];
+        const instantiatedUrl = mockWorkerConstructor.mock.calls[0]?.[0];
         expect(instantiatedUrl).toBeInstanceOf(URL);
         expect(instantiatedUrl.pathname).toContain('jscad.worker.ts');
       } finally {
@@ -242,11 +242,11 @@ describe('workerFactory', () => {
         // Assert
         expect(result).toBe(mockWorkerInstance);
         expect(mockWorkerConstructor).toHaveBeenCalledTimes(1);
-        expect(mockWorkerConstructor.mock.calls[0][1]).toEqual({
+        expect(mockWorkerConstructor.mock.calls[0]?.[1]).toEqual({
           type: 'module',
         });
 
-        const instantiatedUrl = mockWorkerConstructor.mock.calls[0][0];
+        const instantiatedUrl = mockWorkerConstructor.mock.calls[0]?.[0];
         expect(instantiatedUrl).toBeInstanceOf(URL);
         expect(instantiatedUrl.pathname).toContain('autorouter.worker.ts');
       } finally {
