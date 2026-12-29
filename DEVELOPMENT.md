@@ -392,7 +392,8 @@ pnpm test:mutation --incremental
 ```
 
 Do not put `--` before `--incremental`. pnpm passes the `--` on to Stryker,
-which then fails with `too many arguments for 'run'`.
+which then reads the flag as the path of a configuration file and fails with
+`Invalid config file "--incremental". File does not exist!`.
 
 The first run has no earlier result, so it runs every mutant. Each incremental
 run stores its results in `reports/stryker-incremental.json`, which Git ignores.
