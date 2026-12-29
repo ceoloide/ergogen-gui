@@ -62,8 +62,10 @@ const urlOf = (variable: string, path: string) =>
 const buildId = identity('PLAYWRIGHT_BUILD_ID');
 const baseURL = urlOf('PLAYWRIGHT_TEST_PORT', '');
 
+// Vite otherwise starts only one preview server and one dev server for each
+// project, whatever their ports and folders.
 const preview = (outDir: string, variable: string) =>
-  `pnpm exec vite preview --outDir ${outDir} --host 127.0.0.1 --port ${process.env[variable]} --strictPort`;
+  `pnpm exec vite preview --outDir ${outDir} --host 127.0.0.1 --port ${process.env[variable]} --strictPort --bypass-lock`;
 
 const rootProject = {
   name: 'chromium',
@@ -166,7 +168,7 @@ const devProjectsAndServers = () => {
           PUBLIC_URL: '',
           BROWSER: 'none',
         },
-        command: `pnpm exec vite --host 127.0.0.1 --port ${process.env.PLAYWRIGHT_DEV_PORT} --strictPort`,
+        command: `pnpm exec vite --host 127.0.0.1 --port ${process.env.PLAYWRIGHT_DEV_PORT} --strictPort --bypass-lock`,
         url: `${devURL}/build-id.txt`,
         reuseExistingServer: false,
         timeout: 60 * 1000,

@@ -221,12 +221,17 @@ async function checkFlow(
   const worker = readdirSync(assets).find((name) =>
     /^ergogen\.worker-.*\.js$/.test(name)
   );
-  const reports: [string, string][] = [
-    [join(root, 'dist/llms.txt'), `[Ergogen ${OVERRIDE_VERSION} from `],
-    [join(assets, worker ?? 'ergogen.worker-*.js'), `"${OVERRIDE_VERSION}"`],
+  // The minifier chooses the quotes of the version in the worker.
+  const version = OVERRIDE_VERSION.replaceAll('.', '\\.');
+  const reports: [string, RegExp][] = [
+    [join(root, 'dist/llms.txt'), new RegExp(`\\[Ergogen ${version} from `)],
+    [
+      join(assets, worker ?? 'ergogen.worker-*.js'),
+      new RegExp(`(["'\`])${version}\\1`),
+    ],
   ];
   for (const [path, text] of reports) {
-    if (!readFileSync(path, 'utf8').includes(text)) {
+    if (!text.test(readFileSync(path, 'utf8'))) {
       problems.push(`${path} does not contain ${text}.`);
     }
   }

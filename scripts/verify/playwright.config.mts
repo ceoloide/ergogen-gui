@@ -126,9 +126,11 @@ const buildEnv = {
   VITE_PUBLIC_URL: '',
   PUBLIC_URL: '',
 };
+// Vite otherwise starts only one preview server for each project, whatever its
+// port and folder.
 const serve = (dir: string, port: string | undefined) =>
   `pnpm exec vite preview --outDir ${JSON.stringify(dir)}` +
-  ` --host 127.0.0.1 --port ${port} --strictPort`;
+  ` --host 127.0.0.1 --port ${port} --strictPort --bypass-lock`;
 // The build command, followed by the creation of its marker, or nothing when
 // the marker exists. `&&` creates the marker only when the build succeeds.
 const buildOnce = (dir: string, build: string) => {

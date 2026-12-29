@@ -197,9 +197,10 @@ VALIDATE_MAX_PARALLEL=2 VITEST_MAX_WORKERS=2 pnpm validate
 `playwright.config.mts` builds production apps with unique `VITE_BUILD_ID`
 values and serves each build with `vite preview --strictPort` on its own free
 loopback port. It also starts the dev server of `pnpm dev`, which serves its ID
-at `build-id.txt` too. `e2e/global-setup.ts` fails the run unless every
-server's `build-id.txt` matches its expected ID. Playwright runs these
-projects:
+at `build-id.txt` too. Each server gets `--bypass-lock`, because Vite otherwise
+starts only one preview server and one dev server for each project.
+`e2e/global-setup.ts` fails the run unless every server's `build-id.txt` matches
+its expected ID. Playwright runs these projects:
 
 - `chromium` serves `dist/` at base `/` and runs all specs except the update
   drill.
@@ -307,12 +308,13 @@ file that differs, it keeps one copy of each version in
 `reports/reproducible-build/files/<sha256>/<path>`. It keeps no other copy of
 `dist`.
 
-`vite.config.mts` sets `build.commonjsOptions.strictRequires` to `true`, so
-Rollup wraps every CommonJS module in a function that runs on its first
-`require`, as Node.js does. With the default, `"auto"`, Rollup wraps a module
-only when it finds the module in a cycle or behind a conditional `require`, and
-that finding depends on the order in which modules finish loading. Builds of
-one commit then bundled mathjs in the Ergogen worker in different ways
+Rolldown, the bundler of Vite 8, puts each CommonJS module that it bundles in a
+function that runs on its first `require`, as Node.js does. This needs no
+option, and Vite 8 ignores `build.commonjsOptions`. Rollup, the bundler of
+Vite 7 and earlier, wrapped a module only when it found the module in a cycle or
+behind a conditional `require`, and that finding depended on the order in which
+modules finished loading. Builds of one commit then bundled mathjs in the
+Ergogen worker in different ways
 ([#383](https://github.com/ceoloide/ergogen-gui/issues/383)).
 
 ### Mutation testing
@@ -484,6 +486,9 @@ To update KiCanvas:
 `src/workers/openjscad.ts` is the only module that imports
 `public/dependencies/openjscad.js`. It gives the bundle types, and
 `no-restricted-imports` in `eslint.config.mjs` rejects any other import of it.
+The plugin `openjscad-module` of `vite.config.mts` marks the bundle as an ES
+module in the worker build. Without it, Rolldown reads the bundle as CommonJS,
+and the bundle does not set the global that the module reads.
 To replace the bundle, change that module and `SOURCES.json` with it.
 
 ## Generation
