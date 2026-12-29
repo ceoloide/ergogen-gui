@@ -86,7 +86,7 @@
     "metrics": "node scripts/ci/metrics.mts",
     "predev": "pnpm run build-ergogen",
     "pretest:unit": "./patch/patch_ergogen.sh",
-    "pretest:contract": "pnpm build-ergogen"
+    "pretest:contract": "./patch/patch_ergogen.sh"
   },
   "browserslist": {
     "production": [
