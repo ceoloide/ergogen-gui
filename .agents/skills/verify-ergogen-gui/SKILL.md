@@ -42,7 +42,8 @@ top-level `test(...)`, `journey.step(...)`, no `waitForTimeout`, no
   instead of branching on control visibility.
 - **Screenshots**: after each step, the fixture waits until no generation runs
   or is due before it takes the screenshot. A journey needs no wait of its own
-  for that.
+  for that. It also undoes a sideways scroll of a box with `overflow: hidden`,
+  which Playwright can scroll and a user cannot.
 - **Timeouts and assertions**: give generation waits a 30 s timeout. Record
   proven values with `journey.observe(name, value)`. Prove outcomes (e.g.
   generated SVG size or downloaded file content), not just control visibility.

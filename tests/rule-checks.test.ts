@@ -176,7 +176,7 @@ describe('checks for each rule in AGENTS.md', () => {
     const markdown = [
       '| Rule | Check | Status |',
       '| --- | --- | --- |',
-      '| Known | `script:typecheck`, `eslint:import/no-cycle`, `budget:by_test_id`, `test:tests/checked-files.test.ts` | enforced. |',
+      '| Known | `script:typecheck`, `eslint:import/no-restricted-paths`, `budget:by_test_id`, `test:tests/checked-files.test.ts` | enforced. |',
       '| Unenforced | none | unenforced. |',
       '| Script | `script:no-such-script` | enforced. |',
       '| Lint | `eslint:no-such-rule` | enforced. |',

@@ -34,6 +34,9 @@ const UNCHECKED: Record<string, readonly string[]> = {
     'public/robots.txt',
   ],
   'pnpm writes it': ['pnpm-lock.yaml'],
+  'The preview workflow verifies its pinned SHA-256': [
+    '.github/preview/package-lock.json',
+  ],
   'Vendored third-party bundles': [
     'public/dependencies/*.js',
     'public/dependencies/*.LICENSE.md',
