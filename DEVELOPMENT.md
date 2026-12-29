@@ -381,6 +381,48 @@ unless it opts in. A manual run needs no variable. It has a read-only token and
 uses no secret. It uploads `reports/metrics.json` and
 `reports/mutation/` as an artifact of the run, which GitHub keeps for 30 days.
 
+#### Incremental runs
+
+While you work on the four files or their tests, you can run Stryker in
+incremental mode. It runs again only the mutants that your change can affect,
+and takes the other results from your last incremental run:
+
+```bash
+pnpm test:mutation --incremental
+```
+
+Do not put `--` before `--incremental`. pnpm passes the `--` on to Stryker,
+which then reads the flag as the path of a configuration file and fails with
+`Invalid config file "--incremental". File does not exist!`.
+
+The first run has no earlier result, so it runs every mutant. Each incremental
+run stores its results in `reports/stryker-incremental.json`, which Git ignores.
+It also writes the full reports to `reports/mutation/`, so
+`pnpm check:survivors` and `pnpm metrics` work as after any run. Deleting
+`reports/mutation/` keeps the stored results.
+
+Stryker compares only the four mutated files and the test files with the stored
+results. It does not see a change to anything else, such as another module that
+they import, `src/setupTests.tsx`, `vitest.config.mts`, `stryker.config.json`,
+or a dependency. It also misses code above the first test of a test file, such
+as a `vi.mock`, and a changed test of a static mutant, which runs only while a
+file loads. After such a change, run every mutant again and replace the stored
+results:
+
+```bash
+pnpm test:mutation --incremental --force
+```
+
+Keep `--incremental` in that command, or Stryker leaves the stored results as
+they are. A run without it, such as the one of `mutation.yaml`, neither reads
+nor writes them.
+
+On a shared machine with 24 logical CPUs, on 2026-12-29, a run without
+`--incremental` took 217 s, the first incremental run 199 s, and a repeat with
+no change 47 s. The repeat reused all 934 results, with the same status for
+each mutant and the same score, 89.40%, as the first. Most of its time is the
+initial test run, which every Stryker run does.
+
 ### Engine contract tests
 
 `tests/engine-contract/` holds the tests and fixtures that run the real engine
