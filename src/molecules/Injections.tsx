@@ -9,6 +9,7 @@ import { useInjectionConflictResolution } from '../hooks/useInjectionConflictRes
 import ConflictResolutionDialog from './ConflictResolutionDialog';
 import Title from '../atoms/Title';
 import { classifyInjectionType, trackEvent } from '../utils/analytics';
+import { isValidInjection } from '../utils/injections';
 import { reportRejection } from '../utils/reportRejection';
 import { isFeatureEnabled } from '../utils/featureFlags';
 import { newOutlineCode } from '../utils/svgOutline';
@@ -145,23 +146,16 @@ const Injections = ({
     Array.isArray(injectionInput) &&
     injectionInput.length > 0
   ) {
-    for (let i = 0; i < injectionInput.length; i++) {
-      const injection = injectionInput[i];
-      if (injection.length === 3) {
+    for (const [key, injection] of injectionInput.entries()) {
+      if (isValidInjection(injection)) {
+        const [type, name, content] = injection;
         let collection = templates;
-        if (injection[0] === 'footprint') {
+        if (type === 'footprint') {
           collection = footprints;
-        } else if (injection[0] === 'outline') {
+        } else if (type === 'outline') {
           collection = outlines;
-        } else if (injection[0] === 'template') {
-          collection = templates;
         }
-        collection.push({
-          key: i,
-          type: injection[0],
-          name: injection[1],
-          content: injection[2],
-        });
+        collection.push({ key, type, name, content });
       }
     }
   }
@@ -237,8 +231,7 @@ const Injections = ({
     if (!files || files.length === 0) return;
 
     const newInjections: string[][] = [];
-    for (let i = 0; i < files.length; i++) {
-      const file = files[i];
+    for (const file of files) {
       if (isInjectionFile(file)) {
         const content = await file.text();
         const name = file.name.replace(/\.(js|svg)$/, '');
@@ -268,8 +261,7 @@ const Injections = ({
     if (!files || files.length === 0) return;
 
     const newInjections: string[][] = [];
-    for (let i = 0; i < files.length; i++) {
-      const file = files[i];
+    for (const file of files) {
       if (isInjectionFile(file)) {
         const content = await file.text();
         // webkitRelativePath looks like "foldername/subfolder/file.js"

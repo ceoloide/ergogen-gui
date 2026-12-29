@@ -202,6 +202,7 @@ const SideNavigation: React.FC<SideNavigationProps> = ({
       e.preventDefault();
 
       const touch = e.touches[0];
+      if (!touch) return;
       const deltaX = touch.clientX - startXRef.current;
       const newWidth = startWidthRef.current + deltaX;
       const maxWidth = Math.min(600, window.innerWidth * 0.9);
@@ -239,14 +240,11 @@ const SideNavigation: React.FC<SideNavigationProps> = ({
   const handleResizeStart = (e: React.MouseEvent | React.TouchEvent) => {
     e.preventDefault();
     e.stopPropagation();
+    const pointer = 'touches' in e ? e.touches[0] : e;
+    if (!pointer) return;
     isResizingRef.current = true;
     startWidthRef.current = panelWidth;
-
-    if ('touches' in e) {
-      startXRef.current = e.touches[0].clientX;
-    } else {
-      startXRef.current = e.clientX;
-    }
+    startXRef.current = pointer.clientX;
 
     document.body.style.cursor = 'col-resize';
     document.body.style.userSelect = 'none';

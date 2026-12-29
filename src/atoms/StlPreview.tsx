@@ -300,31 +300,22 @@ const SceneContent: React.FC<{ stl: string | ArrayBuffer | Uint8Array }> = ({
         let vertexMatch;
 
         // Parse normals
-        const normalMatches: number[][] = [];
+        const normalMatches: [number, number, number][] = [];
         while ((normalMatch = patternNormal.exec(stlString)) !== null) {
-          normalMatches.push([
-            parseFloat(normalMatch[1]),
-            parseFloat(normalMatch[2]),
-            parseFloat(normalMatch[3]),
-          ]);
+          const [, x = '', y = '', z = ''] = normalMatch;
+          normalMatches.push([parseFloat(x), parseFloat(y), parseFloat(z)]);
         }
 
         // Parse vertices
         let normalIndex = 0;
         while ((vertexMatch = patternVertex.exec(stlString)) !== null) {
-          vertices.push(
-            parseFloat(vertexMatch[1]),
-            parseFloat(vertexMatch[2]),
-            parseFloat(vertexMatch[3])
-          );
+          const [, x = '', y = '', z = ''] = vertexMatch;
+          vertices.push(parseFloat(x), parseFloat(y), parseFloat(z));
 
           // Assign normal to each vertex (3 vertices per facet)
-          if (normalMatches[normalIndex]) {
-            normals.push(
-              normalMatches[normalIndex][0],
-              normalMatches[normalIndex][1],
-              normalMatches[normalIndex][2]
-            );
+          const normal = normalMatches[normalIndex];
+          if (normal) {
+            normals.push(...normal);
           }
 
           // Move to next normal after 3 vertices

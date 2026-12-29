@@ -10,6 +10,7 @@ import {
   createInjectionModule,
   loadOutline,
 } from '../utils/injectionEvaluator';
+import { isValidInjection } from '../utils/injections';
 
 console.log('<-> Ergogen worker module starting...');
 
@@ -95,7 +96,7 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
     // Handle code injections if provided
     if (injectionInput && Array.isArray(injectionInput)) {
       for (const injection of injectionInput) {
-        if (Array.isArray(injection) && injection.length === 3) {
+        if (isValidInjection(injection)) {
           const [inj_type, inj_name, inj_text] = injection;
           if (inj_type === 'outline') {
             injectOutline(inj_name, inj_text, warnings);

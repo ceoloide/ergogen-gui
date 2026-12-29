@@ -310,9 +310,9 @@ const getNextIndexForPattern = (
 ) => {
   let maxVal = 0;
   for (const c of configsList) {
-    const match = c.name.match(pattern);
-    if (match) {
-      const val = parseInt(match[1], 10);
+    const digits = c.name.match(pattern)?.[1];
+    if (digits) {
+      const val = parseInt(digits, 10);
       if (!isNaN(val) && val > maxVal) {
         maxVal = val;
       }
@@ -1117,7 +1117,7 @@ const ConfigContextProvider = ({
       if (!Object.hasOwn(routedPcbsRef.current, routedName)) return;
       const { [routedName]: deleted, ...rest } = routedPcbsRef.current;
       updateRoutedPcbs(rest);
-      setRoutingNotice(deleted.sourceName, null);
+      if (deleted) setRoutingNotice(deleted.sourceName, null);
     },
     [updateRoutedPcbs, setRoutingNotice]
   );
@@ -1458,7 +1458,7 @@ const ConfigContextProvider = ({
             for (const name of Object.keys(newResults.cases)) {
               const caseObj = newResults.cases[name];
               if (caseObj?.jscad) {
-                newResults.cases[name].stl = undefined;
+                caseObj.stl = undefined;
               }
             }
 

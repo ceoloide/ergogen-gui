@@ -23,13 +23,13 @@ if (!build || !copy || !buildId) {
 
 const read = (name: string) => readFileSync(join(build, name), 'utf8');
 
-function replaceOnce(name: string, from: string, to: string) {
+const replaceOnce = (name: string, from: string, to: string) => {
   const [before, after, ...others] = read(name).split(from);
   if (before === undefined || after === undefined || others.length > 0) {
     throw new Error(`${join(build, name)} must hold ${from} exactly once.`);
   }
   return `${before}${to}${after}`;
-}
+};
 
 const metaTag = (id: string) =>
   `<meta name="ergogen-build-id" content="${id}">`;

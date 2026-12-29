@@ -387,20 +387,21 @@ const main = async (args: string[]): Promise<number> => {
   try {
     ownFiles = ownDeclarationFiles();
     const outcomes = await Promise.allSettled(
-      projects.map((project) =>
-        checkInWorker({
+      projects.map(async (project) => ({
+        project,
+        ...(await checkInWorker({
           configPath: resolve(root, project),
           ownFiles,
           incremental,
-        })
-      )
+        })),
+      }))
     );
     // When several checks fail, the first project's error is reported, not the
     // error that happened first.
-    outcomes.forEach((outcome, index) => {
+    for (const outcome of outcomes) {
       if (outcome.status === 'rejected') throw outcome.reason;
-      results.push({ project: projects[index], ...outcome.value });
-    });
+      results.push(outcome.value);
+    }
   } catch (error) {
     console.error(error instanceof Error ? error.message : error);
     return 2;

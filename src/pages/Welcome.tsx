@@ -532,7 +532,7 @@ const Welcome = () => {
       val.includes('/') &&
       !val.includes('github.com/') &&
       !val.includes('codeberg.org/') &&
-      val.split('/')[0].includes('.')
+      val.split('/')[0]?.includes('.')
     ) {
       setProvider('forgejo');
     }
