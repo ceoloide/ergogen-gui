@@ -107,39 +107,37 @@ function shots(dir: string, result: JourneyResult | null): Shot[] {
  * follows the step before it in the base.
  */
 function pairShots(head: Shot[], base: Shot[]) {
-  const keys = (shots: Shot[]) => {
+  const keyed = (shots: Shot[]) => {
     const seen = new Map<string, number>();
-    return shots.map(({ step }) => {
-      const occurrence = (seen.get(step) ?? 0) + 1;
-      seen.set(step, occurrence);
-      return `${occurrence} ${step}`;
+    return shots.map((shot) => {
+      const occurrence = (seen.get(shot.step) ?? 0) + 1;
+      seen.set(shot.step, occurrence);
+      return { key: `${occurrence} ${shot.step}`, shot };
     });
   };
-  const headKeys = keys(head);
-  const baseKeys = keys(base);
-  const inHead = new Set(headKeys);
-  const baseIndex = new Map(baseKeys.map((key, index) => [key, index]));
+  const headShots = keyed(head);
+  const baseShots = keyed(base);
+  const inHead = new Set(headShots.map(({ key }) => key));
+  const baseIndex = new Map(baseShots.map(({ key }, index) => [key, index]));
   const pairs: { step: string; head?: Shot; base?: Shot }[] = [];
   let nextBase = 0;
   const placeBaseOnly = (end: number) => {
-    for (; nextBase < end; nextBase += 1) {
-      if (!inHead.has(baseKeys[nextBase])) {
-        pairs.push({ step: base[nextBase].step, base: base[nextBase] });
-      }
+    for (const { key, shot } of baseShots.slice(nextBase, end)) {
+      if (!inHead.has(key)) pairs.push({ step: shot.step, base: shot });
     }
   };
-  headKeys.forEach((key, index) => {
+  for (const { key, shot } of headShots) {
     const match = baseIndex.get(key);
     if (match !== undefined) {
       placeBaseOnly(match);
       nextBase = Math.max(nextBase, match + 1);
     }
     pairs.push({
-      step: head[index].step,
-      head: head[index],
+      step: shot.step,
+      head: shot,
       base: match === undefined ? undefined : base[match],
     });
-  });
+  }
   placeBaseOnly(base.length);
   return pairs;
 }

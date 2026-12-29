@@ -124,7 +124,7 @@ test.describe('Banners and dialogs on a phone', () => {
 
   const openWithTwoBanners = async (page: Page) => {
     await page.addInitScript(
-      ([key, config]) => {
+      ({ key, config }) => {
         localStorage.setItem(
           key,
           JSON.stringify({
@@ -138,7 +138,7 @@ test.describe('Banners and dialogs on a phone', () => {
           })
         );
       },
-      [MULTI_CONFIG_STORAGE_KEY, warningAndErrorConfig]
+      { key: MULTI_CONFIG_STORAGE_KEY, config: warningAndErrorConfig }
     );
     await page.goto('/');
     await expect(

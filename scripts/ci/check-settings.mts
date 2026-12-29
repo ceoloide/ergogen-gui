@@ -147,8 +147,9 @@ export async function checkSettings(
     await reader.json(`repos/${repo}/rulesets?includes_parents=false`),
     'rulesets'
   ).filter((ruleset) => ruleset.name === proposal.ruleset.name);
+  const [ruleset] = named;
   let rulesetId: number | undefined;
-  if (named.length === 0) {
+  if (ruleset === undefined) {
     problems.push(
       `no ruleset is named "${proposal.ruleset.name}": the proposal is not applied`
     );
@@ -156,10 +157,10 @@ export async function checkSettings(
     problems.push(
       `${named.length} rulesets are named "${proposal.ruleset.name}"; keep one`
     );
-  } else if (typeof named[0].id !== 'number') {
+  } else if (typeof ruleset.id !== 'number') {
     throw new ApiShapeError('rulesets[].id is not a number');
   } else {
-    rulesetId = named[0].id;
+    rulesetId = ruleset.id;
     const live = object(
       await reader.json(`repos/${repo}/rulesets/${rulesetId}`),
       'ruleset'

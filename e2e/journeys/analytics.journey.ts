@@ -159,7 +159,7 @@ test('sends usage metrics from a browser tab until the user turns them off', asy
       '/new?from=MarkerFrom',
       `${origin}/new`,
     ],
-  ]) {
+  ] as const) {
     await journey.step(name, async () => {
       const opened = await openAppFrom(page, from);
       expect(opened.referrer, 'the referrer that the browser gives').toBe(

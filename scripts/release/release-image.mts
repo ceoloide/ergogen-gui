@@ -225,9 +225,14 @@ async function loadSteps(file: string): Promise<Steps> {
   return steps as Steps;
 }
 
+const isFourNumbers = (
+  numbers: number[]
+): numbers is [number, number, number, number] =>
+  numbers.length === 4 && numbers.every((n) => Number.isFinite(n));
+
 function parseZoom(text: string): Region {
   const numbers = text.split(',').map(Number);
-  if (numbers.length !== 4 || numbers.some((n) => !Number.isFinite(n))) {
+  if (!isFourNumbers(numbers)) {
     throw new UsageError(
       `--zoom takes four numbers, x,y,width,height, not ${text}.`
     );

@@ -34,17 +34,19 @@ const listen = () =>
     server.on('error', reject);
     server.listen(0, '127.0.0.1', () => resolve(server));
   });
-const reserved = await Promise.all(portVariables.map(listen));
-reserved.forEach((server, index) => {
+const reserved = await Promise.all(
+  portVariables.map(async (name) => ({ name, server: await listen() }))
+);
+for (const { name, server } of reserved) {
   const address = server.address();
   if (!address || typeof address === 'string') {
     throw new Error('Could not allocate a browser-test port');
   }
-  process.env[portVariables[index]] = String(address.port);
-});
+  process.env[name] = String(address.port);
+}
 await Promise.all(
   reserved.map(
-    (server) =>
+    ({ server }) =>
       new Promise<void>((resolve, reject) =>
         server.close((error) => (error ? reject(error) : resolve()))
       )
@@ -176,15 +178,15 @@ const devProjectsAndServers = () => {
 const extras = runsExtras
   ? [subpathProjectsAndServers(), devProjectsAndServers()]
   : [];
-const extraServers = extras.flatMap(({ webServer }) => webServer);
 // Without the root build, whose `pnpm build` runs prebuild, the first subpath
 // build prepares the engine itself.
-if (!runsRoot) {
-  extraServers[0] = {
-    ...extraServers[0],
-    command: `pnpm run build-ergogen && ${extraServers[0].command}`,
-  };
-}
+const extraServers = extras
+  .flatMap(({ webServer }) => webServer)
+  .map((server, index) =>
+    !runsRoot && index === 0
+      ? { ...server, command: `pnpm run build-ergogen && ${server.command}` }
+      : server
+  );
 
 export default defineConfig({
   testDir: './e2e',

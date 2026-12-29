@@ -202,11 +202,14 @@ const main = (projects: string[]): number => {
   }
 
   let ownFiles: Set<string>;
-  const results: ReturnType<typeof checkProject>[] = [];
+  const results: ({ project: string } & ReturnType<typeof checkProject>)[] = [];
   try {
     ownFiles = ownDeclarationFiles();
     for (const project of projects) {
-      results.push(checkProject(resolve(root, project), ownFiles));
+      results.push({
+        project,
+        ...checkProject(resolve(root, project), ownFiles),
+      });
     }
   } catch (error) {
     console.error(error instanceof Error ? error.message : error);
@@ -215,8 +218,7 @@ const main = (projects: string[]): number => {
 
   let failed = false;
   const covered = new Set<string>();
-  projects.forEach((project, index) => {
-    const { checked, findings } = results[index];
+  for (const { project, checked, findings } of results) {
     checked.forEach((file) => covered.add(file));
     const names = checked.map((file) => relative(root, file)).sort();
     console.log(`${project}: ${names.join(', ') || 'no declaration files'}`);
@@ -224,7 +226,7 @@ const main = (projects: string[]): number => {
       failed = true;
       process.stderr.write(formatFindings(findings));
     }
-  });
+  }
   for (const file of [...ownFiles].sort()) {
     if (!covered.has(file)) {
       failed = true;

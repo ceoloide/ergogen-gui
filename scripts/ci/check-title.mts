@@ -62,8 +62,15 @@ export function titleProblem(title: string): string | undefined {
   if (title.startsWith('Revert "')) {
     return 'Write revert: and the subject of the reverted commit, instead of Revert "...".';
   }
-  const { type, scope, breaking, colon, space, description } =
-    titleParts.exec(title)!.groups!;
+  // Every group but the scope takes part in each match, if only as ''.
+  const {
+    type = '',
+    scope,
+    breaking = '',
+    colon = '',
+    space = '',
+    description = '',
+  } = titleParts.exec(title)!.groups!;
   if (type === '') return `Start with a type: ${TYPES.join(', ')}.`;
   if (!isType(type)) {
     return isType(type.toLowerCase())
@@ -98,7 +105,7 @@ export function messageProblem(
   message: string,
   { allowAutosquash }: { allowAutosquash: boolean }
 ): string | undefined {
-  const [subject, secondLine = ''] = message.split('\n');
+  const [subject = '', secondLine = ''] = message.split('\n');
   if (allowAutosquash && /^(fixup|squash|amend)! /.test(subject)) {
     return undefined;
   }
@@ -126,6 +133,9 @@ export function cleanMessage(text: string): string {
     .join('\n')
     .replace(/^\n+/, '');
 }
+
+/** The first line of a commit message. */
+const subjectOf = (message: string) => message.split('\n')[0] ?? '';
 
 interface Check {
   /** What the check read, such as "The title". */
@@ -167,7 +177,7 @@ function checkMessageFile(file: string): number {
   return report([
     {
       name: 'The commit message',
-      text: message.split('\n')[0],
+      text: subjectOf(message),
       problem: messageProblem(message, { allowAutosquash: true }),
     },
   ]);
@@ -194,7 +204,7 @@ function checkPullRequest(): number {
     }
     checks.push({
       name: 'The message of the one commit',
-      text: message.split('\n')[0],
+      text: subjectOf(message),
       problem: messageProblem(message, { allowAutosquash: false }),
     });
   }
@@ -203,8 +213,9 @@ function checkPullRequest(): number {
 
 function main(args: readonly string[]): number {
   if (args.length === 0) return checkPullRequest();
-  if (args.length === 2 && args[0] === '--message-file') {
-    return checkMessageFile(args[1]);
+  const [option, file, ...rest] = args;
+  if (option === '--message-file' && file !== undefined && rest.length === 0) {
+    return checkMessageFile(file);
   }
   console.error(
     `${tag} Usage: node scripts/ci/check-title.mts [--message-file <file>]`
