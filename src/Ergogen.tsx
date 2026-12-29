@@ -33,6 +33,7 @@ import OfflineOption from './atoms/OfflineOption';
 import type { PwaState } from './App';
 
 import { classifyInjectionType, trackEvent } from './utils/analytics';
+import { reportRejection } from './utils/reportRejection';
 import ShareDialog from './molecules/ShareDialog';
 import AutoroutingSettingsPanel from './molecules/AutoroutingSettingsPanel';
 import { createZip } from './utils/zip';
@@ -368,11 +369,13 @@ const Ergogen = ({ pwaState }: ErgogenProps) => {
       }
       if (configContext) {
         trackEvent('shortcut_used', { action: 'generate' });
-        configContext.generateNow(
-          getLatestConfigInput(configContext),
-          configContext.injectionInput,
-          { pointsonly: false, isManual: true }
-        );
+        configContext
+          .generateNow(
+            getLatestConfigInput(configContext),
+            configContext.injectionInput,
+            { pointsonly: false, isManual: true }
+          )
+          .catch(reportRejection(configContext.setError, 'Failed to generate'));
       }
     },
     {
@@ -559,7 +562,18 @@ const Ergogen = ({ pwaState }: ErgogenProps) => {
       configContext.injectionInput,
       configContext.debug,
       configContext.stlPreview
+    ).catch(
+      reportRejection(configContext.setError, 'Failed to create the archive')
     );
+  };
+
+  const handleGenerate = () => {
+    configContext
+      .generateNow(latestConfigInput, configContext.injectionInput, {
+        pointsonly: false,
+        isManual: true,
+      })
+      .catch(reportRejection(configContext.setError, 'Failed to generate'));
   };
 
   return (
@@ -594,13 +608,7 @@ const Ergogen = ({ pwaState }: ErgogenProps) => {
             {configContext.showConfig && (
               <>
                 <GenerateIconButton
-                  onClick={() =>
-                    configContext.generateNow(
-                      latestConfigInput,
-                      configContext.injectionInput,
-                      { pointsonly: false, isManual: true }
-                    )
-                  }
+                  onClick={handleGenerate}
                   aria-label="Generate configuration"
                   data-testid="mobile-generate-button"
                 >
@@ -672,13 +680,7 @@ const Ergogen = ({ pwaState }: ErgogenProps) => {
                     <StyledConfigEditor data-testid="config-editor" />
                     <ButtonContainer>
                       <GrowButton
-                        onClick={() =>
-                          configContext.generateNow(
-                            latestConfigInput,
-                            configContext.injectionInput,
-                            { pointsonly: false, isManual: true }
-                          )
-                        }
+                        onClick={handleGenerate}
                         aria-label="Generate configuration"
                         data-testid="generate-button"
                       >

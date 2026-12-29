@@ -103,14 +103,16 @@ than through an import that Vite resolves, such as a worker that `new URL()`
 names or an import with a computed path, when the script does not list that
 test as one that reads the file. It misses an error in a declaration
 file that a changed module causes when the declaration file imports that module.
-No declaration file imports a module of the repository today. It also misses a
-changed file that a tool reads for every file it checks, when the rules in the
-script do not list that file. CI catches what the command misses: on each pull
-request, the validation jobs run every check in full in about two minutes, and
-the required `lint-and-test` check fails unless they all pass, as
-[CI and deployment](#ci-and-deployment) describes. So run
-`pnpm validate:changed` before every commit, as `AGENTS.md` requires, and run
-`pnpm precommit` when you want every check of `pnpm validate:fast` locally.
+No declaration file imports a module of the repository today. It misses an error
+of an ESLint rule that reads types, in a file that did not change, when a
+changed type causes it. It also misses a changed file that a tool reads for
+every file it checks, when the rules in the script do not list that file. CI
+catches what the command misses: on each pull request, the validation jobs run
+every check in full in about two minutes, and the required `lint-and-test` check
+fails unless they all pass, as [CI and deployment](#ci-and-deployment)
+describes. So run `pnpm validate:changed` before every commit, as `AGENTS.md`
+requires, and run `pnpm precommit` when you want every check of
+`pnpm validate:fast` locally.
 
 A Vite build does not check types. Only the three steps of `pnpm typecheck`
 check types, and `pnpm validate:fast` runs each of them as a stage. Husky and
@@ -285,8 +287,8 @@ build-time settings:
   `scripts/eslint/ergogen-rules.mjs` (no CSS imports, `$`-prefixed styled
   props, no hardcoded hex colors, no inline ESLint config comments, no skipped
   or focused tests, and Playwright journey invariants) plus worker global
-  restrictions, control ARIA labels, and the import bans on the autorouter and
-  the vendored bundles.
+  restrictions, control ARIA labels, the import bans on the autorouter and
+  the vendored bundles, and the rules for promises and switches in `src/`.
 
 ### Reproducible build
 
@@ -428,6 +430,14 @@ earlier layer, such as a shared type to `src/types`. `LAYER_EXCEPTIONS` in
 file, one import, and an expiry date. After that date, the import fails lint.
 `import/no-cycle` rejects import cycles in `src`. It skips `import type`
 declarations, because the build removes them.
+
+Three more rules for `src` read types from the project of `tsconfig.json`:
+`no-floating-promises`, `no-misused-promises`, and
+`switch-exhaustiveness-check` of `@typescript-eslint`. An event handler or an
+effect that starts asynchronous work must handle its failure. Await the work
+where an error is already caught, or add `.catch(reportRejection(...))` from
+`src/utils/reportRejection.ts`, which shows the error to the user and reports
+it.
 
 `public/dependencies` contains KiCanvas, which `index.html` loads for PCB
 previews, and OpenJSCAD, which `jscad.worker.ts` uses for case previews and STL

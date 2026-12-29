@@ -17,6 +17,7 @@ import { mapSeparateToInjectionsArray } from '../utils/ergogenBundleLoader';
 import Button from '../atoms/Button';
 import ConflictResolutionDialog from '../molecules/ConflictResolutionDialog';
 import { trackError, trackEvent, classifyFileType } from '../utils/analytics';
+import { reportRejection } from '../utils/reportRejection';
 import { useInjectionConflictResolution } from '../hooks/useInjectionConflictResolution';
 import GithubIcon from '../atoms/GithubIcon';
 import CodebergIcon from '../atoms/CodebergIcon';
@@ -586,7 +587,7 @@ const Welcome = () => {
       (shouldNavigate || hasRemoteUrlParam) &&
       configContext?.configInput
     ) {
-      navigate('/');
+      void navigate('/');
       setShouldNavigate(false);
     }
   }, [shouldNavigate, currentConflict, configContext?.configInput, navigate]);
@@ -938,13 +939,20 @@ const Welcome = () => {
     }
   };
 
+  const reportLoadFailure = reportRejection(
+    configContext?.setError,
+    'Failed to load the configuration'
+  );
+
   return (
     <WelcomePageWrapper
       $isDragging={isDragging}
       onDragEnter={handleDragEnter}
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
-      onDrop={handleDrop}
+      onDrop={(event) => {
+        handleDrop(event).catch(reportLoadFailure);
+      }}
       data-testid="welcome-page-wrapper"
     >
       <DropOverlay $isVisible={isDragging}>
@@ -954,7 +962,11 @@ const Welcome = () => {
         <ConflictResolutionDialog
           injectionName={currentConflict.name}
           injectionType={currentConflict.type}
-          onResolve={handleConflictResolution}
+          onResolve={(action, applyToAll) => {
+            handleConflictResolution(action, applyToAll).catch(
+              reportLoadFailure
+            );
+          }}
           onCancel={handleConflictCancel}
           data-testid="conflict-dialog"
         />
@@ -972,7 +984,9 @@ const Welcome = () => {
             <h2>Start Fresh</h2>
             <p>Begin with a completely blank slate.</p>
             <Button
-              onClick={() => handleSelectExample(emptyConfig)}
+              onClick={() => {
+                handleSelectExample(emptyConfig).catch(reportLoadFailure);
+              }}
               aria-label="Start with empty configuration"
               data-testid="empty-config-button"
             >
@@ -989,7 +1003,9 @@ const Welcome = () => {
               ref={fileInputRef}
               type="file"
               accept=".yaml,.yml,.json,.zip,.ekb"
-              onChange={handleLocalFile}
+              onChange={(event) => {
+                handleLocalFile(event).catch(reportLoadFailure);
+              }}
               disabled={isLoading}
               aria-label="Select local file to load"
               data-testid="local-file-input"
@@ -1115,7 +1131,9 @@ const Welcome = () => {
               {latestConfigs.map((cfg) => (
                 <ExampleCard
                   key={cfg.id}
-                  onClick={() => handleSelectSavedConfig(cfg.id)}
+                  onClick={() => {
+                    handleSelectSavedConfig(cfg.id).catch(reportLoadFailure);
+                  }}
                   aria-label={`Load ${cfg.name} configuration`}
                   data-testid={`saved-config-${cfg.name.toLowerCase().replace(/\s+/g, '-')}`}
                 >
@@ -1153,7 +1171,9 @@ const Welcome = () => {
               {allExamples.map((example) => (
                 <ExampleCard
                   key={example.label}
-                  onClick={() => handleSelectExample(example.value)}
+                  onClick={() => {
+                    handleSelectExample(example.value).catch(reportLoadFailure);
+                  }}
                   aria-label={`Load ${example.label} example`}
                   data-testid={`example-${example.label.toLowerCase().replace(/\s+/g, '-')}`}
                 >

@@ -106,6 +106,7 @@ const BulkDownloadDialog: React.FC<BulkDownloadDialogProps> = ({
     setSelectedIds(next);
   };
 
+  // Reports each failure itself, so its promise never rejects.
   const handleProceed = async () => {
     if (selectedIds.size === 0) return;
     setIsGenerating(true);
@@ -323,7 +324,7 @@ const BulkDownloadDialog: React.FC<BulkDownloadDialogProps> = ({
                 Cancel
               </SecondaryButton>
               <Button
-                onClick={handleProceed}
+                onClick={() => void handleProceed()}
                 disabled={selectedIds.size === 0}
                 size="medium"
               >

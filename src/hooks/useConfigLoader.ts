@@ -25,6 +25,18 @@ export const useConfigLoader = ({
   const hasLoadedRef = useRef(false);
 
   useEffect(() => {
+    const reportLoadFailure = (e: unknown) => {
+      trackError(
+        e instanceof Error ? e : String(e),
+        false,
+        'repository_load',
+        'REPOSITORY_LOAD_FAILED'
+      );
+      showAddressError(
+        `Failed to load from remote repository: ${e instanceof Error ? e.message : String(e)}`
+      );
+    };
+
     const loadInitialConfig = async () => {
       // Check for GitHub/Codeberg URL parameter
       const queryParameters = new URLSearchParams(window.location.search);
@@ -84,15 +96,7 @@ export const useConfigLoader = ({
             result.config
           );
         } catch (e) {
-          trackError(
-            e instanceof Error ? e : String(e),
-            false,
-            'repository_load',
-            'REPOSITORY_LOAD_FAILED'
-          );
-          showAddressError(
-            `Failed to load from remote repository: ${e instanceof Error ? e.message : String(e)}`
-          );
+          reportLoadFailure(e);
         } finally {
           setIsLoading(false);
         }
@@ -101,7 +105,7 @@ export const useConfigLoader = ({
 
     if (!hasLoadedRef.current) {
       hasLoadedRef.current = true;
-      loadInitialConfig();
+      loadInitialConfig().catch(reportLoadFailure);
     }
   }, [processInjectionsWithConflictResolution, setError, showAddressError]); // Run once on mount
 

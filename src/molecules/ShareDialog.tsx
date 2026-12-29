@@ -21,6 +21,7 @@ type ShareDialogProps = {
 /**
  * Copies text to the clipboard with fallback support.
  * Sets the copied state and manages timeout for resetting it.
+ * It reports a failed copy itself, so its promise never rejects.
  *
  * @param text - The text to copy to the clipboard
  * @param setCopied - State setter function to update copied status
@@ -233,7 +234,7 @@ const ShareDialog: React.FC<ShareDialogProps> = ({
   // Auto-copy on mount of Step 2
   useEffect(() => {
     if (step === 2 && shareLink) {
-      copyToClipboardWithFallback(shareLink, setCopied, timeoutRef, () => {
+      void copyToClipboardWithFallback(shareLink, setCopied, timeoutRef, () => {
         trackShareCopy('auto');
       });
     }
@@ -298,7 +299,7 @@ const ShareDialog: React.FC<ShareDialogProps> = ({
   };
 
   const copyToClipboard = () => {
-    copyToClipboardWithFallback(shareLink, setCopied, timeoutRef, () => {
+    void copyToClipboardWithFallback(shareLink, setCopied, timeoutRef, () => {
       trackShareCopy('button');
     });
   };

@@ -17,6 +17,7 @@ import ConflictResolutionDialog from './molecules/ConflictResolutionDialog';
 import { useInjectionConflictResolution } from './hooks/useInjectionConflictResolution';
 import BulkDownloadDialog from './molecules/BulkDownloadDialog';
 import { trackError, trackEvent } from './utils/analytics';
+import { reportRejection } from './utils/reportRejection';
 import * as serviceWorkerRegistration from './serviceWorkerRegistration';
 import guiPkg from '../package.json';
 import { installedEngineVersion } from './utils/engineRequirements';
@@ -458,9 +459,11 @@ const AppContent = ({
         );
       } else {
         configContext.loadPreview(config);
-        configContext.generateNow(config, configContext.injectionInput, {
-          pointsonly: false,
-        });
+        configContext
+          .generateNow(config, configContext.injectionInput, {
+            pointsonly: false,
+          })
+          .catch(reportRejection(configContext.setError, 'Failed to generate'));
       }
     },
     [configContext, processInjectionsWithConflictResolution]
@@ -606,6 +609,11 @@ const AppContent = ({
     sharedConfigToConfirm !== null ||
     currentConflict !== null;
 
+  const reportConflictFailure = reportRejection(
+    configContext?.setError,
+    'Failed to resolve the library conflict'
+  );
+
   return (
     <>
       {sharedConfigToConfirm && (
@@ -620,7 +628,11 @@ const AppContent = ({
         <ConflictResolutionDialog
           injectionName={currentConflict.name}
           injectionType={currentConflict.type}
-          onResolve={handleConflictResolution}
+          onResolve={(action, applyToAll) => {
+            handleConflictResolution(action, applyToAll).catch(
+              reportConflictFailure
+            );
+          }}
           onCancel={handleConflictCancel}
           data-testid="conflict-dialog"
         />
@@ -678,7 +690,11 @@ const AppContent = ({
         <ConflictResolutionDialog
           injectionName={configContext.currentConflict.name}
           injectionType={configContext.currentConflict.type}
-          onResolve={configContext.handleConflictResolution}
+          onResolve={(action, applyToAll) => {
+            configContext
+              .handleConflictResolution(action, applyToAll)
+              .catch(reportConflictFailure);
+          }}
           onCancel={configContext.handleConflictCancel}
           data-testid="conflict-resolution-dialog"
         />

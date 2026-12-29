@@ -1,10 +1,13 @@
 const callOrder: string[] = [];
 let resolveMonaco: (monaco: unknown) => void = () => {};
+let rejectMonaco: (error: unknown) => void = () => {};
+const trackError = vi.hoisted(() => vi.fn());
 
 vi.mock('./utils/analytics', () => ({
   initAnalytics: vi.fn(() => {
     callOrder.push('initAnalytics');
   }),
+  trackError,
 }));
 
 vi.mock('@monaco-editor/react', () => ({
@@ -12,8 +15,9 @@ vi.mock('@monaco-editor/react', () => ({
     config: vi.fn(),
     init: vi.fn(
       () =>
-        new Promise((resolve) => {
+        new Promise((resolve, reject) => {
           resolveMonaco = resolve;
+          rejectMonaco = reject;
         })
     ),
   },
@@ -40,6 +44,11 @@ vi.mock('react-dom/client', () => ({
 }));
 
 describe('application entry point', () => {
+  beforeEach(() => {
+    callOrder.length = 0;
+    vi.resetModules();
+  });
+
   it('initializes analytics before React renders, so the first page_view is never dropped', async () => {
     // Arrange
     document.body.innerHTML = '<div id="root"></div>';
@@ -52,5 +61,24 @@ describe('application entry point', () => {
 
     // Assert
     expect(callOrder).toEqual(['initAnalytics', 'render']);
+  });
+
+  it('reports a fatal error when the editor does not load, because the app cannot render', async () => {
+    // Arrange
+    const error = new Error('Failed to load vs/loader.js');
+    await import('./index');
+
+    // Act
+    rejectMonaco(error);
+
+    // Assert
+    await vi.waitFor(() =>
+      expect(trackError).toHaveBeenCalledWith(
+        error,
+        true,
+        'unhandled_rejection'
+      )
+    );
+    expect(callOrder).toEqual(['initAnalytics']);
   });
 });

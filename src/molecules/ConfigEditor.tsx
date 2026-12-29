@@ -3,6 +3,7 @@ import React, { useCallback, useEffect, useRef } from 'react';
 import debounce from 'lodash.debounce';
 import { useConfigContext } from '../context/ConfigContext';
 import { trackEvent } from '../utils/analytics';
+import { reportRejection } from '../utils/reportRejection';
 
 /**
  * Defines the options for the Monaco Editor instance.
@@ -59,6 +60,7 @@ const ConfigEditor = ({
       injectionInput: string[][] | undefined,
       options?: { pointsonly?: boolean; isManual?: boolean }
     ) => Promise<void>,
+    setError: (_message: string) => {},
     activeConfigId: null as string | null,
     isPreview: false,
     documentVersion: 0,
@@ -71,6 +73,7 @@ const ConfigEditor = ({
     setConfigInput,
     injectionInput,
     generateNow,
+    setError,
     activeConfigId,
     isPreview,
     documentVersion = 0,
@@ -82,6 +85,7 @@ const ConfigEditor = ({
     setConfigInput,
     injectionInput,
     generateNow,
+    setError,
     getDocumentVersion,
   });
   latestPropsRef.current = {
@@ -89,6 +93,7 @@ const ConfigEditor = ({
     setConfigInput,
     injectionInput,
     generateNow,
+    setError,
     getDocumentVersion,
   };
 
@@ -166,6 +171,7 @@ const ConfigEditor = ({
           setConfigInput: applyConfigInput,
           injectionInput: latestInjections,
           generateNow: runGenerateNow,
+          setError: showError,
         } = latestPropsRef.current;
         const currentConfig = editor.getValue();
         // Cancel pending debounces and apply immediately
@@ -176,7 +182,7 @@ const ConfigEditor = ({
         runGenerateNow(currentConfig, latestInjections, {
           pointsonly: false,
           isManual: true,
-        });
+        }).catch(reportRejection(showError, 'Failed to generate'));
       },
     });
   };
