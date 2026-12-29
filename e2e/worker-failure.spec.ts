@@ -2,10 +2,6 @@ import { test, expect } from './fixtures';
 import EmptyYAML from '../src/examples/empty_yaml';
 import { CONFIG_LOCAL_STORAGE_KEY } from '../src/context/constants';
 
-// The service worker would serve its precached copy of the Ergogen worker
-// script, which page.route does not see.
-test.use({ serviceWorkers: 'block' });
-
 // An Ergogen worker script that failed to load left the app generating
 // forever, and Generate did nothing until a reload (#414).
 test('keeps a worker load error and recovers on Generate without a reload', async ({

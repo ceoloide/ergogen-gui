@@ -7,10 +7,6 @@ import {
   type DiagnosticCode,
 } from '../src/diagnostics/catalog';
 
-// The service worker would serve its precached copy of the Ergogen worker
-// script, which page.route does not see.
-test.use({ serviceWorkers: 'block' });
-
 /** Opens the app on `config` and collects what it prints as an error. */
 const openConfig = async (page: Page, config: string) => {
   const errors: string[] = [];

@@ -39,7 +39,6 @@ for (const name of ['infused-kim/diode', 'infused-kimo/isde']) {
         )
       ).toBeVisible({ timeout: 20000 });
       await expect(downloadButton).toBeHidden();
-      await page.screenshot({ path: test.info().outputPath('rejected.png') });
       return;
     }
     await expect(downloadButton).toBeVisible({ timeout: 20000 });
@@ -52,6 +51,5 @@ for (const name of ['infused-kim/diode', 'infused-kimo/isde']) {
     const pcb = await readFile(path, 'utf8');
     expect(pcb.match(/\(module /g)).toHaveLength(2);
     expect(pcb).toContain('GND');
-    await page.screenshot({ path: test.info().outputPath('generated.png') });
   });
 }
