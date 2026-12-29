@@ -211,6 +211,12 @@ its expected ID. Playwright runs these projects:
 - `chromium-dev` runs `dev-server.spec.ts` against the dev server, which
   converts the CommonJS modules of the engine only when it pre-bundles them.
 
+Every project blocks service workers, so no test waits for one to precache the
+app and `page.route` sees the requests for the worker scripts. A spec that tests
+the service worker sets `test.use({ serviceWorkers: 'allow' })`. With the block,
+the app logs `SERVICE_WORKER_FAILED` in the console. The journeys of
+`pnpm verify` have their own configuration and keep service workers.
+
 The update drill copies `dist-subpath-next/`, built with the same base path and
 another build ID, over `dist-subpath-served/`, which `vite preview` reads on
 each request. It verifies that the real service worker waits, shows

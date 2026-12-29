@@ -204,6 +204,10 @@ export default defineConfig({
   ],
   globalSetup: './e2e/global-setup.ts',
   use: {
+    // A service worker installs and precaches the app in every new context,
+    // and serves its own copy of the worker scripts, which page.route does not
+    // see. A spec that tests it sets `serviceWorkers: 'allow'`.
+    serviceWorkers: 'block',
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },
