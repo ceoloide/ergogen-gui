@@ -6,8 +6,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import Plank from '../src/examples/plank';
 import { registerCommunityFootprints } from '../src/workers/communityFootprints';
 
-// Characterizes js-yaml 4.1 where js-yaml 5 behaves differently, so that an
-// upgrade keeps each behavior or changes its expectation on purpose.
+// Pin the app's YAML behavior so upgrades change it only on purpose.
 describe('js-yaml load behavior', () => {
   it.each([
     ['an empty string', ''],
@@ -66,12 +65,12 @@ describe('js-yaml load behavior', () => {
     expect(document).toStrictEqual({ d: new Date('2001-12-14T00:00:00Z') });
   });
 
-  it('loads an integer with underscores as a number', () => {
+  it('keeps `1_000` as text and loads `1000` as a number', () => {
     // Act
-    const document = yaml.load('d: 1_000\n');
+    const document = yaml.load('separated: 1_000\nplain: 1000\n');
 
     // Assert
-    expect(document).toStrictEqual({ d: 1000 });
+    expect(document).toStrictEqual({ separated: '1_000', plain: 1000 });
   });
 
   it('loads `!!binary` as a Uint8Array', () => {

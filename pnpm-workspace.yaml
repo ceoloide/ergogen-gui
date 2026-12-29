@@ -6,3 +6,7 @@ blockExoticSubdeps: false
 allowBuilds:
   core-js: true
   core-js-pure: true
+
+# markdownlint-cli 0.45.0 pins js-yaml to ~4.1.0. Share the app's parser.
+overrides:
+  'markdownlint-cli@0.45.0>js-yaml': '^4.3.2'
