@@ -28,7 +28,9 @@ tests added with this file detect 107, and this file named the other 103. The
 fix of [#432](https://github.com/ceoloide/ergogen-gui/issues/432) replaced the
 code of 4 of them, and the fix of
 [#433](https://github.com/ceoloide/ergogen-gui/issues/433) deleted the code of
-3, so 96 remain.
+3, so 96 remain. The upgrade to Stryker 10.3.0 in
+[#610](https://github.com/ceoloide/ergogen-gui/pull/610) added the
+`BitwiseOperator` mutator, which left 3 more, for 99.
 
 ## Equivalent mutants
 
@@ -176,6 +178,17 @@ next loop sets again before any read. One more step of the expansion loop sets
 - `src/utils/configAnalyzer.ts:66:25-66:27` ArrayDeclaration `["Stryker was here"]`
 - `src/utils/configAnalyzer.ts:67:21-67:27` EqualityOperator `i <= 16`
 - `src/utils/configAnalyzer.ts:70:22-70:28` EqualityOperator `i <= 64`
+
+### SHA-256 keeps one byte of each shifted word
+
+`sha256` reads a byte of a hash word as `(word >>> n) & 0xff`, where `n` is 24,
+16, or 8. `>>>` and `>>` differ only in the top `n` bits, which the shift fills.
+The mask keeps bits 0 to 7, which none of these shifts fills, so both give the
+same byte for every 32-bit word.
+
+- `src/utils/configAnalyzer.ts:122:14-122:25` BitwiseOperator `word >> 24`
+- `src/utils/configAnalyzer.ts:123:14-123:25` BitwiseOperator `word >> 16`
+- `src/utils/configAnalyzer.ts:124:14-124:24` BitwiseOperator `word >> 8`
 
 ### An earlier line already settles the check
 

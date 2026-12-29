@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useRef, type JSX } from 'react';
 
 /**
  * The part of the KiCanvas `BoardViewer` that the preview uses. KiCanvas has

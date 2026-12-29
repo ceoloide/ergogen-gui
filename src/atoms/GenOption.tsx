@@ -143,7 +143,7 @@ const GenOption = ({
   checked,
   disabled = false,
   'aria-label': ariaLabel,
-}: Props): JSX.Element => {
+}: Props): React.JSX.Element => {
   return (
     <OptionContainer>
       <OptionLabel htmlFor={optionId} $disabled={disabled}>
