@@ -1682,6 +1682,16 @@ to run a journey, read its proof, and add a journey, and its
 [feature map](.agents/skills/verify-ergogen-gui/features/README.md) describes
 each feature. `pnpm test:e2e` does not run the journeys.
 
+Each run also keeps how long its phases took, in milliseconds. In
+`result.json`, the `timings` of each step hold the action with its check, the
+wait for a generation, the screenshot with each of its attempts, and the ARIA
+snapshot, and the `timings` of the journey hold their totals.
+`reports/verify/timings.json` holds the builds, the start of the servers, and
+the totals of each journey. A run that reuses a build has no time for it, and a
+base from before the timings has no times for its builds, servers, and
+journeys. `ServerTimings` and `StepTimings` in `scripts/verify/proof.mts`
+describe each field.
+
 `pnpm verify --gallery` runs the journeys at two sizes and writes
 `reports/gallery/index.html`. The desktop size is a window of 1280 × 720, as
 `pnpm verify` runs. The phone size is the Pixel 10 of Playwright 1.65,
@@ -1702,6 +1712,10 @@ screenshots of the base from the `reports/verify` folder of another run,
 outside `reports/verify` and `reports/gallery` of this checkout. The
 [gallery section of the verify skill](.agents/skills/verify-ergogen-gui/SKILL.md#gallery)
 says how to make and read the gallery.
+
+`reports/gallery/timings.json` holds the timings of each run of both sides, and
+the time to check the dependencies of the base, set up its worktree, and write
+the gallery. In CI, it is in the artifact of the gallery.
 
 `pnpm verify --url <url> <feature>...` runs the journeys against the app at
 the URL, such as the [preview of a pull request](#pull-request-previews), and
