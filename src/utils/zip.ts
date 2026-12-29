@@ -27,7 +27,9 @@ export const writeInjections = (
 ) => {
   const folderCache = new Map<string, JSZip>();
   for (const injection of injections) {
-    const [type, name, content] = injection;
+    const [type = 'footprint', name, content = ''] = injection;
+    // The engine worker skips an injection without a name too.
+    if (name === undefined) continue;
     let innerFolderName = 'footprints';
     if (type === 'outline') {
       innerFolderName = 'outlines';

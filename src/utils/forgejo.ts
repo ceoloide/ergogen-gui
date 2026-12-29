@@ -10,8 +10,6 @@ import {
 
 class ForgejoProvider extends BaseGitProvider {
   public parseUrl(url: string) {
-    let owner = '';
-    let repo = '';
     let branch = 'main';
     let filePath: string | undefined;
     let isRepoRoot = true;
@@ -20,13 +18,13 @@ class ForgejoProvider extends BaseGitProvider {
     const host = urlObject.origin;
     const pathSegments = urlObject.pathname.split('/').filter(Boolean);
 
-    if (pathSegments.length < 2) {
+    const [owner, repoSegment] = pathSegments;
+    if (!owner || !repoSegment) {
       throw new Error(
         'Invalid Forgejo/Gitea URL. Must contain owner and repository name.'
       );
     }
-    owner = pathSegments[0];
-    repo = pathSegments[1];
+    let repo = repoSegment;
 
     isRepoRoot =
       pathSegments.length === 2 ||
@@ -40,13 +38,13 @@ class ForgejoProvider extends BaseGitProvider {
         pathSegments[2] === 'src' &&
         (pathSegments[3] === 'branch' || pathSegments[3] === 'commit')
       ) {
-        branch = pathSegments[4];
+        branch = pathSegments[4] ?? branch;
         filePath = pathSegments.slice(5).join('/');
       } else {
         filePath = pathSegments.slice(2).join('/');
       }
     } else if (pathSegments.length === 5) {
-      branch = pathSegments[4];
+      branch = pathSegments[4] ?? branch;
     }
 
     if (repo.endsWith('.git')) {

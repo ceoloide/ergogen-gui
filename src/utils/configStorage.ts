@@ -140,15 +140,14 @@ export const migrateConfigStorage = (
     legacyConfig: null,
     singleConfig: null,
   };
-  if (added.length === 0) {
+  const lastAdded = added.at(-1);
+  if (!lastAdded) {
     return { container, stored: withoutLegacyKeys, readError };
   }
 
   const migrated: MultiConfigContainer = {
     version: 2,
-    activeConfigId: copiedBefore
-      ? container.activeConfigId
-      : added[added.length - 1].id,
+    activeConfigId: copiedBefore ? container.activeConfigId : lastAdded.id,
     configs: [...container.configs, ...added],
   };
   return {

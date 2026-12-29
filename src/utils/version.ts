@@ -192,11 +192,11 @@ export const compareVersions = (
   v1: [number, number, number],
   v2: [number, number, number]
 ): boolean => {
-  for (let i = 0; i < 3; i++) {
-    if (v1[i] > v2[i]) return true;
-    if (v1[i] < v2[i]) return false;
-  }
-  return true; // Equal
+  const [major1, minor1, patch1] = v1;
+  const [major2, minor2, patch2] = v2;
+  if (major1 !== major2) return major1 > major2;
+  if (minor1 !== minor2) return minor1 > minor2;
+  return patch1 >= patch2;
 };
 
 /**
@@ -207,7 +207,7 @@ export const getSemverFromErgogenVersion = (
   versionStr: string
 ): string | null => {
   const match = versionStr.match(/(?:^|#|@|v)(\d+\.\d+\.\d+)/);
-  return match ? match[1] : null;
+  return match?.[1] ?? null;
 };
 
 /**

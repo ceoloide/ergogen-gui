@@ -99,24 +99,24 @@ class GitHubProvider extends BaseGitProvider {
     let filePath: string | undefined;
     const pathSegments = parseLink(url).pathname.split('/').filter(Boolean);
 
-    if (pathSegments.length < 2) {
+    const [owner, repoSegment] = pathSegments;
+    if (!owner || !repoSegment) {
       throw new Error('Invalid GitHub URL. Must contain owner and repository.');
     }
-    const owner = pathSegments[0];
-    let repo = pathSegments[1];
+    let repo = repoSegment;
 
     const isRepoRoot =
       pathSegments.length === 2 ||
       (pathSegments.length === 4 && pathSegments[2] === 'tree');
     if (!isRepoRoot) {
       if (pathSegments[2] === 'blob' || pathSegments[2] === 'tree') {
-        branch = pathSegments[3];
+        branch = pathSegments[3] ?? branch;
         filePath = pathSegments.slice(4).join('/');
       } else {
         filePath = pathSegments.slice(2).join('/');
       }
     } else if (pathSegments.length === 4) {
-      branch = pathSegments[3];
+      branch = pathSegments[3] ?? branch;
     }
 
     if (repo.endsWith('.git')) {

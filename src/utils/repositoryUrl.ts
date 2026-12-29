@@ -45,7 +45,7 @@ export function repositoryUrl(
       return { url: `https://codeberg.org/${trimmed}` };
     case 'forgejo': {
       const segments = trimmed.split('/');
-      return segments.length >= 2 && segments[0].includes('.')
+      return segments.length >= 2 && segments[0]?.includes('.')
         ? { url: `https://${trimmed}` }
         : { error: FORGEJO_HOST_REQUIRED_MESSAGE };
     }

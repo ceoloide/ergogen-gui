@@ -31,7 +31,8 @@ export const installedEngineVersion = (): string => ergogenPkg.version;
 
 /** Parses `4.3`, `v4.3.0` or `4.3.0-beta` the way the engine reads `meta.engine`. */
 const parseEngineVersion = (value: string): [number, number, number] | null => {
-  const parts = value.split('-')[0].replace(/^v/, '').split('.');
+  const [release = ''] = value.split('-');
+  const parts = release.replace(/^v/, '').split('.');
   while (parts.length < 3) parts.push('0');
   if (parts.length > 3 || !parts.every((part) => /^\d+$/.test(part))) {
     return null;

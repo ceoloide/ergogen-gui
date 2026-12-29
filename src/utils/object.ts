@@ -11,12 +11,11 @@ export const findResult = (
   if (resultsToSearch === null) return null;
   if (resultToFind === '') return resultsToSearch;
   if (typeof resultsToSearch !== 'object') return undefined;
-  const properties = resultToFind.split('.');
-  const currentProperty = properties[0];
-  const remainingProperties = properties.slice(1).join('.');
+  const [currentProperty = '', ...remainingProperties] =
+    resultToFind.split('.');
   return Object.prototype.hasOwnProperty.call(resultsToSearch, currentProperty)
     ? findResult(
-        remainingProperties,
+        remainingProperties.join('.'),
         (resultsToSearch as Record<string, unknown>)[currentProperty]
       )
     : undefined;

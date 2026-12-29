@@ -42,10 +42,7 @@ export const validateZipStructure = (zip: JSZip): JSZip.JSZipObject => {
   let configFile = zip.file('config.yaml') || zip.file('config.yml');
   if (!configFile) {
     // Try case-insensitive lookup
-    const matches = zip.file(/^config\.(yaml|yml)$/i);
-    if (matches && matches.length > 0) {
-      configFile = matches[0];
-    }
+    configFile = zip.file(/^config\.(yaml|yml)$/i)[0] ?? null;
   }
   if (!configFile) {
     throw new Error(
