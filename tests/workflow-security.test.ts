@@ -23,6 +23,7 @@ import {
   requiredJob,
   validationJobs,
 } from '../scripts/ci/contract.mts';
+import { lintSteps } from '../scripts/ci/lint.mts';
 import { selectStages, validationStages } from '../scripts/ci/validate.mts';
 import { DEPENDENCY_INPUTS } from '../scripts/verify/verify.mts';
 import { defined } from './defined';
@@ -160,8 +161,13 @@ describe('workflow validation tools', () => {
     expect(packageJson.scripts['lint:security']).toBe(
       'zizmor --offline .github'
     );
-    expect(packageJson.scripts.lint).toContain('pnpm lint:workflows');
-    expect(packageJson.scripts.lint).toContain('pnpm lint:security');
+    expect(packageJson.scripts.lint).toBe('node scripts/ci/lint.mts');
+    expect(lintSteps.map(({ command }) => command.join(' '))).toEqual(
+      expect.arrayContaining([
+        packageJson.scripts['lint:workflows'],
+        packageJson.scripts['lint:security'],
+      ])
+    );
   });
 });
 
