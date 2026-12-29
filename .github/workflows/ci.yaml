@@ -136,7 +136,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6]
+        shard: [1, 2]
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -155,11 +155,11 @@ jobs:
       - name: Install browser
         run: pnpm exec playwright install --only-shell chromium
       # Runs this shard's part of the tests of the chromium project, against
-      # the root build only. The total, 6, is the number of shards of the
+      # the root build only. The total, 2, is the number of shards of the
       # e2e-root job in scripts/ci/contract.mts.
       - name: Browser acceptance
         id: browser
-        run: PLAYWRIGHT_PROJECTS=root pnpm test:e2e --shard="$SHARD/6"
+        run: PLAYWRIGHT_PROJECTS=root pnpm test:e2e --shard="$SHARD/2"
         env:
           SHARD: ${{ matrix.shard }}
       - name: Check test reports

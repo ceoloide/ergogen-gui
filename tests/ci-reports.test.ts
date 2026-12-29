@@ -484,10 +484,6 @@ describe('validation jobs', () => {
       { name: 'unit (2)', artifact: 'validation-abc-attempt-1-unit-2' },
       { name: 'e2e-root (1)', artifact: 'validation-abc-attempt-1-e2e-root-1' },
       { name: 'e2e-root (2)', artifact: 'validation-abc-attempt-1-e2e-root-2' },
-      { name: 'e2e-root (3)', artifact: 'validation-abc-attempt-1-e2e-root-3' },
-      { name: 'e2e-root (4)', artifact: 'validation-abc-attempt-1-e2e-root-4' },
-      { name: 'e2e-root (5)', artifact: 'validation-abc-attempt-1-e2e-root-5' },
-      { name: 'e2e-root (6)', artifact: 'validation-abc-attempt-1-e2e-root-6' },
       { name: 'e2e-extras', artifact: 'validation-abc-attempt-1-e2e-extras' },
       { name: 'journey', artifact: 'validation-abc-attempt-1-journey' },
     ]);

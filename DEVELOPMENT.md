@@ -242,13 +242,14 @@ tests but still prepares every server that `PLAYWRIGHT_PROJECTS` selects. The
 other `PLAYWRIGHT_*` variables in `playwright.config.mts` pin ports and build
 IDs.
 
-When `CI` is set, Playwright forbids `.only` and runs two workers. The shared
-fixture blocks external network requests, including those from service workers
-and dedicated workers. Provider tests route deterministic responses, and
-`e2e/utils/githubMocks.ts` answers every `api.github.com` and
-`raw.githubusercontent.com` request, including unknown endpoints, so browser
-tests use no GitHub API quota and need no token. The app opens no WebSockets,
-and routes do not intercept them, so give any new one its own block.
+When `CI` is set, Playwright forbids `.only` and runs four workers, one for each
+vCPU of the CI runner. The shared fixture blocks external network requests,
+including those from service workers and dedicated workers. Provider tests route
+deterministic responses, and `e2e/utils/githubMocks.ts` answers every
+`api.github.com` and `raw.githubusercontent.com` request, including unknown
+endpoints, so browser tests use no GitHub API quota and need no token. The app
+opens no WebSockets, and routes do not intercept them, so give any new one its
+own block.
 
 In the update drill, the browser resolves no host names and ignores environment
 proxies. The fixture passes that service worker's Google Fonts requests through,
@@ -1024,7 +1025,7 @@ GitHub Actions runs validation and deployment under these rules:
     `pnpm metrics` with every stage of `pnpm validate` except `test:unit`.
   - `unit (1)` and `unit (2)` each run half of the Vitest files with
     `pnpm test:unit --shard`.
-  - `e2e-root (1)` to `e2e-root (6)` each run a sixth of the tests of the
+  - `e2e-root (1)` and `e2e-root (2)` each run half of the tests of the
     `chromium` project with `PLAYWRIGHT_PROJECTS=root` and `--shard`.
   - `e2e-extras` runs the other three Playwright projects with
     `PLAYWRIGHT_PROJECTS=extras`.
