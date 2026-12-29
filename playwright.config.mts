@@ -246,7 +246,7 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   retries: 0,
   timeout: 60000,
-  workers: process.env.CI ? 4 : undefined,
+  ...(process.env.CI && { workers: 4 }),
   reporter: [
     ['list'],
     ['html', { open: 'never' }],

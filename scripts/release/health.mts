@@ -193,7 +193,7 @@ export interface Comparison {
   result: 'same' | 'worse' | 'unknown';
   /** Why the result is unknown. */
   reason?: string;
-  newest?: VersionSummary;
+  newest?: VersionSummary | undefined;
   previous?: VersionSummary;
   /** The exceptions of the newest version that the previous one did not send. */
   introduced: { name: string; sessions: number }[];

@@ -33,9 +33,9 @@ const releaseFiles = [
  * otherwise the owner's github.io host, below the build's base path.
  */
 export function siteUrl(options: {
-  cname?: string;
+  cname?: string | undefined;
   owner: string;
-  base?: string;
+  base?: string | undefined;
 }): string {
   const base = options.base || '/';
   if (!base.startsWith('/') || !base.endsWith('/')) {

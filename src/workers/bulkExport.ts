@@ -232,10 +232,12 @@ interface ProgressiveExportSummary {
 /** How the routed boards join an export of the generated outputs. */
 type AutoroutingExportOptions = {
   /** The routed boards of each configuration, by the configuration's ID. */
-  existingRoutedByConfigId?: Record<string, Record<string, RoutedEntry>>;
+  existingRoutedByConfigId?:
+    | Record<string, Record<string, RoutedEntry>>
+    | undefined;
   /** Routes each board that has no fresh routed board, one at a time. */
   autorouteUnrouted?: boolean;
-  settings?: AutoroutingSettings;
+  settings?: AutoroutingSettings | undefined;
   /** Cancels the export: the routing that runs stops at once. */
   signal?: AbortSignal;
 };

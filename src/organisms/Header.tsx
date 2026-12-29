@@ -175,7 +175,7 @@ const LogoImage = styled.img`
  * @returns {JSX.Element} The rendered header component.
  */
 type HeaderProps = {
-  onUpdate?: () => void;
+  onUpdate?: (() => void) | undefined;
 };
 
 const Header = ({ onUpdate }: HeaderProps): JSX.Element => {

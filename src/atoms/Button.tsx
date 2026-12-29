@@ -15,7 +15,7 @@ type Props = {
   onClick?: React.MouseEventHandler<HTMLButtonElement> | undefined;
   disabled?: boolean;
   'aria-label'?: string;
-  'data-testid'?: string;
+  'data-testid'?: string | undefined;
 };
 
 /**
