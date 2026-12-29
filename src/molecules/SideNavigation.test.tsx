@@ -291,6 +291,26 @@ describe('SideNavigation', () => {
     });
   });
 
+  it('resizes the panel with a touch drag', () => {
+    // Arrange
+    render(<SideNavigation isOpen={true} onClose={vi.fn()} />);
+    const resizeHandle = screen.getByRole('button', {
+      name: 'Close navigation panel',
+    }).parentElement?.previousElementSibling;
+    const panel = resizeHandle?.parentElement;
+    assert(resizeHandle && panel);
+    expect(panel).toHaveStyle({ width: '360px' });
+
+    // Act
+    fireEvent.touchStart(resizeHandle, { touches: [{ clientX: 100 }] });
+    fireEvent.touchMove(window, { touches: [{ clientX: 150 }] });
+    fireEvent.touchEnd(window);
+
+    // Assert
+    expect(panel).toHaveStyle({ width: '410px' });
+    expect(document.body.style.cursor).toBe('');
+  });
+
   it('resets body drag styles if unmounted while resizing', () => {
     // Arrange
     const { unmount } = render(

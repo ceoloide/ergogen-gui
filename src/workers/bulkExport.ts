@@ -328,9 +328,8 @@ export const exportConfigsProgressively = async (
     isAborted() || autoroutingOptions.signal?.aborted === true;
 
   if (onlyConfigs) {
-    for (let i = 0; i < configs.length; i++) {
+    for (const [i, configRecord] of configs.entries()) {
       if (isExportAborted()) return;
-      const configRecord = configs[i];
       onProgress(i, configs.length, configRecord.name);
 
       const finalName = getUniqueName(usedNames, configRecord.name);

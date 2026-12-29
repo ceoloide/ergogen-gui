@@ -60,7 +60,7 @@ const modelPixels = async (page: Page, canvas: Locator) => {
     const { data } = context.getImageData(0, 0, image.width, image.height);
     let count = 0;
     for (let i = 0; i < data.length; i += 4) {
-      const [red, green, blue] = data.subarray(i, i + 3);
+      const [red = 0, green = 0, blue = 0] = data.subarray(i, i + 3);
       if (green > red + 30 && green > blue + 30) count++;
     }
     return count;

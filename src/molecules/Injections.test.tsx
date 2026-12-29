@@ -10,6 +10,37 @@ const ErrorMessage = () => <p role="alert">{useConfigContext()?.error}</p>;
 describe('Injections', () => {
   afterEach(() => {
     vi.restoreAllMocks();
+    localStorage.clear();
+  });
+
+  it('lists only the libraries of damaged browser storage that have a name', () => {
+    // Arrange
+    localStorage.setItem(
+      'ergogen:injection',
+      JSON.stringify([
+        null,
+        ['footprint', null, 'module.exports = {}'],
+        ['footprint', 'switch', 'module.exports = {}'],
+      ])
+    );
+
+    // Act
+    render(
+      <ConfigContextProvider>
+        <Injections
+          setInjectionToEdit={vi.fn()}
+          deleteInjection={vi.fn()}
+          injectionToEdit={{ key: -1, type: '', name: '', content: '' }}
+        />
+      </ConfigContextProvider>
+    );
+
+    // Assert
+    expect(
+      screen
+        .getAllByRole('link', { name: /^delete injection/ })
+        .map((link) => link.getAttribute('aria-label'))
+    ).toEqual(['delete injection switch']);
   });
 
   it.each(['Upload custom library files', 'Upload custom library folder'])(

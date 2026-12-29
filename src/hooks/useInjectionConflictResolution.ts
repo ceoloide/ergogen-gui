@@ -71,13 +71,13 @@ export const useInjectionConflictResolution = (
   // Queue of conflicts to be resolved
   const [conflictQueue, setConflictQueue] = useState<
     {
-      injection: string[];
+      injection: [type: string, name: string, content: string];
       conflict: { conflictingName: string };
     }[]
   >([]);
 
   // State for the current conflict being resolved (derived from queue)
-  const currentConflict = conflictQueue.length > 0 ? conflictQueue[0] : null;
+  const currentConflict = conflictQueue[0] ?? null;
 
   const [pendingInjections, setPendingInjections] = useState<string[][] | null>(
     null
@@ -139,10 +139,12 @@ export const useInjectionConflictResolution = (
 
       if (conflicts.length > 0 && !resolution) {
         // Show dialog for the first conflict and queue the rest
-        const formattedConflicts = conflicts.map((c) => ({
-          injection: c.injection,
-          conflict: c.conflict as { conflictingName: string },
-        }));
+        const formattedConflicts = conflicts.flatMap(
+          ({ injection, conflict }) =>
+            isValidInjection(injection) && conflict.hasConflict
+              ? [{ injection, conflict }]
+              : []
+        );
 
         trackEvent('conflict_encountered', {
           conflict_count: conflicts.length,
@@ -185,11 +187,12 @@ export const useInjectionConflictResolution = (
       action: ConflictResolutionStrategy,
       applyToAllConflicts: boolean
     ): Promise<void> => {
+      const currentConflictItem = conflictQueue[0];
       if (
         isFinalizingRef.current ||
         !pendingInjections ||
         pendingConfig === null ||
-        conflictQueue.length === 0
+        !currentConflictItem
       )
         return;
 
@@ -238,7 +241,6 @@ export const useInjectionConflictResolution = (
           remaining_count: conflictQueue.length,
         });
         // Apply action to ONLY the current conflict
-        const currentConflictItem = conflictQueue[0];
         const [type, name] = currentConflictItem.injection;
         const currentNewInjection = currentConflictItem.injection;
 

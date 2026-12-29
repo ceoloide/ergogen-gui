@@ -5,6 +5,7 @@ import {
   createShareableUri,
   extractUsedInjectionsFromCanonical,
 } from '../utils/share';
+import { isValidInjection } from '../utils/injections';
 import { createErgogenWorker } from '../workers/workerFactory';
 import { trackError, trackEvent } from '../utils/analytics';
 
@@ -157,6 +158,7 @@ const ShareDialog: React.FC<ShareDialogProps> = ({
         } = extractUsedInjectionsFromCanonical(canonical);
 
         const eligibleItems = safeInjections
+          .filter(isValidInjection)
           .map(([type, name, content]) => {
             let isEligible: boolean;
             if (type === 'footprint') {

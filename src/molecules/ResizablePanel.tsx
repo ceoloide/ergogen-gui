@@ -85,6 +85,7 @@ const ResizablePanel: React.FC<ResizablePanelProps> = ({
       e.preventDefault();
 
       const touch = e.touches[0];
+      if (!touch) return;
       const deltaX =
         side === 'left'
           ? touch.clientX - startXRef.current
@@ -129,14 +130,11 @@ const ResizablePanel: React.FC<ResizablePanelProps> = ({
   const handleResizeStart = (e: React.MouseEvent | React.TouchEvent) => {
     e.preventDefault();
     e.stopPropagation();
+    const pointer = 'touches' in e ? e.touches[0] : e;
+    if (!pointer) return;
     isResizingRef.current = true;
     startWidthRef.current = width;
-
-    if ('touches' in e) {
-      startXRef.current = e.touches[0].clientX;
-    } else {
-      startXRef.current = e.clientX;
-    }
+    startXRef.current = pointer.clientX;
 
     document.body.style.cursor = 'col-resize';
     document.body.style.userSelect = 'none';

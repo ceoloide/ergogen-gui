@@ -488,12 +488,12 @@ function lintPlan(
       // The files replace the "." of `pnpm lint:js`. --no-warn-ignored skips a
       // file that ESLint ignores or has no configuration for, as `eslint .`
       // does.
-      const [eslint, ...flags] = command.filter((part) => part !== '.');
+      const [eslint, ...args] = command;
       stages.push({
         name,
         command: [
           eslint,
-          ...flags,
+          ...args.filter((part) => part !== '.'),
           '--no-warn-ignored',
           ...files.map(argument),
         ],

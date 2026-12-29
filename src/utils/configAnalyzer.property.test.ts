@@ -68,7 +68,9 @@ describe('config_id properties', () => {
             onePoint,
           ]);
 
-          const reordered = order.map((index) => named[index]);
+          const reordered = order.flatMap((index) =>
+            named.slice(index, index + 1)
+          );
 
           expect(configId(reordered)).toBe(configId(named));
         }

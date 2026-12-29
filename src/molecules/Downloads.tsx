@@ -434,6 +434,7 @@ const routingDownloads = (
       downloads.push({ ...routedRow, ...pendingFields(job) });
       continue;
     }
+    if (!entry) continue;
     const freshness = routedFreshness(
       entry,
       configContext.hasRawResults ? rawPcbs : undefined,
@@ -450,9 +451,17 @@ const routingDownloads = (
       onDelete: () => deleteRoutedPcb(routedName),
     });
     if (debug) {
-      for (const [extension, text, key] of [
-        ['dsn', entry.dsn, `pcbDsns.${entry.sourceName}`],
-        ['ses', entry.ses, `pcbSess.${entry.sourceName}`],
+      for (const { extension, text, key } of [
+        {
+          extension: 'dsn',
+          text: entry.dsn,
+          key: `pcbDsns.${entry.sourceName}`,
+        },
+        {
+          extension: 'ses',
+          text: entry.ses,
+          key: `pcbSess.${entry.sourceName}`,
+        },
       ]) {
         downloads.push({
           rowKey: `companion:${entry.sourceName}.${extension}`,
