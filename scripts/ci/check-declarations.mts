@@ -1,7 +1,7 @@
 // Type-checks the repository's own declaration files (`*.d.ts`, `*.d.mts`,
 // `*.d.cts`):
 //
-//   node scripts/ci/check-declarations.mts <tsconfig>...
+//   node scripts/ci/check-declarations.mts [--incremental] <tsconfig>...
 //
 // `pnpm typecheck` runs it with tsconfig.json and tsconfig.tooling.json from
 // the repository root. Both projects set `skipLibCheck`, which makes tsc skip
@@ -41,14 +41,40 @@
 // The main thread waits for every worker and prints the results in the order of
 // the arguments, so the output does not depend on which worker finishes first.
 //
+// With `--incremental`, as in `pnpm typecheck:declarations --incremental`, a
+// worker stores its result in node_modules/.cache/check-declarations and a later
+// run prints it again when nothing that the result depends on changed. The
+// option is for local runs: the script ignores it when the environment variable
+// `CI` is set, and never reads or writes a stored result without it.
+//
+// A result depends only on what the compiler reads, so a worker records each
+// file it reads, each path it looks for and each folder it lists, and stores a
+// fingerprint of the answers. The next run repeats these reads, which takes far
+// less time than a check, and uses the stored result only when every answer is
+// the same. So any edit, added or deleted file, dependency change or
+// configuration change that can alter the result makes the project's check run
+// in full. The compiler, this script and the lockfile count as read too. The
+// incremental programs of TypeScript are not used, because they can miss an
+// error: when our file augments an interface of a dependency, they do not check
+// the dependency again after our file changes.
+//
 // Exit status: 0 when every file is covered and has no errors, 1 when a file
 // has errors or belongs to no project, 2 when the check could not run.
 import { execFileSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
-import { relative, resolve } from 'node:path';
+import { createHash, type Hash } from 'node:crypto';
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  writeFileSync,
+} from 'node:fs';
+import { dirname, relative, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   isMainThread,
   parentPort,
+  threadId,
   Worker,
   workerData,
 } from 'node:worker_threads';
@@ -73,6 +99,7 @@ interface Finding {
 interface CheckRequest {
   configPath: string;
   ownFiles: Set<string>;
+  incremental: boolean;
 }
 
 // What a worker sends back. A `ts.Diagnostic` refers to the whole program and
@@ -80,6 +107,27 @@ interface CheckRequest {
 interface CheckResult {
   checked: string[];
   report: string;
+}
+
+// The functions through which the compiler reads the file system.
+const readMethods = [
+  'readFile',
+  'fileExists',
+  'directoryExists',
+  'getDirectories',
+  'readDirectory',
+  'realpath',
+] as const;
+type ReadMethod = (typeof readMethods)[number];
+type FileSystem = Pick<ts.System, ReadMethod>;
+
+// One call of a function in `readMethods`, with its arguments.
+type FileRead = [method: ReadMethod, ...args: unknown[]];
+
+interface StoredResult {
+  reads: FileRead[];
+  fingerprint: string;
+  result: CheckResult;
 }
 
 const formatLocation = (file: ts.SourceFile, position: number) => {
@@ -145,12 +193,18 @@ const nodeAtPosition = (file: ts.SourceFile, position: number) => {
   return found;
 };
 
-const checkProject = ({ configPath, ownFiles }: CheckRequest): CheckResult => {
+// Checks one project. `files` replaces the functions with which the compiler
+// reads the file system.
+const checkProject = (
+  { configPath, ownFiles }: CheckRequest,
+  files: Partial<FileSystem> = {}
+): CheckResult => {
   const parsed = ts.getParsedCommandLineOfConfigFile(
     configPath,
     { skipLibCheck: false },
     {
       ...ts.sys,
+      ...files,
       onUnRecoverableConfigFileDiagnostic: (diagnostic) => {
         throw new Error(ts.formatDiagnostics([diagnostic], formatHost));
       },
@@ -160,6 +214,7 @@ const checkProject = ({ configPath, ownFiles }: CheckRequest): CheckResult => {
   const program = ts.createProgram({
     rootNames: parsed.fileNames,
     options: parsed.options,
+    host: Object.assign(ts.createCompilerHost(parsed.options), files),
     projectReferences: parsed.projectReferences,
     configFileParsingDiagnostics: parsed.errors,
   });
@@ -217,7 +272,89 @@ const checkProject = ({ configPath, ownFiles }: CheckRequest): CheckResult => {
   };
 };
 
-// Runs `checkProject` in a worker thread. An error that the check throws
+const performRead = ([method, ...args]: FileRead): unknown => {
+  const read = ts.sys[method] as (...args: unknown[]) => unknown;
+  // JSON stores an omitted argument as null.
+  return read(...args.map((arg) => arg ?? undefined));
+};
+
+const addAnswer = (hash: Hash, answer: unknown) =>
+  hash.update(`${JSON.stringify(answer)}\n`);
+
+// Starts a fingerprint with what the result depends on besides the files.
+const startFingerprint = ({ configPath, ownFiles }: CheckRequest) =>
+  createHash('sha256').update(
+    JSON.stringify([root, configPath, [...ownFiles].sort()])
+  );
+
+// The stored result, unless there is none or a read has another answer now.
+const reusableResult = (
+  request: CheckRequest,
+  storePath: string
+): CheckResult | undefined => {
+  try {
+    const stored = JSON.parse(readFileSync(storePath, 'utf8')) as StoredResult;
+    const hash = startFingerprint(request);
+    for (const read of stored.reads) addAnswer(hash, performRead(read));
+    return hash.digest('hex') === stored.fingerprint
+      ? stored.result
+      : undefined;
+  } catch {
+    // Without a readable stored result, the check runs in full.
+    return undefined;
+  }
+};
+
+const checkIncrementally = (request: CheckRequest): CheckResult => {
+  const storePath = resolve(
+    root,
+    'node_modules/.cache/check-declarations',
+    `${encodeURIComponent(relative(root, request.configPath))}.json`
+  );
+  const reusable = reusableResult(request, storePath);
+  if (reusable) return reusable;
+
+  // Repeating a read returns the recorded answer, so the fingerprint covers
+  // exactly what the check saw, even when a file changes while it runs.
+  const hash = startFingerprint(request);
+  const reads: FileRead[] = [];
+  const answers = new Map<string, unknown>();
+  const record =
+    (method: ReadMethod) =>
+    (...args: unknown[]) => {
+      const read: FileRead = [method, ...args];
+      const key = JSON.stringify(read);
+      if (!answers.has(key)) {
+        const answer = performRead(read);
+        answers.set(key, answer);
+        reads.push(read);
+        addAnswer(hash, answer);
+      }
+      return answers.get(key);
+    };
+  const files = Object.fromEntries(
+    readMethods.map((method) => [method, record(method)])
+  ) as FileSystem;
+  files.readFile(fileURLToPath(import.meta.url));
+  files.readFile(ts.sys.getExecutingFilePath());
+  files.readFile(resolve(root, 'pnpm-lock.yaml'));
+  const result = checkProject(request, files);
+
+  // Renaming a complete file keeps a run that stops early, or another run at
+  // the same time, from leaving a partial one.
+  const stored: StoredResult = {
+    reads,
+    fingerprint: hash.digest('hex'),
+    result,
+  };
+  const temporaryPath = `${storePath}.${process.pid}-${threadId}`;
+  mkdirSync(dirname(storePath), { recursive: true });
+  writeFileSync(temporaryPath, JSON.stringify(stored));
+  renameSync(temporaryPath, storePath);
+  return result;
+};
+
+// Runs the check of a project in a worker thread. An error that the check throws
 // rejects the promise, and so does a worker that stops without a result.
 const checkInWorker = (request: CheckRequest) =>
   new Promise<CheckResult>((resolveResult, reject) => {
@@ -235,9 +372,13 @@ const checkInWorker = (request: CheckRequest) =>
     );
   });
 
-const main = async (projects: string[]): Promise<number> => {
+const main = async (args: string[]): Promise<number> => {
+  const projects = args.filter((arg) => arg !== '--incremental');
+  const incremental = projects.length < args.length && !process.env.CI;
   if (projects.length === 0) {
-    console.error('Usage: check-declarations.mts <tsconfig>...');
+    console.error(
+      'Usage: check-declarations.mts [--incremental] <tsconfig>...'
+    );
     return 2;
   }
 
@@ -247,7 +388,11 @@ const main = async (projects: string[]): Promise<number> => {
     ownFiles = ownDeclarationFiles();
     const outcomes = await Promise.allSettled(
       projects.map((project) =>
-        checkInWorker({ configPath: resolve(root, project), ownFiles })
+        checkInWorker({
+          configPath: resolve(root, project),
+          ownFiles,
+          incremental,
+        })
       )
     );
     // When several checks fail, the first project's error is reported, not the
@@ -288,5 +433,8 @@ if (isMainThread) {
   // writing to a pipe before it exits.
   process.exitCode = await main(process.argv.slice(2));
 } else {
-  parentPort?.postMessage(checkProject(workerData as CheckRequest));
+  const request = workerData as CheckRequest;
+  parentPort?.postMessage(
+    request.incremental ? checkIncrementally(request) : checkProject(request)
+  );
 }
