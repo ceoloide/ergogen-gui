@@ -11,6 +11,12 @@ import { devices } from '@playwright/test';
 /** The folder of all proof, from the root of the repository. */
 export const PROOF_PATH = join('reports', 'verify');
 
+// When a part of the page changes, Chromium draws only that part again, over
+// the old picture. That changes the soft edge of a rounded corner by 1 or 2
+// of 255 color levels, depending on what changed first. With this flag it draws
+// each changed tile from the start.
+const DRAW_WHOLE_TILES = '--disable-partial-raster';
+
 /**
  * The sizes of the browser window that a journey runs at, with the options of
  * Playwright for each. `pnpm verify` runs the desktop size. `pnpm verify
@@ -24,6 +30,7 @@ export const SIZES = {
     use: {
       ...devices['Desktop Chrome'],
       viewport: { width: 1280, height: 720 },
+      launchOptions: { args: [DRAW_WHOLE_TILES] },
     },
   },
   phone: {
@@ -34,7 +41,18 @@ export const SIZES = {
     // the desktop layout shows. Without a limit, a click on one waits until
     // the test times out after 2 minutes, with an error that names no
     // locator. An action that waits 15 seconds fails with the locator.
-    use: { ...devices['Pixel 10'], actionTimeout: 15_000 },
+    //
+    // At the pixel ratio of a phone, Chromium places glyphs at fractions of a
+    // pixel. There, the baseline that it takes for the 16 px text of the app
+    // differs by 1 px between two loads of the same page, so the text of some
+    // buttons moves. With whole pixels, each load draws the same picture.
+    use: {
+      ...devices['Pixel 10'],
+      actionTimeout: 15_000,
+      launchOptions: {
+        args: [DRAW_WHOLE_TILES, '--disable-font-subpixel-positioning'],
+      },
+    },
   },
 };
 

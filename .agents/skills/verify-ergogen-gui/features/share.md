@@ -105,6 +105,9 @@ The journey does not drive `share-open-libraries` with a conflict,
 - The page of a journey blocks each request to another host through
   `e2e/fixtures.ts`. A context from `browser.newContext()` does not, so open
   the second context with `newContextPage`.
+- The link holds the port of the server. `pnpm verify` chooses a port without
+  the digits `11`, which the fonts draw closer together than other digits, so
+  the link is equally wide in every run.
 - The link holds the versions of the build that made it, so a link that the
   same build opens loads without `Version Compatibility Warning`.
 - The dialog generates the configuration in its own worker before it lists
