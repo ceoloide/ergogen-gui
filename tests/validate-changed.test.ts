@@ -929,7 +929,7 @@ describe('the commands of validate:changed', () => {
     expect(result.error).toBeUndefined();
     expect(result.status).toBe(0);
     expect(`${result.stdout}${result.stderr}`).toContain(
-      'No test files found, exiting with code 0'
+      'No affected test files found, exiting with code 0'
     );
   }, 120_000);
 });

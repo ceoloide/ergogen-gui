@@ -9,6 +9,10 @@ const setup = (props: Partial<React.ComponentProps<typeof Button>> = {}) => {
   return render(<Button {...defaultProps} {...props} />);
 };
 
+// The computed style is in pixels, as in a browser. The root font size is 16px.
+const inPixels = (size: string) =>
+  size.replace(/([\d.]+)rem/g, (_, rem) => `${Number(rem) * 16}px`);
+
 describe('Button', () => {
   it('renders with large size by default', () => {
     // Arrange & Act
@@ -18,8 +22,8 @@ describe('Button', () => {
     const button = screen.getByRole('button', { name: /test button/i });
     expect(button).toBeInTheDocument();
     expect(button).toHaveStyle({
-      padding: theme.buttonSizes.large.padding,
-      fontSize: theme.buttonSizes.large.fontSize,
+      padding: inPixels(theme.buttonSizes.large.padding),
+      fontSize: inPixels(theme.buttonSizes.large.fontSize),
     });
   });
 
@@ -30,8 +34,8 @@ describe('Button', () => {
     // Assert
     const button = screen.getByRole('button', { name: /test button/i });
     expect(button).toHaveStyle({
-      padding: theme.buttonSizes.medium.padding,
-      fontSize: theme.buttonSizes.medium.fontSize,
+      padding: inPixels(theme.buttonSizes.medium.padding),
+      fontSize: inPixels(theme.buttonSizes.medium.fontSize),
     });
   });
 
@@ -42,8 +46,8 @@ describe('Button', () => {
     // Assert
     const button = screen.getByRole('button', { name: /test button/i });
     expect(button).toHaveStyle({
-      padding: theme.buttonSizes.medium.padding,
-      fontSize: theme.buttonSizes.medium.fontSize,
+      padding: inPixels(theme.buttonSizes.medium.padding),
+      fontSize: inPixels(theme.buttonSizes.medium.fontSize),
     });
   });
 
@@ -54,8 +58,8 @@ describe('Button', () => {
     // Assert
     const button = screen.getByRole('button', { name: /test button/i });
     expect(button).toHaveStyle({
-      padding: theme.buttonSizes.small.padding,
-      fontSize: theme.buttonSizes.small.fontSize,
+      padding: inPixels(theme.buttonSizes.small.padding),
+      fontSize: inPixels(theme.buttonSizes.small.fontSize),
     });
   });
 
@@ -66,8 +70,8 @@ describe('Button', () => {
     // Assert
     const button = screen.getByRole('button', { name: /test button/i });
     expect(button).toHaveStyle({
-      padding: theme.buttonSizes.small.padding,
-      fontSize: theme.buttonSizes.small.fontSize,
+      padding: inPixels(theme.buttonSizes.small.padding),
+      fontSize: inPixels(theme.buttonSizes.small.fontSize),
     });
   });
 
@@ -78,8 +82,8 @@ describe('Button', () => {
     // Assert
     const button = screen.getByRole('button', { name: /test button/i });
     expect(button).toHaveStyle({
-      padding: theme.buttonSizes.icon.padding,
-      fontSize: theme.buttonSizes.icon.fontSize,
+      padding: inPixels(theme.buttonSizes.icon.padding),
+      fontSize: inPixels(theme.buttonSizes.icon.fontSize),
     });
   });
 
@@ -90,8 +94,8 @@ describe('Button', () => {
     // Assert
     const button = screen.getByRole('button', { name: /test button/i });
     expect(button).toHaveStyle({
-      padding: theme.buttonSizes.large.padding,
-      fontSize: theme.buttonSizes.large.fontSize,
+      padding: inPixels(theme.buttonSizes.large.padding),
+      fontSize: inPixels(theme.buttonSizes.large.fontSize),
     });
   });
 
@@ -102,8 +106,8 @@ describe('Button', () => {
     // Assert
     const button = screen.getByRole('button', { name: /test button/i });
     expect(button).toHaveStyle({
-      padding: theme.buttonSizes.large.padding,
-      fontSize: theme.buttonSizes.large.fontSize,
+      padding: inPixels(theme.buttonSizes.large.padding),
+      fontSize: inPixels(theme.buttonSizes.large.fontSize),
     });
   });
 });

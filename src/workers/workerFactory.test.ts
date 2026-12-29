@@ -51,9 +51,9 @@ describe('workerFactory', () => {
     it('should create and return a worker when window.Worker is defined', () => {
       // Arrange
       const mockWorkerInstance = {};
-      const mockWorkerConstructor = vi
-        .fn()
-        .mockImplementation(() => mockWorkerInstance);
+      const mockWorkerConstructor = vi.fn().mockImplementation(function () {
+        return mockWorkerInstance;
+      });
 
       (globalThis as any).window.Worker = mockWorkerConstructor;
       (globalThis as any).Worker = mockWorkerConstructor;
@@ -81,7 +81,7 @@ describe('workerFactory', () => {
     it('should handle constructor errors and log them to console.error', () => {
       // Arrange
       const mockError = new Error('Failed to instantiate Worker');
-      const mockWorkerConstructor = vi.fn().mockImplementation(() => {
+      const mockWorkerConstructor = vi.fn().mockImplementation(function () {
         throw mockError;
       });
 
@@ -140,9 +140,9 @@ describe('workerFactory', () => {
     it('should create and return a worker when window.Worker is defined', () => {
       // Arrange
       const mockWorkerInstance = {};
-      const mockWorkerConstructor = vi
-        .fn()
-        .mockImplementation(() => mockWorkerInstance);
+      const mockWorkerConstructor = vi.fn().mockImplementation(function () {
+        return mockWorkerInstance;
+      });
 
       (globalThis as any).window.Worker = mockWorkerConstructor;
       (globalThis as any).Worker = mockWorkerConstructor;
@@ -170,7 +170,7 @@ describe('workerFactory', () => {
     it('should handle constructor errors and log them to console.error', () => {
       // Arrange
       const mockError = new Error('Failed to instantiate JSCAD Worker');
-      const mockWorkerConstructor = vi.fn().mockImplementation(() => {
+      const mockWorkerConstructor = vi.fn().mockImplementation(function () {
         throw mockError;
       });
 
@@ -228,9 +228,9 @@ describe('workerFactory', () => {
     it('should create and return a module worker for the autorouter', () => {
       // Arrange
       const mockWorkerInstance = {};
-      const mockWorkerConstructor = vi
-        .fn()
-        .mockImplementation(() => mockWorkerInstance);
+      const mockWorkerConstructor = vi.fn().mockImplementation(function () {
+        return mockWorkerInstance;
+      });
 
       (globalThis as any).window.Worker = mockWorkerConstructor;
       (globalThis as any).Worker = mockWorkerConstructor;
@@ -257,7 +257,7 @@ describe('workerFactory', () => {
 
     it('should return null without logging when the constructor throws', () => {
       // Arrange
-      const mockWorkerConstructor = vi.fn().mockImplementation(() => {
+      const mockWorkerConstructor = vi.fn().mockImplementation(function () {
         throw new Error('Failed to instantiate autorouter Worker');
       });
 

@@ -173,21 +173,21 @@ By default `pnpm validate`, `pnpm precommit`, and `pnpm validate:changed` start
 every stage whose prerequisites passed. Vitest runs one worker process for each
 core but one, and at most 8, as `test.maxWorkers` of `vitest.config.mts` sets.
 On a machine with little memory, these processes can run out of memory together.
-Three environment variables limit them, and CI sets none of them:
+Two environment variables limit them, and CI sets none of them:
 
 - `VALIDATE_MAX_PARALLEL=<N>` runs at most `N` stages at once. A ready stage
   waits for a free slot, and ready stages start in the order that
   `scripts/ci/validate.mts` lists them. The value must be a positive whole
   number. Any other value fails the run before a stage starts. An empty value
   sets no limit.
-- `VITEST_MAX_FORKS=<N>` runs at most `N` Vitest workers. It replaces the limit
-  of 8, so a larger `N` also uses more of a large machine.
+- `VITEST_MAX_WORKERS=<N>` runs at most `N` Vitest workers. It replaces the
+  limit of 8, so a larger `N` also uses more of a large machine.
 
 For example, on a machine with 4 cores and 5 GB of memory:
 
 ```sh
-VALIDATE_MAX_PARALLEL=2 VITEST_MAX_FORKS=2 pnpm validate:changed
-VALIDATE_MAX_PARALLEL=2 VITEST_MAX_FORKS=2 pnpm validate
+VALIDATE_MAX_PARALLEL=2 VITEST_MAX_WORKERS=2 pnpm validate:changed
+VALIDATE_MAX_PARALLEL=2 VITEST_MAX_WORKERS=2 pnpm validate
 ```
 
 ### Browser tests

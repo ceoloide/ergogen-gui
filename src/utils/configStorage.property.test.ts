@@ -1,5 +1,5 @@
 // @vitest-environment node
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { migrateConfigStorage, type StoredConfigs } from './configStorage';
 
 // Property tests for the storage migration that ConfigContext runs on load. It
@@ -121,8 +121,8 @@ const storedConfigs: fc.Arbitrary<StoredConfigs> = fc.record({
 });
 
 describe('storage migration properties', () => {
-  it('gives the same result when applied to its own result', () => {
-    fc.assert(
+  it('gives the same result when applied to its own result', async () => {
+    await fc.assert(
       fc.property(storedConfigs, (stored) => {
         const once = migrateConfigStorage(stored, now, newIds('first'));
 
@@ -137,8 +137,8 @@ describe('storage migration properties', () => {
     );
   });
 
-  it('keeps every stored configuration and its fields, and gives a missing timestamp the load time', () => {
-    fc.assert(
+  it('keeps every stored configuration and its fields, and gives a missing timestamp the load time', async () => {
+    await fc.assert(
       fc.property(
         container,
         legacyKeyText,
@@ -163,8 +163,8 @@ describe('storage migration properties', () => {
     );
   });
 
-  it('turns the text of a legacy key into the active "Legacy Config", stores it as version 2, and clears both legacy keys, when the other key holds no text', () => {
-    fc.assert(
+  it('turns the text of a legacy key into the active "Legacy Config", stores it as version 2, and clears both legacy keys, when the other key holds no text', async () => {
+    await fc.assert(
       fc.property(
         containerWithoutLegacyConfig,
         legacyKeyWithText,
@@ -203,8 +203,8 @@ describe('storage migration properties', () => {
     );
   });
 
-  it('makes the ergogen:config text active and keeps a different LOCAL_STORAGE_CONFIG text as "Legacy Config (older)", when both keys hold text', () => {
-    fc.assert(
+  it('makes the ergogen:config text active and keeps a different LOCAL_STORAGE_CONFIG text as "Legacy Config (older)", when both keys hold text', async () => {
+    await fc.assert(
       fc.property(
         containerWithoutLegacyConfig,
         legacyKeyWithText,
@@ -240,8 +240,8 @@ describe('storage migration properties', () => {
     );
   });
 
-  it('clears a legacy key that holds text only when a stored configuration holds that text', () => {
-    fc.assert(
+  it('clears a legacy key that holds text only when a stored configuration holds that text', async () => {
+    await fc.assert(
       fc.property(
         fc.option(container, { nil: null }),
         legacyKey,
@@ -282,8 +282,8 @@ describe('storage migration properties', () => {
     );
   });
 
-  it('keeps the active configuration and adds each legacy text that no stored configuration holds, under a new name, when "Legacy Config" is stored', () => {
-    fc.assert(
+  it('keeps the active configuration and adds each legacy text that no stored configuration holds, under a new name, when "Legacy Config" is stored', async () => {
+    await fc.assert(
       fc.property(
         containerWithLegacyConfig,
         legacyKey,
@@ -320,8 +320,8 @@ describe('storage migration properties', () => {
     );
   });
 
-  it('changes no storage and keeps the active configuration when no legacy key holds text', () => {
-    fc.assert(
+  it('changes no storage and keeps the active configuration when no legacy key holds text', async () => {
+    await fc.assert(
       fc.property(
         container,
         emptyLegacyKey,

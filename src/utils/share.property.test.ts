@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { compressToEncodedURIComponent } from 'lz-string';
 import { decodeConfig, encodeConfig } from './share';
 
@@ -81,8 +81,8 @@ describe('share link properties', () => {
     vi.restoreAllMocks();
   });
 
-  it('decodes every encoded link to the same config, injections, and versions', () => {
-    fc.assert(
+  it('decodes every encoded link to the same config, injections, and versions', async () => {
+    await fc.assert(
       fc.property(
         text,
         maybeInjections,
@@ -111,7 +111,7 @@ describe('share link properties', () => {
     );
   });
 
-  it('reads a link built as README.md describes, and a missing version as GUI 0.9.0 and Ergogen 4.2.1', () => {
+  it('reads a link built as README.md describes, and a missing version as GUI 0.9.0 and Ergogen 4.2.1', async () => {
     const documentedData = fc.record(
       {
         config: text,
@@ -122,7 +122,7 @@ describe('share link properties', () => {
       { requiredKeys: ['config'] }
     );
 
-    fc.assert(
+    await fc.assert(
       fc.property(documentedData, (data) => {
         expect(decodeConfig(documentedPayload(data))).toEqual({
           success: true,
@@ -133,8 +133,8 @@ describe('share link properties', () => {
     );
   });
 
-  it('rejects a link with characters cut from its end unless the cut kept the whole configuration', () => {
-    fc.assert(
+  it('rejects a link with characters cut from its end unless the cut kept the whole configuration', async () => {
+    await fc.assert(
       fc.property(
         text,
         maybeInjections,
@@ -171,8 +171,8 @@ describe('share link properties', () => {
     );
   });
 
-  it('rejects a payload that breaks the format', () => {
-    fc.assert(
+  it('rejects a payload that breaks the format', async () => {
+    await fc.assert(
       fc.property(malformedData, (data) => {
         expect(decodeConfig(documentedPayload(data))).toEqual({
           success: false,
@@ -184,8 +184,8 @@ describe('share link properties', () => {
     );
   });
 
-  it('returns an error result, never a throw, for text that is not a link', () => {
-    fc.assert(
+  it('returns an error result, never a throw, for text that is not a link', async () => {
+    await fc.assert(
       fc.property(fc.oneof(text, linkLikeText), (input) => {
         expect(decodeConfig(input).success).toBe(false);
       }),
