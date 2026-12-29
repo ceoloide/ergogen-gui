@@ -2,6 +2,7 @@ import { defineConfig, devices, type Project } from '@playwright/test';
 import { createServer, type Server } from 'node:net';
 import { randomUUID } from 'node:crypto';
 import { reachNoHostName } from './e2e/utils/hostNames';
+import type { E2eBuild } from './scripts/ci/e2e-build-cache.mts';
 
 // PLAYWRIGHT_PROJECTS chooses the projects to run, and so the servers to build
 // and start: `root` for the root build only, `extras` for the subpath, update,
@@ -14,6 +15,11 @@ if (!['', 'root', 'extras'].includes(selection)) {
 }
 const runsRoot = selection !== 'extras';
 const runsExtras = selection !== 'root';
+
+// CI builds each app in the command of its server. Elsewhere the first server
+// prepares every build at once with scripts/ci/e2e-build-cache.mts, which
+// reuses a build when nothing that it reads changed since.
+const buildsInServers = !!process.env.CI;
 
 // Reserve distinct available loopback ports. strictPort makes a subsequent
 // collision fail explicitly; Playwright must never silently reuse a different
@@ -62,10 +68,14 @@ const urlOf = (variable: string, path: string) =>
 const buildId = identity('PLAYWRIGHT_BUILD_ID');
 const baseURL = urlOf('PLAYWRIGHT_TEST_PORT', '');
 
+// `pnpm exec` can take seconds to start, and Playwright starts the servers one
+// after the other.
+const vite = 'node node_modules/vite/bin/vite.js';
+
 // Vite otherwise starts only one preview server and one dev server for each
 // project, whatever their ports and folders.
 const preview = (outDir: string, variable: string) =>
-  `pnpm exec vite preview --outDir ${outDir} --host 127.0.0.1 --port ${process.env[variable]} --strictPort --bypass-lock`;
+  `${vite} preview --outDir ${outDir} --host 127.0.0.1 --port ${process.env[variable]} --strictPort --bypass-lock`;
 
 const rootProject = {
   name: 'chromium',
@@ -74,7 +84,8 @@ const rootProject = {
   use: { ...devices['Desktop Chrome'], baseURL },
 };
 
-const rootServer = {
+const rootBuild: E2eBuild = {
+  outDir: 'dist',
   env: {
     VITE_BUILD_ID: buildId,
     // A tag ID that starts with G-TEST makes the app send usage metrics from
@@ -85,7 +96,13 @@ const rootServer = {
     VITE_PUBLIC_URL: '',
     PUBLIC_URL: '',
   },
-  command: `pnpm build && ${preview('dist', 'PLAYWRIGHT_TEST_PORT')}`,
+};
+
+const rootServer = {
+  env: rootBuild.env,
+  command:
+    (buildsInServers ? 'pnpm build && ' : '') +
+    preview('dist', 'PLAYWRIGHT_TEST_PORT'),
   url: `${baseURL}/build-id.txt`,
   reuseExistingServer: false,
   timeout: 180 * 1000,
@@ -97,13 +114,23 @@ const rootServer = {
 // it deploys the next build over the files it serves.
 const subpathProjectsAndServers = () => {
   const subpath = '/ergogen-gui/';
-  const subpathEnv = { VITE_PUBLIC_URL: subpath, PUBLIC_URL: '' };
+  // The first server can prepare this build too, and must not pass on its tag ID.
+  const subpathEnv = {
+    VITE_GTAG_ID: '',
+    VITE_PUBLIC_URL: subpath,
+    PUBLIC_URL: '',
+  };
   const subpathBuildId = identity('PLAYWRIGHT_SUBPATH_BUILD_ID');
   const nextBuildId = identity('PLAYWRIGHT_SUBPATH_NEXT_BUILD_ID');
   const subpathURL = urlOf('PLAYWRIGHT_SUBPATH_PORT', subpath);
   const updateURL = urlOf('PLAYWRIGHT_UPDATE_PORT', subpath);
+  const build: E2eBuild = {
+    outDir: 'dist-subpath',
+    env: { ...subpathEnv, VITE_BUILD_ID: subpathBuildId },
+  };
 
   return {
+    builds: [build],
     projects: [
       {
         name: 'chromium-subpath',
@@ -132,10 +159,12 @@ const subpathProjectsAndServers = () => {
     ],
     webServer: [
       {
-        env: { ...subpathEnv, VITE_BUILD_ID: subpathBuildId },
+        env: build.env,
         command:
-          `pnpm exec vite build --outDir dist-subpath` +
-          ` && node scripts/ci/stamp-build-id.mts dist-subpath dist-subpath-next ${nextBuildId}` +
+          (buildsInServers
+            ? 'pnpm exec vite build --outDir dist-subpath && '
+            : '') +
+          `node scripts/ci/stamp-build-id.mts dist-subpath dist-subpath-next ${nextBuildId}` +
           ` && ${preview('dist-subpath', 'PLAYWRIGHT_SUBPATH_PORT')}`,
         url: `${subpathURL}build-id.txt`,
         reuseExistingServer: false,
@@ -161,6 +190,7 @@ const devProjectsAndServers = () => {
   const devBuildId = identity('PLAYWRIGHT_DEV_BUILD_ID');
   const devURL = urlOf('PLAYWRIGHT_DEV_PORT', '');
   return {
+    builds: [],
     projects: [
       {
         name: 'chromium-dev',
@@ -178,7 +208,7 @@ const devProjectsAndServers = () => {
           PUBLIC_URL: '',
           BROWSER: 'none',
         },
-        command: `pnpm exec vite --host 127.0.0.1 --port ${process.env.PLAYWRIGHT_DEV_PORT} --strictPort --bypass-lock`,
+        command: `${vite} --host 127.0.0.1 --port ${process.env.PLAYWRIGHT_DEV_PORT} --strictPort --bypass-lock`,
         url: `${devURL}/build-id.txt`,
         reuseExistingServer: false,
         timeout: 60 * 1000,
@@ -190,15 +220,25 @@ const devProjectsAndServers = () => {
 const extras = runsExtras
   ? [subpathProjectsAndServers(), devProjectsAndServers()]
   : [];
-// Without the root build, whose `pnpm build` runs prebuild, the first subpath
-// build prepares the engine itself.
-const extraServers = extras
-  .flatMap(({ webServer }) => webServer)
-  .map((server, index) =>
-    !runsRoot && index === 0
-      ? { ...server, command: `pnpm run build-ergogen && ${server.command}` }
-      : server
-  );
+const [firstServer, ...otherServers] = [
+  ...(runsRoot ? [rootServer] : []),
+  ...extras.flatMap(({ webServer }) => webServer),
+];
+const builds = [
+  ...(runsRoot ? [rootBuild] : []),
+  ...extras.flatMap((extra) => extra.builds),
+];
+if (!buildsInServers) {
+  firstServer!.command = `node scripts/ci/e2e-build-cache.mts && ${firstServer!.command}`;
+  firstServer!.env = {
+    ...firstServer!.env,
+    E2E_BUILDS: JSON.stringify(builds),
+  };
+} else if (!runsRoot) {
+  // Without the root build, whose `pnpm build` runs prebuild, the first subpath
+  // build prepares the engine itself.
+  firstServer!.command = `pnpm run build-ergogen && ${firstServer!.command}`;
+}
 
 export default defineConfig({
   testDir: './e2e',
@@ -225,6 +265,6 @@ export default defineConfig({
     ...(runsRoot ? [rootProject] : []),
     ...extras.flatMap(({ projects }): Project[] => projects),
   ],
-  // Playwright starts these in order: the first build also prepares the engine.
-  webServer: [...(runsRoot ? [rootServer] : []), ...extraServers],
+  // Playwright starts these in order: the first one also prepares the engine.
+  webServer: [firstServer!, ...otherServers],
 });

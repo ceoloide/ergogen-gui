@@ -137,43 +137,55 @@ describe('playwright configuration modes', () => {
       expect(cfg.projects?.map((p) => p.name)).toEqual(allProjects);
       const commands = commandsOf(cfg);
       expect(commands).toHaveLength(4);
-      expect(commands[0]).toMatch(/^pnpm build && /);
+      expect(commands[0]).toMatch(
+        /^node scripts\/ci\/e2e-build-cache\.mts && /
+      );
       expect(commands.slice(1).join('\n')).not.toContain('build-ergogen');
     }
   );
 
   it.each([
-    ['locally', undefined],
-    ['under CI', 'true'],
+    [
+      'locally',
+      undefined,
+      /^node scripts\/ci\/e2e-build-cache\.mts && .* --outDir dist /,
+    ],
+    ['under CI', 'true', /^pnpm build && .* --outDir dist /],
   ])(
     'runs only the root project and server with PLAYWRIGHT_PROJECTS=root %s',
-    async (_label, ci) => {
+    async (_label, ci, firstCommand) => {
       // Act
       const cfg = await loadConfig({ PLAYWRIGHT_PROJECTS: 'root', CI: ci });
       // Assert
       expect(cfg.projects?.map((p) => p.name)).toEqual(['chromium']);
       const commands = commandsOf(cfg);
       expect(commands).toHaveLength(1);
-      expect(commands[0]).toMatch(/^pnpm build && .* --outDir dist /);
+      expect(commands[0]).toMatch(firstCommand);
       expect(process.env.PLAYWRIGHT_SUBPATH_PORT).toBeUndefined();
     }
   );
 
   it.each([
-    ['locally', undefined],
-    ['under CI', 'true'],
+    [
+      'locally',
+      undefined,
+      /^node scripts\/ci\/e2e-build-cache\.mts && .* --outDir dist-subpath /,
+    ],
+    [
+      'under CI',
+      'true',
+      /^pnpm run build-ergogen && pnpm exec vite build --outDir dist-subpath /,
+    ],
   ])(
     'runs only the extra projects and servers with PLAYWRIGHT_PROJECTS=extras %s',
-    async (_label, ci) => {
+    async (_label, ci, firstCommand) => {
       // Act
       const cfg = await loadConfig({ PLAYWRIGHT_PROJECTS: 'extras', CI: ci });
       // Assert
       expect(cfg.projects?.map((p) => p.name)).toEqual(allProjects.slice(1));
       const commands = commandsOf(cfg);
       expect(commands).toHaveLength(3);
-      expect(commands[0]).toMatch(
-        /^pnpm run build-ergogen && pnpm exec vite build --outDir dist-subpath /
-      );
+      expect(commands[0]).toMatch(firstCommand);
       expect(commands.join('\n')).not.toMatch(/pnpm build|--outDir dist /);
       expect(process.env.PLAYWRIGHT_TEST_PORT).toBeUndefined();
     }
