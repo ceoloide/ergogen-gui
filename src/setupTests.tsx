@@ -1,11 +1,33 @@
-import '@testing-library/jest-dom/vitest';
 import { expect, vi } from 'vitest';
 import type { ComponentProps } from 'react';
 import type { LinkProps } from 'react-router-dom';
 
+// DOM-only setup. A test file with `@vitest-environment node` has no window,
+// renders nothing, and so does not pay for loading it.
 if (typeof window !== 'undefined') {
+  await import('@testing-library/jest-dom/vitest');
   window.URL.createObjectURL = vi.fn();
   window.URL.revokeObjectURL = vi.fn();
+
+  // Global mock for react-router-dom. It is vi.doMock because Vitest hoists
+  // vi.mock out of this block.
+  vi.doMock('react-router-dom', () => ({
+    Link: ({ children, to, onClick, ...props }: LinkProps) => {
+      return (
+        <a
+          href={typeof to === 'string' ? to : to.pathname}
+          onClick={onClick}
+          {...props}
+        >
+          {children}
+        </a>
+      );
+    },
+    useNavigate: () => vi.fn(),
+    Navigate: () => null,
+    Routes: ({ children }: ComponentProps<'div'>) => children,
+    Route: () => null,
+  }));
 }
 
 // Polyfill for TextEncoder and TextDecoder
@@ -14,25 +36,6 @@ if (typeof global.TextEncoder === 'undefined') {
   global.TextEncoder = TextEncoder;
   global.TextDecoder = TextDecoder;
 }
-
-// Global mock for react-router-dom
-vi.mock('react-router-dom', () => ({
-  Link: ({ children, to, onClick, ...props }: LinkProps) => {
-    return (
-      <a
-        href={typeof to === 'string' ? to : to.pathname}
-        onClick={onClick}
-        {...props}
-      >
-        {children}
-      </a>
-    );
-  },
-  useNavigate: () => vi.fn(),
-  Navigate: () => null,
-  Routes: ({ children }: ComponentProps<'div'>) => children,
-  Route: () => null,
-}));
 
 // GUI tests see the canonical engine version (the one package.json pins,
 // also inside a ^ or ~ range), whichever engine is installed, so a deployment
