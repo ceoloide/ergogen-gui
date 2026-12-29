@@ -881,8 +881,10 @@ describe('the declaration check for the files of a repository', () => {
 
 describe('the commands of validate:changed', () => {
   it('pass the flags of the scripts they stand for', () => {
-    // Assert: the scoped commands repeat these flags.
-    expect(scripts['format:check']).toBe('prettier --check .');
+    // Assert: the scoped Prettier command repeats --check and omits the cache.
+    expect(scripts['format:check']).toBe(
+      'prettier --check --cache --cache-location node_modules/.cache/prettier/check.json .'
+    );
     expect(scripts['lint:js']).toBe('eslint --max-warnings 0 .');
     expect(scripts['test:unit']).toBe('vitest run');
   });
