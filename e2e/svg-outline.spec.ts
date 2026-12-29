@@ -184,8 +184,13 @@ test.describe('Custom SVG outlines', () => {
       (await editorModels(page))
         .filter(([, content]) => content === svg)
         .map(([language]) => language);
+    // The test reads only the editor, so no generation needs to run for the
+    // edits of the settings.
     await page.addInitScript(
-      ({ config, key }) => localStorage.setItem(key, JSON.stringify(config)),
+      ({ config, key }) => {
+        localStorage.setItem(key, JSON.stringify(config));
+        localStorage.setItem('ergogen:config:autoGen', 'false');
+      },
       { config: configPlacing('flag_shape'), key: CONFIG_LOCAL_STORAGE_KEY }
     );
     await page.goto('/');

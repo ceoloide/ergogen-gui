@@ -44,6 +44,8 @@ const fetchFromPage = (page: Page, url: string) =>
     }
   }, url);
 
+test.use({ serviceWorkers: 'allow' });
+
 // Runs against the root build and the subpath build (see playwright.config.mts).
 test.describe('Service worker', () => {
   test('caches example previews, the logo and the favicon at runtime and serves them offline', async ({

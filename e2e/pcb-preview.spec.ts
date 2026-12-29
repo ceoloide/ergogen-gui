@@ -135,6 +135,10 @@ test.describe('PCB preview', () => {
   }) => {
     // KiCanvas bounds a tiny arc of the A. dux outline by a huge circle, so
     // zoom_to_board() would show empty space. The preview keeps the sheet.
+    // Its cases need no STL conversion, which changes nothing in the PCB.
+    await page.addInitScript(() =>
+      localStorage.setItem('ergogen:config:stlPreview', 'false')
+    );
     const { camera, sheet } = await openPcbPreview(
       page,
       ADux.value,
@@ -145,10 +149,6 @@ test.describe('PCB preview', () => {
   });
 
   test.describe('across generations', () => {
-    // The service worker would serve its precached copy of the JSCAD worker
-    // script, which page.route does not see.
-    test.use({ serviceWorkers: 'block' });
-
     test('keeps the view of a board that the STL conversion does not change', async ({
       page,
     }) => {
