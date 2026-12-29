@@ -16,8 +16,9 @@
 // app with a new build ID into a new folder in the temporary folder of the
 // system, serves the build on a free loopback port, checks that the server
 // answers with that build ID, runs the journeys in Chromium one at a time,
-// or two at a time when CI is set, and stops the server. The script then
-// removes the build.
+// or four at a time when CI is set, and stops the server. The variable
+// VERIFY_WORKERS sets another number of journeys at a time, such as
+// `VERIFY_WORKERS=4 pnpm verify`. The script then removes the build.
 //
 // Each journey writes its proof to reports/verify/<feature>/: a screenshot
 // and an ARIA snapshot after each step, a screenshot and an ARIA snapshot of
