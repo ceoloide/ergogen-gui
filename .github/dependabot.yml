@@ -42,6 +42,9 @@ updates:
       # js-yaml 5 (#316).
       - dependency-name: js-yaml
         versions: ['>= 5.0.0']
+      # Keep the types aligned with the Node 24.x runtime pinned by engines.node.
+      - dependency-name: '@types/node'
+        versions: ['>= 25.0.0']
     # dependabot-auto-merge.yaml merges the pull requests of development. The
     # other groups take only major updates, which a person merges, so they take
     # no minor or patch update from it.
