@@ -24,6 +24,7 @@ import {
   type RunPlaywright,
   verify,
 } from '../scripts/verify/verify.mts';
+import { defined } from './defined';
 
 const git = (root: string, ...args: string[]) =>
   execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
@@ -83,6 +84,10 @@ const readProof = (root: string, feature: string): JourneyResult =>
     readFileSync(join(proofFolder(root, feature), 'result.json'), 'utf8')
   );
 
+/** A variable that `verify` must set for each run. */
+const envOf = (env: Record<string, string>, name: string) =>
+  defined(env[name], name);
+
 /** A result with one step and its screenshot, which holds `picture`. */
 function writeStepProof(folder: string, picture: string) {
   mkdirSync(folder, { recursive: true });
@@ -125,6 +130,9 @@ describe('pnpm verify', () => {
   let runs: Parameters<RunPlaywright>[0][];
   let errors: string[];
 
+  /** The run of Playwright with this index, which must have happened. */
+  const runAt = (index: number) => defined(runs[index], `run ${index}`);
+
   // A context whose Playwright runs `journeys` in the checkout at `runRoot`
   // and exits with `status`.
   const context = (
@@ -135,7 +143,7 @@ describe('pnpm verify', () => {
     print: (line) => printed.push(line),
     runPlaywright: async (options) => {
       runs.push(options);
-      mkdirSync(options.env.VERIFY_BUILD_DIR, { recursive: true });
+      mkdirSync(envOf(options.env, 'VERIFY_BUILD_DIR'), { recursive: true });
       journeys(options.env, options.root);
       return status;
     },
@@ -144,7 +152,7 @@ describe('pnpm verify', () => {
   // Journeys that keep, at the size of the run, a screenshot that differs
   // between this checkout and any other checkout.
   const picturesByCheckout = (env: Record<string, string>, runRoot: string) => {
-    for (const feature of env.VERIFY_FEATURES.split(',')) {
+    for (const feature of envOf(env, 'VERIFY_FEATURES').split(',')) {
       writeStepProof(
         proofFolder(runRoot, feature, env.VERIFY_SIZE as Size),
         runRoot === root ? 'this checkout' : 'base'
@@ -242,12 +250,12 @@ describe('pnpm verify', () => {
     expect(status).toBe(0);
     expect(oldProofDuringRun).toBe(false);
     expect(runs).toHaveLength(1);
-    const [{ env, log }] = runs;
+    const { env, log } = runAt(0);
     expect(env.VERIFY_FEATURES).toBe('generate');
     expect(env.VERIFY_SIZE).toBe('desktop');
     expect(env.VERIFY_URL).toBeUndefined();
-    expect(dirname(env.VERIFY_BUILD_DIR)).toBe(tmpdir());
-    expect(existsSync(env.VERIFY_BUILD_DIR)).toBe(false);
+    expect(dirname(envOf(env, 'VERIFY_BUILD_DIR'))).toBe(tmpdir());
+    expect(existsSync(envOf(env, 'VERIFY_BUILD_DIR'))).toBe(false);
     expect(env.VERIFY_BUILDS_DIR).toBeUndefined();
     expect(env.VERIFY_NEXT_BUILD_ID).toBeUndefined();
     expect(log).toBe(join(root, 'reports', 'verify', 'playwright.log'));
@@ -269,7 +277,7 @@ describe('pnpm verify', () => {
 
     // Assert
     expect(status).toBe(0);
-    expect(runs[0].env.VERIFY_FEATURES).toBe('generate,share');
+    expect(runAt(0).env.VERIFY_FEATURES).toBe('generate,share');
   });
 
   it('runs the chosen journey against the URL of --url', async () => {
@@ -284,7 +292,7 @@ describe('pnpm verify', () => {
 
     // Assert
     expect(status).toBe(0);
-    expect(runs[0].env).toMatchObject({
+    expect(runAt(0).env).toMatchObject({
       VERIFY_URL: url,
       VERIFY_FEATURES: 'generate',
     });
@@ -303,7 +311,7 @@ describe('pnpm verify', () => {
 
     // Assert
     expect(status).toBe(0);
-    expect(runs[0].env).toMatchObject({
+    expect(runAt(0).env).toMatchObject({
       VERIFY_URL: 'https://example.com/',
       VERIFY_TAGGED: 'true',
     });
@@ -359,13 +367,13 @@ describe('pnpm verify', () => {
       status: 'failed',
       commit,
       dirty: false,
-      buildId: runs[0].env.VERIFY_BUILD_ID,
+      buildId: runAt(0).env.VERIFY_BUILD_ID,
       steps: [],
     });
     expect(result.error).toBe(
       'The journey wrote no result. Playwright exited with status 1. Read reports/verify/playwright.log, which can show a failed build.'
     );
-    expect(existsSync(runs[0].env.VERIFY_BUILD_DIR)).toBe(false);
+    expect(existsSync(envOf(runAt(0).env, 'VERIFY_BUILD_DIR'))).toBe(false);
   });
 
   it('exits with 1 when Playwright failed although every journey passed', async () => {
@@ -386,7 +394,7 @@ describe('pnpm verify', () => {
     // Arrange
     const runPlaywright: RunPlaywright = async (options) => {
       runs.push(options);
-      mkdirSync(options.env.VERIFY_BUILD_DIR, { recursive: true });
+      mkdirSync(envOf(options.env, 'VERIFY_BUILD_DIR'), { recursive: true });
       throw new Error('spawn pnpm ENOENT');
     };
 
@@ -395,7 +403,7 @@ describe('pnpm verify', () => {
 
     // Assert
     await expect(run).rejects.toThrow('spawn pnpm ENOENT');
-    expect(existsSync(runs[0].env.VERIFY_BUILD_DIR)).toBe(false);
+    expect(existsSync(envOf(runAt(0).env, 'VERIFY_BUILD_DIR'))).toBe(false);
   });
 
   it('fails the doctor when Node.js differs from .node-version', async () => {
@@ -533,8 +541,8 @@ describe('pnpm verify', () => {
       ['base', 'desktop'],
       ['base', 'phone'],
     ]);
-    const baseRoot = runs[2].root;
-    expect(runs[3].root).toBe(baseRoot);
+    const baseRoot = runAt(2).root;
+    expect(runAt(3).root).toBe(baseRoot);
     expect(baseRoot).toContain('ergogen-gui-gallery-');
     expect(baseHadDependencies).toBe(true);
     expect(existsSync(dirname(baseRoot))).toBe(false);
@@ -560,12 +568,16 @@ describe('pnpm verify', () => {
     async (options) => {
       const { env } = options;
       runs.push(options);
-      runFolderExisted.push(existsSync(env.VERIFY_BUILD_DIR));
-      mkdirSync(join(env.VERIFY_BUILDS_DIR, 'app'), { recursive: true });
-      mkdirSync(join(env.VERIFY_BUILD_DIR, 'served'), { recursive: true });
+      runFolderExisted.push(existsSync(envOf(env, 'VERIFY_BUILD_DIR')));
+      mkdirSync(join(envOf(env, 'VERIFY_BUILDS_DIR'), 'app'), {
+        recursive: true,
+      });
+      mkdirSync(join(envOf(env, 'VERIFY_BUILD_DIR'), 'served'), {
+        recursive: true,
+      });
       writeFileSync(
-        join(env.VERIFY_BUILD_DIR, 'served', 'build-id.txt'),
-        env.VERIFY_BUILD_ID
+        join(envOf(env, 'VERIFY_BUILD_DIR'), 'served', 'build-id.txt'),
+        envOf(env, 'VERIFY_BUILD_ID')
       );
       if (runs.length - 1 === throwAt) throw new Error('Playwright crashed');
       picturesByCheckout(env, options.root);
@@ -593,17 +605,22 @@ describe('pnpm verify', () => {
     expect(runFolderExisted).toEqual([false, false, false, false]);
     const runFolders = runs.map((run) => run.env.VERIFY_BUILD_DIR);
     expect(new Set(runFolders).size).toBe(4);
-    const [head, headPhone, base, basePhone] = runs.map(({ env }) => [
-      env.VERIFY_BUILD_ID,
-      env.VERIFY_NEXT_BUILD_ID,
-      env.VERIFY_BUILDS_DIR,
-    ]);
-    expect(headPhone).toEqual(head);
-    expect(basePhone).toEqual(base);
+    const buildsOf = (index: number) => {
+      const { env } = runAt(index);
+      return [
+        env.VERIFY_BUILD_ID,
+        env.VERIFY_NEXT_BUILD_ID,
+        env.VERIFY_BUILDS_DIR,
+      ];
+    };
+    const head = buildsOf(0);
+    const base = buildsOf(2);
+    expect(buildsOf(1)).toEqual(head);
+    expect(buildsOf(3)).toEqual(base);
     head.forEach((value, index) => expect(base[index]).not.toBe(value));
     for (const { env } of runs) {
-      expect(existsSync(env.VERIFY_BUILD_DIR)).toBe(false);
-      expect(existsSync(env.VERIFY_BUILDS_DIR)).toBe(false);
+      expect(existsSync(envOf(env, 'VERIFY_BUILD_DIR'))).toBe(false);
+      expect(existsSync(envOf(env, 'VERIFY_BUILDS_DIR'))).toBe(false);
     }
   });
 
@@ -626,8 +643,8 @@ describe('pnpm verify', () => {
       await expect(run).rejects.toThrow('Playwright crashed');
       expect(runs).toHaveLength(throwAt + 1);
       for (const { env } of runs) {
-        expect(existsSync(env.VERIFY_BUILD_DIR)).toBe(false);
-        expect(existsSync(env.VERIFY_BUILDS_DIR)).toBe(false);
+        expect(existsSync(envOf(env, 'VERIFY_BUILD_DIR'))).toBe(false);
+        expect(existsSync(envOf(env, 'VERIFY_BUILDS_DIR'))).toBe(false);
       }
     }
   );
@@ -743,9 +760,9 @@ describe('pnpm verify', () => {
       ['this checkout', 'phone'],
       ['base', 'desktop'],
     ]);
-    expect(existsSync(dirname(runs[2].root))).toBe(false);
+    expect(existsSync(dirname(runAt(2).root))).toBe(false);
     expect(git(root, 'worktree', 'list', '--porcelain')).not.toContain(
-      runs[2].root
+      runAt(2).root
     );
     expect(existsSync(galleryPage())).toBe(false);
     expect(printed.at(-1)).toBe('The run stopped before the gallery.');
@@ -888,6 +905,10 @@ describe('pnpm verify configuration modes', () => {
     return (await import('../scripts/verify/playwright.config.mts')).default;
   };
 
+  /** The first project of a loaded configuration. */
+  const projectOf = ({ projects }: Awaited<ReturnType<typeof loadConfig>>) =>
+    defined(projects?.[0], 'a project');
+
   it('emulates a desktop window of 1280 × 720 and keeps the proof in reports/verify without VERIFY_SIZE', async () => {
     // Act
     const config = await loadConfig({ VERIFY_FEATURES: 'generate,offline' });
@@ -942,7 +963,7 @@ describe('pnpm verify configuration modes', () => {
     const config = await loadConfig({});
 
     // Assert
-    const [project] = config.projects!;
+    const project = projectOf(config);
     expect(config.globalSetup).toMatch(/global-setup\.ts$/);
     expect(config.webServer).toHaveLength(1);
     expect(project.use?.baseURL).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/);
@@ -1128,8 +1149,8 @@ describe('pnpm verify configuration modes', () => {
     expect(config.globalSetup).toBeUndefined();
     expect(config.webServer).toEqual([]);
     expect(config.projects?.map((project) => project.name)).toEqual(['verify']);
-    expect(config.projects![0].use?.baseURL).toBe(url);
-    expect(config.projects![0].metadata).toMatchObject({
+    expect(projectOf(config).use?.baseURL).toBe(url);
+    expect(projectOf(config).metadata).toMatchObject({
       baseURL: url,
       buildId: '',
       deployed: true,
@@ -1145,7 +1166,7 @@ describe('pnpm verify configuration modes', () => {
     });
 
     // Assert
-    expect(config.projects![0].metadata).toMatchObject({
+    expect(projectOf(config).metadata).toMatchObject({
       deployed: true,
       tagged: true,
     });

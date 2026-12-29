@@ -91,7 +91,7 @@ function problems(
   const entries = Object.values(unchecked).flat();
   return [
     ...entries
-      .filter((entry) => !/^[\w.-]+$/.test(entry.split('/')[0]))
+      .filter((entry) => !/^[\w.-]+$/.test(entry.split('/')[0] ?? ''))
       .map(
         (entry) =>
           `${entry}: an UNCHECKED entry must start with a literal folder or file name.`

@@ -2,6 +2,7 @@
  * Reads Markdown headings the way GitHub does, for the tests that check links
  * and anchors, and the inline code spans of a file.
  */
+import { defined } from './defined';
 
 // Blanks front matter and fenced code blocks, keeping line numbers.
 export const withoutCodeBlocks = (text: string): string => {
@@ -42,7 +43,7 @@ export const inlineCode = /(`+)(?!`)([\s\S]*?)(?<!`)\1(?!`)/g;
 export const codeSpansOf = (text: string): { text: string; line: number }[] => {
   const prose = withoutCodeBlocks(text);
   return [...prose.matchAll(inlineCode)].map((match) => ({
-    text: match[2].trim(),
+    text: defined(match[2], 'the text of a code span').trim(),
     line: prose.slice(0, match.index).split('\n').length,
   }));
 };
@@ -63,16 +64,16 @@ export const headingsOf = (
   const headings: { level: number; text: string; anchor: string }[] = [];
   const anchors = new Set<string>();
   for (const line of withoutCodeBlocks(text).split('\n')) {
-    const heading = /^ {0,3}(#{1,6})[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$/.exec(line);
-    if (heading === null) continue;
-    const level = heading[1].length;
-    const base = headingSlug(heading[2]);
+    const [, marks, title] =
+      /^ {0,3}(#{1,6})[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$/.exec(line) ?? [];
+    if (marks === undefined || title === undefined) continue;
+    const base = headingSlug(title);
     let anchor = base;
     for (let suffix = 1; anchors.has(anchor); suffix += 1) {
       anchor = `${base}-${suffix}`;
     }
     anchors.add(anchor);
-    headings.push({ level, text: heading[2], anchor });
+    headings.push({ level: marks.length, text: title, anchor });
   }
   return headings;
 };
@@ -91,22 +92,23 @@ export const yamlBlocksOf = (
   let open: { fence: string; yaml: boolean; line: number } | undefined;
   let content: string[] = [];
   text.split('\n').forEach((line, index) => {
-    const opening = /^ {0,3}(`{3,}|~{3,})\s*([^\s`]*)/.exec(line);
+    const [, fence, language] =
+      /^ {0,3}(`{3,}|~{3,})\s*([^\s`]*)/.exec(line) ?? [];
     if (open === undefined) {
-      if (opening === null) return;
+      if (fence === undefined) return;
       open = {
-        fence: opening[1],
-        yaml: opening[2] === 'yaml',
+        fence,
+        yaml: language === 'yaml',
         line: index + 1,
       };
       content = [];
       return;
     }
-    const closing = /^ {0,3}(`{3,}|~{3,})\s*$/.exec(line);
+    const closing = /^ {0,3}(`{3,}|~{3,})\s*$/.exec(line)?.[1];
     if (
-      closing !== null &&
-      closing[1][0] === open.fence[0] &&
-      closing[1].length >= open.fence.length
+      closing !== undefined &&
+      closing[0] === open.fence[0] &&
+      closing.length >= open.fence.length
     ) {
       if (open.yaml) blocks.push({ text: content.join('\n'), line: open.line });
       open = undefined;

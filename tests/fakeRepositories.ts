@@ -12,7 +12,7 @@ const listFolder = (files: Record<string, string>, folder: string) => {
   const prefix = folder ? `${folder}/` : '';
   const items = new Map<string, GitFileItem>();
   for (const path of Object.keys(files).filter((p) => p.startsWith(prefix))) {
-    const [name, ...below] = path.slice(prefix.length).split('/');
+    const [name = '', ...below] = path.slice(prefix.length).split('/');
     items.set(name, {
       name,
       path: `${prefix}${name}`,
@@ -86,7 +86,8 @@ export const serveRepositories = (
   };
   vi.stubGlobal('fetch', async (address: string) => {
     requests.push(address);
-    if (address in answers) return answers[address]();
+    const replacement = answers[address];
+    if (replacement) return replacement();
     const url = new URL(address);
     const ref = url.searchParams.get('ref');
     if (url.origin === 'https://raw.githubusercontent.com') {
@@ -95,7 +96,7 @@ export const serveRepositories = (
         `https://github.com/${owner}/${repo}`,
         'raw',
         path.join('/'),
-        branch
+        branch ?? null
       );
     }
     if (url.origin === 'https://api.github.com') {
@@ -107,12 +108,11 @@ export const serveRepositories = (
         ref
       );
     }
-    const forgejo =
+    const [, owner, repo, kind, path] =
       /^\/api\/v1\/repos\/([^/]+)\/([^/]+)\/(raw|contents)\/?(.*)$/.exec(
         url.pathname
-      );
-    if (!forgejo) return notFound();
-    const [, owner, repo, kind, path] = forgejo;
+      ) ?? [];
+    if (kind === undefined || path === undefined) return notFound();
     return answer(`${url.origin}/${owner}/${repo}`, kind, path, ref);
   });
   return requests;

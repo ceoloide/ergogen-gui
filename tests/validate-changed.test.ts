@@ -22,6 +22,7 @@ import {
   testFilePatterns,
   type ChangedFile,
 } from '../scripts/ci/validate-changed.mts';
+import { defined } from './defined';
 
 const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const script = join(projectRoot, 'scripts/ci/validate-changed.mts');
@@ -360,7 +361,7 @@ describe('planStages', () => {
     expect(command).toEqual([
       'sh',
       '-c',
-      scripts.lint.replace(
+      defined(scripts.lint, 'the lint script').replace(
         'pnpm lint:js',
         'pnpm exec eslint --max-warnings 0 --no-warn-ignored "$@"'
       ),
@@ -401,7 +402,7 @@ describe('planStages', () => {
     const { lines } = plan(...changes);
 
     // Assert
-    const script = commandOf(changes, 'lint')![2];
+    const script = defined(commandOf(changes, 'lint')?.[2], 'the lint command');
     scoped.forEach((step) =>
       expect(script.includes(`pnpm ${step}`)).toBe(steps.includes(step))
     );
