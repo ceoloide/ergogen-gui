@@ -96,6 +96,10 @@ example, whose outline KiCanvas measures as kilometres wide, show the whole
 drawing sheet. With a case added to Tiny20, it checks that the end of the STL
 conversion keeps the PCB preview and its zoom, and that an edit that moves the
 board loads the moved board and frames it.
+`e2e/stl-preview.spec.ts` checks `preview-stl`: the preview of the STL of a
+case draws the model, and the wheel zooms in on it. With `?debug` in the
+address, the preview shows the orientation of the camera, which a sideways
+drag turns.
 
 ## Gotchas
 
