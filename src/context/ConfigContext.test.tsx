@@ -1,7 +1,7 @@
 import { IDBFactory } from 'fake-indexeddb';
 import * as routedStorage from '../utils/routedStorage';
 import type { RoutedEntry } from '../utils/autorouting';
-import type { Mock } from 'vitest';
+import { assert, type Mock } from 'vitest';
 import React from 'react';
 import { render, waitFor } from '@testing-library/react';
 
@@ -1552,7 +1552,7 @@ describe('ConfigContextProvider', () => {
 
       // It should have tracked B, with previous_config_id of undefined (root), without raw config_name/config_author
       expect(getKeyboardGeneratedCalls().length).toBe(1);
-      const trackedPayload = getKeyboardGeneratedCalls()[0][1];
+      const trackedPayload = getKeyboardGeneratedCalls()[0]?.[1];
       expect(trackedPayload).toEqual(
         expect.objectContaining({
           config_id: expect.stringMatching(/^[a-f0-9]{12}$/),
@@ -1597,7 +1597,7 @@ describe('ConfigContextProvider', () => {
         vi.advanceTimersByTime(5000);
       });
       expect(getKeyboardGeneratedCalls().length).toBe(1);
-      const firstPayload = getKeyboardGeneratedCalls()[0][1];
+      const firstPayload = getKeyboardGeneratedCalls()[0]?.[1];
       const firstConfigId = firstPayload.config_id;
       expect(firstPayload.previous_config_id).toBeUndefined();
 
@@ -1626,7 +1626,7 @@ describe('ConfigContextProvider', () => {
         vi.advanceTimersByTime(5000);
       });
       expect(getKeyboardGeneratedCalls().length).toBe(2);
-      const secondPayload = getKeyboardGeneratedCalls()[1][1];
+      const secondPayload = getKeyboardGeneratedCalls()[1]?.[1];
       expect(secondPayload.previous_config_id).toBe(firstConfigId);
     });
 
@@ -1756,7 +1756,7 @@ describe('ConfigContextProvider', () => {
       });
 
       expect(getKeyboardGeneratedCalls().length).toBe(2);
-      const secondPayload = getKeyboardGeneratedCalls()[1][1];
+      const secondPayload = getKeyboardGeneratedCalls()[1]?.[1];
       expect(secondPayload.previous_config_id).toBeUndefined();
     });
 
@@ -1819,7 +1819,9 @@ describe('ConfigContextProvider', () => {
 
       expect(settingsLoadedCalls.length).toBe(1);
       // Always true for any event that reaches GA, so it is not sent
-      expect(settingsLoadedCalls[0][1]).not.toHaveProperty('sendUsageMetrics');
+      const [settingsLoadedCall] = settingsLoadedCalls;
+      assert(settingsLoadedCall);
+      expect(settingsLoadedCall[1]).not.toHaveProperty('sendUsageMetrics');
       expect(settingChangedCalls.length).toBe(0);
 
       // Now toggle a setting
@@ -1836,7 +1838,7 @@ describe('ConfigContextProvider', () => {
 
       expect(updatedSettingsLoadedCalls.length).toBe(1); // STILL 1!
       expect(updatedSettingChangedCalls.length).toBe(1);
-      expect(updatedSettingChangedCalls[0][1]).toEqual(
+      expect(updatedSettingChangedCalls[0]?.[1]).toEqual(
         expect.objectContaining({
           setting_name: 'debug',
           setting_value: true,
@@ -2066,7 +2068,7 @@ describe('ConfigContextProvider', () => {
         (call) => call[0] === 'generation_failed'
       );
       expect(failedCalls.length).toBe(1);
-      expect(failedCalls[0][1]).toEqual(
+      expect(failedCalls[0]?.[1]).toEqual(
         expect.objectContaining({
           error_code: 'INJECTION_INVALID',
           trigger: 'auto',
@@ -2427,7 +2429,7 @@ describe('ConfigContextProvider', () => {
         (call) => call[0] === 'generation_completed'
       );
       expect(completedCalls.length).toBe(1);
-      expect(completedCalls[0][1]).toEqual(
+      expect(completedCalls[0]?.[1]).toEqual(
         expect.objectContaining({ trigger: 'manual' })
       );
     });
@@ -3011,6 +3013,7 @@ pcbs:
 
       // Act 1: first JSCAD worker crashes
       const firstWorker = jscadWorkers[0];
+      assert(firstWorker, 'The app created no JSCAD worker');
       act(() => {
         firstWorker.onerror(
           new ErrorEvent('error', { message: 'JSCAD crash' })
@@ -3036,6 +3039,7 @@ pcbs:
 
       expect(jscadWorkers).toHaveLength(2);
       const secondWorker = jscadWorkers[1];
+      assert(secondWorker, 'The app created no second JSCAD worker');
       const version =
         secondWorker.postMessage.mock.calls[0]?.[0]?.configVersion;
 
@@ -3218,7 +3222,12 @@ pcbs:
       );
       const dispose = vi.fn();
       const factory = vi.fn((): Autorouter => ({ routePcb, dispose }));
-      return { calls, routePcb, factory };
+      const callAt = (index: number): RouteCall => {
+        const call = calls[index];
+        assert(call, `The autorouter got no call ${index}`);
+        return call;
+      };
+      return { calls, callAt, routePcb, factory };
     };
 
     const renderRouting = () => {
@@ -3276,7 +3285,7 @@ pcbs:
         act(() => {
           current().startAutoroute('board');
         });
-        act(() => autorouter.calls[0].resolve(routed()));
+        act(() => autorouter.callAt(0).resolve(routed()));
         await waitFor(() =>
           expect(current().routedPcbs.board_routed).toBeDefined()
         );
@@ -3401,14 +3410,14 @@ pcbs:
         act(() => {
           current().startAutoroute('other');
         });
-        act(() => autorouter.calls[0].resolve(routed()));
+        act(() => autorouter.callAt(0).resolve(routed()));
         await settle();
         expect(autorouter.calls).toHaveLength(1);
 
         await act(async () => timeout.abort());
 
         expect(current().routedPcbs.board_routed.pcb).toBe(routed().pcb);
-        expect(autorouter.calls[1].pcb).toBe(OTHER_BOARD);
+        expect(autorouter.callAt(1).pcb).toBe(OTHER_BOARD);
       });
 
       it('keeps other saved boards when a routing finishes during a read', async () => {
@@ -3437,7 +3446,9 @@ pcbs:
         act(() => {
           current().startAutoroute('other');
         });
-        act(() => autorouter.calls[1].resolve(routed({ pcb: 'other tracks' })));
+        act(() =>
+          autorouter.callAt(1).resolve(routed({ pcb: 'other tracks' }))
+        );
         await settle();
         await act(async () => finish(saved));
 
@@ -3490,7 +3501,7 @@ pcbs:
         act(() => {
           current().startAutoroute('board');
         });
-        act(() => autorouter.calls[0].resolve(routed()));
+        act(() => autorouter.callAt(0).resolve(routed()));
         await settle();
         expect(current().routedPcbs.board_routed).toBeDefined();
         return current;
@@ -3559,7 +3570,7 @@ pcbs:
           current().startAutoroute('board');
         });
         await settle();
-        act(() => autorouter.calls[0].resolve(routed({ pcb: 'new tracks' })));
+        act(() => autorouter.callAt(0).resolve(routed({ pcb: 'new tracks' })));
         await settle();
         await act(async () => finishHydration({ board_routed_2: olderEntry }));
         await settle();
@@ -3707,7 +3718,7 @@ pcbs:
       });
       await settle();
       act(() =>
-        autorouter.calls[0].options.onProgress?.({
+        autorouter.callAt(0).options.onProgress?.({
           phase: 'route',
           pass: 1,
           netsTotal: 2,
@@ -3717,7 +3728,7 @@ pcbs:
         })
       );
       const routing = current().routingJobs.board_routed;
-      act(() => autorouter.calls[0].resolve(routed()));
+      act(() => autorouter.callAt(0).resolve(routed()));
       await settle();
 
       // Assert
@@ -3728,8 +3739,8 @@ pcbs:
         state: 'routing',
       });
       expect(autorouter.factory).toHaveBeenCalledTimes(1);
-      expect(autorouter.calls[0].pcb).toBe(BOARD);
-      expect(autorouter.calls[0].options.settings).toEqual(
+      expect(autorouter.callAt(0).pcb).toBe(BOARD);
+      expect(autorouter.callAt(0).options.settings).toEqual(
         DEFAULT_AUTOROUTING_SETTINGS
       );
       expect(routing).toMatchObject({
@@ -3783,7 +3794,7 @@ pcbs:
         expansions: number;
       }) =>
         act(() =>
-          autorouter.calls[0].options.onProgress?.({
+          autorouter.callAt(0).options.onProgress?.({
             netsTotal: 65,
             ...progress,
           })
@@ -3869,14 +3880,14 @@ pcbs:
       await settle();
       const callsWhileFirstRuns = autorouter.calls.length;
       const otherState = current().routingJobs.other_routed.state;
-      act(() => autorouter.calls[0].resolve(routed()));
+      act(() => autorouter.callAt(0).resolve(routed()));
       await settle();
 
       // Assert
       expect(callsWhileFirstRuns).toBe(1);
       expect(otherState).toBe('queued');
       expect(autorouter.calls).toHaveLength(2);
-      expect(autorouter.calls[1].pcb).toBe(OTHER_BOARD);
+      expect(autorouter.callAt(1).pcb).toBe(OTHER_BOARD);
       expect(current().routingJobs.other_routed.state).toBe('routing');
     });
 
@@ -3897,7 +3908,7 @@ pcbs:
       act(() => {
         current().cancelAutoroute('other_routed');
       });
-      act(() => autorouter.calls[0].resolve(routed()));
+      act(() => autorouter.callAt(0).resolve(routed()));
       await settle();
 
       // Assert
@@ -3926,7 +3937,7 @@ pcbs:
       await settle();
 
       // Assert
-      expect(autorouter.calls[0].options.signal?.aborted).toBe(true);
+      expect(autorouter.callAt(0).options.signal?.aborted).toBe(true);
       expect(jobsRightAfterCancel).toEqual(['other_routed']);
       expect(current().routedPcbs).toEqual({});
       expect(current().routingWarning).toBeNull();
@@ -3948,7 +3959,7 @@ pcbs:
         current().startAutoroute('board');
       });
       await settle();
-      act(() => autorouter.calls[0].resolve(routed()));
+      act(() => autorouter.callAt(0).resolve(routed()));
       await settle();
       const first = current().routedPcbs.board_routed;
 
@@ -3981,7 +3992,7 @@ pcbs:
       await settle();
 
       // Act
-      act(() => autorouter.calls[0].resolve(routed({ pcb: BOARD })));
+      act(() => autorouter.callAt(0).resolve(routed({ pcb: BOARD })));
       await settle();
 
       // Assert
@@ -4006,9 +4017,11 @@ pcbs:
 
       // Act
       act(() =>
-        autorouter.calls[0].resolve(
-          routed({ status: 'partial', unrouted: 3, stoppedBy: 'passes' })
-        )
+        autorouter
+          .callAt(0)
+          .resolve(
+            routed({ status: 'partial', unrouted: 3, stoppedBy: 'passes' })
+          )
       );
       await settle();
 
@@ -4031,7 +4044,7 @@ pcbs:
         current().startAutoroute('board');
       });
       await settle();
-      act(() => autorouter.calls[0].resolve(routed()));
+      act(() => autorouter.callAt(0).resolve(routed()));
       await settle();
       const first = current().routedPcbs.board_routed;
       act(() => {
@@ -4041,9 +4054,11 @@ pcbs:
 
       // Act
       act(() =>
-        autorouter.calls[1].reject(
-          new AutorouteFailure('parse_error', 'The board cannot be read.')
-        )
+        autorouter
+          .callAt(1)
+          .reject(
+            new AutorouteFailure('parse_error', 'The board cannot be read.')
+          )
       );
       await settle();
 
@@ -4081,12 +4096,14 @@ pcbs:
 
       // Act
       act(() =>
-        autorouter.calls[0].reject(
-          new AutorouteFailure(
-            'worker_crash',
-            'The autorouter stopped unexpectedly.'
+        autorouter
+          .callAt(0)
+          .reject(
+            new AutorouteFailure(
+              'worker_crash',
+              'The autorouter stopped unexpectedly.'
+            )
           )
-        )
       );
       await settle();
       onLine.mockRestore();
@@ -4112,9 +4129,9 @@ pcbs:
 
       // Act
       act(() =>
-        autorouter.calls[0].reject(
-          new AutorouteFailure('no_nets', 'The board has no nets.')
-        )
+        autorouter
+          .callAt(0)
+          .reject(new AutorouteFailure('no_nets', 'The board has no nets.'))
       );
       await settle();
 
@@ -4144,7 +4161,7 @@ pcbs:
         current().startAutoroute('board');
       });
       await settle();
-      act(() => autorouter.calls[0].resolve(routed({ pcb: BOARD })));
+      act(() => autorouter.callAt(0).resolve(routed({ pcb: BOARD })));
       await settle();
 
       // Act
@@ -4189,8 +4206,8 @@ pcbs:
       act(() => {
         current().setShowSettings(false);
       });
-      const signal = autorouter.calls[0].options.signal;
-      act(() => autorouter.calls[0].resolve(routed()));
+      const signal = autorouter.callAt(0).options.signal;
+      act(() => autorouter.callAt(0).resolve(routed()));
       await settle();
 
       // Assert
@@ -4230,7 +4247,7 @@ pcbs:
         current().startAutoroute('board');
       });
       await settle();
-      act(() => autorouter.calls[0].resolve(routed()));
+      act(() => autorouter.callAt(0).resolve(routed()));
       await settle();
 
       // Act
@@ -4261,7 +4278,7 @@ pcbs:
         current().startAutoroute('board');
       });
       await settle();
-      act(() => autorouter.calls[0].resolve(routed()));
+      act(() => autorouter.callAt(0).resolve(routed()));
       await settle();
 
       // Act
@@ -4290,13 +4307,13 @@ pcbs:
         current().startAutoroute('board');
       });
       await settle();
-      act(() => autorouter.calls[0].resolve(routed({ pcb: BOARD })));
+      act(() => autorouter.callAt(0).resolve(routed({ pcb: BOARD })));
       await settle();
       act(() => {
         current().startAutoroute('other');
       });
       await settle();
-      const running = autorouter.calls[1];
+      const running = autorouter.callAt(1);
 
       // Act
       act(() => {
@@ -4323,7 +4340,7 @@ pcbs:
         current().startAutoroute('board');
       });
       await settle();
-      act(() => autorouter.calls[0].resolve(routed()));
+      act(() => autorouter.callAt(0).resolve(routed()));
       await settle();
       act(() => {
         current().startAutoroute('other');
@@ -4340,7 +4357,7 @@ pcbs:
       await settle();
 
       // Assert
-      expect(autorouter.calls[1].options.signal?.aborted).toBe(true);
+      expect(autorouter.callAt(1).options.signal?.aborted).toBe(true);
       expect(current().routedPcbs).toEqual({});
       expect(current().routingJobs).toEqual({});
       expect(current().results.pcbs).toEqual({
@@ -4363,7 +4380,7 @@ pcbs:
         current().startAutoroute('board');
       });
       await settle();
-      act(() => autorouter.calls[0].resolve(routed()));
+      act(() => autorouter.callAt(0).resolve(routed()));
       await settle();
 
       // Assert
@@ -4387,7 +4404,7 @@ pcbs:
       view.unmount();
 
       // Assert
-      expect(autorouter.calls[0].options.signal?.aborted).toBe(true);
+      expect(autorouter.callAt(0).options.signal?.aborted).toBe(true);
     });
   });
 

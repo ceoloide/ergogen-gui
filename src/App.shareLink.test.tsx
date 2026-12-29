@@ -1,3 +1,4 @@
+import { assert } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import guiPkg from '../package.json';
@@ -10,6 +11,7 @@ const sharedConfig = 'points: {zones: {shared_zone: {}}}';
 const footprint = (code: string) => ['footprint', 'shared/switch', code];
 
 const [major, minor, patch] = guiPkg.version.split('.').map(Number);
+assert(minor !== undefined, 'The GUI version has no minor number');
 const newerGuiVersion = `${major}.${minor + 1}.${patch}`;
 
 // App reads the hash once per module instance, so each test imports a new one.

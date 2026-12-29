@@ -80,7 +80,9 @@ describe('share utilities', () => {
       // Assert
       assert(decoded.success);
       expect(decoded.config.injections).toEqual([svgOutline]);
-      expect(isSvgOutline(decoded.config.injections![0][2])).toBe(true);
+      const code = decoded.config.injections?.[0]?.[2];
+      assert(code);
+      expect(isSvgOutline(code)).toBe(true);
     });
 
     it('returns decode error for invalid encoded string', () => {
@@ -306,6 +308,7 @@ describe('share utilities', () => {
 
       // Assert - only the used footprint and used template are included
       const fragment = uri.split('#')[1];
+      assert(fragment);
       const decoded = decodeConfig(fragment);
       expect(decoded.success).toBe(true);
       assert(decoded.success);
@@ -330,6 +333,7 @@ describe('share utilities', () => {
 
       // Assert - all injections should be included
       const fragment = uri.split('#')[1];
+      assert(fragment);
       const decoded = decodeConfig(fragment);
       expect(decoded.success).toBe(true);
       assert(decoded.success);
@@ -360,6 +364,7 @@ describe('share utilities', () => {
 
       // Assert - no injections should be in the result
       const fragment = uri.split('#')[1];
+      assert(fragment);
       const decoded = decodeConfig(fragment);
       expect(decoded.success).toBe(true);
       assert(decoded.success);
@@ -386,6 +391,7 @@ describe('share utilities', () => {
 
       // Assert - no injections are used so none should be included
       const fragment = uri.split('#')[1];
+      assert(fragment);
       const decoded = decodeConfig(fragment);
       expect(decoded.success).toBe(true);
       assert(decoded.success);

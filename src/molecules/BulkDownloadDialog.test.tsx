@@ -405,7 +405,7 @@ describe('BulkDownloadDialog', () => {
   });
 
   describe('with Autorouting on', () => {
-    const routedPcbs: Record<string, RoutedEntry> = {
+    const routedPcbs = {
       board_routed: {
         sourceName: 'board',
         routedName: 'board_routed',
@@ -419,7 +419,7 @@ describe('BulkDownloadDialog', () => {
         stoppedBy: 'converged',
         durationMs: 1000,
       },
-    };
+    } satisfies Record<string, RoutedEntry>;
 
     const renderDialog = (autorouting: boolean, { isPreview = false } = {}) =>
       render(

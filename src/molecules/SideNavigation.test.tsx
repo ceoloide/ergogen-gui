@@ -1,4 +1,4 @@
-import type { Mock } from 'vitest';
+import { assert, type Mock } from 'vitest';
 import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
 import SideNavigation from './SideNavigation';
@@ -121,6 +121,7 @@ describe('SideNavigation', () => {
   it('shows inline renaming and updates config name', async () => {
     renderComponent();
     const renameBtn = screen.getAllByLabelText(/rename configuration/i)[0];
+    assert(renameBtn);
     fireEvent.click(renameBtn);
 
     const input = screen.getByDisplayValue('Keyboard Alpha');
@@ -138,6 +139,7 @@ describe('SideNavigation', () => {
   it('duplicates a configuration when clicking duplicate button', () => {
     renderComponent();
     const dupBtn = screen.getAllByLabelText(/duplicate configuration/i)[0];
+    assert(dupBtn);
     fireEvent.click(dupBtn);
 
     expect(mockContextValue.duplicateConfig).toHaveBeenCalledWith('1');
@@ -146,6 +148,7 @@ describe('SideNavigation', () => {
   it('deletes a configuration with confirmation', () => {
     renderComponent();
     const deleteBtn = screen.getAllByLabelText(/delete configuration/i)[0];
+    assert(deleteBtn);
     fireEvent.click(deleteBtn);
 
     expect(window.confirm).toHaveBeenCalledWith(
@@ -202,6 +205,7 @@ describe('SideNavigation', () => {
 
     // Start renaming
     const renameBtn = screen.getAllByLabelText(/rename configuration/i)[0];
+    assert(renameBtn);
     fireEvent.click(renameBtn);
 
     expect(screen.getByLabelText('Rename input')).toBeInTheDocument();

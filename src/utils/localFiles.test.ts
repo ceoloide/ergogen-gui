@@ -178,14 +178,14 @@ describe('localFiles utilities', () => {
         // Assert
         expect(result.config).toBe(configContent);
         expect(result.footprints).toHaveLength(1);
-        expect(result.footprints[0].name).toBe('logo_mr_useful');
-        expect(result.footprints[0].content).toBe(footprintContent);
+        expect(result.footprints[0]?.name).toBe('logo_mr_useful');
+        expect(result.footprints[0]?.content).toBe(footprintContent);
         expect(result.outlines).toHaveLength(1);
-        expect(result.outlines[0].name).toBe('my_outline');
-        expect(result.outlines[0].content).toBe(outlineContent);
+        expect(result.outlines[0]?.name).toBe('my_outline');
+        expect(result.outlines[0]?.content).toBe(outlineContent);
         expect(result.templates).toHaveLength(1);
-        expect(result.templates[0].name).toBe('my_template');
-        expect(result.templates[0].content).toBe(templateContent);
+        expect(result.templates[0]?.name).toBe('my_template');
+        expect(result.templates[0]?.content).toBe(templateContent);
       });
 
       it('skips outlines and templates when they are disabled by feature flags', async () => {
@@ -265,8 +265,8 @@ describe('localFiles utilities', () => {
         const result = await loadLocalFile(zipFile);
 
         // Assert
-        expect(result.footprints[0].name).toBe('test_footprint');
-        expect(result.footprints[0].name).not.toContain('.js');
+        expect(result.footprints[0]?.name).toBe('test_footprint');
+        expect(result.footprints[0]?.name).not.toContain('.js');
       });
 
       it('removes footprints/ prefix from footprint names', async () => {
@@ -280,8 +280,8 @@ describe('localFiles utilities', () => {
         const result = await loadLocalFile(zipFile);
 
         // Assert
-        expect(result.footprints[0].name).toBe('my_footprint');
-        expect(result.footprints[0].name).not.toContain('footprints/');
+        expect(result.footprints[0]?.name).toBe('my_footprint');
+        expect(result.footprints[0]?.name).not.toContain('footprints/');
       });
 
       it('handles config.yml in addition to config.yaml', async () => {
@@ -336,7 +336,7 @@ describe('localFiles utilities', () => {
 
         // Assert
         expect(result.footprints).toHaveLength(1);
-        expect(result.footprints[0].name).toBe('valid');
+        expect(result.footprints[0]?.name).toBe('valid');
       });
 
       it('ignores files outside footprints folder', async () => {
@@ -352,7 +352,7 @@ describe('localFiles utilities', () => {
 
         // Assert
         expect(result.footprints).toHaveLength(1);
-        expect(result.footprints[0].name).toBe('valid');
+        expect(result.footprints[0]?.name).toBe('valid');
       });
 
       it('handles empty footprints folder', async () => {

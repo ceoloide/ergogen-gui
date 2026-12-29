@@ -136,7 +136,7 @@ describe('exportConfigsProgressively', () => {
       );
 
       // Assert
-      const printed = String(consoleError.mock.calls[0][0]).split('\n');
+      const printed = String(consoleError.mock.calls[0]?.[0]).split('\n');
       consoleError.mockRestore();
       expect(printed[0]).toMatch(new RegExp(`^${code}: `));
       expect(printed.slice(1, 3)).toEqual([

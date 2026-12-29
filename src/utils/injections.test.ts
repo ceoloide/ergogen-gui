@@ -298,18 +298,18 @@ describe('injections utilities', () => {
 
       // Assert
       expect(result).toHaveLength(2);
-      expect(result[0].injection).toEqual([
+      expect(result[0]?.injection).toEqual([
         'footprint',
         'existing_footprint',
         'new_content',
       ]);
-      expect(result[0].conflict.hasConflict).toBe(true);
-      expect(result[1].injection).toEqual([
+      expect(result[0]?.conflict.hasConflict).toBe(true);
+      expect(result[1]?.injection).toEqual([
         'template',
         'existing_template',
         'new_content',
       ]);
-      expect(result[1].conflict.hasConflict).toBe(true);
+      expect(result[1]?.conflict.hasConflict).toBe(true);
     });
 
     it('returns no conflicts when there are no existing injections', () => {
