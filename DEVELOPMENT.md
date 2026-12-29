@@ -277,7 +277,7 @@ build-time settings:
 - `tests/agent-rules.test.ts` checks repository rules from `AGENTS.md` and
   `DEVELOPMENT.md`: no CSS files in `src/`, ESLint config locality, pinned
   pnpm/Node versions, feature-flag exposure in `vite.config.mts` and
-  `README.md`, vendored KiCanvas size and SHA-256, and valid script and path
+  `README.md`, vendored bundle sizes and SHA-256, and valid script and path
   references across agent and contributor docs.
 - `tests/changelog.test.ts` checks the `CHANGELOG.md` entry structure, date
   ordering, and referenced images.
@@ -285,7 +285,8 @@ build-time settings:
   `scripts/eslint/ergogen-rules.mjs` (no CSS imports, `$`-prefixed styled
   props, no hardcoded hex colors, no inline ESLint config comments, no skipped
   or focused tests, and Playwright journey invariants) plus worker global
-  restrictions and control ARIA labels.
+  restrictions, control ARIA labels, and the import bans on the autorouter and
+  the vendored bundles.
 
 ### Reproducible build
 
@@ -429,10 +430,13 @@ file, one import, and an expiry date. After that date, the import fails lint.
 declarations, because the build removes them.
 
 `public/dependencies` contains KiCanvas, which `index.html` loads for PCB
-previews, and OpenJSCAD, which `jscad.worker.ts` imports for case previews and
-STL conversion. The build bundles Ergogen's dependencies, including Maker.js,
-Bezier, hull, and the KLE parser, into the Ergogen worker from installed
-packages. They need no separate browser-global scripts.
+previews, and OpenJSCAD, which `jscad.worker.ts` uses for case previews and STL
+conversion. [`SOURCES.json`](public/dependencies/SOURCES.json) records the
+source, version, size, and SHA-256 of both bundles, and
+`tests/agent-rules.test.ts` fails when a bundle differs from it. The build
+bundles Ergogen's dependencies, including Maker.js, Bezier, hull, and the KLE
+parser, into the Ergogen worker from installed packages. They need no separate
+browser-global scripts.
 
 ### KiCanvas
 
@@ -440,13 +444,7 @@ packages. They need no separate browser-global scripts.
 <https://kicanvas.org/kicanvas/kicanvas.js>, byte for byte, and
 `public/dependencies/kicanvas.LICENSE.md` is its license. KiCanvas has no npm
 package, release, or tag, and the published file can change at any time, so
-the repository keeps a copy. The copy has these values:
-
-- Upstream commit: `b031159eb74aaa7eef2b026fd85d35bc05ff2095` of
-  [theacodes/kicanvas](https://github.com/theacodes/kicanvas), the head of
-  `main` on 2026-04-28.
-- Downloaded: 2026-12-13, 477451 bytes.
-- SHA-256: `ca910f25276c3efb9aacb3a5d6341d4d9af4736d4c875fb0440d2cc856865ab7`.
+the repository keeps a copy.
 
 Do not edit the copy. The app changes KiCanvas only from outside it:
 
@@ -465,10 +463,18 @@ To update KiCanvas:
    `https://raw.githubusercontent.com/theacodes/kicanvas/<commit>/LICENSE.md`
    to `public/dependencies/kicanvas.LICENSE.md`, where `<commit>` is the head
    of `main` of theacodes/kicanvas.
-2. Run `sha256sum public/dependencies/kicanvas.js`, and write the commit, the
-   date, the size, and the SHA-256 above.
+2. Run `wc -c` and `sha256sum` on `public/dependencies/kicanvas.js`, and write
+   the commit, the date, the size, and the SHA-256 to
+   `public/dependencies/SOURCES.json`.
 3. Run `pnpm validate` and `pnpm test:e2e`, and open a PCB preview with
    `pnpm verify preview` or `pnpm dev`.
+
+### OpenJSCAD
+
+`src/workers/openjscad.ts` is the only module that imports
+`public/dependencies/openjscad.js`. It gives the bundle types, and
+`no-restricted-imports` in `eslint.config.mjs` rejects any other import of it.
+To replace the bundle, change that module and `SOURCES.json` with it.
 
 ## Generation
 
