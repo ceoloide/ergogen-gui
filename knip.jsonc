@@ -8,4 +8,29 @@
   // never imports it. It is declared so that Dependabot, which updates only
   // declared packages, keeps the browser data that browserslist reads current.
   "ignoreDependencies": ["baseline-browser-mapping"],
+  // "cycles" is off by default, and naming any issue type here turns off each
+  // one that is not named. So this lists the types that Knip reports by
+  // default, and "cycles".
+  "include": [
+    "files",
+    "subpaths",
+    "dependencies",
+    "devDependencies",
+    "optionalPeerDependencies",
+    "unlisted",
+    "binaries",
+    "unresolved",
+    "exports",
+    "types",
+    "duplicates",
+    "enumMembers",
+    "namespaceMembers",
+    "catalog",
+    "catalogReferences",
+    "cycles",
+  ],
+  // A cycle is only a warning by default, and a warning does not fail knip.
+  "rules": { "cycles": "error" },
+  // A cycle that only "import type" closes does not count: the build removes it.
+  "cycles": { "dynamicImports": true },
 }
