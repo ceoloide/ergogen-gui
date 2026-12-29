@@ -31,7 +31,11 @@ const run = (command: string, args: string[]) => {
   });
   return { status: result.status, output: result.stdout + result.stderr };
 };
-const check = () => run(process.execPath, [checkScript, 'tsconfig.json']);
+const check = (...projects: string[]) =>
+  run(process.execPath, [
+    checkScript,
+    ...(projects.length > 0 ? projects : ['tsconfig.json']),
+  ]);
 const tsc = (...args: string[]) =>
   run(process.execPath, [tscScript, '--project', 'tsconfig.json', ...args]);
 
@@ -288,5 +292,139 @@ describe('pnpm typecheck:declarations', { timeout: processTimeout }, () => {
     expect(result.output).toContain(
       'other/stray.d.ts: not part of any checked project (tsconfig.json)'
     );
+  });
+
+  describe('several projects', () => {
+    const writeProject = (
+      name: string,
+      include: string[],
+      lib: string[] = ['es2022']
+    ) =>
+      write(
+        name,
+        JSON.stringify({
+          compilerOptions: {
+            strict: true,
+            skipLibCheck: true,
+            noEmit: true,
+            module: 'esnext',
+            moduleResolution: 'bundler',
+            lib,
+            types: [],
+          },
+          include,
+        })
+      );
+
+    it('passes when the projects cover every own declaration file together', () => {
+      // Arrange: each project alone leaves a file of the other uncovered.
+      writeProject('tsconfig.tooling.json', ['tooling', 'types/shared.d.ts']);
+      write('types/shared.d.ts', 'declare const shared: string;\n');
+      write('tooling/tool.d.ts', 'declare const tool: string;\n');
+      expect(check('tsconfig.json').output).toContain(
+        'tooling/tool.d.ts: not part of any checked project (tsconfig.json)'
+      );
+      expect(check('tsconfig.tooling.json').output).toContain(
+        'types/own.d.ts: not part of any checked project (tsconfig.tooling.json)'
+      );
+
+      // Act
+      const result = check('tsconfig.json', 'tsconfig.tooling.json');
+
+      // Assert
+      expect(result).toEqual({
+        status: 0,
+        output:
+          'tsconfig.json: types/own.d.ts, types/shared.d.ts\n' +
+          'tsconfig.tooling.json: tooling/tool.d.ts, types/shared.d.ts\n',
+      });
+    });
+
+    it('reports a file that none of the projects covers once', () => {
+      // Arrange
+      writeProject('tsconfig.tooling.json', ['tooling']);
+      write('tooling/tool.d.ts', 'declare const tool: string;\n');
+      write('other/stray.d.ts', 'declare const stray: string;\n');
+
+      // Act
+      const result = check('tsconfig.json', 'tsconfig.tooling.json');
+
+      // Assert
+      expect(result).toEqual({
+        status: 1,
+        output:
+          'tsconfig.json: types/own.d.ts\n' +
+          'tsconfig.tooling.json: tooling/tool.d.ts\n' +
+          'other/stray.d.ts: not part of any checked project (tsconfig.json, tsconfig.tooling.json)\n',
+      });
+    });
+
+    it('prints the results in the order of the arguments', () => {
+      // Arrange: the DOM library makes one project much slower than the other,
+      // so in one of the two orders the second project finishes first.
+      writeProject('slow.json', ['slow'], ['es2022', 'dom']);
+      writeProject('fast.json', ['fast'], ['es5']);
+      rmSync(join(workspace, 'types'), { recursive: true });
+      write('slow/slow.d.ts', 'declare const slow: string = "";\n');
+      write('fast/fast.d.ts', 'declare const fast: string = "";\n');
+      const error = (path: string, column: number) =>
+        `${path}(1,${column}): error TS1039: Initializers are not allowed in ambient contexts.\n`;
+      const slowError = error('slow/slow.d.ts', 30);
+      const fastError = error('fast/fast.d.ts', 30);
+
+      // Act
+      const slowFirst = check('slow.json', 'fast.json');
+      const fastFirst = check('fast.json', 'slow.json');
+
+      // Assert: `output` holds standard output, then standard error.
+      expect(slowFirst).toEqual({
+        status: 1,
+        output:
+          'slow.json: slow/slow.d.ts\nfast.json: fast/fast.d.ts\n' +
+          slowError +
+          fastError,
+      });
+      expect(fastFirst).toEqual({
+        status: 1,
+        output:
+          'fast.json: fast/fast.d.ts\nslow.json: slow/slow.d.ts\n' +
+          fastError +
+          slowError,
+      });
+    });
+
+    it('stops with status 2 and only the first error when projects cannot be read', () => {
+      // Act
+      const result = check('tsconfig.json', 'missing-b.json', 'missing-a.json');
+
+      // Assert
+      expect(result.status).toBe(2);
+      expect(result.output).toContain('missing-b.json');
+      expect(result.output).not.toContain('missing-a.json');
+      expect(result.output).not.toContain('types/own.d.ts');
+    });
+
+    it('stops with status 2 when a worker ends without a result', () => {
+      // Arrange: Node loads this module in each thread before the script.
+      write(
+        'stop-workers.cjs',
+        "if (!require('node:worker_threads').isMainThread) process.exit(3);\n"
+      );
+
+      // Act
+      const result = run(process.execPath, [
+        '--require',
+        join(workspace, 'stop-workers.cjs'),
+        checkScript,
+        'tsconfig.json',
+      ]);
+
+      // Assert
+      expect(result).toEqual({
+        status: 2,
+        output:
+          'The check of tsconfig.json stopped with exit code 3 before it reported a result.\n',
+      });
+    });
   });
 });

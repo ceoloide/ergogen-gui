@@ -37,11 +37,21 @@
 // ignored, outside any node_modules folder. Each must belong to at least one
 // of the projects, so a new file cannot escape the check.
 //
+// Each project is checked in a worker thread of its own, all at the same time.
+// The main thread waits for every worker and prints the results in the order of
+// the arguments, so the output does not depend on which worker finishes first.
+//
 // Exit status: 0 when every file is covered and has no errors, 1 when a file
 // has errors or belongs to no project, 2 when the check could not run.
 import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { relative, resolve } from 'node:path';
+import {
+  isMainThread,
+  parentPort,
+  Worker,
+  workerData,
+} from 'node:worker_threads';
 import ts from 'typescript';
 
 const root = process.cwd();
@@ -58,6 +68,18 @@ const formatHost: ts.FormatDiagnosticsHost = {
 interface Finding {
   diagnostic: ts.Diagnostic;
   ownDeclarations: string[];
+}
+
+interface CheckRequest {
+  configPath: string;
+  ownFiles: Set<string>;
+}
+
+// What a worker sends back. A `ts.Diagnostic` refers to the whole program and
+// cannot be copied between threads, so the worker formats its findings.
+interface CheckResult {
+  checked: string[];
+  report: string;
 }
 
 const formatLocation = (file: ts.SourceFile, position: number) => {
@@ -123,7 +145,7 @@ const nodeAtPosition = (file: ts.SourceFile, position: number) => {
   return found;
 };
 
-const checkProject = (configPath: string, ownFiles: Set<string>) => {
+const checkProject = ({ configPath, ownFiles }: CheckRequest): CheckResult => {
   const parsed = ts.getParsedCommandLineOfConfigFile(
     configPath,
     { skipLibCheck: false },
@@ -191,26 +213,49 @@ const checkProject = (configPath: string, ownFiles: Set<string>) => {
   }
   return {
     checked: checked.map((file) => resolve(file.fileName)),
-    findings,
+    report: formatFindings(findings),
   };
 };
 
-const main = (projects: string[]): number => {
+// Runs `checkProject` in a worker thread. An error that the check throws
+// rejects the promise, and so does a worker that stops without a result.
+const checkInWorker = (request: CheckRequest) =>
+  new Promise<CheckResult>((resolveResult, reject) => {
+    const worker = new Worker(new URL(import.meta.url), {
+      workerData: request,
+    });
+    worker.once('message', resolveResult);
+    worker.once('error', reject);
+    worker.once('exit', (code) =>
+      reject(
+        new Error(
+          `The check of ${relative(root, request.configPath)} stopped with exit code ${code} before it reported a result.`
+        )
+      )
+    );
+  });
+
+const main = async (projects: string[]): Promise<number> => {
   if (projects.length === 0) {
     console.error('Usage: check-declarations.mts <tsconfig>...');
     return 2;
   }
 
   let ownFiles: Set<string>;
-  const results: ({ project: string } & ReturnType<typeof checkProject>)[] = [];
+  const results: ({ project: string } & CheckResult)[] = [];
   try {
     ownFiles = ownDeclarationFiles();
-    for (const project of projects) {
-      results.push({
-        project,
-        ...checkProject(resolve(root, project), ownFiles),
-      });
-    }
+    const outcomes = await Promise.allSettled(
+      projects.map((project) =>
+        checkInWorker({ configPath: resolve(root, project), ownFiles })
+      )
+    );
+    // When several checks fail, the first project's error is reported, not the
+    // error that happened first.
+    outcomes.forEach((outcome, index) => {
+      if (outcome.status === 'rejected') throw outcome.reason;
+      results.push({ project: projects[index], ...outcome.value });
+    });
   } catch (error) {
     console.error(error instanceof Error ? error.message : error);
     return 2;
@@ -218,13 +263,13 @@ const main = (projects: string[]): number => {
 
   let failed = false;
   const covered = new Set<string>();
-  for (const { project, checked, findings } of results) {
+  for (const { project, checked, report } of results) {
     checked.forEach((file) => covered.add(file));
     const names = checked.map((file) => relative(root, file)).sort();
     console.log(`${project}: ${names.join(', ') || 'no declaration files'}`);
-    if (findings.length > 0) {
+    if (report !== '') {
       failed = true;
-      process.stderr.write(formatFindings(findings));
+      process.stderr.write(report);
     }
   }
   for (const file of [...ownFiles].sort()) {
@@ -238,6 +283,10 @@ const main = (projects: string[]): number => {
   return failed ? 1 : 0;
 };
 
-// Setting the exit code instead of calling process.exit lets Node finish
-// writing to a pipe before it exits.
-process.exitCode = main(process.argv.slice(2));
+if (isMainThread) {
+  // Setting the exit code instead of calling process.exit lets Node finish
+  // writing to a pipe before it exits.
+  process.exitCode = await main(process.argv.slice(2));
+} else {
+  parentPort?.postMessage(checkProject(workerData as CheckRequest));
+}
