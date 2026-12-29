@@ -2,6 +2,9 @@ import { render, screen } from '@testing-library/react';
 import * as THREE from 'three';
 import StlPreview from './StlPreview';
 
+// The controls that the canvas has. OrbitControls sets them after it mounts.
+const canvas = vi.hoisted(() => ({ controls: null as object | null }));
+
 // Mock react-three-fiber and drei
 vi.mock('@react-three/fiber', async () => {
   const THREE = await vi.importActual<typeof import('three')>('three');
@@ -12,10 +15,7 @@ vi.mock('@react-three/fiber', async () => {
     useThree: () => ({
       camera: new THREE.PerspectiveCamera(),
       size: { width: 100, height: 100 },
-      controls: {
-        addEventListener: vi.fn(),
-        removeEventListener: vi.fn(),
-      },
+      controls: canvas.controls,
     }),
   };
 });
@@ -23,7 +23,9 @@ vi.mock('@react-three/fiber', async () => {
 vi.mock('@react-three/drei', () => ({
   OrbitControls: () => <div data-testid="mock-orbit-controls" />,
   Html: ({ children }: { children: React.ReactNode }) => (
-    <div data-testid="mock-html">{children}</div>
+    <div role="group" aria-label="Debug overlay">
+      {children}
+    </div>
   ),
 }));
 
@@ -38,6 +40,17 @@ describe('StlPreview', () => {
     endloop
   endfacet
 endsolid test`;
+
+  beforeEach(() => {
+    canvas.controls = {
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    };
+  });
+
+  afterEach(() => {
+    window.history.replaceState(null, '', '/');
+  });
 
   it('renders the STL preview container', () => {
     // Act
@@ -62,6 +75,33 @@ endsolid test`;
     expect(printed).toContainEqual(
       expect.stringMatching(/^STL_PREVIEW_FAILED: .*\nError: Binary STL/)
     );
+  });
+
+  it('shows the camera orientation with ?debug', () => {
+    // Arrange
+    window.history.replaceState(null, '', '/?debug');
+
+    // Act
+    render(<StlPreview stl={mockStl} />);
+
+    // Assert
+    expect(
+      screen.getByRole('group', { name: 'Debug overlay' })
+    ).toHaveTextContent(/^Pitch: \S+, Yaw: \S+, Roll: \S+$/);
+  });
+
+  it('mounts no empty debug overlay before the camera has controls', () => {
+    // Arrange
+    window.history.replaceState(null, '', '/?debug');
+    canvas.controls = null;
+
+    // Act
+    render(<StlPreview stl={mockStl} />);
+
+    // Assert
+    expect(
+      screen.queryByRole('group', { name: 'Debug overlay' })
+    ).not.toBeInTheDocument();
   });
 
   it('renders with correct aria-label', () => {

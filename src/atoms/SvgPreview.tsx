@@ -1,3 +1,4 @@
+import type { JSX } from 'react';
 import styled from 'styled-components';
 // @ts-expect-error -- react-easy-panzoom doesn't have type definitions
 import { PanZoom } from 'react-easy-panzoom';

@@ -94,7 +94,10 @@ const IconButton = styled(Button)`
  * @param {React.MouseEventHandler<HTMLButtonElement>} [props.onClick] - The function to call on button click.
  * @returns {JSX.Element} A styled Button component based on the size prop.
  */
-const styledButton = ({ size = 'large', ...rest }: Props): JSX.Element => {
+const styledButton = ({
+  size = 'large',
+  ...rest
+}: Props): React.JSX.Element => {
   switch (size) {
     case 'icon':
       return <IconButton {...rest} />;
