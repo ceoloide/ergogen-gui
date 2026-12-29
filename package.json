@@ -85,7 +85,7 @@
     "validate:extended": "pnpm validate:fast && pnpm test:e2e && pnpm test:reports",
     "metrics": "node scripts/ci/metrics.mts",
     "predev": "pnpm run build-ergogen",
-    "pretest:unit": "pnpm build-ergogen",
+    "pretest:unit": "./patch/patch_ergogen.sh",
     "pretest:contract": "pnpm build-ergogen"
   },
   "browserslist": {
