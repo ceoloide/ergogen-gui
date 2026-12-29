@@ -81,7 +81,7 @@
     "validate:fast": "node scripts/ci/validate.mts format:check lint typecheck:app typecheck:tooling typecheck:declarations test:unit",
     "validate:changed": "node scripts/ci/validate-changed.mts",
     "validate": "node scripts/ci/validate.mts",
-    "typecheck": "pnpm typecheck:app && pnpm typecheck:tooling && pnpm typecheck:declarations",
+    "typecheck": "node scripts/ci/validate.mts typecheck:app typecheck:tooling typecheck:declarations",
     "validate:extended": "pnpm validate:fast && pnpm test:e2e && pnpm test:reports",
     "metrics": "node scripts/ci/metrics.mts",
     "predev": "pnpm run build-ergogen",
