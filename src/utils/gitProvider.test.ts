@@ -547,8 +547,7 @@ describe('a submodule with an SSH URL', () => {
       expect(requests.filter((address) => address.includes('first'))).toEqual(
         []
       );
-      expect(warn).toHaveBeenCalledOnce();
-      expect(warn).toHaveBeenCalledWith(
+      expect(warn).toHaveBeenCalledExactlyOnceWith(
         expect.stringContaining('footprints/first')
       );
       expect(String(warn.mock.calls)).not.toContain('secret');
