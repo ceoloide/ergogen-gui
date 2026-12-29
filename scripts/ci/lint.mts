@@ -21,6 +21,21 @@ import {
   type Stage,
 } from './validate.mts';
 
+// Outside CI, knip reuses what it read from a file until the size or the
+// modification time of the file changes, or a file of src/ is added or removed.
+// So it can miss that a setting in knip.jsonc changed, or that a module outside
+// src/ which the file imports is gone. `rm -rf node_modules/.cache/knip` clears
+// the cache. CI keeps none. ESLint never has one, because its rules that read
+// types can report an error in a file that did not change.
+const knipCommand = process.env.CI
+  ? (['knip'] as const)
+  : ([
+      'knip',
+      '--cache',
+      '--cache-location',
+      'node_modules/.cache/knip',
+    ] as const);
+
 /** The checks of `pnpm lint`. */
 export const lintSteps = [
   {
@@ -33,7 +48,7 @@ export const lintSteps = [
     command: ['eslint', '--max-warnings', '0', '.'],
     after: [],
   },
-  { name: 'knip', command: ['knip'], after: [] },
+  { name: 'knip', command: knipCommand, after: [] },
   {
     name: 'lint:workflows',
     command: ['actionlint', '-shellcheck=shellcheck', '-pyflakes='],
