@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { assert } from 'vitest';
 import * as ergogen from 'ergogen';
 import {
   DEFAULT_AUTOROUTING_SETTINGS,
@@ -76,7 +77,9 @@ const generateBoard = async (
     false,
     () => undefined
   );
-  return (results as { pcbs: Record<string, string> }).pcbs.board;
+  const { board } = (results as { pcbs: Record<string, string> }).pcbs;
+  assert(board, 'Ergogen generated no board');
+  return board;
 };
 
 /** Two diodes whose `from` pads share net A: one net of two pins to route. */

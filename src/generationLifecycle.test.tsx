@@ -42,7 +42,10 @@ const createFakeWorker = (): FakeWorker => ({
   onmessage: null,
 });
 
-const saveConfigs = (version: number, configs: SavedConfig[]) => {
+const saveConfigs = (
+  version: number,
+  configs: [SavedConfig, ...SavedConfig[]]
+) => {
   const savedAt = '2026-01-01T00:00:00.000Z';
   localStorage.setItem(
     'ergogen:multi-config',
