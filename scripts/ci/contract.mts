@@ -63,7 +63,7 @@ export const validationJobs: readonly ValidationJob[] = [
   },
   {
     id: 'e2e-root',
-    shards: 6,
+    shards: 2,
     steps: [
       'Browser acceptance',
       'Check test reports',
