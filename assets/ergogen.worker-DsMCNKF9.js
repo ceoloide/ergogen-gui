@@ -801,7 +801,217 @@ ${c}`};return`
       
       (pad 1 thru_hole circle (at 0 0) (size 0.6 0.6) (drill 0.3) (layers *.Cu) (zone_connect 2) ${e.net})
       )
-    `}})),Sj=/* @__PURE__ */ t(((e,t)=>{t.exports={params:{designator:`JST`,side:`F`,reversible:!1,include_traces:!0,use_rectangular_jumpers:!1,trace_width:.25,include_silkscreen:!0,include_fabrication:!0,include_courtyard:!0,battery_connector_3dmodel_filename:``,battery_connector_3dmodel_xyz_offset:[0,0,0],battery_connector_3dmodel_xyz_rotation:[0,0,0],battery_connector_3dmodel_xyz_scale:[1,1,1],BAT_P:{type:`net`,value:`BAT_P`},BAT_N:{type:`net`,value:`GND`}},body:e=>{let t=[e.local_net(`1`),e.local_net(`2`)],n=`
+    `}})),Sj=/* @__PURE__ */ t(((e,t)=>{t.exports={alps:ij(),button:aj(),choc:oj(),chocmini:sj(),diode:cj(),jstph:lj(),jumper:uj(),mx:dj(),oled:fj(),omron:pj(),pad:mj(),promicro:hj(),rgb:gj(),rotary:_j(),scrollwheel:vj(),slider:yj(),trrs:bj(),via:xj()}})),Cj=/* @__PURE__ */ t(((e,t)=>{let n=P();t.exports={convert_outline:(e,t)=>{let r=[],i=e=>`${e[0]} ${-e[1]}`;return n.model.walk(e,{onPath:e=>{let a=e.pathContext;switch(a.type){case`line`:r.push(`(gr_line (start ${i(a.origin)}) (end ${i(a.end)}) (angle 90) (layer ${t}) (width 0.15))`);break;case`arc`:let e=a.origin,o=a.startAngle>a.endAngle?a.startAngle-360:a.startAngle,s=Math.abs(a.endAngle-o),c=n.point.rotate(n.point.add(e,[a.radius,0]),o,e);r.push(`(gr_arc (start ${i(e)}) (end ${i(c)}) (angle ${-s}) (layer ${t}) (width 0.15))`);break;case`circle`:let l=a.origin,u=n.point.add(l,[a.radius,0]);r.push(`(gr_circle (center ${i(l)}) (end ${i(u)}) (layer ${t}) (width 0.15))`);break;default:throw Error(`Can't convert path type "${a.type}" to kicad!`)}}}),r.join(`
+`)},body:e=>{let t=e.nets.join(`
+`),n=e.nets.map(e=>`(add_net "${e.name}")`).join(`
+`),r=e.footprints.join(`
+`),i=Object.values(e.outlines).join(`
+`);return`
+
+(kicad_pcb (version 20171130) (host pcbnew 5.1.6)
+
+  (page A3)
+  (title_block
+    (title "${e.name}")
+    (rev "${e.version}")
+    (company "${e.author}")
+  )
+
+  (general
+    (thickness 1.6)
+  )
+
+  (layers
+    (0 F.Cu signal)
+    (31 B.Cu signal)
+    (32 B.Adhes user)
+    (33 F.Adhes user)
+    (34 B.Paste user)
+    (35 F.Paste user)
+    (36 B.SilkS user)
+    (37 F.SilkS user)
+    (38 B.Mask user)
+    (39 F.Mask user)
+    (40 Dwgs.User user)
+    (41 Cmts.User user)
+    (42 Eco1.User user)
+    (43 Eco2.User user)
+    (44 Edge.Cuts user)
+    (45 Margin user)
+    (46 B.CrtYd user)
+    (47 F.CrtYd user)
+    (48 B.Fab user)
+    (49 F.Fab user)
+  )
+
+  (setup
+    (last_trace_width 0.25)
+    (trace_clearance 0.2)
+    (zone_clearance 0.508)
+    (zone_45_only no)
+    (trace_min 0.2)
+    (via_size 0.8)
+    (via_drill 0.4)
+    (via_min_size 0.4)
+    (via_min_drill 0.3)
+    (uvia_size 0.3)
+    (uvia_drill 0.1)
+    (uvias_allowed no)
+    (uvia_min_size 0.2)
+    (uvia_min_drill 0.1)
+    (edge_width 0.05)
+    (segment_width 0.2)
+    (pcb_text_width 0.3)
+    (pcb_text_size 1.5 1.5)
+    (mod_edge_width 0.12)
+    (mod_text_size 1 1)
+    (mod_text_width 0.15)
+    (pad_size 1.524 1.524)
+    (pad_drill 0.762)
+    (pad_to_mask_clearance 0.05)
+    (aux_axis_origin 0 0)
+    (visible_elements FFFFFF7F)
+    (pcbplotparams
+      (layerselection 0x010fc_ffffffff)
+      (usegerberextensions false)
+      (usegerberattributes true)
+      (usegerberadvancedattributes true)
+      (creategerberjobfile true)
+      (excludeedgelayer true)
+      (linewidth 0.100000)
+      (plotframeref false)
+      (viasonmask false)
+      (mode 1)
+      (useauxorigin false)
+      (hpglpennumber 1)
+      (hpglpenspeed 20)
+      (hpglpendiameter 15.000000)
+      (psnegative false)
+      (psa4output false)
+      (plotreference true)
+      (plotvalue true)
+      (plotinvisibletext false)
+      (padsonsilk false)
+      (subtractmaskfromsilk false)
+      (outputformat 1)
+      (mirror false)
+      (drillshape 1)
+      (scaleselection 1)
+      (outputdirectory ""))
+  )
+
+  ${t}
+
+  (net_class Default "This is the default net class."
+    (clearance 0.2)
+    (trace_width 0.25)
+    (via_dia 0.8)
+    (via_drill 0.4)
+    (uvia_dia 0.3)
+    (uvia_drill 0.1)
+    ${n}
+  )
+
+  ${r}
+  ${i}
+
+)
+
+`}}})),wj=/* @__PURE__ */ n({author:()=>tM,bin:()=>sM,bugs:()=>aM,contributors:()=>nM,default:()=>pM,dependencies:()=>uM,description:()=>eM,devDependencies:()=>dM,engines:()=>cM,homepage:()=>rM,license:()=>`MIT`,main:()=>oM,name:()=>Tj,nyc:()=>fM,repository:()=>iM,scripts:()=>lM,version:()=>Ej}),Tj,Ej,eM,tM,nM,rM,iM,aM,oM,sM,cM,lM,uM,dM,fM,pM,mM=e((()=>{Tj=`ergogen`,Ej=`4.4.0`,eM=`Ergonomic keyboard layout generator`,tM=`Bán Dénes <mr@zealot.hu>`,nM=[`Marco Massarelli <marco.massarelli@gmail.com> (https://github.com/ceoloide)`],rM=`https://ergogen.xyz`,iM=`github:ergogen/ergogen`,aM=`https://github.com/ergogen/ergogen/issues`,oM=`./src/ergogen.js`,sM=`./src/cli.js`,cM={node:`>=24`},lM={build:`rollup -c`,test:`mocha -r test/helpers/register test/index.js`,coverage:`nyc --reporter=html --reporter=text npm test`},uM={"fs-extra":`^11.3.2`,hull:`github:ceoloide/hull#4a8a9147f9f4fcbaf0c8a91a4e8f1b6092b2ca18`,"js-yaml":`^4.2.0`,jszip:`^3.10.1`,"kle-serial":`github:ergogen/kle-serial#ergogen`,makerjs:`^0.19.2`,mathjs:`^15.2.0`,yargs:`^18.0.0`},dM={"@rollup/plugin-commonjs":`^29.0.3`,"@rollup/plugin-json":`^6.1.0`,chai:`^4.5.0`,"chai-as-promised":`^7.1.2`,"dir-compare":`^5.0.0`,glob:`^13.0.6`,mocha:`^11.7.4`,nyc:`^18.0.0`,rollup:`^4.62.2`,sinon:`^22.0.0`},fM={all:!0,include:[`src/**/*.js`],"check-coverage":!0,statements:100,branches:100,functions:100,lines:100},pM={name:Tj,version:Ej,description:eM,author:tM,contributors:nM,license:`MIT`,homepage:rM,repository:iM,bugs:aM,main:oM,bin:sM,engines:cM,scripts:lM,dependencies:uM,devDependencies:dM,nyc:fM}})),hM=/* @__PURE__ */ t(((e,t)=>{let n=P(),r=(mM(),d(wj).default).version;t.exports={convert_outline:(e,t)=>{let r=[],i=e=>`${e[0]} ${-e[1]}`;return n.model.walk(e,{onPath:e=>{let a=e.pathContext;switch(a.type){case`line`:r.push(`(gr_line (start ${i(a.origin)}) (end ${i(a.end)}) (layer ${t}) (stroke (width 0.15) (type default)))`);break;case`arc`:let e=a.origin,o=a.startAngle>a.endAngle?a.startAngle-360:a.startAngle,s=Math.abs(a.endAngle-o),c=n.point.rotate(n.point.add(e,[a.radius,0]),o,e),l=n.point.rotate(c,s/2,e),u=n.point.rotate(c,s,e);r.push(`(gr_arc (start ${i(c)}) (mid ${i(l)}) (end ${i(u)}) (layer ${t}) (stroke (width 0.15) (type default)))`);break;case`circle`:let d=a.origin,f=n.point.add(d,[a.radius,0]);r.push(`(gr_circle (center ${i(d)}) (end ${i(f)}) (layer ${t}) (stroke (width 0.15) (type default)) (fill none))`);break;default:throw Error(`Can't convert path type "${a.type}" to kicad!`)}}}),r.join(`
+`)},body:e=>{let t=(/* @__PURE__ */ new Date()).toISOString().slice(0,10),n=e.nets.join(`
+`),i=e.footprints.join(`
+`),a=Object.values(e.outlines).join(`
+`);return`
+
+(kicad_pcb
+  (version 20240108)
+  (generator "ergogen")
+  (generator_version "${r}")
+  (general
+    (thickness 1.6)
+    (legacy_teardrops no)
+  )
+  (paper "A3")
+  (title_block
+    (title "${e.name}")
+    (date "${t}")
+    (rev "${e.version}")
+    (company "${e.author}")
+  )
+
+  (layers
+    (0 "F.Cu" signal)
+    (31 "B.Cu" signal)
+    (32 "B.Adhes" user "B.Adhesive")
+    (33 "F.Adhes" user "F.Adhesive")
+    (34 "B.Paste" user)
+    (35 "F.Paste" user)
+    (36 "B.SilkS" user "B.Silkscreen")
+    (37 "F.SilkS" user "F.Silkscreen")
+    (38 "B.Mask" user)
+    (39 "F.Mask" user)
+    (40 "Dwgs.User" user "User.Drawings")
+    (41 "Cmts.User" user "User.Comments")
+    (42 "Eco1.User" user "User.Eco1")
+    (43 "Eco2.User" user "User.Eco2")
+    (44 "Edge.Cuts" user)
+    (45 "Margin" user)
+    (46 "B.CrtYd" user "B.Courtyard")
+    (47 "F.CrtYd" user "F.Courtyard")
+    (48 "B.Fab" user)
+    (49 "F.Fab" user)
+  )
+
+  (setup
+    (pad_to_mask_clearance 0.05)
+    (allow_soldermask_bridges_in_footprints no)
+    (pcbplotparams
+      (layerselection 0x00010fc_ffffffff)
+      (plot_on_all_layers_selection 0x0000000_00000000)
+      (disableapertmacros no)
+      (usegerberextensions no)
+      (usegerberattributes yes)
+      (usegerberadvancedattributes yes)
+      (creategerberjobfile yes)
+      (dashed_line_dash_ratio 12.000000)
+      (dashed_line_gap_ratio 3.000000)
+      (svgprecision 4)
+      (plotframeref no)
+      (viasonmask no)
+      (mode 1)
+      (useauxorigin no)
+      (hpglpennumber 1)
+      (hpglpenspeed 20)
+      (hpglpendiameter 15.000000)
+      (pdf_front_fp_property_popups yes)
+      (pdf_back_fp_property_popups yes)
+      (dxfpolygonmode yes)
+      (dxfimperialunits yes)
+      (dxfusepcbnewfont yes)
+      (psnegative no)
+      (psa4output no)
+      (plotreference yes)
+      (plotvalue yes)
+      (plotfptext yes)
+      (plotinvisibletext no)
+      (sketchpadsonfab no)
+      (subtractmaskfromsilk no)
+      (outputformat 1)
+      (mirror no)
+      (drillshape 1)
+      (scaleselection 1)
+      (outputdirectory "")
+    )
+  )
+
+  ${n}
+
+  ${i}
+  ${a}
+
+)
+
+`}}})),gM=/* @__PURE__ */ t(((e,t)=>{t.exports={kicad5:Cj(),kicad8:hM()}})),_M=/* @__PURE__ */ t((e=>{let t=pe(),n=F(),r=hk(),i=xk(),a=wk().parse,o=eA().parse,s=Sj(),c=gM();e.inject_footprint=(e,t)=>{s[e]=t},e.inject_template=(e,t)=>{c[e]=t};let l=(e,t)=>({x:e,y:t,str:`${e} ${t}`,toString:function(){return this.str}}),u=(e,t)=>({name:e,index:t,str:`(net ${t} "${e}")`,toString:function(){return this.str}}),d=e._footprint=(e,o,c,d,f)=>(p,m,h)=>{r.unexpected(p,m,[`what`,`params`]);let g=r.in(p.what,`${m}.what`,Object.keys(s)),_=s[g],v=_.params===void 0?{}:_.params;r.assert(r.type(v)()==`object`,`Footprint "${g}" params should be an object!`);let y=p.params||{},b=n.deepcopy(y);if(delete b.mirror,h.meta.mirrored&&y.mirror!==void 0){let e=r.sane(y.mirror,`${m}.params.mirror`,`object`)();b=i.extend(b,e)}r.unexpected(b,`${m}.params`,Object.keys(v));let x={};for(let[i,s]of Object.entries(v)){let c=s,l=r.type(s)(d);if(l==`string`)c={type:`string`,value:s};else if(l==`number`)c={type:`number`,value:r.mathnum(s)(d)};else if(l==`boolean`)c={type:`boolean`,value:s};else if(l==`array`)c={type:`array`,value:s};else if(l==`object`){let e=Object.keys(s);e.length==2&&e.includes(`type`)&&e.includes(`value`)||(c={type:`object`,value:s})}else c={type:`net`,value:void 0};let f=b[i]===void 0?c.value:b[i],p=c.type,g={string:e=>e,number:e=>r.sane(e,`${m}.params.${i}`,`number`)(d),boolean:e=>e===`true`||r.mathnum(e)(d)===1,array:e=>t.load(e),object:e=>t.load(e),net:e=>e,anchor:e=>t.load(e)};if(r.in(p,`${m}.params.${i}.type`,Object.keys(g)),r.type(f)()==`string`&&(f=n.template(f,h.meta),f=g[p](f)),[`string`,`number`,`boolean`,`array`,`object`].includes(p))x[i]=f;else if(p==`net`){let e=r.sane(f,`${m}.params.${i}`,`string`)(d),t=o(e);x[i]=u(e,t)}else{let t=a(f,`${m}.params.${i}`,e,h)(d);t.y=-t.y,x[i]=t}}let S=x.ref=c(x.designator||`_`);x.ref_hide=f.references?``:`hide`,x.point=h,x.x=h.x,x.y=-h.y,x.r=h.r,x.rot=h.r,x.xy=`${h.x} ${-h.y}`,x.at=`(at ${h.x} ${-h.y} ${h.r})`;let C=(e,t,n)=>{let r=n?1:h.meta.mirrored?-1:1;return l(r*e,t)};x.isxy=(e,t)=>C(e,t,!1),x.iaxy=(e,t)=>C(e,t,!0);let w=(t,n,r)=>{let i=a({shift:[t,-n],resist:r},`_internal_footprint_xy`,e,h)(d);return l(i.x,-i.y)};return x.esxy=(e,t)=>w(e,t,!1),x.eaxy=(e,t)=>w(e,t,!0),x.local_net=e=>{let t=`${S}_${e}`,n=o(t);return u(t,n)},_.body(x)};e.parse=(e,t,n,i)=>{let s=r.sane(e.pcbs||{},`pcbs`,`object`)(),l={};for(let[f,p]of Object.entries(s)){r.unexpected(p,`pcbs.${f}`,[`outlines`,`footprints`,`references`,`template`,`params`]);let s=r.sane(p.references||!1,`pcbs.${f}.references`,`boolean`)(),m=c[r.in(p.template||`kicad5`,`pcbs.${f}.template`,Object.keys(c))];r.type(p.outlines)()==`array`&&(p.outlines={...p.outlines});let h=r.sane(p.outlines||{},`pcbs.${f}.outlines`,`object`)(),g={};for(let[e,t]of Object.entries(h)){let i=r.in(t.outline,`pcbs.${f}.outlines.${e}.outline`,Object.keys(n)),a=r.sane(t.layer||`Edge.Cuts`,`pcbs.${f}.outlines.${e}.outline`,`string`)();g[e]=m.convert_outline(n[i],a)}let _={"":0},v=e=>{if(_[e]!==void 0)return _[e];let t=Object.keys(_).length;return _[e]=t},y={},b=e=>(y[e]||(y[e]=0),y[e]++,`${e}${y[e]}`),x=[],S=d(t,v,b,i,{references:s});r.type(p.footprints)()==`array`&&(p.footprints={...p.footprints});let C=r.sane(p.footprints||{},`pcbs.${f}.footprints`,`object`)();for(let[e,n]of Object.entries(C)){let s=`pcbs.${f}.footprints.${e}`;r.sane(n,s,`object`)();let c=r.asym(n.asym||`source`,`${s}.asym`),l=o(n.where,`${s}.where`,t,i,c),u=n.adjust,d=e=>a(u||{},`${s}.adjust`,t,e)(i);delete n.asym,delete n.where,delete n.adjust;for(let e of l){let t=d(e.clone());x.push(S(n,s,t))}}let w=[];for(let[e,t]of Object.entries(_))w.push(u(e,t));l[f]=m.body({name:f,version:e.meta&&e.meta.version||`v1.0.0`,author:e.meta&&e.meta.author||`Unknown`,nets:w,footprints:x,outlines:g,custom:p.params})}return l}})),vM=/* @__PURE__ */ t(((e,t)=>{let n=F(),r=bk(),i=xk(),a=Sk(),o=Tk(),s=nj(),c=rj(),l=_M(),u=`4.4.0`,d=async(e,t={},f=()=>{})=>{let p=!0,[m,h]=r.interpret(e,f),g=h,{debug:_=!1,svg:v=!1}=t;h==`KLE`&&(g=`${h} (Auto-debug)`,_=!0),f(`Interpreting format: `+g),f(`Preprocessing input...`),m=i.unnest(m),m=i.inherit(m),m=i.parameterize(m),m=i.concat(m);let y={};if(_&&(y.raw=e,y.canonical=n.deepcopy(m)),m.meta&&![void 0,null,``].includes(m.meta.engine)){f(`Checking compatibility...`);let e=n.semver(m.meta.engine,`config.meta.engine`);if(!n.satisfies(u,e))throw Error(`Current ergogen version (${u}) doesn't satisfy config's engine requirement (${m.meta.engine})!`)}f(`Calculating variables...`);let b=a.parse(m);if(_&&(y.units=b),f(`Parsing points...`),!m.points)throw Error(`Input does not contain a points clause!`);let x=o.parse(m.points,b);if(!Object.keys(x).length)throw Error(`Input does not contain any points!`);_&&(y.points=x,y.demo=r.twodee(o.visualize(x,b),{debug:_,svg:v})),f(`Generating outlines...`);let S=s.parse(m.outlines||{},x,b);y.outlines={};for(let[e,t]of Object.entries(S))(_||!e.startsWith(`_`))&&(y.outlines[e]=r.twodee(t,{debug:_,svg:v}),p=!1);f(`Modeling cases...`);let C=c.parse(m.cases||{},S,b);y.cases={};for(let[e,t]of Object.entries(C))(_||!e.startsWith(`_`))&&(y.cases[e]={jscad:t},p=!1);f(`Scaffolding PCBs...`);let w=l.parse(m,x,S,b);y.pcbs={};for(let[e,t]of Object.entries(w))(_||!e.startsWith(`_`))&&(y.pcbs[e]=t,p=!1);return!_&&p?(f(`Output would be empty, rerunning in debug mode...`),d(e,{debug:!0,svg:v},()=>{})):y};t.exports={version:u,process:d,inject:(e,t,n)=>{switch(n===void 0&&(n=t,t=e,e=`footprint`),e){case`footprint`:return l.inject_footprint(t,n);case`template`:return l.inject_template(t,n);case`outline`:return s.inject_outline(t,n);default:throw Error(`Unknown injection type "${e}" with name "${t}" and value "${n}"!`)}}}})),yM=/* @__PURE__ */ t(((e,t)=>{t.exports={params:{designator:`JST`,side:`F`,reversible:!1,include_traces:!0,use_rectangular_jumpers:!1,trace_width:.25,include_silkscreen:!0,include_fabrication:!0,include_courtyard:!0,battery_connector_3dmodel_filename:``,battery_connector_3dmodel_xyz_offset:[0,0,0],battery_connector_3dmodel_xyz_rotation:[0,0,0],battery_connector_3dmodel_xyz_scale:[1,1,1],BAT_P:{type:`net`,value:`BAT_P`},BAT_N:{type:`net`,value:`GND`}},body:e=>{let t=[e.local_net(`1`),e.local_net(`2`)],n=`
     (footprint "ceoloide:battery_connector_jst_ph_2"
         (layer "${e.side}.Cu")
         ${e.at}
@@ -1035,7 +1245,7 @@ ${c}`};return`
         (fp_line (start 3.06 6.36) (end 3.06 5.36) (stroke (width 0.12) (type solid)) (layer "B.SilkS"))
         `)),e.reversible?(u+=a,e.use_rectangular_jumpers?u+=s:u+=o):e.side==`F`?u+=r:e.side==`B`&&(u+=i),e.battery_connector_3dmodel_filename&&(u+=l),u+=`
     )
-        `,e.reversible&&e.include_traces&&(u+=c),u}}})),Cj=/* @__PURE__ */ t(((e,t)=>{t.exports={params:{designator:`CONN`,side:`F`,reversible:!1,include_silkscreen:!0,include_fabrication:!0,include_courtyard:!0,BAT_P:{type:`net`,value:`BAT_P`},BAT_N:{type:`net`,value:`GND`}},body:e=>{let t=`
+        `,e.reversible&&e.include_traces&&(u+=c),u}}})),bM=/* @__PURE__ */ t(((e,t)=>{t.exports={params:{designator:`CONN`,side:`F`,reversible:!1,include_silkscreen:!0,include_fabrication:!0,include_courtyard:!0,BAT_P:{type:`net`,value:`BAT_P`},BAT_N:{type:`net`,value:`GND`}},body:e=>{let t=`
   (footprint "ceoloide:battery_connector_molex_pico_ezmate_1x02"
     (layer "${e.side}.Cu")
     ${e.at}
@@ -1118,7 +1328,7 @@ ${c}`};return`
     (fp_line (start 2.1 2.52) (end 0.75 2.52) (layer "B.Fab") (stroke (width 0.1) (type solid)))
     `)),i+=`
   )
-    `}}})),wj=/* @__PURE__ */ t(((e,t)=>{t.exports={params:{designator:`D`,side:`B`,reversible:!1,include_traces_vias:!1,trace_distance:{type:`number`,value:1.2},trace_width:.25,via_size:.6,via_drill:.3,include_tht:!1,include_thru_hole_smd_pads:!1,diode_3dmodel_filename:``,diode_3dmodel_xyz_offset:[0,0,0],diode_3dmodel_xyz_rotation:[0,0,0],diode_3dmodel_xyz_scale:[1,1,1],from:{type:`net`,value:void 0},to:{type:`net`,value:void 0}},body:e=>{let t=`
+    `}}})),xM=/* @__PURE__ */ t(((e,t)=>{t.exports={params:{designator:`D`,side:`B`,reversible:!1,include_traces_vias:!1,trace_distance:{type:`number`,value:1.2},trace_width:.25,via_size:.6,via_drill:.3,include_tht:!1,include_thru_hole_smd_pads:!1,diode_3dmodel_filename:``,diode_3dmodel_xyz_offset:[0,0,0],diode_3dmodel_xyz_rotation:[0,0,0],diode_3dmodel_xyz_scale:[1,1,1],from:{type:`net`,value:void 0},to:{type:`net`,value:void 0}},body:e=>{let t=`
     (footprint "ceoloide:diode_tht_sod123"
         (layer "${e.reversible?`F`:e.side}.Cu")
         ${e.at}
@@ -1247,7 +1457,7 @@ ${c}`};return`
       )
     `,l+=i),e.diode_3dmodel_filename&&(l+=o),l+=`
     )
-        `,e.reversible&&e.include_traces_vias&&(e.include_tht?l+=s:!e.include_tht&&!e.include_thru_hole_smd_pads&&(l+=c)),l}}})),Tj=/* @__PURE__ */ t(((e,t)=>{t.exports={params:{designator:`DISP`,side:`F`,reversible:!1,include_traces:!0,gnd_trace_width:.25,signal_trace_width:.25,invert_jumpers_position:!1,invert_labels_position:!1,include_silkscreen:!0,include_labels:!0,include_courtyard:!0,niceview_3dmodel_filename:``,niceview_3dmodel_xyz_offset:[0,0,0],niceview_3dmodel_xyz_rotation:[0,0,0],niceview_3dmodel_xyz_scale:[1,1,1],pin_socket_3dmodel_filename:``,pin_socket_3dmodel_xyz_offset:[0,0,0],pin_socket_3dmodel_xyz_rotation:[0,0,0],pin_socket_3dmodel_xyz_scale:[1,1,1],pin_header_3dmodel_filename:``,pin_header_3dmodel_xyz_offset:[0,0,0],pin_header_3dmodel_xyz_rotation:[0,0,0],pin_header_3dmodel_xyz_scale:[1,1,1],MOSI:{type:`net`,value:`MOSI`},SCK:{type:`net`,value:`SCK`},VCC:{type:`net`,value:`VCC`},GND:{type:`net`,value:`GND`},CS:{type:`net`,value:`CS`}},body:e=>{let t=[e.MOSI,e.SCK,e.VCC,e.GND,e.CS],n=[e.local_net(`1`),e.local_net(`2`),e.VCC,e.local_net(`4`),e.local_net(`5`)];(e.reversible||e.side==`B`)&&(t=t.slice().reverse());let r=e.reversible?n:t,i=0,a=3.75,o=3.75,s=t,c=n,l=t,u=n.slice().reverse();e.invert_labels_position?e.reversible&&!e.invert_jumpers_position?(o=0,a=-1.62):a=o=0:e.reversible&&e.invert_jumpers_position&&(a=1.62+o),e.invert_jumpers_position&&(i=4.4,s=n,c=t,l=n.slice().reverse(),u=t);let d=`
+        `,e.reversible&&e.include_traces_vias&&(e.include_tht?l+=s:!e.include_tht&&!e.include_thru_hole_smd_pads&&(l+=c)),l}}})),SM=/* @__PURE__ */ t(((e,t)=>{t.exports={params:{designator:`DISP`,side:`F`,reversible:!1,include_traces:!0,gnd_trace_width:.25,signal_trace_width:.25,invert_jumpers_position:!1,invert_labels_position:!1,include_silkscreen:!0,include_labels:!0,include_courtyard:!0,niceview_3dmodel_filename:``,niceview_3dmodel_xyz_offset:[0,0,0],niceview_3dmodel_xyz_rotation:[0,0,0],niceview_3dmodel_xyz_scale:[1,1,1],pin_socket_3dmodel_filename:``,pin_socket_3dmodel_xyz_offset:[0,0,0],pin_socket_3dmodel_xyz_rotation:[0,0,0],pin_socket_3dmodel_xyz_scale:[1,1,1],pin_header_3dmodel_filename:``,pin_header_3dmodel_xyz_offset:[0,0,0],pin_header_3dmodel_xyz_rotation:[0,0,0],pin_header_3dmodel_xyz_scale:[1,1,1],MOSI:{type:`net`,value:`MOSI`},SCK:{type:`net`,value:`SCK`},VCC:{type:`net`,value:`VCC`},GND:{type:`net`,value:`GND`},CS:{type:`net`,value:`CS`}},body:e=>{let t=[e.MOSI,e.SCK,e.VCC,e.GND,e.CS],n=[e.local_net(`1`),e.local_net(`2`),e.VCC,e.local_net(`4`),e.local_net(`5`)];(e.reversible||e.side==`B`)&&(t=t.slice().reverse());let r=e.reversible?n:t,i=0,a=3.75,o=3.75,s=t,c=n,l=t,u=n.slice().reverse();e.invert_labels_position?e.reversible&&!e.invert_jumpers_position?(o=0,a=-1.62):a=o=0:e.reversible&&e.invert_jumpers_position&&(a=1.62+o),e.invert_jumpers_position&&(i=4.4,s=n,c=t,l=n.slice().reverse(),u=t);let d=`
   (footprint "ceoloide:display_nice_view"
     (layer ${e.side}.Cu)
     ${e.at}
@@ -1383,7 +1593,7 @@ ${c}`};return`
     (fp_line (start 6.88 18.45) (end -6.82 18.45) (layer "B.CrtYd") (stroke (width 0.15) (type solid)))
     (fp_line (start -6.82 18.45) (end -6.82 14.9) (layer "B.CrtYd") (stroke (width 0.15) (type solid)))
     (fp_line (start -6.82 14.9) (end 6.88 14.9) (layer "B.CrtYd") (stroke (width 0.15) (type solid)))
-    `)),e.reversible&&(S+=f,S+=p),e.niceview_3dmodel_filename&&(S+=g),e.pin_socket_3dmodel_filename&&(S+=_),e.pin_header_3dmodel_filename&&(S+=v),S+=y,e.include_traces&&e.reversible&&(e.invert_jumpers_position?S+=b:S+=x),S}}})),Ej=/* @__PURE__ */ t(((e,t)=>{t.exports={params:{designator:`DISP`,side:`F`,reversible:!1,include_traces:!0,gnd_trace_width:.25,signal_trace_width:.25,invert_jumpers_position:!1,invert_labels_position:!1,include_silkscreen:!0,include_labels:!0,include_courtyard:!0,SDA:{type:`net`,value:`SDA`},SCL:{type:`net`,value:`SCL`},VCC:{type:`net`,value:`VCC`},GND:{type:`net`,value:`GND`}},body:e=>{let t=[e.SDA,e.SCL,e.VCC,e.GND],n=[e.local_net(`1`),e.local_net(`2`),e.local_net(`3`),e.local_net(`4`)];(e.reversible||e.side==`B`)&&(t=t.slice().reverse());let r=e.reversible?n:t,i=0,a=3.75,o=t,s=n,c=t,l=n.slice().reverse();e.invert_labels_position?a=e.reversible&&!e.invert_jumpers_position?-1.62:0:e.reversible&&e.invert_jumpers_position&&(a=5.37),e.invert_jumpers_position&&(i=4.4,o=n,s=t,c=n.slice().reverse(),l=t);let u=`
+    `)),e.reversible&&(S+=f,S+=p),e.niceview_3dmodel_filename&&(S+=g),e.pin_socket_3dmodel_filename&&(S+=_),e.pin_header_3dmodel_filename&&(S+=v),S+=y,e.include_traces&&e.reversible&&(e.invert_jumpers_position?S+=b:S+=x),S}}})),CM=/* @__PURE__ */ t(((e,t)=>{t.exports={params:{designator:`DISP`,side:`F`,reversible:!1,include_traces:!0,gnd_trace_width:.25,signal_trace_width:.25,invert_jumpers_position:!1,invert_labels_position:!1,include_silkscreen:!0,include_labels:!0,include_courtyard:!0,SDA:{type:`net`,value:`SDA`},SCL:{type:`net`,value:`SCL`},VCC:{type:`net`,value:`VCC`},GND:{type:`net`,value:`GND`}},body:e=>{let t=[e.SDA,e.SCL,e.VCC,e.GND],n=[e.local_net(`1`),e.local_net(`2`),e.local_net(`3`),e.local_net(`4`)];(e.reversible||e.side==`B`)&&(t=t.slice().reverse());let r=e.reversible?n:t,i=0,a=3.75,o=t,s=n,c=t,l=n.slice().reverse();e.invert_labels_position?a=e.reversible&&!e.invert_jumpers_position?-1.62:0:e.reversible&&e.invert_jumpers_position&&(a=5.37),e.invert_jumpers_position&&(i=4.4,o=n,s=t,c=n.slice().reverse(),l=t);let u=`
   (footprint "ceoloide:display_ssd1306"
     (layer "${e.side}.Cu")
     ${e.at}
@@ -1501,7 +1711,7 @@ ${c}`};return`
     (fp_line (start 5.61 18.45) (end -5.61 18.45) (layer "B.CrtYd") (stroke (width 0.15) (type solid)))
     (fp_line (start -5.61 18.45) (end -5.61 14.9) (layer "B.CrtYd") (stroke (width 0.15) (type solid)))
     (fp_line (start -5.61 14.9) (end 5.61 14.9) (layer "B.CrtYd") (stroke (width 0.15) (type solid)))
-    `)),e.reversible&&(v+=d,v+=f),v+=h,e.include_traces&&e.reversible&&(e.invert_jumpers_position?v+=g:v+=_),v}}})),eM=/* @__PURE__ */ t(((e,t)=>{t.exports={params:{designator:`LED`,side:`B`,reversible:!1,reverse_mount:!0,include_traces_vias:!0,signal_trace_width:.25,gnd_trace_width:.25,vcc_trace_width:.25,via_size:.8,via_drill:.4,include_courtyard:!0,include_keepout:!1,led_3dmodel_filename:``,led_3dmodel_xyz_offset:[0,0,0],led_3dmodel_xyz_rotation:[0,0,0],led_3dmodel_xyz_scale:[1,1,1],P1:{type:`net`,value:`VCC`},P2:void 0,P3:{type:`net`,value:`GND`},P4:void 0},body:e=>{let t=2.705,n=1.39,r=`
+    `)),e.reversible&&(v+=d,v+=f),v+=h,e.include_traces&&e.reversible&&(e.invert_jumpers_position?v+=g:v+=_),v}}})),wM=/* @__PURE__ */ t(((e,t)=>{t.exports={params:{designator:`LED`,side:`B`,reversible:!1,reverse_mount:!0,include_traces_vias:!0,signal_trace_width:.25,gnd_trace_width:.25,vcc_trace_width:.25,via_size:.8,via_drill:.4,include_courtyard:!0,include_keepout:!1,led_3dmodel_filename:``,led_3dmodel_xyz_offset:[0,0,0],led_3dmodel_xyz_rotation:[0,0,0],led_3dmodel_xyz_scale:[1,1,1],P1:{type:`net`,value:`VCC`},P2:void 0,P3:{type:`net`,value:`GND`},P4:void 0},body:e=>{let t=2.705,n=1.39,r=`
   (footprint "ceoloide:led_SK6812mini-e (${e.reverse_mount?`per-key`:`underglow`}${e.reversible?`, reversible`:`single-side`})" 
     (layer "${e.side}.Cu")
     ${e.at}
@@ -1716,7 +1926,7 @@ ${c}`};return`
     `)),e.led_3dmodel_filename&&(m+=p),m+=`
     (fp_rect (start -1.8 -1.55) (end 1.8 1.55) (layer "Edge.Cuts") (stroke (width 0.12) (type solid)) (fill none))
   )
-    `,e.include_keepout&&(m+=f),e.reversible&&e.include_traces_vias&&(e.reverse_mount?m+=u:m+=d),m}}})),tM=/* @__PURE__ */ t(((e,t)=>{t.exports={params:{designator:`MCU`,side:`F`,reversible:!1,reverse_mount:!1,include_traces:!0,include_extra_pins:!1,invert_jumpers_position:!1,only_required_jumpers:!1,use_rectangular_jumpers:!1,via_size:.8,via_drill:.4,show_instructions:!0,show_silk_labels:!0,show_silk_labels_on_both_sides:!1,show_via_labels:!0,mcu_3dmodel_filename:``,mcu_3dmodel_xyz_offset:[0,0,0],mcu_3dmodel_xyz_rotation:[0,0,0],mcu_3dmodel_xyz_scale:[1,1,1],RAW_label:``,GND_label:``,RST_label:``,VCC_label:``,P21_label:``,P20_label:``,P19_label:``,P18_label:``,P15_label:``,P14_label:``,P16_label:``,P10_label:``,P1_label:``,P0_label:``,P2_label:``,P3_label:``,P4_label:``,P5_label:``,P6_label:``,P7_label:``,P8_label:``,P9_label:``,P101_label:``,P102_label:``,P107_label:``,RAW:{type:`net`,value:`RAW`},GND:{type:`net`,value:`GND`},RST:{type:`net`,value:`RST`},VCC:{type:`net`,value:`VCC`},P21:{type:`net`,value:`P21`},P20:{type:`net`,value:`P20`},P19:{type:`net`,value:`P19`},P18:{type:`net`,value:`P18`},P15:{type:`net`,value:`P15`},P14:{type:`net`,value:`P14`},P16:{type:`net`,value:`P16`},P10:{type:`net`,value:`P10`},P1:{type:`net`,value:`P1`},P0:{type:`net`,value:`P0`},P2:{type:`net`,value:`P2`},P3:{type:`net`,value:`P3`},P4:{type:`net`,value:`P4`},P5:{type:`net`,value:`P5`},P6:{type:`net`,value:`P6`},P7:{type:`net`,value:`P7`},P8:{type:`net`,value:`P8`},P9:{type:`net`,value:`P9`},P101:{type:`net`,value:`P101`},P102:{type:`net`,value:`P102`},P107:{type:`net`,value:`P107`}},body:e=>{let t=(e,t)=>e[t].name,n=(e,t)=>e[t].str,r=(e,t)=>e[`${t}_label`],i=(e,n)=>{let i=r(e,n);return i==``&&(i=t(e,n)),i===void 0&&(i=`""`),i},a=t=>`
+    `,e.include_keepout&&(m+=f),e.reversible&&e.include_traces_vias&&(e.reverse_mount?m+=u:m+=d),m}}})),TM=/* @__PURE__ */ t(((e,t)=>{t.exports={params:{designator:`MCU`,side:`F`,reversible:!1,reverse_mount:!1,include_traces:!0,include_extra_pins:!1,invert_jumpers_position:!1,only_required_jumpers:!1,use_rectangular_jumpers:!1,via_size:.8,via_drill:.4,show_instructions:!0,show_silk_labels:!0,show_silk_labels_on_both_sides:!1,show_via_labels:!0,mcu_3dmodel_filename:``,mcu_3dmodel_xyz_offset:[0,0,0],mcu_3dmodel_xyz_rotation:[0,0,0],mcu_3dmodel_xyz_scale:[1,1,1],RAW_label:``,GND_label:``,RST_label:``,VCC_label:``,P21_label:``,P20_label:``,P19_label:``,P18_label:``,P15_label:``,P14_label:``,P16_label:``,P10_label:``,P1_label:``,P0_label:``,P2_label:``,P3_label:``,P4_label:``,P5_label:``,P6_label:``,P7_label:``,P8_label:``,P9_label:``,P101_label:``,P102_label:``,P107_label:``,RAW:{type:`net`,value:`RAW`},GND:{type:`net`,value:`GND`},RST:{type:`net`,value:`RST`},VCC:{type:`net`,value:`VCC`},P21:{type:`net`,value:`P21`},P20:{type:`net`,value:`P20`},P19:{type:`net`,value:`P19`},P18:{type:`net`,value:`P18`},P15:{type:`net`,value:`P15`},P14:{type:`net`,value:`P14`},P16:{type:`net`,value:`P16`},P10:{type:`net`,value:`P10`},P1:{type:`net`,value:`P1`},P0:{type:`net`,value:`P0`},P2:{type:`net`,value:`P2`},P3:{type:`net`,value:`P3`},P4:{type:`net`,value:`P4`},P5:{type:`net`,value:`P5`},P6:{type:`net`,value:`P6`},P7:{type:`net`,value:`P7`},P8:{type:`net`,value:`P8`},P9:{type:`net`,value:`P9`},P101:{type:`net`,value:`P101`},P102:{type:`net`,value:`P102`},P107:{type:`net`,value:`P107`}},body:e=>{let t=(e,t)=>e[t].name,n=(e,t)=>e[t].str,r=(e,t)=>e[`${t}_label`],i=(e,n)=>{let i=r(e,n);return i==``&&(i=t(e,n)),i===void 0&&(i=`""`),i},a=t=>`
   (segment (start ${e.eaxy(e.use_rectangular_jumpers?4.58:4.775,-12.7+t*2.54)}) (end ${e.eaxy(3.4,-12.7+t*2.54)}) (width 0.25) (layer "F.Cu"))
   (segment (start ${e.eaxy(e.use_rectangular_jumpers?-4.58:-4.775,-12.7+t*2.54)}) (end ${e.eaxy(-3.4,-12.7+t*2.54)}) (width 0.25) (layer "F.Cu"))
 
@@ -1943,7 +2153,7 @@ ${c}`};return`
 
   
   ${e.reversible&&e.include_traces?p:``}
-    `}}})),nM=/* @__PURE__ */ t(((e,t)=>{t.exports={params:{designator:`MCU`,side:`F`,reversible:!1,reverse_mount:!1,include_traces:!0,include_extra_pins:!1,invert_jumpers_position:!1,only_required_jumpers:!1,use_rectangular_jumpers:!1,via_size:.8,via_drill:.4,show_instructions:!0,show_silk_labels:!0,show_silk_labels_on_both_sides:!1,show_via_labels:!0,mcu_3dmodel_filename:``,mcu_3dmodel_xyz_offset:[0,0,0],mcu_3dmodel_xyz_rotation:[0,0,0],mcu_3dmodel_xyz_scale:[1,1,1],RAW_label:``,GND_label:``,RST_label:``,VCC_label:``,P21_label:``,P20_label:``,P19_label:``,P18_label:``,P15_label:``,P14_label:``,P16_label:``,P10_label:``,P1_label:``,P0_label:``,P2_label:``,P3_label:``,P4_label:``,P5_label:``,P6_label:``,P7_label:``,P8_label:``,P9_label:``,P101_label:``,P102_label:``,P107_label:``,RAW:{type:`net`,value:`RAW`},GND:{type:`net`,value:`GND`},RST:{type:`net`,value:`RST`},VCC:{type:`net`,value:`VCC`},P21:{type:`net`,value:`P21`},P20:{type:`net`,value:`P20`},P19:{type:`net`,value:`P19`},P18:{type:`net`,value:`P18`},P15:{type:`net`,value:`P15`},P14:{type:`net`,value:`P14`},P16:{type:`net`,value:`P16`},P10:{type:`net`,value:`P10`},P1:{type:`net`,value:`P1`},P0:{type:`net`,value:`P0`},P2:{type:`net`,value:`P2`},P3:{type:`net`,value:`P3`},P4:{type:`net`,value:`P4`},P5:{type:`net`,value:`P5`},P6:{type:`net`,value:`P6`},P7:{type:`net`,value:`P7`},P8:{type:`net`,value:`P8`},P9:{type:`net`,value:`P9`},P101:{type:`net`,value:`P101`},P102:{type:`net`,value:`P102`},P107:{type:`net`,value:`P107`}},body:e=>{let t=(e,t)=>e[t].name,n=(e,t)=>e[t].str,r=(e,t)=>e[`${t}_label`],i=(e,n)=>{let i=r(e,n);return i==``&&(i=t(e,n)),i===void 0&&(i=`""`),i},a=t=>`
+    `}}})),EM=/* @__PURE__ */ t(((e,t)=>{t.exports={params:{designator:`MCU`,side:`F`,reversible:!1,reverse_mount:!1,include_traces:!0,include_extra_pins:!1,invert_jumpers_position:!1,only_required_jumpers:!1,use_rectangular_jumpers:!1,via_size:.8,via_drill:.4,show_instructions:!0,show_silk_labels:!0,show_silk_labels_on_both_sides:!1,show_via_labels:!0,mcu_3dmodel_filename:``,mcu_3dmodel_xyz_offset:[0,0,0],mcu_3dmodel_xyz_rotation:[0,0,0],mcu_3dmodel_xyz_scale:[1,1,1],RAW_label:``,GND_label:``,RST_label:``,VCC_label:``,P21_label:``,P20_label:``,P19_label:``,P18_label:``,P15_label:``,P14_label:``,P16_label:``,P10_label:``,P1_label:``,P0_label:``,P2_label:``,P3_label:``,P4_label:``,P5_label:``,P6_label:``,P7_label:``,P8_label:``,P9_label:``,P101_label:``,P102_label:``,P107_label:``,RAW:{type:`net`,value:`RAW`},GND:{type:`net`,value:`GND`},RST:{type:`net`,value:`RST`},VCC:{type:`net`,value:`VCC`},P21:{type:`net`,value:`P21`},P20:{type:`net`,value:`P20`},P19:{type:`net`,value:`P19`},P18:{type:`net`,value:`P18`},P15:{type:`net`,value:`P15`},P14:{type:`net`,value:`P14`},P16:{type:`net`,value:`P16`},P10:{type:`net`,value:`P10`},P1:{type:`net`,value:`P1`},P0:{type:`net`,value:`P0`},P2:{type:`net`,value:`P2`},P3:{type:`net`,value:`P3`},P4:{type:`net`,value:`P4`},P5:{type:`net`,value:`P5`},P6:{type:`net`,value:`P6`},P7:{type:`net`,value:`P7`},P8:{type:`net`,value:`P8`},P9:{type:`net`,value:`P9`},P101:{type:`net`,value:`P101`},P102:{type:`net`,value:`P102`},P107:{type:`net`,value:`P107`}},body:e=>{let t=(e,t)=>e[t].name,n=(e,t)=>e[t].str,r=(e,t)=>e[`${t}_label`],i=(e,n)=>{let i=r(e,n);return i==``&&(i=t(e,n)),i===void 0&&(i=`""`),i},a=t=>`
   (segment (start ${e.eaxy(e.use_rectangular_jumpers?4.58:4.775,-12.7+t*2.54)}) (end ${e.eaxy(3.4,-12.7+t*2.54)}) (width 0.25) (layer "F.Cu"))
   (segment (start ${e.eaxy(e.use_rectangular_jumpers?-4.58:-4.775,-12.7+t*2.54)}) (end ${e.eaxy(-3.4,-12.7+t*2.54)}) (width 0.25) (layer "F.Cu"))
 
@@ -2172,7 +2382,7 @@ ${c}`};return`
 
   
   ${e.reversible&&e.include_traces?p:``}
-    `}}})),rM=/* @__PURE__ */ t(((e,t)=>{t.exports={params:{designator:`MH`,side:`F`,hole_size:`2.2`,hole_drill:`2.2`},body:e=>`
+    `}}})),eN=/* @__PURE__ */ t(((e,t)=>{t.exports={params:{designator:`MH`,side:`F`,hole_size:`2.2`,hole_drill:`2.2`},body:e=>`
   (footprint "ceoloide:mounting_hole_npth"
     (layer "${e.side}.Cu")
     ${e.at}
@@ -2189,7 +2399,7 @@ ${c}`};return`
       (layers "*.Cu" "*.Mask")
     )
   )
-  `}})),iM=/* @__PURE__ */ t(((e,t)=>{t.exports={params:{designator:`H`,side:`F`,outline:.8,drill:2.2,drill_y:0,include_courtyard:!0},body:e=>{e.drill_y==0&&(e.drill_y=e.drill);let t=e.drill+e.outline*2,n=e.drill_y+e.outline*2,r=t/2+.25,i=n/2+.25,a=`
+  `}})),tN=/* @__PURE__ */ t(((e,t)=>{t.exports={params:{designator:`H`,side:`F`,outline:.8,drill:2.2,drill_y:0,include_courtyard:!0},body:e=>{e.drill_y==0&&(e.drill_y=e.drill);let t=e.drill+e.outline*2,n=e.drill_y+e.outline*2,r=t/2+.25,i=n/2+.25,a=`
   (footprint "ceoloide:mounting_hole_plated"
     (layer "${e.side}.Cu")
     ${e.at}
@@ -2217,7 +2427,7 @@ ${c}`};return`
     (fp_line (start ${r} ${i}) (end ${r} -${i}) (layer "B.CrtYd") (stroke (width 0.05) (type solid)))
     `,u=a;return t==n?(u+=o,u+=s):(u+=c,u+=l),u+=`
   )
-    `}}})),aM=/* @__PURE__ */ t(((e,t)=>{t.exports={params:{designator:`PWR`,side:`F`,reversible:!1,invert_behavior:!1,include_silkscreen:!0,include_courtyard:!1,switch_3dmodel_filename:``,switch_3dmodel_xyz_offset:[0,0,0],switch_3dmodel_xyz_rotation:[0,0,0],switch_3dmodel_xyz_scale:[1,1,1],from:{type:`net`,value:`BAT_P`},to:{type:`net`,value:`RAW`}},body:e=>{let t=`
+    `}}})),nN=/* @__PURE__ */ t(((e,t)=>{t.exports={params:{designator:`PWR`,side:`F`,reversible:!1,invert_behavior:!1,include_silkscreen:!0,include_courtyard:!1,switch_3dmodel_filename:``,switch_3dmodel_xyz_offset:[0,0,0],switch_3dmodel_xyz_rotation:[0,0,0],switch_3dmodel_xyz_scale:[1,1,1],from:{type:`net`,value:`BAT_P`},to:{type:`net`,value:`RAW`}},body:e=>{let t=`
   (footprint "ceoloide:power_switch_smd_side"
     (layer "${e.side}.Cu")
     ${e.at}
@@ -2319,7 +2529,7 @@ ${c}`};return`
     (fp_line (start 3.095 -1.65) (end 1.795 -1.65) (layer "B.CrtYd") (stroke (width 0.05) (type solid)))
     (fp_line (start 1.795 4.4) (end 1.795 1.65) (layer "B.CrtYd") (stroke (width 0.05) (type solid)))
     (fp_line (start -2.755 4.4) (end 1.795 4.4) (layer "B.CrtYd") (stroke (width 0.05) (type solid)))
-    `)),e.switch_3dmodel_filename&&(c+=s),c+=o}}})),oM=/* @__PURE__ */ t(((e,t)=>{t.exports={params:{designator:`RST`,side:`F`,reversible:!1,include_bosses:!1,include_silkscreen:!0,include_courtyard:!1,reset_switch_3dmodel_filename:``,reset_switch_3dmodel_xyz_offset:[0,0,0],reset_switch_3dmodel_xyz_rotation:[0,0,0],reset_switch_3dmodel_xyz_scale:[1,1,1],from:{type:`net`,value:`GND`},to:{type:`net`,value:`RST`}},body:e=>{let t=`
+    `)),e.switch_3dmodel_filename&&(c+=s),c+=o}}})),rN=/* @__PURE__ */ t(((e,t)=>{t.exports={params:{designator:`RST`,side:`F`,reversible:!1,include_bosses:!1,include_silkscreen:!0,include_courtyard:!1,reset_switch_3dmodel_filename:``,reset_switch_3dmodel_xyz_offset:[0,0,0],reset_switch_3dmodel_xyz_rotation:[0,0,0],reset_switch_3dmodel_xyz_scale:[1,1,1],from:{type:`net`,value:`GND`},to:{type:`net`,value:`RST`}},body:e=>{let t=`
   (footprint "ceoloide:reset_switch_smd_side"
     (layer "${e.side}.Cu")
     ${e.at}
@@ -2380,7 +2590,7 @@ ${c}`};return`
     (fp_rect (start 2.36 1.75) (end -2.36 -1.75) (stroke (width 0.05) (type solid)) (fill none) (layer "B.CrtYd"))
     `)),e.reset_switch_3dmodel_filename&&(o+=a),o+=`
   )
-    `}}})),sM=/* @__PURE__ */ t(((e,t)=>{t.exports={params:{designator:`RST`,side:`F`,reversible:!1,include_silkscreen:!0,from:{type:`net`,value:`GND`},to:{type:`net`,value:`RST`}},body:e=>{let t=`
+    `}}})),iN=/* @__PURE__ */ t(((e,t)=>{t.exports={params:{designator:`RST`,side:`F`,reversible:!1,include_silkscreen:!0,from:{type:`net`,value:`GND`},to:{type:`net`,value:`RST`}},body:e=>{let t=`
   (footprint "ceoloide:reset_switch_tht_top"
     (layer "${e.side}.Cu")
     ${e.at}
@@ -2410,7 +2620,7 @@ ${c}`};return`
     (pad "2" thru_hole circle (at -3.25 0 ${e.r}) (size 1.7 1.7) (drill 1.0) (layers "*.Cu" "*.Mask") ${e.from.str})
     (pad "1" thru_hole circle (at 3.25 0 ${e.r}) (size 1.7 1.7) (drill 1.0) (layers "*.Cu" "*.Mask") ${e.to.str})
   )
-        `,a=t;return(e.side==`F`||e.reversible)&&e.include_silkscreen&&(a+=n),(e.side==`B`||e.reversible)&&e.include_silkscreen&&(a+=r),a+=i}}})),cM=/* @__PURE__ */ t(((e,t)=>{t.exports={params:{designator:`RE`,side:`F`,reversible:!1,include_momentary_switch_pads:!0,include_plate_hole_marking:!1,include_silkscreen:!0,include_plated_mounting_holes:!0,mounting_holes_position:5.6,mounting_holes_height:2.3,mounting_holes_width:1.5,encoder_pads_position:7.5,encoder_3dmodel_filename:``,encoder_3dmodel_xyz_offset:[0,0,0],encoder_3dmodel_xyz_rotation:[0,0,0],encoder_3dmodel_xyz_scale:[1,1,1],S1:{type:`net`,value:``},S2:{type:`net`,value:``},A:{type:`net`,value:`RE_A`},B:{type:`net`,value:`GND`},C:{type:`net`,value:`RE_C`}},body:e=>{let t=`
+        `,a=t;return(e.side==`F`||e.reversible)&&e.include_silkscreen&&(a+=n),(e.side==`B`||e.reversible)&&e.include_silkscreen&&(a+=r),a+=i}}})),aN=/* @__PURE__ */ t(((e,t)=>{t.exports={params:{designator:`RE`,side:`F`,reversible:!1,include_momentary_switch_pads:!0,include_plate_hole_marking:!1,include_silkscreen:!0,include_plated_mounting_holes:!0,mounting_holes_position:5.6,mounting_holes_height:2.3,mounting_holes_width:1.5,encoder_pads_position:7.5,encoder_3dmodel_filename:``,encoder_3dmodel_xyz_offset:[0,0,0],encoder_3dmodel_xyz_rotation:[0,0,0],encoder_3dmodel_xyz_scale:[1,1,1],S1:{type:`net`,value:``},S2:{type:`net`,value:``},A:{type:`net`,value:`RE_A`},B:{type:`net`,value:`GND`},C:{type:`net`,value:`RE_C`}},body:e=>{let t=`
   (footprint "ceoloide:rotary_encoder_ec11_ec12"
     (layer "${e.side}.Cu")
     ${e.at}
@@ -2474,7 +2684,7 @@ ${c}`};return`
     (fp_rect (start -5.9 -6) (end 5.9 6) (layer "Dwgs.User") (stroke (width 0.15) (type solid)) (fill none))
     `),e.encoder_3dmodel_filename&&(o+=a),o+=`
   )
-    `}}})),lM=/* @__PURE__ */ t(((e,t)=>{t.exports={params:{designator:`S`,side:`B`,reversible:!1,hotswap_pads_same_side:!1,include_traces_vias:!0,trace_width:.2,via_size:.6,via_drill:.3,locked_traces_vias:!1,hotswap:!0,include_plated_holes:!1,include_stabilizer_nets:!1,include_centerhole_net:!1,solder:!1,outer_pad_width_front:2.6,outer_pad_width_back:2.6,include_keycap:!1,keycap_width:18,keycap_height:18,include_corner_marks:!1,include_choc_v1_led_cutout_marks:!1,include_choc_v2_led_cutout_marks:!1,include_stabilizer_pad:!0,oval_stabilizer_pad:!1,choc_v1_support:!0,choc_v2_support:!0,choc_v1_stabilizers_diameter:1.9,center_hole_diameter:0,allow_soldermask_bridges:!0,switch_3dmodel_filename:``,switch_3dmodel_xyz_offset:[0,0,0],switch_3dmodel_xyz_rotation:[0,0,0],switch_3dmodel_xyz_scale:[1,1,1],hotswap_3dmodel_filename:``,hotswap_3dmodel_xyz_offset:[0,0,0],hotswap_3dmodel_xyz_rotation:[0,0,0],hotswap_3dmodel_xyz_scale:[1,1,1],keycap_3dmodel_filename:``,keycap_3dmodel_xyz_offset:[0,0,0],keycap_3dmodel_xyz_rotation:[0,0,0],keycap_3dmodel_xyz_scale:[1,1,1],from:void 0,to:void 0,CENTERHOLE:{type:`net`,value:`GND`},LEFTSTAB:{type:`net`,value:`D1`},RIGHTSTAB:{type:`net`,value:`D2`}},body:e=>{let t=e.center_hole_diameter>0?e.center_hole_diameter:e.choc_v2_support?5:3.4,n=`
+    `}}})),oN=/* @__PURE__ */ t(((e,t)=>{t.exports={params:{designator:`S`,side:`B`,reversible:!1,hotswap_pads_same_side:!1,include_traces_vias:!0,trace_width:.2,via_size:.6,via_drill:.3,locked_traces_vias:!1,hotswap:!0,include_plated_holes:!1,include_stabilizer_nets:!1,include_centerhole_net:!1,solder:!1,outer_pad_width_front:2.6,outer_pad_width_back:2.6,include_keycap:!1,keycap_width:18,keycap_height:18,include_corner_marks:!1,include_choc_v1_led_cutout_marks:!1,include_choc_v2_led_cutout_marks:!1,include_stabilizer_pad:!0,oval_stabilizer_pad:!1,choc_v1_support:!0,choc_v2_support:!0,choc_v1_stabilizers_diameter:1.9,center_hole_diameter:0,allow_soldermask_bridges:!0,switch_3dmodel_filename:``,switch_3dmodel_xyz_offset:[0,0,0],switch_3dmodel_xyz_rotation:[0,0,0],switch_3dmodel_xyz_scale:[1,1,1],hotswap_3dmodel_filename:``,hotswap_3dmodel_xyz_offset:[0,0,0],hotswap_3dmodel_xyz_rotation:[0,0,0],hotswap_3dmodel_xyz_scale:[1,1,1],keycap_3dmodel_filename:``,keycap_3dmodel_xyz_offset:[0,0,0],keycap_3dmodel_xyz_rotation:[0,0,0],keycap_3dmodel_xyz_scale:[1,1,1],from:void 0,to:void 0,CENTERHOLE:{type:`net`,value:`GND`},LEFTSTAB:{type:`net`,value:`D1`},RIGHTSTAB:{type:`net`,value:`D2`}},body:e=>{let t=e.center_hole_diameter>0?e.center_hole_diameter:e.choc_v2_support?5:3.4,n=`
   (footprint "ceoloide:switch_choc_v1_v2"
     (layer "${e.side}.Cu")
     ${e.at}
@@ -2861,7 +3071,7 @@ ${c}`};return`
     (fp_rect (start -2.75 6.405) (end 2.75 3.455) (layer "Dwgs.User") (width 0.15) (stroke (width 0.15) (type solid)) (fill none))
     `),e.hotswap&&(I+=s,(e.reversible||e.side==`F`)&&(I+=_),(e.reversible||e.side==`B`)&&(I+=g),e.hotswap_3dmodel_filename&&(I+=M)),e.solder&&(I+=w,(e.reversible||e.side==`F`)&&(I+=T),e.reversible||e.side==`B`)&&(I+=E),e.switch_3dmodel_filename&&(I+=j),e.keycap_3dmodel_filename&&(I+=N),I+=`
   )
-    `,e.reversible&&e.hotswap&&e.include_traces_vias&&!e.include_plated_holes&&(e.hotswap_pads_same_side?I+=F:I+=P),I}}})),uM=/* @__PURE__ */ t(((e,t)=>{t.exports={params:{designator:`S`,side:`B`,reversible:!1,solder:!0,hotswap:!0,keycap_width:18,keycap_height:18,include_corner_marks:!1,include_centerhole_net:!1,include_keycap:!1,include_stem_outline:!1,include_led_outline:!1,include_socket_silks:!1,include_socket_fabs:!1,include_custom_solder_pads:!1,allow_soldermask_bridges:!0,outer_pad_width_front:2.6,outer_pad_width_back:2.6,switch_3dmodel_filename:``,switch_3dmodel_xyz_offset:[0,0,0],switch_3dmodel_xyz_rotation:[0,0,0],switch_3dmodel_xyz_scale:[1,1,1],hotswap_3dmodel_filename:``,hotswap_3dmodel_xyz_offset:[0,0,0],hotswap_3dmodel_xyz_rotation:[0,0,0],hotswap_3dmodel_xyz_scale:[1,1,1],keycap_3dmodel_filename:``,keycap_3dmodel_xyz_offset:[0,0,0],keycap_3dmodel_xyz_rotation:[0,0,0],keycap_3dmodel_xyz_scale:[1,1,1],from:void 0,to:void 0,CENTERHOLE:{type:`net`,value:`GND`}},body:e=>{let t=`
+    `,e.reversible&&e.hotswap&&e.include_traces_vias&&!e.include_plated_holes&&(e.hotswap_pads_same_side?I+=F:I+=P),I}}})),sN=/* @__PURE__ */ t(((e,t)=>{t.exports={params:{designator:`S`,side:`B`,reversible:!1,solder:!0,hotswap:!0,keycap_width:18,keycap_height:18,include_corner_marks:!1,include_centerhole_net:!1,include_keycap:!1,include_stem_outline:!1,include_led_outline:!1,include_socket_silks:!1,include_socket_fabs:!1,include_custom_solder_pads:!1,allow_soldermask_bridges:!0,outer_pad_width_front:2.6,outer_pad_width_back:2.6,switch_3dmodel_filename:``,switch_3dmodel_xyz_offset:[0,0,0],switch_3dmodel_xyz_rotation:[0,0,0],switch_3dmodel_xyz_scale:[1,1,1],hotswap_3dmodel_filename:``,hotswap_3dmodel_xyz_offset:[0,0,0],hotswap_3dmodel_xyz_rotation:[0,0,0],hotswap_3dmodel_xyz_scale:[1,1,1],keycap_3dmodel_filename:``,keycap_3dmodel_xyz_offset:[0,0,0],keycap_3dmodel_xyz_rotation:[0,0,0],keycap_3dmodel_xyz_scale:[1,1,1],from:void 0,to:void 0,CENTERHOLE:{type:`net`,value:`GND`}},body:e=>{let t=`
   (footprint "ceoloide:switch_gateron_ks27_ks33"
     (layer "${e.side}.Cu")
     ${e.at}
@@ -3111,7 +3321,7 @@ ${c}`};return`
     (fp_circle (center 2.6 5.75) (end 4.15 5.75) (stroke (width 0.001) (type solid)) (fill none) (layer "B.Fab"))
     `)),e.hotswap_3dmodel_filename&&(b+=v)),e.solder&&(e.reversible&&e.include_custom_solder_pads?e.hotswap?b+=h:b+=g:((e.reversible||e.side==`F`)&&(b+=m),(e.reversible||e.side==`B`)&&(b+=p))),e.switch_3dmodel_filename&&(b+=_),e.keycap_3dmodel_filename&&(b+=y),b+=`
   )
-    `}}})),dM=/* @__PURE__ */ t(((e,t)=>{t.exports={params:{designator:`S`,side:`B`,reversible:!1,hotswap:!0,hotswap_pads_same_side:!1,include_traces_vias:!0,trace_width:.2,via_size:.6,via_drill:.3,locked_traces_vias:!1,include_plated_holes:!1,include_stabilizer_nets:!1,include_centerhole_net:!1,solder:!1,outer_pad_width_front:2.6,outer_pad_width_back:2.6,outer_pad_height:2.5,stabilizers_diameter:1.9,include_keycap:!1,keycap_width:18,keycap_height:18,include_corner_marks:!1,include_silkscreen:!0,switch_3dmodel_filename:``,switch_3dmodel_xyz_offset:[0,0,0],switch_3dmodel_xyz_rotation:[0,0,0],switch_3dmodel_xyz_scale:[1,1,1],hotswap_3dmodel_filename:``,hotswap_3dmodel_xyz_offset:[0,0,0],hotswap_3dmodel_xyz_rotation:[0,0,0],hotswap_3dmodel_xyz_scale:[1,1,1],keycap_3dmodel_filename:``,keycap_3dmodel_xyz_offset:[0,0,0],keycap_3dmodel_xyz_rotation:[0,0,0],keycap_3dmodel_xyz_scale:[1,1,1],from:void 0,to:void 0,CENTERHOLE:{type:`net`,value:`GND`},LEFTSTAB:{type:`net`,value:`D1`},RIGHTSTAB:{type:`net`,value:`D2`}},body:e=>{let t=`
+    `}}})),cN=/* @__PURE__ */ t(((e,t)=>{t.exports={params:{designator:`S`,side:`B`,reversible:!1,hotswap:!0,hotswap_pads_same_side:!1,include_traces_vias:!0,trace_width:.2,via_size:.6,via_drill:.3,locked_traces_vias:!1,include_plated_holes:!1,include_stabilizer_nets:!1,include_centerhole_net:!1,solder:!1,outer_pad_width_front:2.6,outer_pad_width_back:2.6,outer_pad_height:2.5,stabilizers_diameter:1.9,include_keycap:!1,keycap_width:18,keycap_height:18,include_corner_marks:!1,include_silkscreen:!0,switch_3dmodel_filename:``,switch_3dmodel_xyz_offset:[0,0,0],switch_3dmodel_xyz_rotation:[0,0,0],switch_3dmodel_xyz_scale:[1,1,1],hotswap_3dmodel_filename:``,hotswap_3dmodel_xyz_offset:[0,0,0],hotswap_3dmodel_xyz_rotation:[0,0,0],hotswap_3dmodel_xyz_scale:[1,1,1],keycap_3dmodel_filename:``,keycap_3dmodel_xyz_offset:[0,0,0],keycap_3dmodel_xyz_rotation:[0,0,0],keycap_3dmodel_xyz_scale:[1,1,1],from:void 0,to:void 0,CENTERHOLE:{type:`net`,value:`GND`},LEFTSTAB:{type:`net`,value:`D1`},RIGHTSTAB:{type:`net`,value:`D2`}},body:e=>{let t=`
   (footprint "ceoloide:switch_mx"
     (layer "${e.side}.Cu")
     ${e.at}
@@ -3423,7 +3633,7 @@ ${c}`};return`
 		(fp_line (start 0 -2.52) (end 1.88 -2.52) (stroke (width 0.1) (type default)) (layer "F.SilkS"))
     `)),e.solder&&((e.reversible||e.side==`F`)&&(m+=s),e.reversible||e.side==`B`)&&(m+=c),e.switch_3dmodel_filename&&(m+=l),e.keycap_3dmodel_filename&&(m+=d),m+=`
   )
-    `,e.reversible&&e.hotswap&&e.include_traces_vias&&!e.include_plated_holes&&(e.hotswap_pads_same_side?m+=p:m+=f),m}}})),fM=/* @__PURE__ */ t(((e,t)=>{t.exports={params:{designator:`TRRS`,side:`F`,reversible:!1,symmetric:!1,TP:{type:`net`,value:`TP`},R1:{type:`net`,value:`R1`},R2:{type:`net`,value:`R2`},SL:{type:`net`,value:`SL`}},body:e=>{let t=`trrs_pj320a`;e.reversible&&(e.symmetric?t+=` (reversible, symmetric)`:t+=` (reversible)`);let n=`
+    `,e.reversible&&e.hotswap&&e.include_traces_vias&&!e.include_plated_holes&&(e.hotswap_pads_same_side?m+=p:m+=f),m}}})),lN=/* @__PURE__ */ t(((e,t)=>{t.exports={params:{designator:`TRRS`,side:`F`,reversible:!1,symmetric:!1,TP:{type:`net`,value:`TP`},R1:{type:`net`,value:`R1`},R2:{type:`net`,value:`R2`},SL:{type:`net`,value:`SL`}},body:e=>{let t=`trrs_pj320a`;e.reversible&&(e.symmetric?t+=` (reversible, symmetric)`:t+=` (reversible)`);let n=`
   (footprint "ceoloide:${t}"
     (layer "${e.side}.Cu")
     ${e.at}
@@ -3474,7 +3684,7 @@ ${c}`};return`
     ${i(0)}
     ${e.side==`F`?a(-2.3,2.3):a(2.3,-2.3)}
   )
-    `}}})),pM=/* @__PURE__ */ t(((e,t)=>{t.exports={params:{designator:`LOGO`,side:`F`,layer:`SilkS`,reversible:!1,scale:1},body:e=>{let t=(e,t,n,r)=>{let i=e*n*(r?-1:1),a=t*n;return`(xy ${i.toFixed(6)} ${a.toFixed(6)})`},n=(e,n,r,i)=>{let a=r,o=i;return`
+    `}}})),uN=/* @__PURE__ */ t(((e,t)=>{t.exports={params:{designator:`LOGO`,side:`F`,layer:`SilkS`,reversible:!1,scale:1},body:e=>{let t=(e,t,n,r)=>{let i=e*n*(r?-1:1),a=t*n;return`(xy ${i.toFixed(6)} ${a.toFixed(6)})`},n=(e,n,r,i)=>{let a=r,o=i;return`
     (fp_poly 
       (pts
           ${t(2.501231,0,a,o)} ${t(2.501231,2.501231,a,o)} ${t(0,2.501231,a,o)} ${t(-2.50123,2.501231,a,o)} ${t(-2.50123,1.013088,a,o)}
@@ -3510,7 +3720,7 @@ ${c}`};return`
 		(attr exclude_from_pos_files exclude_from_bom)
     `;return e.reversible?(r+=n(`F`,e.layer,e.scale,!1),r+=n(`B`,e.layer,e.scale,!0)):r+=n(e.side,e.layer,e.scale,e.side==`B`),r+=`
   )
-    `}}})),mM=/* @__PURE__ */ t(((e,t)=>{t.exports={params:{side:`F`,net:{type:`net`,value:`GND`},name:``,priority:0,locked:!1,corner_smoothing:`chamfer`,smoothing_radius:.5,connect_pads:``,pad_clearance:.508,min_thickness:.25,thermal_gap:.5,thermal_bridge_width:.5,remove_islands:`never`,min_island_size:5,fill_type:`solid`,hatch_thickness:1,hatch_gap:1.5,hatch_orientation:0,hatch_smoothing_level:0,hatch_smoothing_value:.1,points:[[0,0],[420,0],[420,297],[0,297]]},body:e=>{let t=``;for(let n=0;n<e.points.length;n++)t+=`(xy ${e.points[n][0]} ${e.points[n][1]}) `;return`
+    `}}})),dN=/* @__PURE__ */ t(((e,t)=>{t.exports={params:{side:`F`,net:{type:`net`,value:`GND`},name:``,priority:0,locked:!1,corner_smoothing:`chamfer`,smoothing_radius:.5,connect_pads:``,pad_clearance:.508,min_thickness:.25,thermal_gap:.5,thermal_bridge_width:.5,remove_islands:`never`,min_island_size:5,fill_type:`solid`,hatch_thickness:1,hatch_gap:1.5,hatch_orientation:0,hatch_smoothing_level:0,hatch_smoothing_value:.1,points:[[0,0],[420,0],[420,297],[0,297]]},body:e=>{let t=``;for(let n=0;n<e.points.length;n++)t+=`(xy ${e.points[n][0]} ${e.points[n][1]}) `;return`
   (zone
     (net ${e.net.index})
     (net_name "${e.net.name}")
@@ -3546,7 +3756,7 @@ ${c}`};return`
       )
     )
   )
-    `}}})),hM=/* @__PURE__ */ t(((e,t)=>{t.exports={params:{side:`F&B`,name:``,locked:!1,tracks_allowed:!0,vias_allowed:!0,pads_allowed:!0,copperpour_allowed:!0,footprints_allowed:!0,outline_type:`edge`,hatch_pitch:1,points:[[0,0],[420,0],[420,297],[0,297]]},body:e=>{if(e.hatch_pitch<0||e.hatch_pitch>2)throw Error(`Parameter hatch_pitch must be a positive number below 2mm to avoid KiCad issues. Current value: `+e.hatch_pitch+`mm`);let t=``;for(let n=0;n<e.points.length;n++)t+=`(xy ${e.points[n][0]} ${e.points[n][1]}) `;return`
+    `}}})),fN=/* @__PURE__ */ t(((e,t)=>{t.exports={params:{side:`F&B`,name:``,locked:!1,tracks_allowed:!0,vias_allowed:!0,pads_allowed:!0,copperpour_allowed:!0,footprints_allowed:!0,outline_type:`edge`,hatch_pitch:1,points:[[0,0],[420,0],[420,297],[0,297]]},body:e=>{if(e.hatch_pitch<0||e.hatch_pitch>2)throw Error(`Parameter hatch_pitch must be a positive number below 2mm to avoid KiCad issues. Current value: `+e.hatch_pitch+`mm`);let t=``;for(let n=0;n<e.points.length;n++)t+=`(xy ${e.points[n][0]} ${e.points[n][1]}) `;return`
   (zone
     (net 0)
     (net_name "")
@@ -3576,7 +3786,7 @@ ${c}`};return`
       )
     )
   )
-    `}}})),gM=/* @__PURE__ */ t(((e,t)=>{t.exports={params:{designator:`P`,enabled:!0},body:e=>{if(e.enabled==0)return``;let t=`
+    `}}})),pN=/* @__PURE__ */ t(((e,t)=>{t.exports={params:{designator:`P`,enabled:!0},body:e=>{if(e.enabled==0)return``;let t=`
   (footprint "ceoloide:utility_point_debugger"
     (layer "F.Cu")
     ${e.at}
@@ -3600,7 +3810,7 @@ ${c}`};return`
     )
       `),t+=`
   )
-      `}}})),_M=/* @__PURE__ */ t(((e,t)=>{t.exports={params:{net:{type:`net`,value:``},width:{type:`number`,value:.25},via_size:{type:`number`,value:.6},via_drill:{type:`number`,value:.3},locked:!1,routes:{type:`array`,value:[]},route:{type:`string`,value:``}},body:e=>{let t=(t,n,r,i)=>{if(!r)throw Error(`Can't place segment before layer is set, use 'f' or 'b', to set starting layer`);return`
+      `}}})),mN=/* @__PURE__ */ t(((e,t)=>{t.exports={params:{net:{type:`net`,value:``},width:{type:`number`,value:.25},via_size:{type:`number`,value:.6},via_drill:{type:`number`,value:.3},locked:!1,routes:{type:`array`,value:[]},route:{type:`string`,value:``}},body:e=>{let t=(t,n,r,i)=>{if(!r)throw Error(`Can't place segment before layer is set, use 'f' or 'b', to set starting layer`);return`
   (segment
     (start ${e.eaxy(t[0],t[1])}) 
     (end ${e.eaxy(n[0],n[1])})
@@ -3618,7 +3828,7 @@ ${c}`};return`
     (net ${n})
   )`},r=e=>{let t=JSON.parse(e.replace(/ /g,`,`).replace(/[,]+/g,`,`).replace(/\([,]*/g,`[`).replace(/[,]*\)/g,`]`)),n=t.map(e=>Number(e));if(isNaN(n[0]||isNaN(n[1])))throw Error(`Invalid position encountered: ${t}`);return n},i=(i,a)=>{let o=``,s,c;for(let l=0;l<i.length;l++){let u=i[l].toLowerCase();switch(u){case`f`:s=`F.Cu`;break;case`b`:s=`B.Cu`;break;case`v`:switch(o=o+n(c,a)+`
 `,s){case`F.Cu`:s=`B.Cu`;break;case`B.Cu`:s=`F.Cu`}break;case`(`:let d=`(`,f=l;for(l+=1;l<i.length;l++){let e=i[l];if(d+=e,i[l]==`)`)break;if(l>i.length)throw Error(`Unclosed position parenthesis in ${i} at character position ${f}`)}let p=r(d);c&&(o=o+t(c,p,s,a)+`
-`),c=p;break;case`<`:if(typeof e.global_net!=`Function`)throw Error(`Global nets are not yet supported (character position ${l}). See https://github.com/ergogen/ergogen/pull/109`);let m=``,h=l;for(l+=1;l<i.length;l++){let e=i[l];if(i[l]==`>`)break;if(m+=e,l>i.length)throw Error(`Unclosed net parenthesis in ${i} at character position ${h}`)}a=e.global_net(m);case`x`:case`|`:c=void 0;break;case` `:break;default:throw Error(`Unsupported character '${u}' at position ${l}.`)}}return o},a=(e,t)=>e.reduce((e,n)=>e+i(n,t),``),o=``;return e.route&&(o+=i(e.route,e.net.index)),e.routes&&(o+=a(e.routes,e.net.index)),o}}})),vM=/* @__PURE__ */ t(((e,t)=>{t.exports={params:{designator:`TXT`,side:`F`,layer:`SilkS`,reversible:!1,thickness:.15,height:1,width:1,mirrored:!1,knockout:!1,bold:!1,italic:!1,align:``,face:``,text:``},body:e=>{let t=(t,n,r,i,a,o,s,c,l,u,d,f)=>{let p=`(justify ${r} ${i?`mirror`:``})`;return`
+`),c=p;break;case`<`:if(typeof e.global_net!=`Function`)throw Error(`Global nets are not yet supported (character position ${l}). See https://github.com/ergogen/ergogen/pull/109`);let m=``,h=l;for(l+=1;l<i.length;l++){let e=i[l];if(i[l]==`>`)break;if(m+=e,l>i.length)throw Error(`Unclosed net parenthesis in ${i} at character position ${h}`)}a=e.global_net(m);case`x`:case`|`:c=void 0;break;case` `:break;default:throw Error(`Unsupported character '${u}' at position ${l}.`)}}return o},a=(e,t)=>e.reduce((e,n)=>e+i(n,t),``),o=``;return e.route&&(o+=i(e.route,e.net.index)),e.routes&&(o+=a(e.routes,e.net.index)),o}}})),hN=/* @__PURE__ */ t(((e,t)=>{t.exports={params:{designator:`TXT`,side:`F`,layer:`SilkS`,reversible:!1,thickness:.15,height:1,width:1,mirrored:!1,knockout:!1,bold:!1,italic:!1,align:``,face:``,text:``},body:e=>{let t=(t,n,r,i,a,o,s,c,l,u,d,f)=>{let p=`(justify ${r} ${i?`mirror`:``})`;return`
   (gr_text "${c}"
     ${e.at}
     (layer "${t}.${n}" ${f?`knockout`:``})
@@ -3632,7 +3842,7 @@ ${c}`};return`
       ${r!=``||i?p:``}
     )
   )
-      `},n=``;return e.reversible?(n+=t(`F`,e.layer,e.align,!1,e.thickness,e.height,e.width,e.text,e.face,e.bold,e.italic,e.knockout),n+=t(`B`,e.layer,e.align,!0,e.thickness,e.height,e.width,e.text,e.face,e.bold,e.italic,e.knockout)):n+=t(e.side,e.layer,e.align,e.mirrored,e.thickness,e.height,e.width,e.text,e.face,e.bold,e.italic,e.knockout),n}}})),yM=/* @__PURE__ */ t(((e,t)=>{t.exports={params:{designator:`S`,reverse:!1,hotswap:!0,solder:!1,outer_pad_width_front:2.6,outer_pad_width_back:2.6,show_keycaps:!0,keycaps_x:18,keycaps_y:17,switch_3dmodel_side:``,keycap_3dmodel_filename:"${EG_INFUSED_KIM_3D_MODELS}/Choc_V1_Keycap_MBK_Black_1u.step",keycap_3dmodel_xyz_scale:``,keycap_3dmodel_xyz_rotation:``,keycap_3dmodel_xyz_offset:``,switch_3dmodel_filename:"${EG_INFUSED_KIM_3D_MODELS}/Choc_V1_Switch.step",switch_3dmodel_xyz_scale:``,switch_3dmodel_xyz_rotation:``,switch_3dmodel_xyz_offset:``,hotswap_3dmodel_filename:"${EG_INFUSED_KIM_3D_MODELS}/Choc_V1_Hotswap.step",hotswap_3dmodel_xyz_scale:``,hotswap_3dmodel_xyz_rotation:``,hotswap_3dmodel_xyz_offset:``,from:void 0,to:void 0},body:e=>{let t=(t,n,r,i,a,{default_side:o=`F`,scale_f:s=[1,1,1],rotation_f:c=[0,0,0],offset_f:l=[0,0,0],scale_b:u=[1,1,1],rotation_b:d=[0,0,0],offset_b:f=[0,0,0]}={})=>{if(t==``)return``;let p=((t,n)=>(t==``&&(t=e.reverse==1?n:e.side),t==`F`||t==`B`?t:n))(a,o,e)===`F`,m=n||(p?s:u),h=r||(p?c:d),g=i||(p?l:f);return g=g.map(e=>e/25.4),`
+      `},n=``;return e.reversible?(n+=t(`F`,e.layer,e.align,!1,e.thickness,e.height,e.width,e.text,e.face,e.bold,e.italic,e.knockout),n+=t(`B`,e.layer,e.align,!0,e.thickness,e.height,e.width,e.text,e.face,e.bold,e.italic,e.knockout)):n+=t(e.side,e.layer,e.align,e.mirrored,e.thickness,e.height,e.width,e.text,e.face,e.bold,e.italic,e.knockout),n}}})),gN=/* @__PURE__ */ t(((e,t)=>{t.exports={params:{designator:`S`,reverse:!1,hotswap:!0,solder:!1,outer_pad_width_front:2.6,outer_pad_width_back:2.6,show_keycaps:!0,keycaps_x:18,keycaps_y:17,switch_3dmodel_side:``,keycap_3dmodel_filename:"${EG_INFUSED_KIM_3D_MODELS}/Choc_V1_Keycap_MBK_Black_1u.step",keycap_3dmodel_xyz_scale:``,keycap_3dmodel_xyz_rotation:``,keycap_3dmodel_xyz_offset:``,switch_3dmodel_filename:"${EG_INFUSED_KIM_3D_MODELS}/Choc_V1_Switch.step",switch_3dmodel_xyz_scale:``,switch_3dmodel_xyz_rotation:``,switch_3dmodel_xyz_offset:``,hotswap_3dmodel_filename:"${EG_INFUSED_KIM_3D_MODELS}/Choc_V1_Hotswap.step",hotswap_3dmodel_xyz_scale:``,hotswap_3dmodel_xyz_rotation:``,hotswap_3dmodel_xyz_offset:``,from:void 0,to:void 0},body:e=>{let t=(t,n,r,i,a,{default_side:o=`F`,scale_f:s=[1,1,1],rotation_f:c=[0,0,0],offset_f:l=[0,0,0],scale_b:u=[1,1,1],rotation_b:d=[0,0,0],offset_b:f=[0,0,0]}={})=>{if(t==``)return``;let p=((t,n)=>(t==``&&(t=e.reverse==1?n:e.side),t==`F`||t==`B`?t:n))(a,o,e)===`F`,m=n||(p?s:u),h=r||(p?c:d),g=i||(p?l:f);return g=g.map(e=>e/25.4),`
               (model ${t}
                 (at (xyz ${g[0]} ${g[1]} ${g[2]}))
                 (scale (xyz ${m[0]} ${m[1]} ${m[2]}))
@@ -3778,7 +3988,7 @@ ${c}`};return`
             
         )
         
-        `}}})),bM=/* @__PURE__ */ t(((e,t)=>{t.exports={params:{designator:`CONN`,side:`F`,reverse:!1,pad_1:{type:`net`,value:`RAW`},pad_2:{type:`net`,value:`GND`},cable_3dmodel_filename:"${EG_INFUSED_KIM_3D_MODELS}/Molex_Ezmate_Pico_Cable_2pin.step",cable_3dmodel_side:``,cable_3dmodel_xyz_scale:``,cable_3dmodel_xyz_rotation:``,cable_3dmodel_xyz_offset:``,socket_3dmodel_filename:"${EG_INFUSED_KIM_3D_MODELS}/Molex_Ezmate_Pico_Socket_2pin.step",socket_3dmodel_side:``,socket_3dmodel_xyz_scale:``,socket_3dmodel_xyz_rotation:``,socket_3dmodel_xyz_offset:``},body:e=>{let t=(t,n,r,i,a,{default_side:o=`F`,scale_f:s=[1,1,1],rotation_f:c=[0,0,0],offset_f:l=[0,0,0],scale_b:u=[1,1,1],rotation_b:d=[0,0,0],offset_b:f=[0,0,0]}={})=>{if(t==``)return``;let p=((t,n)=>(t==``&&(t=e.reverse==1?n:e.side),t==`F`||t==`B`?t:n))(a,o,e)===`F`,m=n||(p?s:u),h=r||(p?c:d),g=i||(p?l:f);return g=g.map(e=>e/25.4),`
+        `}}})),_N=/* @__PURE__ */ t(((e,t)=>{t.exports={params:{designator:`CONN`,side:`F`,reverse:!1,pad_1:{type:`net`,value:`RAW`},pad_2:{type:`net`,value:`GND`},cable_3dmodel_filename:"${EG_INFUSED_KIM_3D_MODELS}/Molex_Ezmate_Pico_Cable_2pin.step",cable_3dmodel_side:``,cable_3dmodel_xyz_scale:``,cable_3dmodel_xyz_rotation:``,cable_3dmodel_xyz_offset:``,socket_3dmodel_filename:"${EG_INFUSED_KIM_3D_MODELS}/Molex_Ezmate_Pico_Socket_2pin.step",socket_3dmodel_side:``,socket_3dmodel_xyz_scale:``,socket_3dmodel_xyz_rotation:``,socket_3dmodel_xyz_offset:``},body:e=>{let t=(t,n,r,i,a,{default_side:o=`F`,scale_f:s=[1,1,1],rotation_f:c=[0,0,0],offset_f:l=[0,0,0],scale_b:u=[1,1,1],rotation_b:d=[0,0,0],offset_b:f=[0,0,0]}={})=>{if(t==``)return``;let p=((t,n)=>(t==``&&(t=e.reverse==1?n:e.side),t==`F`||t==`B`?t:n))(a,o,e)===`F`,m=n||(p?s:u),h=r||(p?c:d),g=i||(p?l:f);return g=g.map(e=>e/25.4),`
           (model ${t}
             (at (xyz ${g[0]} ${g[1]} ${g[2]}))
             (scale (xyz ${m[0]} ${m[1]} ${m[2]}))
@@ -3855,7 +4065,7 @@ ${c}`};return`
         ${t(e.socket_3dmodel_filename,e.socket_3dmodel_xyz_scale,e.socket_3dmodel_xyz_rotation,e.socket_3dmodel_xyz_offset,e.socket_3dmodel_side,{rotation_f:[-90,0,0],offset_f:[0,0,1.4],rotation_b:[-90,180,0],offset_b:[0,0,-3]})}
     `,o=n;return(e.side==`F`||e.reverse)&&(o+=r),(e.side==`B`||e.reverse)&&(o+=i),o+=a,o+=`
       )
-      `}}})),xM=/* @__PURE__ */ t(((e,t)=>{t.exports={params:{designator:`CONN`,side:`F`,reverse:!1,pad_1:{type:`net`,value:`CONN_1`},pad_2:{type:`net`,value:`CONN_2`},pad_3:{type:`net`,value:`CONN_3`},pad_4:{type:`net`,value:`CONN_4`},pad_5:{type:`net`,value:`CONN_5`},cable_3dmodel_filename:"${EG_INFUSED_KIM_3D_MODELS}/Molex_Ezmate_Pico_Cable_5pin.step",cable_3dmodel_side:``,cable_3dmodel_xyz_scale:``,cable_3dmodel_xyz_rotation:``,cable_3dmodel_xyz_offset:``,socket_3dmodel_filename:"${EG_INFUSED_KIM_3D_MODELS}/Molex_Ezmate_Pico_Socket_5pin.step",socket_3dmodel_side:``,socket_3dmodel_xyz_scale:``,socket_3dmodel_xyz_rotation:``,socket_3dmodel_xyz_offset:``},body:e=>{let t=(t,n,r,i,a,{default_side:o=`F`,scale_f:s=[1,1,1],rotation_f:c=[0,0,0],offset_f:l=[0,0,0],scale_b:u=[1,1,1],rotation_b:d=[0,0,0],offset_b:f=[0,0,0]}={})=>{if(t==``)return``;let p=((t,n)=>(t==``&&(t=e.reverse==1?n:e.side),t==`F`||t==`B`?t:n))(a,o,e)===`F`,m=n||(p?s:u),h=r||(p?c:d),g=i||(p?l:f);return g=g.map(e=>e/25.4),`
+      `}}})),vN=/* @__PURE__ */ t(((e,t)=>{t.exports={params:{designator:`CONN`,side:`F`,reverse:!1,pad_1:{type:`net`,value:`CONN_1`},pad_2:{type:`net`,value:`CONN_2`},pad_3:{type:`net`,value:`CONN_3`},pad_4:{type:`net`,value:`CONN_4`},pad_5:{type:`net`,value:`CONN_5`},cable_3dmodel_filename:"${EG_INFUSED_KIM_3D_MODELS}/Molex_Ezmate_Pico_Cable_5pin.step",cable_3dmodel_side:``,cable_3dmodel_xyz_scale:``,cable_3dmodel_xyz_rotation:``,cable_3dmodel_xyz_offset:``,socket_3dmodel_filename:"${EG_INFUSED_KIM_3D_MODELS}/Molex_Ezmate_Pico_Socket_5pin.step",socket_3dmodel_side:``,socket_3dmodel_xyz_scale:``,socket_3dmodel_xyz_rotation:``,socket_3dmodel_xyz_offset:``},body:e=>{let t=(t,n,r,i,a,{default_side:o=`F`,scale_f:s=[1,1,1],rotation_f:c=[0,0,0],offset_f:l=[0,0,0],scale_b:u=[1,1,1],rotation_b:d=[0,0,0],offset_b:f=[0,0,0]}={})=>{if(t==``)return``;let p=((t,n)=>(t==``&&(t=e.reverse==1?n:e.side),t==`F`||t==`B`?t:n))(a,o,e)===`F`,m=n||(p?s:u),h=r||(p?c:d),g=i||(p?l:f);return g=g.map(e=>e/25.4),`
           (model ${t}
             (at (xyz ${g[0]} ${g[1]} ${g[2]}))
             (scale (xyz ${m[0]} ${m[1]} ${m[2]}))
@@ -3944,7 +4154,7 @@ ${c}`};return`
           ${t(e.socket_3dmodel_filename,e.socket_3dmodel_xyz_scale,e.socket_3dmodel_xyz_rotation,e.socket_3dmodel_xyz_offset,e.socket_3dmodel_side,{rotation_f:[-90,0,0],offset_f:[0,0,1.4],rotation_b:[-90,180,0],offset_b:[0,0,-3]})}
       `,o=n;return(e.side==`F`||e.reverse)&&(o+=r),(e.side==`B`||e.reverse)&&(o+=i),o+=a,o+=`
       )
-      `}}})),SM=/* @__PURE__ */ t(((e,t)=>{t.exports={params:{designator:`D`,include_tht:!0,from:void 0,to:void 0,diode_3dmodel_filename:"${EG_INFUSED_KIM_3D_MODELS}/Diode_1N4148W.step",diode_3dmodel_side:``,diode_3dmodel_xyz_scale:``,diode_3dmodel_xyz_rotation:``,diode_3dmodel_xyz_offset:``},body:e=>{let t=(t,n,r,i,a,{default_side:o=`F`,scale_f:s=[1,1,1],rotation_f:c=[0,0,0],offset_f:l=[0,0,0],scale_b:u=[1,1,1],rotation_b:d=[0,0,0],offset_b:f=[0,0,0]}={})=>{if(t==``)return``;let p=((t,n)=>(t==``&&(t=e.reverse==1?n:e.side),t==`F`||t==`B`?t:n))(a,o,e)===`F`,m=n||(p?s:u),h=r||(p?c:d),g=i||(p?l:f);return g=g.map(e=>e/25.4),`
+      `}}})),yN=/* @__PURE__ */ t(((e,t)=>{t.exports={params:{designator:`D`,include_tht:!0,from:void 0,to:void 0,diode_3dmodel_filename:"${EG_INFUSED_KIM_3D_MODELS}/Diode_1N4148W.step",diode_3dmodel_side:``,diode_3dmodel_xyz_scale:``,diode_3dmodel_xyz_rotation:``,diode_3dmodel_xyz_offset:``},body:e=>{let t=(t,n,r,i,a,{default_side:o=`F`,scale_f:s=[1,1,1],rotation_f:c=[0,0,0],offset_f:l=[0,0,0],scale_b:u=[1,1,1],rotation_b:d=[0,0,0],offset_b:f=[0,0,0]}={})=>{if(t==``)return``;let p=((t,n)=>(t==``&&(t=e.reverse==1?n:e.side),t==`F`||t==`B`?t:n))(a,o,e)===`F`,m=n||(p?s:u),h=r||(p?c:d),g=i||(p?l:f);return g=g.map(e=>e/25.4),`
               (model ${t}
                 (at (xyz ${g[0]} ${g[1]} ${g[2]}))
                 (scale (xyz ${m[0]} ${m[1]} ${m[2]}))
@@ -3988,7 +4198,7 @@ ${c}`};return`
         ${e.include_tht?n:``}
         ${t(e.diode_3dmodel_filename,e.diode_3dmodel_xyz_scale,e.diode_3dmodel_xyz_rotation,e.diode_3dmodel_xyz_offset,e.diode_3dmodel_side,{default_side:`B`,rotation_f:[-90,0,0],offset_f:[0,0,.7],rotation_b:[-90,180,180],offset_b:[0,0,-2.3]})}
     )
-    `}}})),CM=/* @__PURE__ */ t(((e,t)=>{t.exports={params:{designator:`ICON`,side:`F`,reverse:!1,spacing:1},body:e=>{let t=e.spacing/2,n=`
+    `}}})),bN=/* @__PURE__ */ t(((e,t)=>{t.exports={params:{designator:`ICON`,side:`F`,reverse:!1,spacing:1},body:e=>{let t=e.spacing/2,n=`
         (module icon_bat (layer F.Cu) (tedit 64461058)
           ${e.at}
           (attr virtual)
@@ -4012,7 +4222,7 @@ ${c}`};return`
           (fp_line (start ${.85+t} 0) (end ${.25+t} 0) (layer B.SilkS) (width 0.1))
       `,a=n;return(e.side==`F`||e.reverse)&&(a+=r),(e.side==`B`||e.reverse)&&(a+=i),a+=`
       )
-      `}}})),wM=/* @__PURE__ */ t(((e,t)=>{t.exports={params:{designator:`H`,outline:.8,drill:2.2,drill_y:0},body:e=>{e.drill_y==0&&(e.drill_y=e.drill);let t=e.drill+e.outline*2,n=e.drill_y+e.outline*2,r=t/2+.25,i=n/2+.25,a=`
+      `}}})),xN=/* @__PURE__ */ t(((e,t)=>{t.exports={params:{designator:`H`,outline:.8,drill:2.2,drill_y:0},body:e=>{e.drill_y==0&&(e.drill_y=e.drill);let t=e.drill+e.outline*2,n=e.drill_y+e.outline*2,r=t/2+.25,i=n/2+.25,a=`
             (module mounting_hole (layer F.Cu) (tedit 64B5A986)
                 ${e.at}
                 (fp_text reference "${e.ref}" (at 0 3) (layer F.SilkS) ${e.ref_hide}
@@ -4036,7 +4246,7 @@ ${c}`};return`
                 (fp_line (start ${r} ${i}) (end ${r} -${i}) (layer B.CrtYd) (width 0.05))
         `,u=a;return t==n?(u+=o,u+=s):(u+=c,u+=l),u+=`
             )
-        `}}})),TM=/* @__PURE__ */ t(((e,t)=>{t.exports={params:{designator:`MCU`,traces:!0,RAW:{type:`net`,value:`RAW`},GND:{type:`net`,value:`GND`},RST:{type:`net`,value:`RST`},VCC:{type:`net`,value:`VCC`},P21:{type:`net`,value:`P21`},P20:{type:`net`,value:`P20`},P19:{type:`net`,value:`P19`},P18:{type:`net`,value:`P18`},P15:{type:`net`,value:`P15`},P14:{type:`net`,value:`P14`},P16:{type:`net`,value:`P16`},P10:{type:`net`,value:`P10`},P1:{type:`net`,value:`P1`},P0:{type:`net`,value:`P0`},P2:{type:`net`,value:`P2`},P3:{type:`net`,value:`P3`},P4:{type:`net`,value:`P4`},P5:{type:`net`,value:`P5`},P6:{type:`net`,value:`P6`},P7:{type:`net`,value:`P7`},P8:{type:`net`,value:`P8`},P9:{type:`net`,value:`P9`},show_instructions:!0,show_silk_labels:!0,show_via_labels:!0,RAW_label:``,GND_label:``,RST_label:``,VCC_label:``,P21_label:``,P20_label:``,P19_label:``,P18_label:``,P15_label:``,P14_label:``,P16_label:``,P10_label:``,P1_label:``,P0_label:``,P2_label:``,P3_label:``,P4_label:``,P5_label:``,P6_label:``,P7_label:``,P8_label:``,P9_label:``,mcu_3dmodel_side:``,mcu_3dmodel_filename:"${EG_INFUSED_KIM_3D_MODELS}/Nice_Nano_V2.step",mcu_3dmodel_xyz_scale:``,mcu_3dmodel_xyz_rotation:``,mcu_3dmodel_xyz_offset:``,header_3dmodel_filename:"${EG_INFUSED_KIM_3D_MODELS}/PinHeader_2.54mm_2x-12.step",header_3dmodel_xyz_scale:``,header_3dmodel_xyz_rotation:``,header_3dmodel_xyz_offset:``,socket_3dmodel_filename:"${EG_INFUSED_KIM_3D_MODELS}/PinSocket_2.54mm_5mm_2x-12.step",socket_3dmodel_xyz_scale:``,socket_3dmodel_xyz_rotation:``,socket_3dmodel_xyz_offset:``},body:e=>{let t=(t,n,r,i,a,{default_side:o=`F`,scale_f:s=[1,1,1],rotation_f:c=[0,0,0],offset_f:l=[0,0,0],scale_b:u=[1,1,1],rotation_b:d=[0,0,0],offset_b:f=[0,0,0]}={})=>{if(t==``)return``;let p=((t,n)=>(t==``&&(t=e.reverse==1?n:e.side),t==`F`||t==`B`?t:n))(a,o,e)===`F`,m=n||(p?s:u),h=r||(p?c:d),g=i||(p?l:f);return g=g.map(e=>e/25.4),`
+        `}}})),SN=/* @__PURE__ */ t(((e,t)=>{t.exports={params:{designator:`MCU`,traces:!0,RAW:{type:`net`,value:`RAW`},GND:{type:`net`,value:`GND`},RST:{type:`net`,value:`RST`},VCC:{type:`net`,value:`VCC`},P21:{type:`net`,value:`P21`},P20:{type:`net`,value:`P20`},P19:{type:`net`,value:`P19`},P18:{type:`net`,value:`P18`},P15:{type:`net`,value:`P15`},P14:{type:`net`,value:`P14`},P16:{type:`net`,value:`P16`},P10:{type:`net`,value:`P10`},P1:{type:`net`,value:`P1`},P0:{type:`net`,value:`P0`},P2:{type:`net`,value:`P2`},P3:{type:`net`,value:`P3`},P4:{type:`net`,value:`P4`},P5:{type:`net`,value:`P5`},P6:{type:`net`,value:`P6`},P7:{type:`net`,value:`P7`},P8:{type:`net`,value:`P8`},P9:{type:`net`,value:`P9`},show_instructions:!0,show_silk_labels:!0,show_via_labels:!0,RAW_label:``,GND_label:``,RST_label:``,VCC_label:``,P21_label:``,P20_label:``,P19_label:``,P18_label:``,P15_label:``,P14_label:``,P16_label:``,P10_label:``,P1_label:``,P0_label:``,P2_label:``,P3_label:``,P4_label:``,P5_label:``,P6_label:``,P7_label:``,P8_label:``,P9_label:``,mcu_3dmodel_side:``,mcu_3dmodel_filename:"${EG_INFUSED_KIM_3D_MODELS}/Nice_Nano_V2.step",mcu_3dmodel_xyz_scale:``,mcu_3dmodel_xyz_rotation:``,mcu_3dmodel_xyz_offset:``,header_3dmodel_filename:"${EG_INFUSED_KIM_3D_MODELS}/PinHeader_2.54mm_2x-12.step",header_3dmodel_xyz_scale:``,header_3dmodel_xyz_rotation:``,header_3dmodel_xyz_offset:``,socket_3dmodel_filename:"${EG_INFUSED_KIM_3D_MODELS}/PinSocket_2.54mm_5mm_2x-12.step",socket_3dmodel_xyz_scale:``,socket_3dmodel_xyz_rotation:``,socket_3dmodel_xyz_offset:``},body:e=>{let t=(t,n,r,i,a,{default_side:o=`F`,scale_f:s=[1,1,1],rotation_f:c=[0,0,0],offset_f:l=[0,0,0],scale_b:u=[1,1,1],rotation_b:d=[0,0,0],offset_b:f=[0,0,0]}={})=>{if(t==``)return``;let p=((t,n)=>(t==``&&(t=e.reverse==1?n:e.side),t==`F`||t==`B`?t:n))(a,o,e)===`F`,m=n||(p?s:u),h=r||(p?c:d),g=i||(p?l:f);return g=g.map(e=>e/25.4),`
           (model ${t}
             (at (xyz ${g[0]} ${g[1]} ${g[2]}))
             (scale (xyz ${m[0]} ${m[1]} ${m[2]}))
@@ -4247,7 +4457,7 @@ ${c}`};return`
 
         
         ${e.traces?m:``}
-    `}}})),EM=/* @__PURE__ */ t(((e,t)=>{t.exports={params:{designator:`DISP`,side:`F`,reverse:!1,MOSI:{type:`net`,value:`MOSI`},SCK:{type:`net`,value:`SCK`},VCC:{type:`net`,value:`VCC`},GND:{type:`net`,value:`GND`},CS:{type:`net`,value:`CS`},show_labels:{type:`boolean`,value:!0},jumpers_at_bottom:!1,display_3dmodel_side:``,display_3dmodel_filename:"${EG_INFUSED_KIM_3D_MODELS}/Nice_View.step",display_3dmodel_xyz_scale:``,display_3dmodel_xyz_rotation:``,display_3dmodel_xyz_offset:``,header_3dmodel_filename:"${EG_INFUSED_KIM_3D_MODELS}/PinHeader_2.54mm_1x-5.step",header_3dmodel_xyz_scale:``,header_3dmodel_xyz_rotation:``,header_3dmodel_xyz_offset:``,socket_3dmodel_filename:"${EG_INFUSED_KIM_3D_MODELS}/PinSocket_2.54mm_5mm_1x-5.step",socket_3dmodel_xyz_scale:``,socket_3dmodel_xyz_rotation:``,socket_3dmodel_xyz_offset:``},body:e=>{let t=(t,n,r,i,a,{default_side:o=`F`,scale_f:s=[1,1,1],rotation_f:c=[0,0,0],offset_f:l=[0,0,0],scale_b:u=[1,1,1],rotation_b:d=[0,0,0],offset_b:f=[0,0,0]}={})=>{if(t==``)return``;let p=((t,n)=>(t==``&&(t=e.reverse==1?n:e.side),t==`F`||t==`B`?t:n))(a,o,e)===`F`,m=n||(p?s:u),h=r||(p?c:d),g=i||(p?l:f);return g=g.map(e=>e/25.4),`
+    `}}})),CN=/* @__PURE__ */ t(((e,t)=>{t.exports={params:{designator:`DISP`,side:`F`,reverse:!1,MOSI:{type:`net`,value:`MOSI`},SCK:{type:`net`,value:`SCK`},VCC:{type:`net`,value:`VCC`},GND:{type:`net`,value:`GND`},CS:{type:`net`,value:`CS`},show_labels:{type:`boolean`,value:!0},jumpers_at_bottom:!1,display_3dmodel_side:``,display_3dmodel_filename:"${EG_INFUSED_KIM_3D_MODELS}/Nice_View.step",display_3dmodel_xyz_scale:``,display_3dmodel_xyz_rotation:``,display_3dmodel_xyz_offset:``,header_3dmodel_filename:"${EG_INFUSED_KIM_3D_MODELS}/PinHeader_2.54mm_1x-5.step",header_3dmodel_xyz_scale:``,header_3dmodel_xyz_rotation:``,header_3dmodel_xyz_offset:``,socket_3dmodel_filename:"${EG_INFUSED_KIM_3D_MODELS}/PinSocket_2.54mm_5mm_1x-5.step",socket_3dmodel_xyz_scale:``,socket_3dmodel_xyz_rotation:``,socket_3dmodel_xyz_offset:``},body:e=>{let t=(t,n,r,i,a,{default_side:o=`F`,scale_f:s=[1,1,1],rotation_f:c=[0,0,0],offset_f:l=[0,0,0],scale_b:u=[1,1,1],rotation_b:d=[0,0,0],offset_b:f=[0,0,0]}={})=>{if(t==``)return``;let p=((t,n)=>(t==``&&(t=e.reverse==1?n:e.side),t==`F`||t==`B`?t:n))(a,o,e)===`F`,m=n||(p?s:u),h=r||(p?c:d),g=i||(p?l:f);return g=g.map(e=>e/25.4),`
         (model ${t}
           (at (xyz ${g[0]} ${g[1]} ${g[2]}))
           (scale (xyz ${m[0]} ${m[1]} ${m[2]}))
@@ -4399,7 +4609,7 @@ ${c}`};return`
       ${t(e.display_3dmodel_filename,e.display_3dmodel_xyz_scale,e.display_3dmodel_xyz_rotation,e.display_3dmodel_xyz_offset,e.display_3dmodel_side,{rotation_f:[0,0,0],offset_f:[-7,-18,6.8],rotation_b:[0,180,0],offset_b:[7,-18,-8.4]})}
       ${t(e.header_3dmodel_filename,e.header_3dmodel_xyz_scale,e.header_3dmodel_xyz_rotation,e.header_3dmodel_xyz_offset,e.display_3dmodel_side,{rotation_f:[0,0,-90],offset_f:[0,-16.7,3],rotation_b:[0,0,-90],offset_b:[0,-16.7,-9]})}
       ${t(e.socket_3dmodel_filename,e.socket_3dmodel_xyz_scale,e.socket_3dmodel_xyz_rotation,e.socket_3dmodel_xyz_offset,e.display_3dmodel_side,{rotation_f:[-90,0,0],offset_f:[-5.1,-16.7,0],rotation_b:[90,0,0],offset_b:[-5.1,-16.7,-1.6]})}
-    `,_+=g}}})),eN=/* @__PURE__ */ t(((e,t)=>{t.exports={params:{designator:`PAD`,side:`F`,reverse:!0,width:1.25,height:2.5,space:2,mirror:!0,pads:2,net_1:{type:`net`,value:`PAD_1`},net_2:{type:`net`,value:`PAD_2`},net_3:{type:`net`,value:`PAD_3`},net_4:{type:`net`,value:`PAD_4`},net_5:{type:`net`,value:`PAD_5`},net_6:{type:`net`,value:`PAD_5`},label_1:``,label_2:``,label_3:``,label_4:``,label_5:``,label_6:``,label_at_bottom:!1},body:e=>{let t=e=>{let t=[e.net_1.str,e.net_2.str,e.net_3.str,e.net_4.str,e.net_5.str,e.net_6.str],n=[e.label_1,e.label_2,e.label_3,e.label_4,e.label_5,e.label_6];pad_cnt=e.pads,(pad_cnt>t.length||pad_cnt>n.length)&&(pad_cnt=Math.min(t.length,n.length));let r=[];for(let e=0;e<pad_cnt;e++){let i=[t[e],n[e]];r.push(i)}return r},n=(e,t,n,r,i,a,o,s,c,l)=>{let u=(i+o)*e-(i+o)*(t-1)/2,d=-1*(a/2+.2),f=`left`;l&&(d*=-1,f=`right`),f=l==0||c==`B`?s>0&&s<=180||s<=-180?`right`:`left`:s>0&&s<=180||s<=-180?`left`:`right`;let p=``;c==`B`&&(p=`mirror`);let m=``;(p!=``||f!=``)&&(m=`(justify ${f} ${p})`);let h=`
+    `,_+=g}}})),wN=/* @__PURE__ */ t(((e,t)=>{t.exports={params:{designator:`PAD`,side:`F`,reverse:!0,width:1.25,height:2.5,space:2,mirror:!0,pads:2,net_1:{type:`net`,value:`PAD_1`},net_2:{type:`net`,value:`PAD_2`},net_3:{type:`net`,value:`PAD_3`},net_4:{type:`net`,value:`PAD_4`},net_5:{type:`net`,value:`PAD_5`},net_6:{type:`net`,value:`PAD_5`},label_1:``,label_2:``,label_3:``,label_4:``,label_5:``,label_6:``,label_at_bottom:!1},body:e=>{let t=e=>{let t=[e.net_1.str,e.net_2.str,e.net_3.str,e.net_4.str,e.net_5.str,e.net_6.str],n=[e.label_1,e.label_2,e.label_3,e.label_4,e.label_5,e.label_6];pad_cnt=e.pads,(pad_cnt>t.length||pad_cnt>n.length)&&(pad_cnt=Math.min(t.length,n.length));let r=[];for(let e=0;e<pad_cnt;e++){let i=[t[e],n[e]];r.push(i)}return r},n=(e,t,n,r,i,a,o,s,c,l)=>{let u=(i+o)*e-(i+o)*(t-1)/2,d=-1*(a/2+.2),f=`left`;l&&(d*=-1,f=`right`),f=l==0||c==`B`?s>0&&s<=180||s<=-180?`right`:`left`:s>0&&s<=180||s<=-180?`left`:`right`;let p=``;c==`B`&&(p=`mirror`);let m=``;(p!=``||f!=``)&&(m=`(justify ${f} ${p})`);let h=`
                 (pad ${e+1} smd rect (at ${u} 0 ${s}) (size ${i} ${a}) (layers ${c}.Cu ${c}.Paste ${c}.Mask) ${n})
             `;return r&&(h+=`
                 (fp_text user "${r}" (at ${u} ${d} ${90+s}) (layer ${c}.SilkS)
@@ -4416,7 +4626,7 @@ ${c}`};return`
             ${a}
             ${o}
           )
-        `}}})),tN=/* @__PURE__ */ t(((e,t)=>{t.exports={params:{designator:`P`,enabled:!0},body:e=>{if(e.enabled==0)return``;let t=`
+        `}}})),TN=/* @__PURE__ */ t(((e,t)=>{t.exports={params:{designator:`P`,enabled:!0},body:e=>{if(e.enabled==0)return``;let t=`
             (module point_debugger (layer F.Cu) (tedit 64B42FA5)
                 ${e.at}
                 (fp_text reference ${e.ref}"(at 0 2) (layer F.SilkS) ${e.ref_hide}
@@ -4434,7 +4644,7 @@ ${c}`};return`
                     )
             `),t+=`
             )
-        `}}})),nN=/* @__PURE__ */ t(((e,t)=>{t.exports={params:{designator:`SMD`,side:`F`,reverse:!0,space:2,mirror:!0,swap_pad_direction:!1,components:2,net_1_from:{type:`net`,value:`SMD_1_F`},net_1_to:{type:`net`,value:`SMD_1_T`},net_2_from:{type:`net`,value:`SMD_2_F`},net_2_to:{type:`net`,value:`SMD_2_T`},net_3_from:{type:`net`,value:`SMD_3_F`},net_3_to:{type:`net`,value:`SMD_3_T`},net_4_from:{type:`net`,value:`SMD_4_F`},net_4_to:{type:`net`,value:`SMD_4_T`},net_5_from:{type:`net`,value:`SMD_5_F`},net_5_to:{type:`net`,value:`SMD_5_T`},net_6_from:{type:`net`,value:`SMD_6_F`},net_6_to:{type:`net`,value:`SMD_6_T`},label_1:``,label_2:``,label_3:``,label_4:``,label_5:``,label_6:``,label_at_bottom:!1,component_3dmodel_side:``,component_1_3dmodel_filename:``,component_1_3dmodel_xyz_scale:``,component_1_3dmodel_xyz_rotation:``,component_1_3dmodel_xyz_offset:``,component_2_3dmodel_filename:``,component_2_3dmodel_xyz_scale:``,component_2_3dmodel_xyz_rotation:``,component_2_3dmodel_xyz_offset:``,component_3_3dmodel_filename:``,component_3_3dmodel_xyz_scale:``,component_3_3dmodel_xyz_rotation:``,component_3_3dmodel_xyz_offset:``,component_4_3dmodel_filename:``,component_4_3dmodel_xyz_scale:``,component_4_3dmodel_xyz_rotation:``,component_4_3dmodel_xyz_offset:``,component_5_3dmodel_filename:``,component_5_3dmodel_xyz_scale:``,component_5_3dmodel_xyz_rotation:``,component_5_3dmodel_xyz_offset:``,component_6_3dmodel_filename:``,component_6_3dmodel_xyz_scale:``,component_6_3dmodel_xyz_rotation:``,component_6_3dmodel_xyz_offset:``},body:e=>{let t=(t,n)=>(t==``&&(t=e.reverse==1?n:e.side),t==`F`||t==`B`?t:n),n=(n,r,i,a,o,{default_side:s=`F`,scale_f:c=[1,1,1],rotation_f:l=[0,0,0],offset_f:u=[0,0,0],scale_b:d=[1,1,1],rotation_b:f=[0,0,0],offset_b:p=[0,0,0]}={})=>{if(n==``)return``;let m=t(o,s,e)===`F`,h=r||(m?c:d),g=i||(m?l:f),_=a||(m?u:p);return _=_.map(e=>e/25.4),`
+        `}}})),EN=/* @__PURE__ */ t(((e,t)=>{t.exports={params:{designator:`SMD`,side:`F`,reverse:!0,space:2,mirror:!0,swap_pad_direction:!1,components:2,net_1_from:{type:`net`,value:`SMD_1_F`},net_1_to:{type:`net`,value:`SMD_1_T`},net_2_from:{type:`net`,value:`SMD_2_F`},net_2_to:{type:`net`,value:`SMD_2_T`},net_3_from:{type:`net`,value:`SMD_3_F`},net_3_to:{type:`net`,value:`SMD_3_T`},net_4_from:{type:`net`,value:`SMD_4_F`},net_4_to:{type:`net`,value:`SMD_4_T`},net_5_from:{type:`net`,value:`SMD_5_F`},net_5_to:{type:`net`,value:`SMD_5_T`},net_6_from:{type:`net`,value:`SMD_6_F`},net_6_to:{type:`net`,value:`SMD_6_T`},label_1:``,label_2:``,label_3:``,label_4:``,label_5:``,label_6:``,label_at_bottom:!1,component_3dmodel_side:``,component_1_3dmodel_filename:``,component_1_3dmodel_xyz_scale:``,component_1_3dmodel_xyz_rotation:``,component_1_3dmodel_xyz_offset:``,component_2_3dmodel_filename:``,component_2_3dmodel_xyz_scale:``,component_2_3dmodel_xyz_rotation:``,component_2_3dmodel_xyz_offset:``,component_3_3dmodel_filename:``,component_3_3dmodel_xyz_scale:``,component_3_3dmodel_xyz_rotation:``,component_3_3dmodel_xyz_offset:``,component_4_3dmodel_filename:``,component_4_3dmodel_xyz_scale:``,component_4_3dmodel_xyz_rotation:``,component_4_3dmodel_xyz_offset:``,component_5_3dmodel_filename:``,component_5_3dmodel_xyz_scale:``,component_5_3dmodel_xyz_rotation:``,component_5_3dmodel_xyz_offset:``,component_6_3dmodel_filename:``,component_6_3dmodel_xyz_scale:``,component_6_3dmodel_xyz_rotation:``,component_6_3dmodel_xyz_offset:``},body:e=>{let t=(t,n)=>(t==``&&(t=e.reverse==1?n:e.side),t==`F`||t==`B`?t:n),n=(n,r,i,a,o,{default_side:s=`F`,scale_f:c=[1,1,1],rotation_f:l=[0,0,0],offset_f:u=[0,0,0],scale_b:d=[1,1,1],rotation_b:f=[0,0,0],offset_b:p=[0,0,0]}={})=>{if(n==``)return``;let m=t(o,s,e)===`F`,h=r||(m?c:d),g=i||(m?l:f),_=a||(m?u:p);return _=_.map(e=>e/25.4),`
                 (model ${n}
                 (at (xyz ${_[0]} ${_[1]} ${_[2]}))
                 (scale (xyz ${h[0]} ${h[1]} ${h[2]}))
@@ -4474,7 +4684,7 @@ ${c}`};return`
             ${c}
             ${l}
           )
-        `}}})),rN=/* @__PURE__ */ t(((e,t)=>{t.exports={params:{designator:`SW`,side:`F`,reverse:!1,from:{type:`net`,value:`BAT_P`},to:{type:`net`,value:`RAW`},switch_3dmodel_filename:"${EG_INFUSED_KIM_3D_MODELS}/Switch_Power.step",switch_3dmodel_side:``,switch_3dmodel_xyz_scale:``,switch_3dmodel_xyz_rotation:``,switch_3dmodel_xyz_offset:``},body:e=>{let t=(t,n,r,i,a,{default_side:o=`F`,scale_f:s=[1,1,1],rotation_f:c=[0,0,0],offset_f:l=[0,0,0],scale_b:u=[1,1,1],rotation_b:d=[0,0,0],offset_b:f=[0,0,0]}={})=>{if(t==``)return``;let p=((t,n)=>(t==``&&(t=e.reverse==1?n:e.side),t==`F`||t==`B`?t:n))(a,o,e)===`F`,m=n||(p?s:u),h=r||(p?c:d),g=i||(p?l:f);return g=g.map(e=>e/25.4),`
+        `}}})),eP=/* @__PURE__ */ t(((e,t)=>{t.exports={params:{designator:`SW`,side:`F`,reverse:!1,from:{type:`net`,value:`BAT_P`},to:{type:`net`,value:`RAW`},switch_3dmodel_filename:"${EG_INFUSED_KIM_3D_MODELS}/Switch_Power.step",switch_3dmodel_side:``,switch_3dmodel_xyz_scale:``,switch_3dmodel_xyz_rotation:``,switch_3dmodel_xyz_offset:``},body:e=>{let t=(t,n,r,i,a,{default_side:o=`F`,scale_f:s=[1,1,1],rotation_f:c=[0,0,0],offset_f:l=[0,0,0],scale_b:u=[1,1,1],rotation_b:d=[0,0,0],offset_b:f=[0,0,0]}={})=>{if(t==``)return``;let p=((t,n)=>(t==``&&(t=e.reverse==1?n:e.side),t==`F`||t==`B`?t:n))(a,o,e)===`F`,m=n||(p?s:u),h=r||(p?c:d),g=i||(p?l:f);return g=g.map(e=>e/25.4),`
           (model ${t}
             (at (xyz ${g[0]} ${g[1]} ${g[2]}))
             (scale (xyz ${m[0]} ${m[1]} ${m[2]}))
@@ -4562,7 +4772,7 @@ ${c}`};return`
           (pad "" np_thru_hole circle (at 0.025 1.5 ${90+e.rot}) (size 0.9 0.9) (drill 0.9) (layers *.Cu *.Mask))
         `,o=n;return(e.side==`F`||e.reverse)&&(o+=r),(e.side==`B`||e.reverse)&&(o+=i),o+=a,o+=t(e.switch_3dmodel_filename,e.switch_3dmodel_xyz_scale,e.switch_3dmodel_xyz_rotation,e.switch_3dmodel_xyz_offset,e.switch_3dmodel_side,{default_side:`B`,rotation_f:[-90,0,-90],offset_f:[0,0,0],rotation_b:[90,0,90],offset_b:[0,0,-1.6]}),o+=`
           )
-        `}}})),iN=/* @__PURE__ */ t(((e,t)=>{t.exports={params:{designator:`SW`,side:`F`,reverse:!1,from:{type:`net`,value:`GND`},to:{type:`net`,value:`RST`},switch_3dmodel_filename:"${EG_INFUSED_KIM_3D_MODELS}/Switch_Reset.step",switch_3dmodel_side:``,switch_3dmodel_xyz_scale:``,switch_3dmodel_xyz_rotation:``,switch_3dmodel_xyz_offset:``},body:e=>{let t=(t,n,r,i,a,{default_side:o=`F`,scale_f:s=[1,1,1],rotation_f:c=[0,0,0],offset_f:l=[0,0,0],scale_b:u=[1,1,1],rotation_b:d=[0,0,0],offset_b:f=[0,0,0]}={})=>{if(t==``)return``;let p=((t,n)=>(t==``&&(t=e.reverse==1?n:e.side),t==`F`||t==`B`?t:n))(a,o,e)===`F`,m=n||(p?s:u),h=r||(p?c:d),g=i||(p?l:f);return g=g.map(e=>e/25.4),`
+        `}}})),tP=/* @__PURE__ */ t(((e,t)=>{t.exports={params:{designator:`SW`,side:`F`,reverse:!1,from:{type:`net`,value:`GND`},to:{type:`net`,value:`RST`},switch_3dmodel_filename:"${EG_INFUSED_KIM_3D_MODELS}/Switch_Reset.step",switch_3dmodel_side:``,switch_3dmodel_xyz_scale:``,switch_3dmodel_xyz_rotation:``,switch_3dmodel_xyz_offset:``},body:e=>{let t=(t,n,r,i,a,{default_side:o=`F`,scale_f:s=[1,1,1],rotation_f:c=[0,0,0],offset_f:l=[0,0,0],scale_b:u=[1,1,1],rotation_b:d=[0,0,0],offset_b:f=[0,0,0]}={})=>{if(t==``)return``;let p=((t,n)=>(t==``&&(t=e.reverse==1?n:e.side),t==`F`||t==`B`?t:n))(a,o,e)===`F`,m=n||(p?s:u),h=r||(p?c:d),g=i||(p?l:f);return g=g.map(e=>e/25.4),`
           (model ${t}
             (at (xyz ${g[0]} ${g[1]} ${g[2]}))
             (scale (xyz ${m[0]} ${m[1]} ${m[2]}))
@@ -4627,7 +4837,7 @@ ${c}`};return`
       )
       `,a=n;return(e.side==`F`||e.reverse)&&(a+=r),(e.side==`B`||e.reverse)&&(a+=i),a+=t(e.switch_3dmodel_filename,e.switch_3dmodel_xyz_scale,e.switch_3dmodel_xyz_rotation,e.switch_3dmodel_xyz_offset,e.switch_3dmodel_side,{default_side:`B`,rotation_f:[-90,0,-90],offset_f:[0,0,0],rotation_b:[90,0,90],offset_b:[0,0,-1.6]}),a+=`
         )
-      `}}})),aN=/* @__PURE__ */ t(((e,t)=>{t.exports={params:{designator:`TXT`,side:`F`,reverse:!1,text:`Awesomeness`},body:e=>{let t=`
+      `}}})),nP=/* @__PURE__ */ t(((e,t)=>{t.exports={params:{designator:`TXT`,side:`F`,reverse:!1,text:`Awesomeness`},body:e=>{let t=`
       (gr_text "${e.text}" ${e.at} (layer F.SilkS)
         (effects (font (size 1 1) (thickness 0.15)))
       )
@@ -4635,7 +4845,7 @@ ${c}`};return`
       (gr_text "${e.text}" ${e.at} (layer B.SilkS)
         (effects (font (size 1 1) (thickness 0.15)) (justify mirror))
       )
-    `,r=``;return(e.side==`F`||e.reverse)&&(r+=t),(e.side==`B`||e.reverse)&&(r+=n),r}}})),oN=/* @__PURE__ */ t(((e,t)=>{t.exports={params:{designator:`TP`,side:`B`,reverse:!1,drill:5.5,outline:.25,show_outline_t430:!1,show_outline_x240:!1,show_outline_t460s:!1,show_board:!1,tp_3dmodel_side:``,tp_cap_3dmodel_filename:"${EG_INFUSED_KIM_3D_MODELS}/trackpoint/TP_Cap_Red_T460S.step",tp_cap_3dmodel_xyz_scale:``,tp_cap_3dmodel_xyz_rotation:``,tp_cap_3dmodel_xyz_offset:``,tp_extension_3dmodel_filename:"${EG_INFUSED_KIM_3D_MODELS}/trackpoint/TP_Extension_Red_T460S_h10.5_md0.0_pcb1.6.step",tp_extension_3dmodel_xyz_scale:``,tp_extension_3dmodel_xyz_rotation:``,tp_extension_3dmodel_xyz_offset:``,tp_3dmodel_filename:"${EG_INFUSED_KIM_3D_MODELS}/trackpoint/TP_Red_T460S_platform_z_offset_+0.0_pcb_offset_-2.0.step",tp_3dmodel_xyz_scale:``,tp_3dmodel_xyz_rotation:``,tp_3dmodel_xyz_offset:``},body:e=>{let t=(t,n,r,i,a,{default_side:o=`F`,scale_f:s=[1,1,1],rotation_f:c=[0,0,0],offset_f:l=[0,0,0],scale_b:u=[1,1,1],rotation_b:d=[0,0,0],offset_b:f=[0,0,0]}={})=>{if(t==``)return``;let p=((t,n)=>(t==``&&(t=e.reverse==1?n:e.side),t==`F`||t==`B`?t:n))(a,o,e)===`F`,m=n||(p?s:u),h=r||(p?c:d),g=i||(p?l:f);return g=g.map(e=>e/25.4),`
+    `,r=``;return(e.side==`F`||e.reverse)&&(r+=t),(e.side==`B`||e.reverse)&&(r+=n),r}}})),rP=/* @__PURE__ */ t(((e,t)=>{t.exports={params:{designator:`TP`,side:`B`,reverse:!1,drill:5.5,outline:.25,show_outline_t430:!1,show_outline_x240:!1,show_outline_t460s:!1,show_board:!1,tp_3dmodel_side:``,tp_cap_3dmodel_filename:"${EG_INFUSED_KIM_3D_MODELS}/trackpoint/TP_Cap_Red_T460S.step",tp_cap_3dmodel_xyz_scale:``,tp_cap_3dmodel_xyz_rotation:``,tp_cap_3dmodel_xyz_offset:``,tp_extension_3dmodel_filename:"${EG_INFUSED_KIM_3D_MODELS}/trackpoint/TP_Extension_Red_T460S_h10.5_md0.0_pcb1.6.step",tp_extension_3dmodel_xyz_scale:``,tp_extension_3dmodel_xyz_rotation:``,tp_extension_3dmodel_xyz_offset:``,tp_3dmodel_filename:"${EG_INFUSED_KIM_3D_MODELS}/trackpoint/TP_Red_T460S_platform_z_offset_+0.0_pcb_offset_-2.0.step",tp_3dmodel_xyz_scale:``,tp_3dmodel_xyz_rotation:``,tp_3dmodel_xyz_offset:``},body:e=>{let t=(t,n,r,i,a,{default_side:o=`F`,scale_f:s=[1,1,1],rotation_f:c=[0,0,0],offset_f:l=[0,0,0],scale_b:u=[1,1,1],rotation_b:d=[0,0,0],offset_b:f=[0,0,0]}={})=>{if(t==``)return``;let p=((t,n)=>(t==``&&(t=e.reverse==1?n:e.side),t==`F`||t==`B`?t:n))(a,o,e)===`F`,m=n||(p?s:u),h=r||(p?c:d),g=i||(p?l:f);return g=g.map(e=>e/25.4),`
         (model ${t}
           (at (xyz ${g[0]} ${g[1]} ${g[2]}))
           (scale (xyz ${m[0]} ${m[1]} ${m[2]}))
@@ -4768,218 +4978,8 @@ ${c}`};return`
       ${t(e.tp_extension_3dmodel_filename,e.tp_extension_3dmodel_xyz_scale,e.tp_extension_3dmodel_xyz_rotation,e.tp_extension_3dmodel_xyz_offset,e.tp_3dmodel_side,{rotation_f:[0,0,0],offset_f:[0,0,0],rotation_b:[0,180,0],offset_b:[0,0,-1.6]})}
 
       ${t(e.tp_3dmodel_filename,e.tp_3dmodel_xyz_scale,e.tp_3dmodel_xyz_rotation,e.tp_3dmodel_xyz_offset,e.tp_3dmodel_side,{rotation_f:[0,0,180],offset_f:[0,0,0],rotation_b:[0,0,0],offset_b:[0,0,0]})}
-    `,a+=i}}})),sN=/* @__PURE__ */ t(((e,t)=>{t.exports={alps:ij(),button:aj(),choc:oj(),chocmini:sj(),diode:cj(),jstph:lj(),jumper:uj(),mx:dj(),oled:fj(),omron:pj(),pad:mj(),promicro:hj(),rgb:gj(),rotary:_j(),scrollwheel:vj(),slider:yj(),trrs:bj(),via:xj(),"ceoloide/battery_connector_jst_ph_2":Sj(),"ceoloide/battery_connector_molex_pico_ezmate_1x02":Cj(),"ceoloide/diode_tht_sod123":wj(),"ceoloide/display_nice_view":Tj(),"ceoloide/display_ssd1306":Ej(),"ceoloide/led_sk6812mini-e":eM(),"ceoloide/mcu_nice_nano":tM(),"ceoloide/mcu_supermini_nrf52840":nM(),"ceoloide/mounting_hole_npth":rM(),"ceoloide/mounting_hole_plated":iM(),"ceoloide/power_switch_smd_side":aM(),"ceoloide/reset_switch_smd_side":oM(),"ceoloide/reset_switch_tht_top":sM(),"ceoloide/rotary_encoder_ec11_ec12":cM(),"ceoloide/switch_choc_v1_v2":lM(),"ceoloide/switch_gateron_ks27_ks33":uM(),"ceoloide/switch_mx":dM(),"ceoloide/trrs_pj320a":fM(),"ceoloide/utility_ergogen_logo":pM(),"ceoloide/utility_filled_zone":mM(),"ceoloide/utility_keepout_zone":hM(),"ceoloide/utility_point_debugger":gM(),"ceoloide/utility_router":_M(),"ceoloide/utility_text":vM(),"infused-kim/choc":yM(),"infused-kim/conn_molex_pico_ezmate_1x02":bM(),"infused-kim/conn_molex_pico_ezmate_1x05":xM(),"infused-kim/diode":SM(),"infused-kim/icon_bat":CM(),"infused-kim/mounting_hole":wM(),"infused-kim/nice_nano_pretty":TM(),"infused-kim/nice_view":EM(),"infused-kim/pads":eN(),"infused-kim/point_debugger":tN(),"infused-kim/smd_0805":nN(),"infused-kim/switch_power":rN(),"infused-kim/switch_reset":iN(),"infused-kim/text":aN(),"infused-kim/trackpoint_mount":oN()}})),cN=/* @__PURE__ */ t(((e,t)=>{let n=P();t.exports={convert_outline:(e,t)=>{let r=[],i=e=>`${e[0]} ${-e[1]}`;return n.model.walk(e,{onPath:e=>{let a=e.pathContext;switch(a.type){case`line`:r.push(`(gr_line (start ${i(a.origin)}) (end ${i(a.end)}) (angle 90) (layer ${t}) (width 0.15))`);break;case`arc`:let e=a.origin,o=a.startAngle>a.endAngle?a.startAngle-360:a.startAngle,s=Math.abs(a.endAngle-o),c=n.point.rotate(n.point.add(e,[a.radius,0]),o,e);r.push(`(gr_arc (start ${i(e)}) (end ${i(c)}) (angle ${-s}) (layer ${t}) (width 0.15))`);break;case`circle`:let l=a.origin,u=n.point.add(l,[a.radius,0]);r.push(`(gr_circle (center ${i(l)}) (end ${i(u)}) (layer ${t}) (width 0.15))`);break;default:throw Error(`Can't convert path type "${a.type}" to kicad!`)}}}),r.join(`
-`)},body:e=>{let t=e.nets.join(`
-`),n=e.nets.map(e=>`(add_net "${e.name}")`).join(`
-`),r=e.footprints.join(`
-`),i=Object.values(e.outlines).join(`
-`);return`
-
-(kicad_pcb (version 20171130) (host pcbnew 5.1.6)
-
-  (page A3)
-  (title_block
-    (title "${e.name}")
-    (rev "${e.version}")
-    (company "${e.author}")
-  )
-
-  (general
-    (thickness 1.6)
-  )
-
-  (layers
-    (0 F.Cu signal)
-    (31 B.Cu signal)
-    (32 B.Adhes user)
-    (33 F.Adhes user)
-    (34 B.Paste user)
-    (35 F.Paste user)
-    (36 B.SilkS user)
-    (37 F.SilkS user)
-    (38 B.Mask user)
-    (39 F.Mask user)
-    (40 Dwgs.User user)
-    (41 Cmts.User user)
-    (42 Eco1.User user)
-    (43 Eco2.User user)
-    (44 Edge.Cuts user)
-    (45 Margin user)
-    (46 B.CrtYd user)
-    (47 F.CrtYd user)
-    (48 B.Fab user)
-    (49 F.Fab user)
-  )
-
-  (setup
-    (last_trace_width 0.25)
-    (trace_clearance 0.2)
-    (zone_clearance 0.508)
-    (zone_45_only no)
-    (trace_min 0.2)
-    (via_size 0.8)
-    (via_drill 0.4)
-    (via_min_size 0.4)
-    (via_min_drill 0.3)
-    (uvia_size 0.3)
-    (uvia_drill 0.1)
-    (uvias_allowed no)
-    (uvia_min_size 0.2)
-    (uvia_min_drill 0.1)
-    (edge_width 0.05)
-    (segment_width 0.2)
-    (pcb_text_width 0.3)
-    (pcb_text_size 1.5 1.5)
-    (mod_edge_width 0.12)
-    (mod_text_size 1 1)
-    (mod_text_width 0.15)
-    (pad_size 1.524 1.524)
-    (pad_drill 0.762)
-    (pad_to_mask_clearance 0.05)
-    (aux_axis_origin 0 0)
-    (visible_elements FFFFFF7F)
-    (pcbplotparams
-      (layerselection 0x010fc_ffffffff)
-      (usegerberextensions false)
-      (usegerberattributes true)
-      (usegerberadvancedattributes true)
-      (creategerberjobfile true)
-      (excludeedgelayer true)
-      (linewidth 0.100000)
-      (plotframeref false)
-      (viasonmask false)
-      (mode 1)
-      (useauxorigin false)
-      (hpglpennumber 1)
-      (hpglpenspeed 20)
-      (hpglpendiameter 15.000000)
-      (psnegative false)
-      (psa4output false)
-      (plotreference true)
-      (plotvalue true)
-      (plotinvisibletext false)
-      (padsonsilk false)
-      (subtractmaskfromsilk false)
-      (outputformat 1)
-      (mirror false)
-      (drillshape 1)
-      (scaleselection 1)
-      (outputdirectory ""))
-  )
-
-  ${t}
-
-  (net_class Default "This is the default net class."
-    (clearance 0.2)
-    (trace_width 0.25)
-    (via_dia 0.8)
-    (via_drill 0.4)
-    (uvia_dia 0.3)
-    (uvia_drill 0.1)
-    ${n}
-  )
-
-  ${r}
-  ${i}
-
-)
-
-`}}})),lN=/* @__PURE__ */ n({author:()=>pN,bin:()=>yN,bugs:()=>_N,contributors:()=>mN,default:()=>TN,dependencies:()=>SN,description:()=>fN,devDependencies:()=>CN,engines:()=>bN,homepage:()=>hN,license:()=>`MIT`,main:()=>vN,name:()=>uN,nyc:()=>wN,repository:()=>gN,scripts:()=>xN,version:()=>dN}),uN,dN,fN,pN,mN,hN,gN,_N,vN,yN,bN,xN,SN,CN,wN,TN,EN=e((()=>{uN=`ergogen`,dN=`4.4.0`,fN=`Ergonomic keyboard layout generator`,pN=`Bán Dénes <mr@zealot.hu>`,mN=[`Marco Massarelli <marco.massarelli@gmail.com> (https://github.com/ceoloide)`],hN=`https://ergogen.xyz`,gN=`github:ergogen/ergogen`,_N=`https://github.com/ergogen/ergogen/issues`,vN=`./src/ergogen.js`,yN=`./src/cli.js`,bN={node:`>=24`},xN={build:`rollup -c`,test:`mocha -r test/helpers/register test/index.js`,coverage:`nyc --reporter=html --reporter=text npm test`},SN={"fs-extra":`^11.3.2`,hull:`github:ceoloide/hull#4a8a9147f9f4fcbaf0c8a91a4e8f1b6092b2ca18`,"js-yaml":`^4.2.0`,jszip:`^3.10.1`,"kle-serial":`github:ergogen/kle-serial#ergogen`,makerjs:`^0.19.2`,mathjs:`^15.2.0`,yargs:`^18.0.0`},CN={"@rollup/plugin-commonjs":`^29.0.3`,"@rollup/plugin-json":`^6.1.0`,chai:`^4.5.0`,"chai-as-promised":`^7.1.2`,"dir-compare":`^5.0.0`,glob:`^13.0.6`,mocha:`^11.7.4`,nyc:`^18.0.0`,rollup:`^4.62.2`,sinon:`^22.0.0`},wN={all:!0,include:[`src/**/*.js`],"check-coverage":!0,statements:100,branches:100,functions:100,lines:100},TN={name:uN,version:dN,description:fN,author:pN,contributors:mN,license:`MIT`,homepage:hN,repository:gN,bugs:_N,main:vN,bin:yN,engines:bN,scripts:xN,dependencies:SN,devDependencies:CN,nyc:wN}})),eP=/* @__PURE__ */ t(((e,t)=>{let n=P(),r=(EN(),d(lN).default).version;t.exports={convert_outline:(e,t)=>{let r=[],i=e=>`${e[0]} ${-e[1]}`;return n.model.walk(e,{onPath:e=>{let a=e.pathContext;switch(a.type){case`line`:r.push(`(gr_line (start ${i(a.origin)}) (end ${i(a.end)}) (layer ${t}) (stroke (width 0.15) (type default)))`);break;case`arc`:let e=a.origin,o=a.startAngle>a.endAngle?a.startAngle-360:a.startAngle,s=Math.abs(a.endAngle-o),c=n.point.rotate(n.point.add(e,[a.radius,0]),o,e),l=n.point.rotate(c,s/2,e),u=n.point.rotate(c,s,e);r.push(`(gr_arc (start ${i(c)}) (mid ${i(l)}) (end ${i(u)}) (layer ${t}) (stroke (width 0.15) (type default)))`);break;case`circle`:let d=a.origin,f=n.point.add(d,[a.radius,0]);r.push(`(gr_circle (center ${i(d)}) (end ${i(f)}) (layer ${t}) (stroke (width 0.15) (type default)) (fill none))`);break;default:throw Error(`Can't convert path type "${a.type}" to kicad!`)}}}),r.join(`
-`)},body:e=>{let t=(/* @__PURE__ */ new Date()).toISOString().slice(0,10),n=e.nets.join(`
-`),i=e.footprints.join(`
-`),a=Object.values(e.outlines).join(`
-`);return`
-
-(kicad_pcb
-  (version 20240108)
-  (generator "ergogen")
-  (generator_version "${r}")
-  (general
-    (thickness 1.6)
-    (legacy_teardrops no)
-  )
-  (paper "A3")
-  (title_block
-    (title "${e.name}")
-    (date "${t}")
-    (rev "${e.version}")
-    (company "${e.author}")
-  )
-
-  (layers
-    (0 "F.Cu" signal)
-    (31 "B.Cu" signal)
-    (32 "B.Adhes" user "B.Adhesive")
-    (33 "F.Adhes" user "F.Adhesive")
-    (34 "B.Paste" user)
-    (35 "F.Paste" user)
-    (36 "B.SilkS" user "B.Silkscreen")
-    (37 "F.SilkS" user "F.Silkscreen")
-    (38 "B.Mask" user)
-    (39 "F.Mask" user)
-    (40 "Dwgs.User" user "User.Drawings")
-    (41 "Cmts.User" user "User.Comments")
-    (42 "Eco1.User" user "User.Eco1")
-    (43 "Eco2.User" user "User.Eco2")
-    (44 "Edge.Cuts" user)
-    (45 "Margin" user)
-    (46 "B.CrtYd" user "B.Courtyard")
-    (47 "F.CrtYd" user "F.Courtyard")
-    (48 "B.Fab" user)
-    (49 "F.Fab" user)
-  )
-
-  (setup
-    (pad_to_mask_clearance 0.05)
-    (allow_soldermask_bridges_in_footprints no)
-    (pcbplotparams
-      (layerselection 0x00010fc_ffffffff)
-      (plot_on_all_layers_selection 0x0000000_00000000)
-      (disableapertmacros no)
-      (usegerberextensions no)
-      (usegerberattributes yes)
-      (usegerberadvancedattributes yes)
-      (creategerberjobfile yes)
-      (dashed_line_dash_ratio 12.000000)
-      (dashed_line_gap_ratio 3.000000)
-      (svgprecision 4)
-      (plotframeref no)
-      (viasonmask no)
-      (mode 1)
-      (useauxorigin no)
-      (hpglpennumber 1)
-      (hpglpenspeed 20)
-      (hpglpendiameter 15.000000)
-      (pdf_front_fp_property_popups yes)
-      (pdf_back_fp_property_popups yes)
-      (dxfpolygonmode yes)
-      (dxfimperialunits yes)
-      (dxfusepcbnewfont yes)
-      (psnegative no)
-      (psa4output no)
-      (plotreference yes)
-      (plotvalue yes)
-      (plotfptext yes)
-      (plotinvisibletext no)
-      (sketchpadsonfab no)
-      (subtractmaskfromsilk no)
-      (outputformat 1)
-      (mirror no)
-      (drillshape 1)
-      (scaleselection 1)
-      (outputdirectory "")
-    )
-  )
-
-  ${n}
-
-  ${i}
-  ${a}
-
-)
-
-`}}})),tP=/* @__PURE__ */ t(((e,t)=>{t.exports={kicad5:cN(),kicad8:eP()}})),nP=/* @__PURE__ */ t((e=>{let t=pe(),n=F(),r=hk(),i=xk(),a=wk().parse,o=eA().parse,s=sN(),c=tP();e.inject_footprint=(e,t)=>{s[e]=t},e.inject_template=(e,t)=>{c[e]=t};let l=(e,t)=>({x:e,y:t,str:`${e} ${t}`,toString:function(){return this.str}}),u=(e,t)=>({name:e,index:t,str:`(net ${t} "${e}")`,toString:function(){return this.str}}),d=e._footprint=(e,o,c,d,f)=>(p,m,h)=>{r.unexpected(p,m,[`what`,`params`]);let g=r.in(p.what,`${m}.what`,Object.keys(s)),_=s[g],v=_.params===void 0?{}:_.params;r.assert(r.type(v)()==`object`,`Footprint "${g}" params should be an object!`);let y=p.params||{},b=n.deepcopy(y);if(delete b.mirror,h.meta.mirrored&&y.mirror!==void 0){let e=r.sane(y.mirror,`${m}.params.mirror`,`object`)();b=i.extend(b,e)}r.unexpected(b,`${m}.params`,Object.keys(v));let x={};for(let[i,s]of Object.entries(v)){let c=s,l=r.type(s)(d);if(l==`string`)c={type:`string`,value:s};else if(l==`number`)c={type:`number`,value:r.mathnum(s)(d)};else if(l==`boolean`)c={type:`boolean`,value:s};else if(l==`array`)c={type:`array`,value:s};else if(l==`object`){let e=Object.keys(s);e.length==2&&e.includes(`type`)&&e.includes(`value`)||(c={type:`object`,value:s})}else c={type:`net`,value:void 0};let f=b[i]===void 0?c.value:b[i],p=c.type,g={string:e=>e,number:e=>r.sane(e,`${m}.params.${i}`,`number`)(d),boolean:e=>e===`true`||r.mathnum(e)(d)===1,array:e=>t.load(e),object:e=>t.load(e),net:e=>e,anchor:e=>t.load(e)};if(r.in(p,`${m}.params.${i}.type`,Object.keys(g)),r.type(f)()==`string`&&(f=n.template(f,h.meta),f=g[p](f)),[`string`,`number`,`boolean`,`array`,`object`].includes(p))x[i]=f;else if(p==`net`){let e=r.sane(f,`${m}.params.${i}`,`string`)(d),t=o(e);x[i]=u(e,t)}else{let t=a(f,`${m}.params.${i}`,e,h)(d);t.y=-t.y,x[i]=t}}let S=x.ref=c(x.designator||`_`);x.ref_hide=f.references?``:`hide`,x.point=h,x.x=h.x,x.y=-h.y,x.r=h.r,x.rot=h.r,x.xy=`${h.x} ${-h.y}`,x.at=`(at ${h.x} ${-h.y} ${h.r})`;let C=(e,t,n)=>{let r=n?1:h.meta.mirrored?-1:1;return l(r*e,t)};x.isxy=(e,t)=>C(e,t,!1),x.iaxy=(e,t)=>C(e,t,!0);let w=(t,n,r)=>{let i=a({shift:[t,-n],resist:r},`_internal_footprint_xy`,e,h)(d);return l(i.x,-i.y)};return x.esxy=(e,t)=>w(e,t,!1),x.eaxy=(e,t)=>w(e,t,!0),x.local_net=e=>{let t=`${S}_${e}`,n=o(t);return u(t,n)},_.body(x)};e.parse=(e,t,n,i)=>{let s=r.sane(e.pcbs||{},`pcbs`,`object`)(),l={};for(let[f,p]of Object.entries(s)){r.unexpected(p,`pcbs.${f}`,[`outlines`,`footprints`,`references`,`template`,`params`]);let s=r.sane(p.references||!1,`pcbs.${f}.references`,`boolean`)(),m=c[r.in(p.template||`kicad5`,`pcbs.${f}.template`,Object.keys(c))];r.type(p.outlines)()==`array`&&(p.outlines={...p.outlines});let h=r.sane(p.outlines||{},`pcbs.${f}.outlines`,`object`)(),g={};for(let[e,t]of Object.entries(h)){let i=r.in(t.outline,`pcbs.${f}.outlines.${e}.outline`,Object.keys(n)),a=r.sane(t.layer||`Edge.Cuts`,`pcbs.${f}.outlines.${e}.outline`,`string`)();g[e]=m.convert_outline(n[i],a)}let _={"":0},v=e=>{if(_[e]!==void 0)return _[e];let t=Object.keys(_).length;return _[e]=t},y={},b=e=>(y[e]||(y[e]=0),y[e]++,`${e}${y[e]}`),x=[],S=d(t,v,b,i,{references:s});r.type(p.footprints)()==`array`&&(p.footprints={...p.footprints});let C=r.sane(p.footprints||{},`pcbs.${f}.footprints`,`object`)();for(let[e,n]of Object.entries(C)){let s=`pcbs.${f}.footprints.${e}`;r.sane(n,s,`object`)();let c=r.asym(n.asym||`source`,`${s}.asym`),l=o(n.where,`${s}.where`,t,i,c),u=n.adjust,d=e=>a(u||{},`${s}.adjust`,t,e)(i);delete n.asym,delete n.where,delete n.adjust;for(let e of l){let t=d(e.clone());x.push(S(n,s,t))}}let w=[];for(let[e,t]of Object.entries(_))w.push(u(e,t));l[f]=m.body({name:f,version:e.meta&&e.meta.version||`v1.0.0`,author:e.meta&&e.meta.author||`Unknown`,nets:w,footprints:x,outlines:g,custom:p.params})}return l}})),rP=/* @__PURE__ */ t(((e,t)=>{let n=F(),r=bk(),i=xk(),a=Sk(),o=Tk(),s=nj(),c=rj(),l=nP(),u=`4.4.0`,d=async(e,t={},f=()=>{})=>{let p=!0,[m,h]=r.interpret(e,f),g=h,{debug:_=!1,svg:v=!1}=t;h==`KLE`&&(g=`${h} (Auto-debug)`,_=!0),f(`Interpreting format: `+g),f(`Preprocessing input...`),m=i.unnest(m),m=i.inherit(m),m=i.parameterize(m),m=i.concat(m);let y={};if(_&&(y.raw=e,y.canonical=n.deepcopy(m)),m.meta&&![void 0,null,``].includes(m.meta.engine)){f(`Checking compatibility...`);let e=n.semver(m.meta.engine,`config.meta.engine`);if(!n.satisfies(u,e))throw Error(`Current ergogen version (${u}) doesn't satisfy config's engine requirement (${m.meta.engine})!`)}f(`Calculating variables...`);let b=a.parse(m);if(_&&(y.units=b),f(`Parsing points...`),!m.points)throw Error(`Input does not contain a points clause!`);let x=o.parse(m.points,b);if(!Object.keys(x).length)throw Error(`Input does not contain any points!`);_&&(y.points=x,y.demo=r.twodee(o.visualize(x,b),{debug:_,svg:v})),f(`Generating outlines...`);let S=s.parse(m.outlines||{},x,b);y.outlines={};for(let[e,t]of Object.entries(S))(_||!e.startsWith(`_`))&&(y.outlines[e]=r.twodee(t,{debug:_,svg:v}),p=!1);f(`Modeling cases...`);let C=c.parse(m.cases||{},S,b);y.cases={};for(let[e,t]of Object.entries(C))(_||!e.startsWith(`_`))&&(y.cases[e]={jscad:t},p=!1);f(`Scaffolding PCBs...`);let w=l.parse(m,x,S,b);y.pcbs={};for(let[e,t]of Object.entries(w))(_||!e.startsWith(`_`))&&(y.pcbs[e]=t,p=!1);return!_&&p?(f(`Output would be empty, rerunning in debug mode...`),d(e,{debug:!0,svg:v},()=>{})):y};t.exports={version:u,process:d,inject:(e,t,n)=>{switch(n===void 0&&(n=t,t=e,e=`footprint`),e){case`footprint`:return l.inject_footprint(t,n);case`template`:return l.inject_template(t,n);case`outline`:return s.inject_outline(t,n);default:throw Error(`Unknown injection type "${e}" with name "${t}" and value "${n}"!`)}}}})),iP=/* @__PURE__ */ r(nj()),aP=/* @__PURE__ */ r(rP());EN();let oP={templates:`4.3.0`,outlines:`4.3.0`},sP=()=>TN.version;var cP=/* @__PURE__ */ r(P()),lP=/* @__PURE__ */ r(F()),uP=/* @__PURE__ */ r(hk()),dP=/* @__PURE__ */ r(yk()),fP=/* @__PURE__ */ r(xk()),pP=/* @__PURE__ */ r(Ck()),mP=/* @__PURE__ */ r(wk()),hP=/* @__PURE__ */ r(Ek()),gP=/* @__PURE__ */ r(eA());let _P=e=>/^\s*</.test(e);EN();let vP=`outline`in dP?dP:void 0,yP=`svg_paths_to_outline`in lP||vP===void 0?lP:{...lP,svg_paths_to_outline:(e,t,n,r,i,a)=>vP.outline(e)(t,n,r,i,a)},bP=e=>{let t=e.replace(/^(\.\.\/|\.\/)+/,``);if(t===`makerjs`)return cP;if(t===`utils`||t===`utils.js`||t.endsWith(`/utils`)||t.endsWith(`/utils.js`))return yP;if(t===`assert`||t===`assert.js`||t.endsWith(`/assert`)||t.endsWith(`/assert.js`))return uP;if(t===`operation`||t===`operation.js`||t.endsWith(`/operation`)||t.endsWith(`/operation.js`))return hP;if(t===`point`||t===`point.js`||t.endsWith(`/point`)||t.endsWith(`/point.js`))return pP;if(t===`prepare`||t===`prepare.js`||t.endsWith(`/prepare`)||t.endsWith(`/prepare.js`))return fP;if(t===`anchor`||t===`anchor.js`||t.endsWith(`/anchor`)||t.endsWith(`/anchor.js`))return mP;if(t===`filter`||t===`filter.js`||t.endsWith(`/filter`)||t.endsWith(`/filter.js`))return gP;if(t===`svg`||t===`svg.js`||t.endsWith(`/svg`)||t.endsWith(`/svg.js`)){if(vP===void 0)throw Error(`Cannot find module '${e}': it needs Ergogen ${oP.outlines} or later, and this site runs Ergogen ${sP()}`);return vP}if(t===`package.json`||t.endsWith(`/package.json`)||t===`packages.json`||t.endsWith(`/packages.json`))return TN;throw Error(`Cannot find module '${e}' in worker context`)},xP=e=>Function(`require`,`const module = {};
+    `,a+=i}}})),iP=/* @__PURE__ */ r(nj()),aP=/* @__PURE__ */ r(vM()),oP=/* @__PURE__ */ r(yM()),sP=/* @__PURE__ */ r(bM()),cP=/* @__PURE__ */ r(xM()),lP=/* @__PURE__ */ r(SM()),uP=/* @__PURE__ */ r(CM()),dP=/* @__PURE__ */ r(wM()),fP=/* @__PURE__ */ r(TM()),pP=/* @__PURE__ */ r(EM()),mP=/* @__PURE__ */ r(eN()),hP=/* @__PURE__ */ r(tN()),gP=/* @__PURE__ */ r(nN()),_P=/* @__PURE__ */ r(rN()),vP=/* @__PURE__ */ r(iN()),yP=/* @__PURE__ */ r(aN()),bP=/* @__PURE__ */ r(oN()),xP=/* @__PURE__ */ r(sN()),SP=/* @__PURE__ */ r(cN()),CP=/* @__PURE__ */ r(lN()),wP=/* @__PURE__ */ r(uN()),TP=/* @__PURE__ */ r(dN()),EP=/* @__PURE__ */ r(fN()),eF=/* @__PURE__ */ r(pN()),tF=/* @__PURE__ */ r(mN()),nF=/* @__PURE__ */ r(hN()),rF=/* @__PURE__ */ r(gN()),iF=/* @__PURE__ */ r(_N()),aF=/* @__PURE__ */ r(vN()),oF=/* @__PURE__ */ r(yN()),sF=/* @__PURE__ */ r(bN()),cF=/* @__PURE__ */ r(xN()),lF=/* @__PURE__ */ r(SN()),uF=/* @__PURE__ */ r(CN()),dF=/* @__PURE__ */ r(wN()),fF=/* @__PURE__ */ r(TN()),pF=/* @__PURE__ */ r(EN()),mF=/* @__PURE__ */ r(eP()),hF=/* @__PURE__ */ r(tP()),gF=/* @__PURE__ */ r(nP()),_F=/* @__PURE__ */ r(rP());let vF={"ceoloide/battery_connector_jst_ph_2":oP.default,"ceoloide/battery_connector_molex_pico_ezmate_1x02":sP.default,"ceoloide/diode_tht_sod123":cP.default,"ceoloide/display_nice_view":lP.default,"ceoloide/display_ssd1306":uP.default,"ceoloide/led_sk6812mini-e":dP.default,"ceoloide/mcu_nice_nano":fP.default,"ceoloide/mcu_supermini_nrf52840":pP.default,"ceoloide/mounting_hole_npth":mP.default,"ceoloide/mounting_hole_plated":hP.default,"ceoloide/power_switch_smd_side":gP.default,"ceoloide/reset_switch_smd_side":_P.default,"ceoloide/reset_switch_tht_top":vP.default,"ceoloide/rotary_encoder_ec11_ec12":yP.default,"ceoloide/switch_choc_v1_v2":bP.default,"ceoloide/switch_gateron_ks27_ks33":xP.default,"ceoloide/switch_mx":SP.default,"ceoloide/trrs_pj320a":CP.default,"ceoloide/utility_ergogen_logo":wP.default,"ceoloide/utility_filled_zone":TP.default,"ceoloide/utility_keepout_zone":EP.default,"ceoloide/utility_point_debugger":eF.default,"ceoloide/utility_router":tF.default,"ceoloide/utility_text":nF.default,"infused-kim/choc":rF.default,"infused-kim/conn_molex_pico_ezmate_1x02":iF.default,"infused-kim/conn_molex_pico_ezmate_1x05":aF.default,"infused-kim/diode":oF.default,"infused-kim/icon_bat":sF.default,"infused-kim/mounting_hole":cF.default,"infused-kim/nice_nano_pretty":lF.default,"infused-kim/nice_view":uF.default,"infused-kim/pads":dF.default,"infused-kim/point_debugger":fF.default,"infused-kim/smd_0805":pF.default,"infused-kim/switch_power":mF.default,"infused-kim/switch_reset":hF.default,"infused-kim/text":gF.default,"infused-kim/trackpoint_mount":_F.default},yF=e=>{for(let[t,n]of Object.entries(vF))e.inject(`footprint`,t,n)};mM();let bF={templates:`4.3.0`,outlines:`4.3.0`},xF=()=>pM.version;var SF=/* @__PURE__ */ r(P()),CF=/* @__PURE__ */ r(F()),wF=/* @__PURE__ */ r(hk()),TF=/* @__PURE__ */ r(yk()),EF=/* @__PURE__ */ r(xk()),eI=/* @__PURE__ */ r(Ck()),tI=/* @__PURE__ */ r(wk()),nI=/* @__PURE__ */ r(Ek()),rI=/* @__PURE__ */ r(eA());let iI=e=>/^\s*</.test(e);mM();let aI=`outline`in TF?TF:void 0,oI=`svg_paths_to_outline`in CF||aI===void 0?CF:{...CF,svg_paths_to_outline:(e,t,n,r,i,a)=>aI.outline(e)(t,n,r,i,a)},sI=e=>{let t=e.replace(/^(\.\.\/|\.\/)+/,``);if(t===`makerjs`)return SF;if(t===`utils`||t===`utils.js`||t.endsWith(`/utils`)||t.endsWith(`/utils.js`))return oI;if(t===`assert`||t===`assert.js`||t.endsWith(`/assert`)||t.endsWith(`/assert.js`))return wF;if(t===`operation`||t===`operation.js`||t.endsWith(`/operation`)||t.endsWith(`/operation.js`))return nI;if(t===`point`||t===`point.js`||t.endsWith(`/point`)||t.endsWith(`/point.js`))return eI;if(t===`prepare`||t===`prepare.js`||t.endsWith(`/prepare`)||t.endsWith(`/prepare.js`))return EF;if(t===`anchor`||t===`anchor.js`||t.endsWith(`/anchor`)||t.endsWith(`/anchor.js`))return tI;if(t===`filter`||t===`filter.js`||t.endsWith(`/filter`)||t.endsWith(`/filter.js`))return rI;if(t===`svg`||t===`svg.js`||t.endsWith(`/svg`)||t.endsWith(`/svg.js`)){if(aI===void 0)throw Error(`Cannot find module '${e}': it needs Ergogen ${bF.outlines} or later, and this site runs Ergogen ${xF()}`);return aI}if(t===`package.json`||t.endsWith(`/package.json`)||t===`packages.json`||t.endsWith(`/packages.json`))return pM;throw Error(`Cannot find module '${e}' in worker context`)},cI=e=>Function(`require`,`const module = {};
 
 `+e+`
 
-return module.exports;`)(bP),SP=(e,t)=>{if(!_P(t)){let n=xP(t);if(typeof n!=`function`)throw Error(`Outline "${e}" should export a function!`);return n}if(vP===void 0)throw Error(`SVG outlines need Ergogen ${oP.outlines} or later, and this site runs Ergogen ${sP()}`);return vP.outline(vP.extract(t,e))};console.log(`<-> Ergogen worker module starting...`);let CP;self.onerror=e=>{console.error(`>>> Uncaught error in Ergogen worker:`,e);let t=e instanceof ErrorEvent?e.message:String(e);return self.postMessage({type:`error`,error:`Ergogen worker initialization or execution error: ${t}`,code:`GENERATION_WORKER_FAILED`,...CP===void 0?{}:{requestId:CP}}),CP=void 0,!0};let wP=`inject_outline`in iP,TP=(e,t,n)=>{if(!wP)n.push(`Skipped outline "${e}": Custom outlines need Ergogen ${oP.outlines} or later, and this site runs Ergogen ${sP()}`);else try{aP.inject(`outline`,e,SP(e,t))}catch(t){let r=t instanceof Error?t.message:String(t);n.push(`Skipped outline "${e}": ${r}`),aP.inject(`outline`,e,()=>{throw Error(`Outline "${e}" could not be loaded: ${r}`)})}};self.onmessage=async e=>{let{type:t,inputConfig:n,injectionInput:r,requestId:i}=e.data||{};if(console.log(`<<< Ergogen worker received a message: ${JSON.stringify(e.data)}`),t!==`generate`){console.log(`>>> Unknown message type:`,t),self.postMessage({type:`error`,error:`Unknown message type: ${t}`,code:`UNCLASSIFIED`,requestId:i});return}let a=[];CP=i;try{if(r&&Array.isArray(r)){for(let e of r)if(Array.isArray(e)&&e.length===3){let[t,n,r]=e;if(t===`outline`){TP(n,r,a);continue}try{let e=xP(r);aP.inject(t,n,e)}catch(e){return self.postMessage({type:`error`,error:e.message||String(e),code:`INJECTION_INVALID`,requestId:i}),!0}}}console.log(`<-> Running Ergogen in worker`);let e=await aP.process(n,{debug:!0,svg:!0},e=>console.log(e));console.log(`>>> Ergogen finished in worker`),self.postMessage({type:`success`,results:e,warnings:a,requestId:i})}catch(e){console.error(`>>> Ergogen encountered an error: `,e);let t=e instanceof ErrorEvent?e.message:String(e);self.postMessage({type:`error`,error:t,code:`CONFIG_INVALID`,requestId:i})}finally{CP===i&&(CP=void 0)}}})();
+return module.exports;`)(sI),lI=(e,t)=>{if(!iI(t)){let n=cI(t);if(typeof n!=`function`)throw Error(`Outline "${e}" should export a function!`);return n}if(aI===void 0)throw Error(`SVG outlines need Ergogen ${bF.outlines} or later, and this site runs Ergogen ${xF()}`);return aI.outline(aI.extract(t,e))};console.log(`<-> Ergogen worker module starting...`),yF(aP);let uI;self.onerror=e=>{console.error(`>>> Uncaught error in Ergogen worker:`,e);let t=e instanceof ErrorEvent?e.message:String(e);return self.postMessage({type:`error`,error:`Ergogen worker initialization or execution error: ${t}`,code:`GENERATION_WORKER_FAILED`,...uI===void 0?{}:{requestId:uI}}),uI=void 0,!0};let dI=`inject_outline`in iP,fI=(e,t,n)=>{if(!dI)n.push(`Skipped outline "${e}": Custom outlines need Ergogen ${bF.outlines} or later, and this site runs Ergogen ${xF()}`);else try{aP.inject(`outline`,e,lI(e,t))}catch(t){let r=t instanceof Error?t.message:String(t);n.push(`Skipped outline "${e}": ${r}`),aP.inject(`outline`,e,()=>{throw Error(`Outline "${e}" could not be loaded: ${r}`)})}};self.onmessage=async e=>{let{type:t,inputConfig:n,injectionInput:r,requestId:i}=e.data||{};if(console.log(`<<< Ergogen worker received a message: ${JSON.stringify(e.data)}`),t!==`generate`){console.log(`>>> Unknown message type:`,t),self.postMessage({type:`error`,error:`Unknown message type: ${t}`,code:`UNCLASSIFIED`,requestId:i});return}let a=[];uI=i;try{if(r&&Array.isArray(r)){for(let e of r)if(Array.isArray(e)&&e.length===3){let[t,n,r]=e;if(t===`outline`){fI(n,r,a);continue}try{let e=cI(r);aP.inject(t,n,e)}catch(e){return self.postMessage({type:`error`,error:e.message||String(e),code:`INJECTION_INVALID`,requestId:i}),!0}}}console.log(`<-> Running Ergogen in worker`);let e=await aP.process(n,{debug:!0,svg:!0},e=>console.log(e));console.log(`>>> Ergogen finished in worker`),self.postMessage({type:`success`,results:e,warnings:a,requestId:i})}catch(e){console.error(`>>> Ergogen encountered an error: `,e);let t=e instanceof ErrorEvent?e.message:String(e);self.postMessage({type:`error`,error:t,code:`CONFIG_INVALID`,requestId:i})}finally{uI===i&&(uI=void 0)}}})();
