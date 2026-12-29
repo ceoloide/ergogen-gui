@@ -53,7 +53,13 @@ function lintWith(
     [join(projectRoot, 'scripts/ci/lint.mts')],
     {
       cwd: projectRoot,
-      env: { PATH: `${bin}:/usr/bin:/bin`, ...environment },
+      // CI selects the command of knip, so the stand-ins see the value that
+      // `lintSteps` was read with here, unless a test sets another.
+      env: {
+        PATH: `${bin}:/usr/bin:/bin`,
+        CI: process.env.CI,
+        ...environment,
+      },
       encoding: 'utf8',
     }
   );
@@ -93,12 +99,9 @@ describe('the steps of pnpm lint', () => {
     }
   );
 
-  it('run knip as pnpm knip does, which has no script', () => {
+  it('have no script for knip, so pnpm knip runs the program', () => {
     // Assert: pnpm runs the program knip when no script has its name.
     expect(scripts.knip).toBeUndefined();
-    expect(lintSteps.find(({ name }) => name === 'knip')?.command).toEqual([
-      'knip',
-    ]);
   });
 });
 
@@ -122,6 +125,28 @@ describe('pnpm lint', () => {
       expect(result.status).toBe(1);
       expect(result.stdout).toContain(`${name} FAILED, exit code 7`);
       expect(ranLines(result.stdout).sort()).toEqual([...commandLines].sort());
+    }
+  );
+
+  it.each([
+    {
+      where: 'outside CI',
+      CI: '',
+      knip: 'knip --cache --cache-location node_modules/.cache/knip',
+    },
+    { where: 'in CI', CI: 'true', knip: 'knip' },
+  ])(
+    'runs the knip command for a run $where, and never caches ESLint',
+    ({ CI, knip }) => {
+      // Act
+      const result = lintWith({}, { CI });
+
+      // Assert
+      const ran = ranLines(result.stdout);
+      expect(ran.filter((line) => line?.startsWith('knip'))).toEqual([knip]);
+      expect(ran.filter((line) => line?.startsWith('eslint'))).toEqual([
+        'eslint --max-warnings 0 .',
+      ]);
     }
   );
 
