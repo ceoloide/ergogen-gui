@@ -371,6 +371,10 @@ packages:
     resolution: {integrity: sha512-3W6satvtPuCUkUx63S2jMoW9EQNYkADgs1HTfufmL7gCmAulHMKupA/12WNz4A0GMMFn/YnWWwqOT9IZrJHQjg==}
     engines: {node: ^22.18.0 || >=24.11.0}
 
+  '@babel/helper-plugin-utils@7.29.17':
+    resolution: {integrity: sha512-pdztM6tDPJu52CYy07frAD1XpDAvndtxPhPyehcarNv5Pyq5hutWmTVXd0XIPaI749vUIJ+vxG6KYWoVExn+lg==}
+    engines: {node: '>=6.9.0'}
+
   '@babel/helper-plugin-utils@7.29.7':
     resolution: {integrity: sha512-G7sHYigPY17oO5SYWnfD/0MTBwVR781S/JI643e/JhUYgVgWE/61SoW3NH9KWUKyKq5LVh3npif99Wkt6j86Jw==}
     engines: {node: '>=6.9.0'}
@@ -721,8 +725,8 @@ packages:
     peerDependencies:
       '@babel/core': ^8.0.0
 
-  '@babel/plugin-transform-modules-systemjs@7.28.5':
-    resolution: {integrity: sha512-vn5Jma98LCOeBy/KpeQhXcV2WZgaRUtjwQmjoBuLNlOmkg0fB5pdvYVeWRYI69wWKwK2cD1QbMiUQnoujWvrew==}
+  '@babel/plugin-transform-modules-systemjs@7.29.18':
+    resolution: {integrity: sha512-fRkWwYVIEa+eoAX/UX7y6zDAec+0tr2kXWSM9/D3CwhGalFWT35PB0Xa/mwD9L6QJTUJDmCC1yAJO41b/CiieQ==}
     engines: {node: '>=6.9.0'}
     peerDependencies:
       '@babel/core': ^7.0.0-0
@@ -5345,6 +5349,8 @@ snapshots:
     dependencies:
       '@babel/types': 8.1.3
 
+  '@babel/helper-plugin-utils@7.29.17': {}
+
   '@babel/helper-plugin-utils@7.29.7': {}
 
   '@babel/helper-plugin-utils@8.0.1(@babel/core@8.0.10)':
@@ -5702,13 +5708,13 @@ snapshots:
       '@babel/helper-module-transforms': 8.1.3(@babel/core@8.0.10)
       '@babel/helper-plugin-utils': 8.0.1(@babel/core@8.0.10)
 
-  '@babel/plugin-transform-modules-systemjs@7.28.5(@babel/core@7.29.21(supports-color@7.2.0))(supports-color@7.2.0)':
+  '@babel/plugin-transform-modules-systemjs@7.29.18(@babel/core@7.29.21(supports-color@7.2.0))(supports-color@7.2.0)':
     dependencies:
       '@babel/core': 7.29.21(supports-color@7.2.0)
-      '@babel/helper-module-transforms': 7.28.3(@babel/core@7.29.21(supports-color@7.2.0))(supports-color@7.2.0)
-      '@babel/helper-plugin-utils': 7.29.7
-      '@babel/helper-validator-identifier': 7.28.5
-      '@babel/traverse': 7.28.5(supports-color@7.2.0)
+      '@babel/helper-module-transforms': 7.29.20(@babel/core@7.29.21(supports-color@7.2.0))(supports-color@7.2.0)
+      '@babel/helper-plugin-utils': 7.29.17
+      '@babel/helper-validator-identifier': 7.29.20
+      '@babel/traverse': 7.29.20(supports-color@7.2.0)
     transitivePeerDependencies:
       - supports-color
 
@@ -5942,7 +5948,7 @@ snapshots:
       '@babel/plugin-transform-member-expression-literals': 7.27.1(@babel/core@7.29.21(supports-color@7.2.0))
       '@babel/plugin-transform-modules-amd': 7.27.1(@babel/core@7.29.21(supports-color@7.2.0))(supports-color@7.2.0)
       '@babel/plugin-transform-modules-commonjs': 7.27.1(@babel/core@7.29.21(supports-color@7.2.0))(supports-color@7.2.0)
-      '@babel/plugin-transform-modules-systemjs': 7.28.5(@babel/core@7.29.21(supports-color@7.2.0))(supports-color@7.2.0)
+      '@babel/plugin-transform-modules-systemjs': 7.29.18(@babel/core@7.29.21(supports-color@7.2.0))(supports-color@7.2.0)
       '@babel/plugin-transform-modules-umd': 7.27.1(@babel/core@7.29.21(supports-color@7.2.0))(supports-color@7.2.0)
       '@babel/plugin-transform-named-capturing-groups-regex': 7.27.1(@babel/core@7.29.21(supports-color@7.2.0))
       '@babel/plugin-transform-new-target': 7.27.1(@babel/core@7.29.21(supports-color@7.2.0))
