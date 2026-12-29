@@ -682,6 +682,20 @@ describe('pull request screenshot gallery', () => {
     });
   });
 
+  it('installs only the headless Chromium shell before it builds the gallery', () => {
+    // Arrange
+    const names = job.steps.map((step) => step.name);
+    const install = job.steps.find((step) => step.name === 'Install browser');
+
+    // Assert
+    expect(install?.run).toBe(
+      'pnpm exec playwright install --only-shell chromium'
+    );
+    expect(names.indexOf('Install browser')).toBeLessThan(
+      names.indexOf('Build the gallery')
+    );
+  });
+
   it('compares with the tip of the base branch, which the checkout fetches, and can fail', () => {
     // Assert: HEAD is the merge commit of the pull request and the tip of its
     // base branch. HEAD^1, that tip, is in the clone only from a depth of 2.
