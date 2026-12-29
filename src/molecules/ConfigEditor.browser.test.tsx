@@ -85,7 +85,7 @@ describe('ConfigEditor', () => {
     rerender(<Editor />);
 
     // Act
-    await userEvent.keyboard('{Control>}{Enter}{/Control}');
+    await userEvent.keyboard('{ControlOrMeta>}{Enter}{/ControlOrMeta}');
 
     // Assert
     expect(spies.setConfigInput).toHaveBeenCalledWith('points: {} # edited');
