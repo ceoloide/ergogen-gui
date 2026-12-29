@@ -14,6 +14,7 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { reachNoHostName } from '../e2e/utils/hostNames';
 import {
   markFile,
   markPhase,
@@ -1117,7 +1118,7 @@ describe('pnpm verify configuration modes', () => {
     });
   });
 
-  it('runs two journeys at a time only when CI is set', async () => {
+  it('runs four journeys at a time when CI is set, and one otherwise', async () => {
     // Act
     delete process.env.CI;
     const local = await loadConfig({});
@@ -1126,8 +1127,57 @@ describe('pnpm verify configuration modes', () => {
 
     // Assert
     expect(local.workers).toBe(1);
-    expect(ci.workers).toBe(2);
+    expect(ci.workers).toBe(4);
     expect(ci.fullyParallel).toBe(false);
+  });
+
+  it('runs as many journeys at a time as VERIFY_WORKERS says, also when CI is set', async () => {
+    // Act
+    delete process.env.CI;
+    const local = await loadConfig({ VERIFY_WORKERS: '4' });
+    process.env.CI = 'true';
+    const ci = await loadConfig({ VERIFY_WORKERS: '2' });
+
+    // Assert
+    expect(local.workers).toBe(4);
+    expect(ci.workers).toBe(2);
+  });
+
+  it.each(['', '0', '-1', '1.5', '50%', 'four'])(
+    'stops when VERIFY_WORKERS is "%s"',
+    async (workers) => {
+      // Act
+      const config = loadConfig({ VERIFY_WORKERS: workers });
+
+      // Assert
+      await expect(config).rejects.toThrow(
+        `VERIFY_WORKERS must be a positive whole number, not "${workers}"`
+      );
+    }
+  );
+
+  // Playwright starts the journeys in the order of the projects.
+  it('starts the offline journey first, with its own server, deployment folder, and browser flags', async () => {
+    // Act
+    const config = await loadConfig({ VERIFY_FEATURES: 'generate,offline' });
+
+    // Assert
+    const [offline, others] = defined(config.projects, 'the projects');
+    expect(offline).toMatchObject({
+      name: 'verify-offline',
+      testMatch: '**/offline.journey.ts',
+      metadata: { servedDir: expect.stringMatching(/served$/) },
+    });
+    expect(others).toMatchObject({
+      name: 'verify',
+      testIgnore: '**/offline.journey.ts',
+    });
+    expect(others?.metadata).not.toHaveProperty('servedDir');
+    expect(offline?.use?.baseURL).not.toBe(others?.use?.baseURL);
+    expect(offline?.use?.launchOptions?.args).toEqual([
+      ...defined(others?.use?.launchOptions?.args, 'the browser flags'),
+      ...reachNoHostName,
+    ]);
   });
 
   describe('server commands', () => {
