@@ -1965,7 +1965,9 @@ describe('HC-014 validation evidence contract', () => {
     steps(id).find((s) => s.name === name);
   const jobs = validationJobs.map((job) => [job.id, job] as const);
   const shardedJobs = jobs.filter(([, job]) => job.shards !== undefined);
-  const singleJobs = jobs.filter(([, job]) => job.shards === undefined);
+  const singleJobs = jobs.filter(
+    ([, job]) => job.shards === undefined && job.id !== 'checks'
+  );
   const browserJobs = ['e2e-root', 'e2e-extras', 'journey'];
   const gate = jobOf(ci, requiredJob);
   const gateStep = defined(gate.steps[0], 'the step of the required job');
@@ -2002,6 +2004,18 @@ describe('HC-014 validation evidence contract', () => {
       });
     }
   );
+
+  it('runs the checks benchmark three times for each ESLint setting', () => {
+    const job = jobOf(ci, 'checks');
+
+    expect(job.strategy).toEqual({
+      'fail-fast': false,
+      matrix: { workers: ['off', '2', '4'], sample: [1, 2, 3] },
+    });
+    expect(step('checks', 'Validate')?.env?.ESLINT_WORKERS).toBe(
+      '${{ matrix.workers }}'
+    );
+  });
 
   it.each(singleJobs)('runs %s as a single check run', (id) => {
     // Assert: the job id is then the check run name.
@@ -2094,7 +2108,11 @@ describe('HC-014 validation evidence contract', () => {
           head,
           attempt,
           id,
-          job.shards === undefined ? undefined : shard
+          id === 'checks'
+            ? '${{ matrix.workers }}-${{ matrix.sample }}'
+            : job.shards === undefined
+              ? undefined
+              : shard
         )
       );
       expect(String(upload?.with?.path).trim().split('\n')).toEqual([

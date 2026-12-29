@@ -13,6 +13,7 @@
 // runs the checks, prints the output of each when it ends, and says how
 // VALIDATE_MAX_PARALLEL limits the checks that run at once. Every check runs,
 // also when another one fails, and the exit status is 0 only when all passed.
+import { availableParallelism } from 'node:os';
 import { pathToFileURL } from 'node:url';
 import {
   parseMaxParallel,
@@ -75,7 +76,20 @@ export type LintStepName = (typeof lintSteps)[number]['name'];
 
 async function main() {
   const maxParallel = parseMaxParallel(process.env.VALIDATE_MAX_PARALLEL);
-  const run = await runStages(lintSteps, { maxParallel });
+  // Only the full lint run participates. validate:changed reads lintSteps directly.
+  const workers = process.env.ESLINT_WORKERS;
+  const steps = lintSteps.map((step): Stage => {
+    if (step.name !== 'lint:js' || !process.env.CI || !workers) return step;
+    const command: Stage['command'] = step.command;
+    console.log(
+      `ESLint benchmark: ${workers} on ${availableParallelism()} CPUs`
+    );
+    if (command.includes('--cache') || (workers !== '2' && workers !== '4')) {
+      return step;
+    }
+    return { ...step, command: [...command, `--concurrency=${workers}`] };
+  });
+  const run = await runStages(steps, { maxParallel });
   process.exitCode = passed(run) ? 0 : 1;
 }
 

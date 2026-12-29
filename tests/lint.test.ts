@@ -150,6 +150,14 @@ describe('pnpm lint', () => {
     }
   );
 
+  it.each(['2', '4'])('benchmarks ESLint with %s workers in CI', (workers) => {
+    const result = lintWith({}, { CI: 'true', ESLINT_WORKERS: workers });
+
+    expect(ranLines(result.stdout)).toContain(
+      `eslint --max-warnings 0 . --concurrency=${workers}`
+    );
+  });
+
   it('fails before it runs a check when VALIDATE_MAX_PARALLEL is invalid', () => {
     // Act
     const result = lintWith({}, { VALIDATE_MAX_PARALLEL: '0' });

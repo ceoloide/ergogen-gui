@@ -26,6 +26,11 @@ concurrency:
 jobs:
   checks:
     runs-on: ubuntu-26.04
+    strategy:
+      fail-fast: false
+      matrix:
+        workers: ['off', '2', '4']
+        sample: [1, 2, 3]
     steps:
       # A depth of 2 also fetches the parents of the merge commit, which the
       # version check reads.
@@ -59,6 +64,7 @@ jobs:
         id: validate
         run: pnpm metrics format:check lint typecheck:app typecheck:tooling typecheck:declarations build
         env:
+          ESLINT_WORKERS: ${{ matrix.workers }}
           VITE_GTAG_ID: ${{ vars.VITE_GTAG_ID }}
           VITE_PUBLIC_URL: ${{ vars.PUBLIC_URL }}
       # Fails the job when a step above did not succeed, and records the
@@ -74,7 +80,7 @@ jobs:
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: validation-${{ github.event.pull_request.head.sha }}-attempt-${{ github.run_attempt }}-checks
+          name: validation-${{ github.event.pull_request.head.sha }}-attempt-${{ github.run_attempt }}-checks-${{ matrix.workers }}-${{ matrix.sample }}
           path: |
             reports/
             playwright-report/
