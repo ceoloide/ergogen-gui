@@ -100,8 +100,8 @@ export default tseslint.config(
     languageOptions: { globals: globals.node },
   },
   {
-    // CommonJS: Node scripts, and the footprint index copied into the engine.
-    files: ['scripts/**/*.js', 'patch/**/*.js'],
+    // CommonJS: Node scripts.
+    files: ['scripts/**/*.js'],
     languageOptions: { sourceType: 'commonjs' },
     rules: { '@typescript-eslint/no-require-imports': 'off' },
   },

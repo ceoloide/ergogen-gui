@@ -5,17 +5,20 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { assert, beforeAll, describe, expect, it } from 'vitest';
 import { exampleOptions } from '../../src/examples';
+import {
+  communityFootprints,
+  registerCommunityFootprints,
+} from '../../src/workers/communityFootprints';
 import { withoutPcbGenerationDate } from './corpus/inspect';
 
 /**
- * A prototype that adds the community footprints to the installed, unpatched
- * engine with `ergogen.inject`, instead of the footprint index that
- * patch/patch_ergogen.sh replaces. It registers every footprint file of both
- * libraries under its path without `.js`, as the app names the footprints of a
- * repository, and compares the result with the patched engine.
+ * Checks the registry of the community footprints, which the app and the
+ * scripts add to the prepared engine with `ergogen.inject`. The reference is
+ * the installed engine with every footprint file of both libraries, each under
+ * its path without `.js`, as the app names the footprints of a repository.
  *
- * The commits stay pinned only in patch/patch_ergogen.sh. The prototype reads
- * the files that the script fetched at those commits, so it needs no network.
+ * The commits stay pinned only in patch/patch_ergogen.sh. The tests read the
+ * files that the script fetched at those commits, so they need no network.
  */
 
 type Footprints = Record<string, unknown>;
@@ -33,7 +36,7 @@ type Results = {
 type Engine = {
   inject: (type: 'footprint', name: string, footprint: unknown) => void;
   process: (
-    config: string,
+    config: string | object,
     options: { debug: boolean; svg: boolean }
   ) => Promise<Results>;
 };
@@ -43,26 +46,26 @@ const projectRoot = resolve(
   '..',
   '..'
 );
-const patchFolder = join(projectRoot, 'patch');
-const patchedFolder = join(projectRoot, 'node_modules', '.ergogen-engine');
-const unpatchedFolder = join(projectRoot, 'node_modules', 'ergogen');
-const patchedFootprintsFolder = join(patchedFolder, 'src', 'footprints');
+const preparedFolder = join(projectRoot, 'node_modules', '.ergogen-engine');
+const installedFolder = join(projectRoot, 'node_modules', 'ergogen');
+const footprintsFolderOf = (engineFolder: string) =>
+  join(engineFolder, 'src', 'footprints');
 
-// Node's own require skips the Vitest alias from `ergogen` to the patched
+// Node's own require skips the Vitest alias from `ergogen` to the prepared
 // engine. The two folders load as two engines, each with its own footprints.
 const load = createRequire(import.meta.url);
-const patched = load(patchedFolder) as Engine;
-const unpatched = load(unpatchedFolder) as Engine;
+const prepared = load(preparedFolder) as Engine;
+const installed = load(installedFolder) as Engine;
 const footprintsOf = (engineFolder: string) =>
-  load(join(engineFolder, 'src', 'footprints')) as Footprints;
+  load(footprintsFolderOf(engineFolder)) as Footprints;
 
-const isCommunity = (name: string) => name.includes('/');
-const patchedNames = Object.keys(footprintsOf(patchedFolder));
-const installedNames = Object.keys(footprintsOf(unpatchedFolder));
+// Read before beforeAll adds the community footprints to both engines.
+const preparedNames = Object.keys(footprintsOf(preparedFolder));
+const installedNames = Object.keys(footprintsOf(installedFolder));
 
 /** The library commits that patch/patch_ergogen.sh pins, or its overrides. */
 const footprintPins = Array.from(
-  readFileSync(join(patchFolder, 'patch_ergogen.sh'), 'utf8').matchAll(
+  readFileSync(join(projectRoot, 'patch', 'patch_ergogen.sh'), 'utf8').matchAll(
     /^(\w+)_FOOTPRINTS_COMMIT=\$\{\1_FOOTPRINTS_COMMIT:-([0-9a-f]{40})\}$/gm
   )
 ).map(([, variable, commit]) => {
@@ -73,20 +76,21 @@ const footprintPins = Array.from(
   };
 });
 
-/** The prototype: what the worker would do once, when it starts. */
-const registerCommunityFootprints = (engine: Engine) => {
-  for (const { library } of footprintPins) {
-    const folder = join(patchedFootprintsFolder, library);
-    for (const file of readdirSync(folder).sort()) {
-      if (!file.endsWith('.js')) continue;
-      const name = `${library}/${file.slice(0, -'.js'.length)}`;
-      engine.inject('footprint', name, load(join(folder, file)));
-    }
-  }
-};
+/** Every footprint file that patch/patch_ergogen.sh fetched, by name. */
+const fetchedFootprints: Footprints = Object.fromEntries(
+  footprintPins.flatMap(({ library }) => {
+    const folder = join(footprintsFolderOf(preparedFolder), library);
+    return readdirSync(folder)
+      .filter((file) => file.endsWith('.js'))
+      .map((file) => [
+        `${library}/${file.slice(0, -'.js'.length)}`,
+        load(join(folder, file)),
+      ]);
+  })
+);
 
 /** Every file that the engine generates, by path, without the PCB date. */
-const outputFiles = async (engine: Engine, config: string) => {
+const outputFiles = async (engine: Engine, config: string | object) => {
   // The options of src/workers/ergogen.worker.ts.
   const results = await engine.process(config, { debug: true, svg: true });
   const { demo, outlines, cases, pcbs, ...debug } = results;
@@ -113,22 +117,67 @@ const outputFiles = async (engine: Engine, config: string) => {
   return files;
 };
 
+/** The paths of the files that the two engines generate differently. */
+const differingFiles = async (config: string | object) => {
+  const expected = await outputFiles(installed, config);
+  const actual = await outputFiles(prepared, config);
+  const paths = new Set([...expected.keys(), ...actual.keys()]);
+  return [...paths].filter((path) => actual.get(path) !== expected.get(path));
+};
+
+/** A board with the footprint on one key, and a net for each required param. */
+const boardWith = (name: string) => {
+  const params = communityFootprints[name]?.params ?? {};
+  const required = Object.entries(params).filter(([, definition]) => {
+    const { type, value } = (definition ?? { type: 'net' }) as {
+      type?: string;
+      value?: unknown;
+    };
+    return type === 'net' && value === undefined;
+  });
+  return {
+    points: { zones: { matrix: {} } },
+    pcbs: {
+      board: {
+        template: 'kicad8',
+        footprints: {
+          placed: {
+            what: name,
+            where: true,
+            params: Object.fromEntries(required.map(([net]) => [net, net])),
+          },
+        },
+      },
+    },
+  };
+};
+
 beforeAll(() => {
-  registerCommunityFootprints(unpatched);
+  for (const [name, footprint] of Object.entries(fetchedFootprints)) {
+    installed.inject('footprint', name, footprint);
+  }
+  registerCommunityFootprints(prepared);
 });
 
-describe('community footprints registered with ergogen.inject', () => {
-  it('start from an installed engine that has none of them', () => {
-    // Assert
-    expect(installedNames.filter(isCommunity)).toEqual([]);
-    expect(installedNames).toEqual(
-      patchedNames.filter((name) => !isCommunity(name))
+describe('prepared engine', () => {
+  it('keeps the footprint index of the installed engine', () => {
+    // Act
+    const [preparedIndex, installedIndex] = [
+      preparedFolder,
+      installedFolder,
+    ].map((folder) =>
+      readFileSync(join(footprintsFolderOf(folder), 'index.js'), 'utf8')
     );
+
+    // Assert
+    expect(preparedIndex).toBe(installedIndex);
+    expect(preparedNames).toEqual(installedNames);
+    expect(preparedNames.filter((name) => name.includes('/'))).toEqual([]);
   });
 
-  it('come from the commits and the index that patch/ pins', () => {
+  it('has the footprint libraries at the commits that patch/ pins', () => {
     // Arrange
-    const stamp = readFileSync(join(patchedFolder, '.engine-stamp'), 'utf8');
+    const stamp = readFileSync(join(preparedFolder, '.engine-stamp'), 'utf8');
 
     // Act
     const fetched = Array.from(
@@ -141,48 +190,54 @@ describe('community footprints registered with ergogen.inject', () => {
       'infused-kim',
     ]);
     expect(fetched).toEqual(footprintPins);
-    expect(
-      readFileSync(join(patchedFootprintsFolder, 'index.js'), 'utf8')
-    ).toBe(readFileSync(join(patchFolder, 'footprints_index.js'), 'utf8'));
   });
-
-  it('have the 39 names of the patched engine, and no other', () => {
-    // Act
-    const names = Object.keys(footprintsOf(unpatchedFolder));
-
-    // Assert
-    expect(names.filter(isCommunity)).toHaveLength(39);
-    expect(names.sort()).toEqual([...patchedNames].sort());
-  });
-
-  it.each(patchedNames.filter(isCommunity))(
-    'register %s as the footprint that the patched engine has',
-    (name) => {
-      // Assert
-      expect(footprintsOf(unpatchedFolder)[name]).toBe(
-        footprintsOf(patchedFolder)[name]
-      );
-    }
-  );
 });
 
-describe('examples generated with ergogen.inject', () => {
+describe('registry of the community footprints', () => {
+  const names = Object.keys(communityFootprints);
+
+  it('names every footprint of both libraries, and no other', () => {
+    // Assert
+    expect(names.filter((name) => name.startsWith('ceoloide/'))).toHaveLength(
+      24
+    );
+    expect(
+      names.filter((name) => name.startsWith('infused-kim/'))
+    ).toHaveLength(15);
+    expect([...names].sort()).toEqual(Object.keys(fetchedFootprints).sort());
+  });
+
+  it('adds its footprints after the ones of the engine', () => {
+    // Assert
+    expect(Object.keys(footprintsOf(preparedFolder))).toEqual([
+      ...preparedNames,
+      ...names,
+    ]);
+  });
+
+  it.each(names)('registers the file of %s', async (name) => {
+    // Act
+    const registered = footprintsOf(preparedFolder)[name];
+
+    // Assert
+    expect(registered).toBeDefined();
+    expect(registered).toBe(fetchedFootprints[name]);
+    expect(await differingFiles(boardWith(name))).toEqual([]);
+  });
+});
+
+describe('examples generated with the registry', () => {
   it.each(
     exampleOptions
       .flatMap((group) => group.options)
       .map((example) => [example.label, example.value])
   )(
-    'gives the files of the patched engine for %s',
+    'gives the files of the installed engine for %s',
     async (_label, config) => {
       // Act
-      const expected = await outputFiles(patched, config);
-      const actual = await outputFiles(unpatched, config);
+      const differing = await differingFiles(config);
 
       // Assert
-      const paths = new Set([...expected.keys(), ...actual.keys()]);
-      const differing = [...paths].filter(
-        (path) => actual.get(path) !== expected.get(path)
-      );
       expect(differing).toEqual([]);
     },
     20000

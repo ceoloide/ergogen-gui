@@ -4,13 +4,13 @@
 //
 // The reference starts at the heading `## Bundled footprint reference` and
 // runs to the end of the file. The script replaces only that part, from the
-// footprints in the footprint index of the prepared engine
-// (node_modules/.ergogen-engine, see patch/patch_ergogen.sh), and fails when
-// the file has no such heading. It reads the params of each footprint and the
-// header comment of its source file, and never calls a footprint's body. It
-// formats the reference with Prettier, as `pnpm format:check` checks
-// public/llms-full.txt, so a second run changes nothing. The file defaults to
-// public/llms-full.txt.
+// registry of the community footprints (src/workers/communityFootprints.ts) and
+// the footprint index of the prepared engine (node_modules/.ergogen-engine, see
+// patch/patch_ergogen.sh), and fails when the file has no such heading. It
+// reads the params of each footprint and the header comment of its source
+// file, and never calls a footprint's body. It formats the reference with
+// Prettier, as `pnpm format:check` checks public/llms-full.txt, so a second
+// run changes nothing. The file defaults to public/llms-full.txt.
 
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -26,7 +26,7 @@ const INFUSED_KIM_PREFIX = 'infused-kim/';
 const CEOLOIDE_REPOSITORY = 'https://github.com/ceoloide/ergogen-footprints';
 
 export type CeoloideFootprint = {
-  /** The key in the footprint index, such as `ceoloide/switch_mx`. */
+  /** The key in the registry, such as `ceoloide/switch_mx`. */
   name: string;
   params: Record<string, unknown>;
   /** The text of the footprint's source file. */
@@ -39,6 +39,13 @@ export type FootprintIndex = {
   ceoloide: CeoloideFootprint[];
   builtIn: string[];
   infusedKim: string[];
+};
+
+/** The exports of scripts/community-footprints.js, which is CommonJS. */
+type CommunityFootprintsLoader = {
+  loadCommunityFootprints: (
+    engineDir: string
+  ) => typeof import('../../src/workers/communityFootprints.ts');
 };
 
 type Param = { type: string; shown: string };
@@ -191,7 +198,7 @@ export function withFootprintReference(
   return [...lines.slice(0, start), reference].join('\n');
 }
 
-/** Reads the footprint index of the prepared engine. */
+/** Reads the community footprints and the index of the prepared engine. */
 function readFootprintIndex(): FootprintIndex {
   const patch = readFileSync(
     join(projectRoot, 'patch/patch_ergogen.sh'),
@@ -203,25 +210,26 @@ function readFootprintIndex(): FootprintIndex {
       'patch/patch_ergogen.sh has no default for CEOLOIDE_FOOTPRINTS_COMMIT.'
     );
   }
-  const footprints = join(
-    projectRoot,
-    'node_modules/.ergogen-engine/src/footprints'
-  );
-  const index = createRequire(import.meta.url)(
-    join(footprints, 'index.js')
-  ) as Record<string, { params?: Record<string, unknown> }>;
-  const names = Object.keys(index);
+  const engine = join(projectRoot, 'node_modules/.ergogen-engine');
+  const footprints = join(engine, 'src/footprints');
+  const load = createRequire(import.meta.url);
+  const { loadCommunityFootprints } = load(
+    '../community-footprints.js'
+  ) as CommunityFootprintsLoader;
+  const { communityFootprints } = loadCommunityFootprints(engine);
   return {
     commit,
-    ceoloide: Object.entries(index)
+    ceoloide: Object.entries(communityFootprints)
       .filter(([name]) => name.startsWith(CEOLOIDE_PREFIX))
       .map(([name, { params }]) => ({
         name,
-        params: params ?? {},
+        params,
         source: readFileSync(join(footprints, `${name}.js`), 'utf8'),
       })),
-    builtIn: names.filter((name) => !name.includes('/')),
-    infusedKim: names.filter((name) => name.startsWith(INFUSED_KIM_PREFIX)),
+    builtIn: Object.keys(load(footprints) as object),
+    infusedKim: Object.keys(communityFootprints).filter((name) =>
+      name.startsWith(INFUSED_KIM_PREFIX)
+    ),
   };
 }
 

@@ -4,6 +4,7 @@ import * as ergogen from 'ergogen';
 import yaml from 'js-yaml';
 import { beforeAll, describe, expect, it } from 'vitest';
 import Plank from '../src/examples/plank';
+import { registerCommunityFootprints } from '../src/workers/communityFootprints';
 
 // Characterizes js-yaml 4.1 where js-yaml 5 behaves differently, so that an
 // upgrade keeps each behavior or changes its expectation on purpose.
@@ -122,6 +123,7 @@ describe.runIf(!process.env.ERGOGEN_VERSION?.trim())(
     beforeAll(async () => {
       // Arrange: parse and generate as the app does. The copy stands for the
       // message that carries the results out of the worker.
+      registerCommunityFootprints(ergogen);
       results = structuredClone(
         await ergogen.process(yaml.load(Plank.value), {
           debug: true,

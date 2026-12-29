@@ -18,7 +18,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { defined } from './defined';
+import { communityFootprints } from '../src/workers/communityFootprints';
 
 /**
  * These tests exercise the real engine preparation scripts against small
@@ -29,24 +29,18 @@ import { defined } from './defined';
 
 const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const patchScript = join(projectRoot, 'patch', 'patch_ergogen.sh');
-const footprintsIndex = join(projectRoot, 'patch', 'footprints_index.js');
 const engineRelativePath = join('node_modules', '.ergogen-engine');
 
 const SHA_PATTERN = /^[0-9a-f]{40}$/;
 const INSTALLED_SPECIFIER = 'github:ceoloide/ergogen#v9.9.9';
 
-const indexSource = readFileSync(footprintsIndex, 'utf8');
-const requiredModules = (prefix: string) =>
-  Array.from(
-    indexSource.matchAll(
-      new RegExp(`require\\('\\./${prefix}/([^']+)'\\)`, 'g')
-    )
-  ).map(
-    (match) => defined(match[1], 'a module name').replace(/\.js$/, '') + '.js'
-  );
-const builtInFootprints = Array.from(
-  indexSource.matchAll(/require\('\.\/([\w-]+)'\)/g)
-).map((match) => defined(match[1], 'a footprint name'));
+const communityNames = Object.keys(communityFootprints);
+/** The files that the registry imports from a footprint library. */
+const requiredModules = (library: string) =>
+  communityNames
+    .filter((name) => name.startsWith(`${library}/`))
+    .map((name) => `${name.slice(library.length + 1)}.js`);
+const indexSource = "module.exports = { mx: require('./mx') }\n";
 
 const footprintStub = (name: string) =>
   `module.exports = { params: {}, body: () => '${name}' };\n`;
@@ -143,7 +137,8 @@ const createFixture = (): Fixture => {
       "const version = require('../package.json').version",
       "const dependency = require('fixture-dependency')",
       "const footprints = require('./footprints')",
-      'module.exports = { version, dependency, footprints, process: async () => ({}) }',
+      'const inject = (type, name, value) => { footprints[name] = value }',
+      'module.exports = { version, dependency, footprints, inject, process: async () => ({}) }',
       '',
     ].join('\n'),
     join(installedPackage, 'src', 'ergogen.js')
@@ -155,15 +150,13 @@ const createFixture = (): Fixture => {
   );
   storeFile(
     'footprints-index.js',
-    "module.exports = { mx: require('./mx') }\n",
+    indexSource,
     join(installedPackage, 'src', 'footprints', 'index.js')
   );
-  for (const name of builtInFootprints) {
-    writeFileSync(
-      join(installedPackage, 'src', 'footprints', `${name}.js`),
-      footprintStub(name)
-    );
-  }
+  writeFileSync(
+    join(installedPackage, 'src', 'footprints', 'mx.js'),
+    footprintStub('mx')
+  );
   writeFileSync(
     join(virtualStore, 'fixture-dependency', 'index.js'),
     "module.exports = 'resolved from the virtual store';\n"
@@ -305,11 +298,13 @@ describe('patch_ergogen.sh engine preparation', () => {
     ).toBe(indexSource);
     const engine = createRequire(import.meta.url)(fixture.engine);
     expect(engine.dependency).toBe('resolved from the virtual store');
-    expect(Object.keys(engine.footprints)).toEqual(
-      expect.arrayContaining(['mx', 'ceoloide/switch_mx', 'infused-kim/choc'])
-    );
-    expect(engine.footprints['infused-kim/diode']).toBeDefined();
-    expect(engine.footprints['infused-kimo/isde']).toBeUndefined();
+    expect(Object.keys(engine.footprints)).toEqual(['mx']);
+    for (const name of communityNames) {
+      expect(
+        existsSync(join(fixture.engine, 'src', 'footprints', `${name}.js`)),
+        name
+      ).toBe(true);
+    }
     expect(
       existsSync(join(fixture.engine, 'src', 'footprints', 'ceoloide', '.git'))
     ).toBe(false);
@@ -452,7 +447,7 @@ describe('patch_ergogen.sh engine preparation', () => {
     expect(existsSync(fixture.engine)).toBe(false);
   });
 
-  it('fails fast when the footprint index references a missing footprint', () => {
+  it('fails fast when a footprint library lacks a footprint of the registry', () => {
     // Arrange
     const incomplete = createFootprintRepository(
       'ceoloide-incomplete',
@@ -576,16 +571,27 @@ describe('generate-previews.js', () => {
       JSON.stringify({ name: 'ergogen', main: './src/ergogen.js' })
     );
     writeFileSync(join(engine, 'src', 'ergogen.js'), body);
+    for (const library of ['ceoloide', 'infused-kim']) {
+      const folder = join(engine, 'src', 'footprints', library);
+      mkdirSync(folder, { recursive: true });
+      for (const file of requiredModules(library)) {
+        writeFileSync(join(folder, file), footprintStub(file));
+      }
+    }
   };
 
   beforeEach(() => {
     root = mkdtempSync(join(workspace, 'previews-'));
     mkdirSync(join(root, 'scripts'));
     mkdirSync(join(root, 'src', 'examples'), { recursive: true });
-    cpSync(
-      join(projectRoot, 'scripts', 'generate-previews.js'),
-      join(root, 'scripts', 'generate-previews.js')
-    );
+    mkdirSync(join(root, 'src', 'workers'));
+    for (const file of [
+      join('scripts', 'generate-previews.js'),
+      join('scripts', 'community-footprints.js'),
+      join('src', 'workers', 'communityFootprints.ts'),
+    ]) {
+      cpSync(join(projectRoot, file), join(root, file));
+    }
     writeFileSync(
       join(root, 'src', 'examples', 'index.ts'),
       "module.exports = { exampleOptions: [{ label: 'Examples', options: [{ label: 'Fixture Board', value: 'points: {}' }] }] };\n"
@@ -595,7 +601,7 @@ describe('generate-previews.js', () => {
   it('renders previews with the prepared engine', () => {
     // Arrange
     writeEngine(
-      'module.exports = { process: async () => ({ demo: { svg: \'<svg width="1mm" height="1mm" stroke="#000"></svg>\' } }) };\n'
+      'module.exports = { inject: () => {}, process: async () => ({ demo: { svg: \'<svg width="1mm" height="1mm" stroke="#000"></svg>\' } }) };\n'
     );
 
     // Act
@@ -613,6 +619,41 @@ describe('generate-previews.js', () => {
     );
   });
 
+  it('adds the community footprints of the prepared engine first', () => {
+    // Arrange: an engine that draws the footprints it has.
+    writeEngine(
+      [
+        'const footprints = {};',
+        'module.exports = {',
+        '  inject: (type, name, value) => { footprints[name] = [type, value.body()]; },',
+        '  process: async () => ({ demo: { svg: JSON.stringify(footprints) } }),',
+        '};',
+        '',
+      ].join('\n')
+    );
+
+    // Act
+    const result = runGeneratePreviews();
+
+    // Assert
+    expect(result.status, result.stderr).toBe(0);
+    expect(
+      JSON.parse(
+        readFileSync(
+          join(root, 'public', 'images', 'previews', 'fixture_board.svg'),
+          'utf8'
+        )
+      )
+    ).toEqual(
+      Object.fromEntries(
+        communityNames.map((name) => [
+          name,
+          ['footprint', `${name.split('/')[1]}.js`],
+        ])
+      )
+    );
+  });
+
   it('loads the real examples with plain Node', () => {
     // Arrange: the real examples replace the fixture.
     cpSync(
@@ -621,7 +662,7 @@ describe('generate-previews.js', () => {
       { recursive: true }
     );
     writeEngine(
-      "module.exports = { process: async () => ({ demo: { svg: '<svg></svg>' } }) };\n"
+      "module.exports = { inject: () => {}, process: async () => ({ demo: { svg: '<svg></svg>' } }) };\n"
     );
 
     // Act
@@ -648,7 +689,7 @@ describe('generate-previews.js', () => {
   it('exits with an error when a preview cannot be generated', () => {
     // Arrange
     writeEngine(
-      "module.exports = { process: async () => { throw new Error('broken example'); } };\n"
+      "module.exports = { inject: () => {}, process: async () => { throw new Error('broken example'); } };\n"
     );
 
     // Act
