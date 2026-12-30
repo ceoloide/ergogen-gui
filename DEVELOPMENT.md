@@ -225,6 +225,47 @@ VALIDATE_MAX_PARALLEL=2 VITEST_MAX_WORKERS=2 pnpm validate:changed
 VALIDATE_MAX_PARALLEL=2 VITEST_MAX_WORKERS=2 pnpm validate
 ```
 
+### Test keep bar
+
+Proving that a change works is always required in the pull request, whereas
+committing a permanent CI test is a separate decision. Every permanent test adds
+runtime and maintenance cost to CI, so run one-off reproductions and targeted
+checks to prove a fix, then apply this keep bar before committing a new test:
+
+- **Keep bar.** Commit a new permanent test only when it catches a realistic
+  regression that TypeScript, lint, and existing tests would miss **and** guards
+  either a user-impacting behavior or a high-consequence area: releases,
+  security and credentials, data persistence,
+  [engine contracts](#engine-contract-tests), or documented budgets.
+- **Extend before adding.** Prefer adding a case to an existing test file or
+  parameterized table over creating a standalone test file for a single bug fix.
+- **Keep pure logic out of browser tests.** Test pure logic and mocked-worker
+  branches in fast `.test.ts` or `.test.tsx` unit tests. Reserve
+  [browser tests](#browser-tests),
+  [component tests in a browser](#component-tests-in-a-browser), and
+  [verification journeys](#verification) for behavior that needs real layout,
+  WebGL, Monaco, a real worker, a production build, or the dev server.
+- **Match tooling tests to risk.** Keep tests of development and CI scripts
+  proportional to release and security risk. High-consequence release,
+  workflow-security, and contract checks (such as
+  `tests/release-publication.test.ts` and `tests/workflow-security.test.ts`)
+  belong in CI; low-risk developer conveniences do not justify large or slow
+  permanent suites.
+
+Do not commit a permanent test when it falls into one of these non-keep
+categories:
+
+- **Already guarded.** Checks for behavior that TypeScript (`pnpm typecheck`),
+  lint (`pnpm lint`), or an existing test already prevents.
+- **One-off fix proof.** Temporary reproductions, ad-hoc diagnostics, or narrow
+  sanity checks that verified a one-time edit; report their command and output
+  in the pull request instead.
+- **Wrong layer.** Browser specs in `e2e/` or `.browser.test.*` files covering
+  pure logic that a fast unit test can verify directly.
+- **Disproportionate tooling coverage.** Slow or sprawling suites for low-risk
+  helper scripts whose failure cannot affect releases, credentials, budgets, or
+  user output.
+
 ### Browser tests
 
 `playwright.config.mts` builds production apps with unique `VITE_BUILD_ID`
