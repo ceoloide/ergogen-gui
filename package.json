@@ -23,7 +23,7 @@
     "react-hotkeys-hook": "^5.4.0",
     "react-router-dom": "^7.18.5",
     "react-use": "^17.6.1",
-    "styled-components": "^6.1.8",
+    "styled-components": "^6.7.0",
     "three": "^0.180.0",
     "workbox-cacheable-response": "^7.4.1",
     "workbox-core": "^7.4.1",
