@@ -70,6 +70,15 @@ interface Responses {
   artifacts: { artifacts: Artifact[] };
   'tested-commit': { parents: { sha: string }[] };
 }
+/** The fields of a comparison of two commits that the assessor reads. */
+interface ChangedFile {
+  filename: string;
+  previous_filename?: string;
+}
+interface Comparison {
+  status: string;
+  files: ChangedFile[];
+}
 const recorded = <K extends keyof Responses>(name: K) =>
   api<Responses[K]>(name);
 
@@ -77,6 +86,8 @@ const repo = 'ceoloide/ergogen-gui';
 const head = 'f5d30bd0ab85e91863ac259e94b3a7ce853640b9';
 const base = 'c6eb0718b66629dbf27dd7f1784baeeb9931e2e1';
 const tested = '8dbd3992c61ea57d564efe5f18b66d465a200960';
+/** The tip of main in the scenarios where it moved after CI ran. */
+const movedBase = 'c'.repeat(40);
 const runId = 43552613099;
 /** The recorded job, which is the required job in the scenario. */
 const jobId = 132318234329;
@@ -96,6 +107,11 @@ interface Upload {
   /** Replace the downloaded archive, keeping the published digest. */
   tamper?: (zip: Uint8Array) => Uint8Array;
 }
+
+const files = (...paths: string[]): ChangedFile[] =>
+  paths.map((filename) => ({ filename }));
+const manyFiles = (count: number) =>
+  files(...Array.from({ length: count }, (_, index) => `docs/${index}.md`));
 
 /**
  * The real responses as they would read for PR #238 just before it merged,
@@ -159,6 +175,13 @@ function scenario() {
   return {
     pull,
     pullAfter: undefined as Pull | undefined,
+    /** The tip of main, and as read again at the end. */
+    main: base,
+    mainAfter: undefined as string | undefined,
+    /** What main changed since the tested base, once it moved. */
+    baseMove: { status: 'ahead', files: files('README.md') } as Comparison,
+    /** The files that the PR changes. */
+    pullFiles: files('src/a.ts'),
     runs: recorded('runs'),
     /** The runs as read again at the end, or the error that read raises. */
     runsAfter: undefined as { workflow_runs: Run[] } | Error | undefined,
@@ -169,6 +192,12 @@ function scenario() {
   };
 }
 type Scenario = ReturnType<typeof scenario>;
+
+/** Moves main on after CI tested the merge, by default to other files. */
+const moveBase = (world: Scenario, move: Partial<Comparison> = {}) => {
+  world.main = movedBase;
+  Object.assign(world.baseMove, move);
+};
 
 /** The one recorded CI run in a response that lists runs. */
 const runOf = (runs: Responses['runs']) =>
@@ -249,6 +278,13 @@ async function assess(world: Scenario, allowClosed = false) {
   const { github, requests } = serve(
     {
       [`${at}/pulls/238`]: [world.pull, world.pullAfter ?? world.pull],
+      [`${at}/git/ref/heads/main`]: [world.main, world.mainAfter ?? world.main]
+        // GitHub answers with the commit that the branch points to.
+        .map((sha) => ({ object: { type: 'commit', sha } })),
+      [`${at}/compare/${base}...${movedBase}`]: [world.baseMove],
+      [`${at}/compare/${base}...${sha}`]: [
+        { status: 'diverged', files: world.pullFiles },
+      ],
       [`${at}/actions/workflows/ci.yaml/runs?head_sha=${sha}&event=pull_request&per_page=100`]:
         [world.runs, world.runsAfter ?? world.runs],
       [`${runPath}/attempts/${selected.run_attempt}/jobs?per_page=100`]: [
@@ -306,11 +342,30 @@ describe('PR assessment', () => {
       ['e2e-root (2)', 'reports/browser.xml', 25],
       ['e2e-extras', 'reports/browser.xml', 25],
     ]);
-    // Reads only; the newest run and then the PR are read again last to
-    // detect a rerun, a push, a retarget or a close during the assessment.
-    expect(requests.at(0)).toBe(requests.at(-1));
-    expect(requests.at(1)).toBe(requests.at(-2));
+    // Reads only; the newest run and then the PR and the tip of main are read
+    // again last to detect a rerun, a push, a retarget, a close or a merge
+    // into main during the assessment.
+    expect(requests.slice(-2)).toEqual(requests.slice(0, 2));
+    expect(requests.at(-3)).toBe(requests.at(2));
     expect(renderAssessment(result)).toContain(`PR #238 in ${repo}: PASSED`);
+  });
+
+  it('passes when main moved on and changed no file of the PR', async () => {
+    // Arrange: GitHub leaves base.sha of an open PR at the tip of main when
+    // the PR was last pushed to, so only the branch shows the move.
+    const world = scenario();
+    moveBase(world, { files: manyFiles(299) });
+
+    // Act
+    const { result } = await assess(world);
+
+    // Assert
+    expect(result.problems).toEqual([]);
+    expect(result).toMatchObject({
+      passed: true,
+      baseSha: movedBase,
+      testedBaseSha: base,
+    });
   });
 
   it('accepts evidence that names no job', async () => {
@@ -582,11 +637,70 @@ describe('PR assessment', () => {
       `tested commit ${tested} is not a merge of ${head}`,
     ],
     [
-      'a base that moved after CI tested the merge',
+      'a base that does not descend from the tested base',
       (world) => {
-        world.pull.base.sha = 'c'.repeat(40);
+        moveBase(world, { status: 'diverged' });
       },
-      `CI tested against base ${base}, but the PR base is now ${'c'.repeat(40)}; update the branch`,
+      `CI tested against base ${base}, which is not an ancestor of the current base ${movedBase}; update the branch`,
+    ],
+    [
+      'a base that moved back behind the tested base',
+      (world) => {
+        moveBase(world, { status: 'behind', files: [] });
+      },
+      `CI tested against base ${base}, which is not an ancestor of the current base ${movedBase}; update the branch`,
+    ],
+    [
+      'a moved base that changed files of the PR',
+      (world) => {
+        moveBase(world, {
+          files: files('README.md', 'src/b.ts', 'src/a.ts'),
+        });
+        world.pullFiles = files('src/a.ts', 'src/b.ts', 'src/c.ts');
+      },
+      `CI tested against base ${base}, but the PR base is now ${movedBase}, and both changed src/a.ts, src/b.ts; update the branch`,
+    ],
+    [
+      'a moved base that renamed a file of the PR',
+      (world) => {
+        moveBase(world, {
+          files: [{ filename: 'src/new.ts', previous_filename: 'src/a.ts' }],
+        });
+        world.pullFiles = files('src/a.ts');
+      },
+      `and both changed src/a.ts; update the branch`,
+    ],
+    [
+      'a PR that renamed a file that the moved base changed',
+      (world) => {
+        moveBase(world, { files: files('src/a.ts') });
+        world.pullFiles = [
+          { filename: 'src/new.ts', previous_filename: 'src/a.ts' },
+        ];
+      },
+      `and both changed src/a.ts; update the branch`,
+    ],
+    [
+      'a moved base with as many changed files as GitHub lists at most',
+      (world) => {
+        moveBase(world, { files: manyFiles(300) });
+      },
+      `CI tested against base ${base}, but the PR base is now ${movedBase}, and GitHub lists at most 300 changed files of a comparison, so an overlap cannot be ruled out; update the branch`,
+    ],
+    [
+      'a moved base and a PR with as many changed files as GitHub lists at most',
+      (world) => {
+        moveBase(world);
+        world.pullFiles = manyFiles(300);
+      },
+      'so an overlap cannot be ruled out; update the branch',
+    ],
+    [
+      'a base that moved during the assessment',
+      (world) => {
+        world.mainAfter = movedBase;
+      },
+      `PR #238 changed during assessment (head ${head}, base ${movedBase}`,
     ],
     [
       'a push during the assessment',
@@ -665,6 +779,7 @@ describe('PR assessment', () => {
     const at = `repos/${repo}`;
     const { github } = serve({
       [`${at}/pulls/238`]: [pull],
+      [`${at}/git/ref/heads/main`]: [{ object: { sha: base } }],
       [`${at}/actions/workflows/ci.yaml/runs?head_sha=${failedHead}&event=pull_request&per_page=100`]:
         [api<unknown>('failed-runs')],
       [`${at}/actions/runs/${failedRun}/attempts/1/jobs?per_page=100`]: [

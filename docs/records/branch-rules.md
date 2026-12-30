@@ -16,11 +16,11 @@ settings, and `pnpm check:settings` reports whether GitHub enforces them:
 - `scripts/ci/ruleset-proposal.json` defines a ruleset for the default branch
   only. It requires a pull request with resolved conversations, merged by
   squash, and the `conventional-commits` and `lint-and-test` checks from the
-  GitHub Actions app on a branch up to date with `main`. It also blocks force
-  pushes and deletion, with no bypass. It requires
-  no approvals because the owner is the only collaborator and GitHub does not
-  count an author's approval of their own pull request. Automated tests keep it
-  aligned with the contract.
+  GitHub Actions app. The branch may be behind `main`, as
+  [Branches behind main](#branches-behind-main) describes. It also blocks force
+  pushes and deletion, with no bypass. It requires no approvals because the
+  owner is the only collaborator and GitHub does not count an author's approval
+  of their own pull request. Automated tests keep it aligned with the contract.
 - `scripts/ci/merge-settings-proposal.json` allows only squash merges in the
   repository, names each squash commit after the title of its pull request, and
   [deletes the head branch of a merged pull request](#merged-branches).
@@ -33,10 +33,12 @@ settings, and `pnpm check:settings` reports whether GitHub enforces them:
   `contents: read` and `pages: write` in its logs.
 
 While the ruleset is active, nobody can push to `main`, including the owner.
-Merges require fresh runs of the required checks on a branch that is up to date
-with `main` using **Update branch**, `gh pr update-branch`, or a rebase. The ruleset
-does not cover `gh-pages`, so releases and rollbacks are unchanged. Open pull
-requests without such a check are blocked as intended.
+Merges require passing runs of the required checks on the head of the pull
+request. Until the owner applies
+[Branches behind main](#branches-behind-main), they also require a branch that is
+up to date with `main`, using **Update branch**, `gh pr update-branch`, or a
+rebase. The ruleset does not cover `gh-pages`, so releases and rollbacks are
+unchanged. Open pull requests without such a check are blocked as intended.
 
 ## Limits
 
@@ -60,6 +62,11 @@ These branch rules are a merge gate for ordinary pull requests, not confinement:
   pushes. Confining an agent would need a separate non-admin account and trusted
   review, such as required code-owner approval from another identity. That setup
   is out of scope here.
+- With `strict_required_status_checks_policy` set to `false`, the ruleset accepts
+  a check that passed on an older `main`. Two pull requests that each pass can
+  break `main` together. The run of `ci.yaml` on the push to `main` reports that
+  only after the merge, and it does not stop `deploy.yaml`, which runs
+  `pnpm validate` but no browser tests before it publishes.
 
 ## Settings check
 
@@ -142,7 +149,7 @@ pull request that last changed them merged. Each stage can be rolled back alone.
    ```
 
 5. **Run the drill.** Follow [Drill](#drill) below. Its passing row needs a real
-   pull request that is up to date with `main`. Read its state before anything
+   pull request that passes the required checks. Read its state before anything
    merges, then merge it as usual. That merge and its release are the first
    under the new settings. Check that its `deploy` job log lists
    `Contents: write` under "GITHUB_TOKEN Permissions" and that its `smoke` job
@@ -162,19 +169,21 @@ gh pr view <number> --json mergeStateStatus,headRefOid
 
 Only `CLEAN`, `UNSTABLE`, and `HAS_HOOKS` can merge. `UNSTABLE` means a
 non-required check failed. `BLOCKED` means a required rule is not met, and
-`BEHIND` means the branch must be updated first. GitHub does not document which of `BLOCKED` or
-`BEHIND` it reports when both apply. GitHub computes the state lazily, so repeat
-the command if it returns `UNKNOWN`. Because `pnpm check:settings` confirms that
-you cannot bypass the ruleset, these states apply to the owner too.
+`BEHIND` means the branch must be updated first, which only a ruleset with
+`strict_required_status_checks_policy` set to `true` asks for. GitHub does not
+document which of `BLOCKED` or `BEHIND` it reports when both apply. GitHub
+computes the state lazily, so repeat the command if it returns `UNKNOWN`.
+Because `pnpm check:settings` confirms that you cannot bypass the ruleset, these
+states apply to the owner too.
 
 After step 4, expect these merge states:
 
-| Pull request                                          | Before     | After                 |
-| ----------------------------------------------------- | ---------- | --------------------- |
-| Failing `lint-and-test` (opened for the drill)        | `UNSTABLE` | `BLOCKED`             |
-| No `lint-and-test` run on its head                    | `CLEAN`    | `BLOCKED` or `BEHIND` |
-| Passing `lint-and-test`, behind `main`                | `CLEAN`    | `BEHIND` or `BLOCKED` |
-| Passing `lint-and-test`, up to date, threads resolved | `CLEAN`    | `CLEAN` (step 5)      |
+| Pull request                                             | Before     | After            |
+| -------------------------------------------------------- | ---------- | ---------------- |
+| Failing `lint-and-test` (opened for the drill)           | `UNSTABLE` | `BLOCKED`        |
+| No `lint-and-test` run on its head                       | `CLEAN`    | `BLOCKED`        |
+| Passing required checks, behind `main`, threads resolved | `CLEAN`    | `CLEAN`          |
+| Passing required checks, up to date, threads resolved    | `CLEAN`    | `CLEAN` (step 5) |
 
 Open a new pull request only for the failing row. For the two middle rows, use
 an open pull request that already matches, if one exists. Inspect
@@ -441,6 +450,94 @@ snapshot, restore the ruleset from the proposal before this change with
 `gh api --method PUT "$repo/rulesets/$id" --input <(git show 53e006c:scripts/ci/ruleset-proposal.json)`.
 Until a pull request reverts the proposals, `pnpm check:settings` then lists
 the five problems of step 1 again.
+
+## Branches behind main
+
+The owner approved on 2026-12-29 (#701) to try, during v0.23, a ruleset that
+does not require a branch to be up to date with `main`, and to evaluate it at the
+end of v0.23 (#706). With the strict policy, every merge put every other open
+pull request behind `main`, so each one needed an update and a new CI run before
+it could merge. Two things replace that:
+
+- `ci.yaml` also runs on every push to `main`. The run of one push never waits
+  for or cancels the run of another, so each merge gets its own result.
+- `pnpm assess:pr` accepts a pull request that CI tested against an older `main`
+  only when `main` has since changed no file of the pull request, as
+  [Pull request evidence](background.md#pull-request-evidence) describes.
+
+In the ruleset, only `strict_required_status_checks_policy` changes, from `true`
+to `false`. Merging the proposal changes nothing on GitHub. Until step 3,
+`pnpm check:settings` exits 1 because the live value is still `true`. Only the
+owner runs these steps, from a clean checkout of `main` that holds this section.
+
+1. **Wait for one green run on `main`.** The push that merged this section starts
+   the first run of `ci.yaml` on `main`. Continue only when it succeeded:
+
+   ```shell
+   repo=repos/ceoloide/ergogen-gui id=27290096
+   gh run list -R ceoloide/ergogen-gui --workflow ci.yaml --branch main --event push --limit 5 --json headSha,status,conclusion,url
+   ```
+
+   Expect at least one run with the conclusion `success`. If the newest completed
+   run failed, fix `main` first.
+
+2. **Take a snapshot.**
+
+   ```shell
+   ruleset='{name, target, enforcement, bypass_actors, conditions, rules}'
+   snap="$HOME/ergogen-gui-settings-$(date -u +%Y%m%dT%H%M%SZ)"; mkdir "$snap"
+   echo "$snap"             # record this path
+   git rev-parse HEAD > "$snap/reviewed-commit"
+   git status --porcelain   # expect no output
+   gh api "$repo/rulesets/$id" | jq "$ruleset" > "$snap/ruleset.json"
+   pnpm check:settings      # expect exit 1, only strict_required_status_checks_policy
+   ```
+
+   Review any other problem before you continue.
+
+3. **Apply and check.**
+
+   ```shell
+   gh api --method PUT "$repo/rulesets/$id" --input scripts/ci/ruleset-proposal.json --silent
+   pnpm check:settings      # expect ENFORCED, exit 0
+   diff "$snap/ruleset.json" <(gh api "$repo/rulesets/$id" | jq "$ruleset")
+   ```
+
+   The diff must show only `strict_required_status_checks_policy`. A PUT replaces
+   every rule, so any other line is a change nobody reviewed: roll back.
+
+4. **Prove it.** Take two pull requests with green checks and the same base that
+   change different files. Merge the first. Without updating the second, check
+   that `pnpm assess:pr <number>` passes and that
+   `gh pr view <number> --json mergeStateStatus` prints `CLEAN`, then merge it.
+   The run of `ci.yaml` for each merge must succeed.
+
+5. **Record.** Fill in the table below. In a pull request, also remove the
+   sentences that describe the time before step 3 from the top of this file, from
+   [Branch rules in DEVELOPMENT.md](../../DEVELOPMENT.md#branch-rules), and from
+   `README.md`.
+
+| Record for #706                                 | Value       |
+| ----------------------------------------------- | ----------- |
+| Date and time of step 3 (UTC)                   | Not applied |
+| Commit of `main` in `reviewed-commit`           | Not applied |
+| Green `ci.yaml` run on `main` of step 1         | Not applied |
+| Result of `pnpm check:settings` after step 3    | Not applied |
+| The two pull requests of step 4                 | Not applied |
+| Date and reason of a rollback, if there was one | None        |
+
+To roll back, set `repo`, `id`, `ruleset`, and `snap` as in steps 1 and 2,
+without the `mkdir` line, and restore the snapshot:
+
+```shell
+gh api --method PUT "$repo/rulesets/$id" --input "$snap/ruleset.json" --silent
+diff "$snap/ruleset.json" <(gh api "$repo/rulesets/$id" | jq "$ruleset")   # expect no output
+```
+
+Every open pull request that is behind `main` then needs an update before it can
+merge. Until a pull request sets `strict_required_status_checks_policy` back to
+`true` in the proposal, `pnpm check:settings` reports the difference again. Keep
+the run of `ci.yaml` on `main`, which works with both settings.
 
 ## Merged branches
 

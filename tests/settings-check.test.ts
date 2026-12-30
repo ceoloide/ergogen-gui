@@ -158,6 +158,7 @@ describe('repository settings check', () => {
     expect(result).toMatchObject({ passed: false, rulesetId: 27290096 });
     expect(result.problems).toEqual([
       'ruleset pull_request rule.allowed_merge_methods is ["merge","squash","rebase"], expected ["squash"]',
+      'ruleset required_status_checks rule.strict_required_status_checks_policy is true, expected false',
       'ruleset required_status_checks rule.required_status_checks is [{"context":"lint-and-test","integration_id":15368}], expected [{"context":"conventional-commits","integration_id":15368},{"context":"lint-and-test","integration_id":15368}]',
       'repository.allow_merge_commit is true, expected false',
       'repository.allow_rebase_merge is true, expected false',
@@ -233,14 +234,14 @@ describe('repository settings check', () => {
       'ruleset pull_request rule.allowed_merge_methods is ["merge","squash"], expected ["squash"]',
     ],
     [
-      'an out-of-date branch allowed',
+      'an up-to-date branch required',
       (responses) => {
         liveParameters(
           responses,
           'required_status_checks'
-        ).strict_required_status_checks_policy = false;
+        ).strict_required_status_checks_policy = true;
       },
-      'ruleset required_status_checks rule.strict_required_status_checks_policy is false, expected true',
+      'ruleset required_status_checks rule.strict_required_status_checks_policy is true, expected false',
     ],
     [
       'an approval the sole owner cannot give',

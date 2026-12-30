@@ -188,6 +188,12 @@ const event = {
     base: { sha: 'c6eb0718b66629dbf27dd7f1784baeeb9931e2e1' },
   },
 };
+// Shaped like a real push event payload, which names no pull request.
+const pushEvent: object = {
+  ref: 'refs/heads/main',
+  before: 'c6eb0718b66629dbf27dd7f1784baeeb9931e2e1',
+  after: '8dbd3992c61ea57d564efe5f18b66d465a200960',
+};
 const ciEnv = {
   GITHUB_REPOSITORY: 'ceoloide/ergogen-gui',
   GITHUB_SHA: '8dbd3992c61ea57d564efe5f18b66d465a200960',
@@ -219,6 +225,21 @@ describe('validation evidence', () => {
       runId: 43552613099,
       runAttempt: 1,
       steps: { validate: 'success', browser: 'success' },
+      problems: [],
+      passed: true,
+    });
+  });
+
+  it('records the pushed commit and no pull request for a push to main', () => {
+    // Act
+    const evidence = collectEvidence(ciEnv, pushEvent, realReports);
+
+    // Assert
+    expect(evidence).toMatchObject({
+      pullRequest: null,
+      headSha: null,
+      baseSha: null,
+      testedSha: ciEnv.GITHUB_SHA,
       problems: [],
       passed: true,
     });
@@ -298,7 +319,8 @@ describe('pnpm test:reports', { timeout: processTimeout }, () => {
 
   const runCheck = async (
     reports: Record<string, string>,
-    args: string[] = []
+    args: string[] = [],
+    payload: object = event
   ) => {
     workspace = mkdtempSync(join(tmpdir(), 'check-reports-'));
     mkdirSync(join(workspace, 'reports'));
@@ -307,7 +329,7 @@ describe('pnpm test:reports', { timeout: processTimeout }, () => {
     }
     const eventPath = join(workspace, 'event.json');
     const summaryPath = join(workspace, 'summary.md');
-    writeFileSync(eventPath, JSON.stringify(event));
+    writeFileSync(eventPath, JSON.stringify(payload));
     writeFileSync(summaryPath, '');
     const script = join(projectRoot, 'scripts/ci/check-reports.mts');
     const { exitCode, stderr } = await execFileAsync(
@@ -350,6 +372,27 @@ describe('pnpm test:reports', { timeout: processTimeout }, () => {
     expect(result.stderr).toBe('');
     expect(result.evidence).toMatchObject({ job: null, passed: true });
     expect(result.summary).toContain('## Validation evidence: passed');
+  });
+
+  it('passes real reports of a push event, which has no pull request', async () => {
+    // Act
+    const result = await runCheck(
+      { 'reports/unit.xml': report('unit.xml') },
+      ['--job', 'unit'],
+      pushEvent
+    );
+
+    // Assert
+    expect(result.exitCode).toBe(0);
+    expect(result.stderr).toBe('');
+    expect(result.evidence).toMatchObject({
+      job: 'unit',
+      pullRequest: null,
+      headSha: null,
+      testedSha: ciEnv.GITHUB_SHA,
+      passed: true,
+    });
+    expect(result.summary).toContain('- PR head: not a pull request');
   });
 
   it('checks one job of the contract with --job and records it', async () => {

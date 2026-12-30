@@ -1,28 +1,35 @@
 name: CI
 
 # Every pull request runs CI, including stacked pull requests that target
-# another branch. Only pull requests that target main can merge into it.
+# another branch. Only pull requests that target main can merge into it. Every
+# push to main runs it too, because branch rules let a pull request merge that
+# CI tested against an older main.
 on:
   pull_request:
+  push:
+    branches: [main]
 
-# Pull request validation only needs to read the repository. Declaring this
-# explicitly avoids inheriting a write-scoped repository default token.
+# Validation only needs to read the repository. Declaring this explicitly avoids
+# inheriting a write-scoped repository default token.
 permissions:
   contents: read
 
-# A newer push to the pull request cancels the CI run of an older push.
+# A newer push to the pull request cancels the CI run of an older push. Each
+# push to main has a group of its own, so its run never waits for the run of
+# another push and is never cancelled by it.
 concurrency:
-  group: ci-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # The validation jobs are the jobs of scripts/ci/contract.mts, and they run at
 # the same time. Each checks out the merge commit that GitHub makes of the pull
-# request and the tip of its base branch, checks its own reports with
-# `pnpm test:reports --job <id>`, and uploads them in an artifact named after
-# the PR head (github.sha is the temporary merge commit), the attempt, the job
-# and the shard, so reruns never mix reports. lint-and-test, the check that
-# branch rules require, passes only when every validation job succeeded.
-# tests/workflow-security.test.ts checks that this file and the contract agree.
+# request and the tip of its base branch, or the commit pushed to main, checks
+# its own reports with `pnpm test:reports --job <id>`, and uploads them in an
+# artifact named after the PR head (github.sha is the temporary merge commit)
+# or the pushed commit, the attempt, the job and the shard, so reruns never mix
+# reports. lint-and-test, the check that branch rules require, passes only when
+# every validation job succeeded. tests/workflow-security.test.ts checks that
+# this file and the contract agree.
 jobs:
   checks:
     runs-on: ubuntu-26.04
@@ -47,8 +54,9 @@ jobs:
       - name: Install locked dependencies
         run: pnpm install --frozen-lockfile
       # Compares the version of package.json with HEAD^1, the tip of the base
-      # branch, as the section "Version" of DEVELOPMENT.md says. It runs
-      # before validation so that a wrong version fails in seconds.
+      # branch or, on a push to main, the commit before the squash merge, as the
+      # section "Version" of DEVELOPMENT.md says. It runs before validation so
+      # that a wrong version fails in seconds.
       - name: Check version
         run: pnpm check:version HEAD^1
       - name: Install validation tools
@@ -77,7 +85,7 @@ jobs:
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: validation-${{ github.event.pull_request.head.sha }}-attempt-${{ github.run_attempt }}-checks
+          name: validation-${{ github.event.pull_request.head.sha || github.sha }}-attempt-${{ github.run_attempt }}-checks
           path: |
             reports/
             playwright-report/
@@ -126,7 +134,7 @@ jobs:
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: validation-${{ github.event.pull_request.head.sha }}-attempt-${{ github.run_attempt }}-unit-${{ matrix.shard }}
+          name: validation-${{ github.event.pull_request.head.sha || github.sha }}-attempt-${{ github.run_attempt }}-unit-${{ matrix.shard }}
           path: |
             reports/
             playwright-report/
@@ -168,7 +176,7 @@ jobs:
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: validation-${{ github.event.pull_request.head.sha }}-attempt-${{ github.run_attempt }}-component
+          name: validation-${{ github.event.pull_request.head.sha || github.sha }}-attempt-${{ github.run_attempt }}-component
           path: |
             reports/
             playwright-report/
@@ -218,7 +226,7 @@ jobs:
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: validation-${{ github.event.pull_request.head.sha }}-attempt-${{ github.run_attempt }}-e2e-root-${{ matrix.shard }}
+          name: validation-${{ github.event.pull_request.head.sha || github.sha }}-attempt-${{ github.run_attempt }}-e2e-root-${{ matrix.shard }}
           path: |
             reports/
             playwright-report/
@@ -259,7 +267,7 @@ jobs:
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: validation-${{ github.event.pull_request.head.sha }}-attempt-${{ github.run_attempt }}-e2e-extras
+          name: validation-${{ github.event.pull_request.head.sha || github.sha }}-attempt-${{ github.run_attempt }}-e2e-extras
           path: |
             reports/
             playwright-report/
@@ -302,7 +310,7 @@ jobs:
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: validation-${{ github.event.pull_request.head.sha }}-attempt-${{ github.run_attempt }}-journey
+          name: validation-${{ github.event.pull_request.head.sha || github.sha }}-attempt-${{ github.run_attempt }}-journey
           path: |
             reports/
             playwright-report/
