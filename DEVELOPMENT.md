@@ -1532,8 +1532,6 @@ a failed required check blocks it. Note these limits:
   this merge starts neither `deploy.yaml` nor `ci.yaml` on `main`. The next merge
   by a person tests and releases it, or
   [release main again](#releasing-main-again).
-- While the ruleset requires a branch that is up to date with `main`, a pull
-  request that falls behind waits for the comment `@dependabot rebase`.
 - Auto-merge stays on when someone with write access pushes to the pull request.
   To stop it, run `gh pr merge --disable-auto <number>`. The next push by
   Dependabot, such as a rebase, turns it on again. To hold an update, close the
