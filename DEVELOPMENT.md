@@ -2,7 +2,8 @@
 
 This file documents how Ergogen GUI works and how to change it safely. Read
 [README.md](README.md) for installation, local development, and self-hosting,
-and [AGENTS.md](AGENTS.md) for the rules that apply to every change (the
+and [AGENTS.md](AGENTS.md) for the rules that apply to every change.
+[docs/rule-checks.md](docs/rule-checks.md) names the checks for each rule (the
 [context-window ablation record](docs/records/context-window-ablation.md)
 documents which agent-facing prose was replaced with executable checks and
 which rules earn their context window). Track future work in
@@ -325,8 +326,9 @@ build-time settings:
 - `tests/agent-rules.test.ts` checks repository rules from `AGENTS.md` and
   `DEVELOPMENT.md`: no CSS files in `src/`, ESLint config locality, pinned
   pnpm/Node versions, feature-flag exposure in `vite.config.mts` and
-  `README.md`, vendored bundle sizes and SHA-256, and valid script and path
-  references across agent and contributor docs.
+  `README.md`, vendored bundle sizes and SHA-256, valid script and path
+  references across agent and contributor docs, and byte ceilings for
+  `AGENTS.md` and for all `SKILL.md` files together.
 - `tests/changelog.test.ts` checks the `CHANGELOG.md` entry structure, date
   ordering, and referenced images.
 - `tests/ergogen-eslint-rules.test.ts` verifies the custom ESLint rules in
