@@ -17,6 +17,9 @@ import { devices } from '@playwright/test';
 /** The folder of all proof, from the root of the repository. */
 export const PROOF_PATH = join('reports', 'verify');
 
+/** The folder of the render counts, from the root of the repository. */
+export const RENDERS_PATH = join('reports', 'renders');
+
 // When a part of the page changes, Chromium draws only that part again, over
 // the old picture. That changes the soft edge of a rounded corner by 1 or 2
 // of 255 color levels, depending on what changed first. With this flag it draws

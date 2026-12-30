@@ -3,6 +3,7 @@
 //   pnpm verify [<feature>...]
 //   pnpm verify --url <url> <feature>...
 //   pnpm verify --gallery [--base <ref> | --base-proof <folder>] [<feature>...]
+//   pnpm verify --renders
 //   pnpm verify --list
 //   pnpm verify --doctor
 //   pnpm verify --help
@@ -61,16 +62,23 @@
 // overlaps reports/verify/ or reports/gallery/, which the run replaces, or
 // holds a link at any depth into one.
 //
+// --renders counts how often React renders each component while a user types
+// 20 characters in the editor, and until the generation after it ends. It
+// runs no journey. It drives the dev server in Chromium, prints the commits
+// and the renders of each component, and keeps them in
+// reports/renders/result.json (see e2e/journeys/typing.renders.ts).
+// docs/records/render-count-baseline.md holds the counts to compare with.
+//
 // --list prints the features. --doctor checks, without a change, that this
 // checkout can run the journeys: the Node.js version, the Chromium of
 // Playwright, and the journeys.
 //
 // Exit status: 0 when every journey of this checkout passed, 1 when one
 // failed or did not run, with --gallery also when one failed at the phone size
-// or the run stopped before the gallery, or with --doctor when a check failed,
-// 2 when the arguments are wrong or a journey has the name of the proof folder
-// of a size, such as phone. A changed screenshot and a failed journey of the
-// base do not change the exit status.
+// or the run stopped before the gallery, with --renders when the count failed,
+// or with --doctor when a check failed, 2 when the arguments are wrong or a
+// journey has the name of the proof folder of a size, such as phone. A changed
+// screenshot and a failed journey of the base do not change the exit status.
 import { execFileSync, spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import {
@@ -112,6 +120,7 @@ import {
   JOURNEY_SUFFIX,
   PROOF_PATH,
   proofPath,
+  RENDERS_PATH,
   readResult,
   readServerTimings,
   readTimings,
@@ -125,10 +134,12 @@ import {
   type ServerTimings,
   type Size,
 } from './proof.mts';
+import type { RenderCountResult } from '../../e2e/journeys/renderCounter';
 
 const USAGE = `Usage: pnpm verify [<feature>...]
        pnpm verify --url <url> <feature>...
        pnpm verify --gallery [--base <ref> | --base-proof <folder>] [<feature>...]
+       pnpm verify --renders
        pnpm verify --list
        pnpm verify --doctor`;
 
@@ -655,6 +666,46 @@ function urlProblem(url: string, chosen: string[]): string | null {
   return null;
 }
 
+/** The render counts as a Markdown table, the most settled renders first. */
+function rendersTable({ typing, settled }: RenderCountResult): string {
+  const rows = Object.entries(settled.renders)
+    .sort(([a, x], [b, y]) => y - x || (a < b ? -1 : 1))
+    .map(([name, count]) => [name, typing.renders[name] ?? 0, count]);
+  return [
+    ['Component', 'Typing', 'Settled'],
+    ['---', '---:', '---:'],
+    ['Commits', typing.commits, settled.commits],
+    ...rows,
+  ]
+    .map((cells) => `| ${cells.join(' | ')} |`)
+    .join('\n');
+}
+
+async function countRenders({
+  root,
+  runPlaywright,
+  print,
+}: Context): Promise<number> {
+  const folder = join(root, RENDERS_PATH);
+  rmSync(folder, { recursive: true, force: true });
+  mkdirSync(folder, { recursive: true });
+  const log = join(folder, 'playwright.log');
+  const status = await runPlaywright({
+    root,
+    env: { VERIFY_RENDERS: 'true' },
+    log,
+  });
+  const file = join(folder, 'result.json');
+  if (status !== 0 || !existsSync(file)) {
+    print(`The render count failed. Read ${relative(root, log)}.`);
+    return 1;
+  }
+  const result = JSON.parse(readFileSync(file, 'utf8')) as RenderCountResult;
+  print(`React ${result.reactVersion}\n\n${rendersTable(result)}\n`);
+  print(`Render counts in ${relative(root, file)}.`);
+  return 0;
+}
+
 function doctor(context: Context): number {
   const { root, print } = context;
   const checks: [boolean, string][] = [];
@@ -707,6 +758,7 @@ export async function main(
       args,
       allowPositionals: true,
       options: {
+        renders: { type: 'boolean' },
         list: { type: 'boolean' },
         doctor: { type: 'boolean' },
         help: { type: 'boolean', short: 'h' },
@@ -721,7 +773,12 @@ export async function main(
     return 2;
   }
   const { values, positionals } = parsed;
-  const modes = [values.list, values.doctor, values.help].filter(Boolean);
+  const modes = [
+    values.renders,
+    values.list,
+    values.doctor,
+    values.help,
+  ].filter(Boolean);
   const galleryOptions = [
     values.gallery,
     values.base !== undefined,
@@ -735,7 +792,7 @@ export async function main(
         values.url !== undefined))
   ) {
     console.error(
-      `--list, --doctor, and --help take no feature and no other option.\n${USAGE}`
+      `--renders, --list, --doctor, and --help take no feature and no other option.\n${USAGE}`
     );
     return 2;
   }
@@ -756,6 +813,7 @@ export async function main(
     return 0;
   }
   if (values.doctor) return doctor(context);
+  if (values.renders) return countRenders(context);
 
   const available = features(context.root);
   if (values.list) {
