@@ -1763,15 +1763,22 @@ and also amend the subject of that commit.
 
 ## Version
 
-The app shows `version` from `package.json`, writes it to share links, and sends
-it with analytics events. A pull request raises it at most once, from the version
-on `main`:
+The app shows a version of three numbers, such as `0.23.4`, writes it to share
+links, and sends it with analytics events. The build computes it:
+`readGuiVersion` in `scripts/ci/gui-version.mts` starts from `version` in
+`package.json` and raises the patch number by one for each commit that changed
+the web app since the last commit that changed `version`. It follows only the
+first parent of each commit, so a merged pull request counts once. For example,
+when `package.json` has `0.23.0` and three pull requests that change the web app
+have merged since that version was set, the app shows `0.23.3`.
+
+So only a release changes `version` in `package.json`:
 
 - A pull request that changes the web app (a feature, a fix, or any other change
-  under `src/`, `public/`, or `index.html`) raises the patch number by one. It
-  never raises the minor or major number.
+  under `src/`, `public/`, or `index.html`) keeps `version`. The app shows the
+  next patch number when it merges.
 - A pull request that changes only CI, tests, tooling, docs, or agent skills
-  keeps the version.
+  also keeps `version`, and the app shows the same version as before.
 - A release pull request changes no web app file. It raises the minor number by
   one and sets the patch number to 0, or raises the major number by one and sets
   the minor and patch numbers to 0. The name of the milestone is the version of
@@ -1784,20 +1791,22 @@ A change that users notice also gets a [changelog](#changelog) entry. A raise
 creates no tag and no release.
 
 `pnpm check:version` checks this rule. The `checks` job of `ci.yaml`
-runs it for every pull request against the base branch of that pull request,
-so each pull request of a stack raises the version once from its parent. The
+runs it for every pull request against the base branch of that pull request. The
 check merges the pull request into its base, as GitHub does, and compares the
-result with the base. A pull request that changes the web app passes only when
-its version is the version of the base with the patch number plus one. Any other
-pull request passes when its version equals the version of the base or is one
-step above it. One step is the patch number plus one, the minor number plus one
-with the patch number 0, or the major number plus one with the minor and patch
-numbers 0. The check also fails when a version is not three numbers separated
-by dots.
+`version` of the result with the `version` of the base:
 
-A pull request that raises the version and falls behind `main` raises it again
-from the new `main`. For example, when another pull request raises `main` from
-`0.19.4` to `0.19.5` first, update your branch and set `0.19.6`.
+- A pull request that changes the web app passes only when both are equal.
+- Any other pull request passes when both are equal, or when its `version` is
+  one step above the version that the app shows at the base. One step is the
+  patch number plus one, the minor number plus one with the patch number 0, or
+  the major number plus one with the minor and patch numbers 0.
+
+A raise starts from the version that the app shows, not from `package.json`, so
+the app never shows a lower version or the same version again. When
+`package.json` has `0.23.0` and the app shows `0.23.3`, a raise to `0.23.1`,
+`0.23.2`, or `0.23.3` fails, and `0.23.4`, `0.24.0`, and `1.0.0` pass. To check a
+raise, the script needs the Git history back to the last change of `version`.
+The check also fails when a version is not three numbers separated by dots.
 
 To check your commits before a push, run `git fetch origin`, then
 `pnpm check:version`. It compares `HEAD` with `origin/main`, or with the base
