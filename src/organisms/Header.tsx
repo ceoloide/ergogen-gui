@@ -388,7 +388,7 @@ const Header = ({ onUpdate }: HeaderProps): JSX.Element => {
                       onChange={(e) => setEditValue(e.target.value)}
                       onBlur={handleSaveEdit}
                       onKeyDown={handleKeyDown}
-                      // eslint-disable-next-line jsx-a11y/no-autofocus
+                      // eslint-disable-next-line jsx-a11y/no-autofocus -- The user just chose to rename, so focus belongs here.
                       autoFocus
                       data-testid="header-config-name-input"
                       aria-label="Edit configuration name"

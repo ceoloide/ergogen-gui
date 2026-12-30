@@ -81,6 +81,26 @@ export default tseslint.config(
       },
     },
   },
+  {
+    // React Three Fiber elements take three.js properties, which are not DOM
+    // attributes.
+    files: ['src/atoms/StlPreview.tsx'],
+    rules: {
+      'react/no-unknown-property': [
+        'error',
+        {
+          ignore: [
+            'args',
+            'geometry',
+            'intensity',
+            'position',
+            'transparent',
+            'wireframe',
+          ],
+        },
+      ],
+    },
+  },
   prettierConfig,
   {
     plugins: {
@@ -88,6 +108,7 @@ export default tseslint.config(
     },
     rules: {
       'ergogen/no-inline-eslint-config': 'error',
+      'ergogen/require-suppression-reason': 'error',
     },
   },
   {

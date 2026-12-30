@@ -17,7 +17,15 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { communityFootprints } from '../src/workers/communityFootprints';
 
 /**
@@ -26,6 +34,11 @@ import { communityFootprints } from '../src/workers/communityFootprints';
  * configuration or the shared pnpm store: footprint libraries come from local
  * Git repositories and HOME/GIT_CONFIG_GLOBAL point into a temporary folder.
  */
+
+// A test prepares the engine up to twice, and each preparation starts Git, Node
+// and other programs one after another. On a busy machine that takes longer than
+// the default limit of 5 seconds.
+vi.setConfig({ testTimeout: 30_000 });
 
 const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const patchScript = join(projectRoot, 'patch', 'patch_ergogen.sh');
