@@ -1,7 +1,7 @@
 // Runs the stages of `pnpm validate:fast` on the files that differ from
 // origin/main, for a faster answer while you work:
 //
-//   node scripts/ci/validate-changed.mts
+//   node scripts/ci/validate-changed.mts [--compact]
 //
 // The changed files are the files of the working tree that differ from the
 // merge base of HEAD and origin/main. They hold the commits since the merge
@@ -9,8 +9,14 @@
 // not ignore. A renamed file counts as a deleted file and an added file. The
 // command compares with the local origin/main and fails with exit status 2
 // when origin/main or the merge base is missing. When no file changed, it says
-// so and passes. VALIDATE_MAX_PARALLEL limits the stages that run at once, as
-// it does for `scripts/ci/validate.mts`.
+// so and passes. --compact, VALIDATE_MAX_PARALLEL and VALIDATE_TIMEOUT_SECONDS
+// work as they do for `scripts/ci/validate.mts`.
+//
+// A run that passed stores a hash of what it checked, which `fingerprint`
+// lists, in node_modules/.cache/validate-changed.json. The next run with the
+// same hash passes at once, for example after `git add` or `git commit`. A run
+// stores nothing when the hash changed while it ran. When the environment
+// variable CI is set, the script neither reads nor writes the file.
 //
 // scripts/ci/validate.mts runs the stages. They have the names and the order
 // of the stages of `pnpm validate:fast`, except that each check of `pnpm lint`
@@ -50,15 +56,25 @@
 // this command and lint-staged do not lint. `pnpm lint` in CI lints every file
 // and catches it.
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
-import { join, matchesGlob } from 'node:path';
+import { createHash } from 'node:crypto';
+import {
+  lstatSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  readlinkSync,
+  renameSync,
+  writeFileSync,
+} from 'node:fs';
+import { dirname, join, matchesGlob } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { parseArgs } from 'node:util';
 import ts from 'typescript';
 import { isShellScript } from './lint-shell.mts';
 import { lintSteps, type LintStepName } from './lint.mts';
 import {
-  parseMaxParallel,
   passed,
+  readLimits,
   runStages,
   validationStages,
   type Stage,
@@ -74,10 +90,13 @@ export interface ChangedFile {
 export class ComparisonError extends Error {}
 
 /** The merge base with origin/main and the files that differ from it. */
-export function listChanges(directory: string): {
+export interface Comparison {
   base: string;
   changes: ChangedFile[];
-} {
+}
+
+/** Compares the working tree, or throws a `ComparisonError`. */
+export function listChanges(directory: string): Comparison {
   const git = (...args: string[]) =>
     execFileSync('git', args, {
       cwd: directory,
@@ -131,6 +150,101 @@ export function listChanges(directory: string): {
       .map(([path, status]) => ({ path, status }))
       .sort((a, b) => (a.path < b.path ? -1 : 1)),
   };
+}
+
+/**
+ * The files that Git ignores and a check still reads: the environment files of
+ * Vite, and declaration files, which TypeScript includes by folder. Git walks
+ * every root entry that it gets, so it gets all but node_modules, where
+ * node_modules/.modules.yaml stands for the packages.
+ */
+function ignoredInputs(directory: string): string[] {
+  const roots = readdirSync(directory).filter(
+    (name) => name !== '.git' && name !== 'node_modules'
+  );
+  if (roots.length === 0) return [];
+  return execFileSync(
+    'git',
+    [
+      ...['--literal-pathspecs', 'ls-files', '--others', '--ignored'],
+      ...['--exclude-standard', '-z', '--', ...roots],
+    ],
+    { cwd: directory, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }
+  )
+    .split('\0')
+    .filter(
+      (path) =>
+        /(^|\/)\.env[^/]*$|\.d\.[cm]?ts$/.test(path) &&
+        !path.includes('node_modules/')
+    )
+    .sort();
+}
+
+/**
+ * The type, the executable bit and the content of a file as one string, or
+ * undefined for what is neither a file nor a link, such as a nested
+ * repository.
+ */
+function fileState(path: string): string | undefined {
+  const stats = lstatSync(path, { throwIfNoEntry: false });
+  if (!stats) return 'missing';
+  if (stats.isSymbolicLink()) return `link ${readlinkSync(path)}`;
+  if (!stats.isFile()) return undefined;
+  const mode = stats.mode & 0o100 ? 'executable' : 'file';
+  return `${mode} ${createHash('sha256').update(readFileSync(path)).digest('hex')}`;
+}
+
+/**
+ * A hash of what decides the result of a run: the merge base, the path, mode
+ * and content of each changed file, the ignored files that a check reads, the
+ * lockfile, the installed packages, the version of Node and ERGOGEN_VERSION.
+ * It reads the working tree and not the index, so staging or committing a file
+ * keeps the hash. Undefined when a changed path has no content to hash.
+ */
+export function fingerprint(
+  directory: string,
+  { base, changes }: Comparison
+): string | undefined {
+  const paths = [
+    ...changes.map(({ path }) => path),
+    ...ignoredInputs(directory),
+    'pnpm-lock.yaml',
+    'node_modules/.modules.yaml',
+  ];
+  const files = paths.map((path) => [path, fileState(join(directory, path))]);
+  if (files.some(([, state]) => state === undefined)) return undefined;
+  const inputs = [
+    base,
+    changes,
+    files,
+    process.version,
+    process.env.ERGOGEN_VERSION ?? '',
+  ];
+  return createHash('sha256').update(JSON.stringify(inputs)).digest('hex');
+}
+
+const passedRunCache = 'node_modules/.cache/validate-changed.json';
+
+/** The fingerprint of the last run that passed, if the file holds one. */
+function readPassedRun(directory: string): string | undefined {
+  try {
+    const stored: unknown = JSON.parse(
+      readFileSync(join(directory, passedRunCache), 'utf8')
+    );
+    const { fingerprint } = stored as { fingerprint?: unknown };
+    return typeof fingerprint === 'string' ? fingerprint : undefined;
+  } catch {
+    // A missing or damaged file only means that the checks run.
+    return undefined;
+  }
+}
+
+function storePassedRun(directory: string, fingerprint: string) {
+  const path = join(directory, passedRunCache);
+  mkdirSync(dirname(path), { recursive: true });
+  const temporary = `${path}.${process.pid}.tmp`;
+  writeFileSync(temporary, `${JSON.stringify({ fingerprint })}\n`);
+  renameSync(temporary, path);
 }
 
 /** A changed file that makes a stage or a step run, and why. */
@@ -653,12 +767,14 @@ export function planStages(
 }
 
 async function main() {
-  const maxParallel = parseMaxParallel(process.env.VALIDATE_MAX_PARALLEL);
+  const { values } = parseArgs({ options: { compact: { type: 'boolean' } } });
+  const limits = readLimits();
+  const directory = process.cwd();
   const print = (text: string) =>
     process.stdout.write(`[validate:changed] ${text}\n`);
-  let comparison: ReturnType<typeof listChanges>;
+  let comparison: Comparison;
   try {
-    comparison = listChanges(process.cwd());
+    comparison = listChanges(directory);
   } catch (error) {
     if (!(error instanceof ComparisonError)) throw error;
     process.stderr.write(`[validate:changed] ${error.message}\n`);
@@ -672,15 +788,35 @@ async function main() {
     return;
   }
 
+  // Taken before the plan reads a file, so that an edit from here on makes it
+  // differ from the fingerprint after the run.
+  const before = process.env.CI
+    ? undefined
+    : fingerprint(directory, comparison);
+  if (before !== undefined && before === readPassedRun(directory)) {
+    print(
+      `${changedFiles(changes.length)} since ${since} passed in an earlier run, and nothing changed since. Delete ${passedRunCache} to run the checks again.`
+    );
+    return;
+  }
+
   print(`${changedFiles(changes.length)} since ${since}:`);
   changes.forEach(({ path, status }) => print(`  ${status} ${path}`));
-  const plan = planStages(changes, changedFileReader(process.cwd(), base));
+  const plan = planStages(changes, changedFileReader(directory, base));
   plan.lines.forEach(print);
   print(
     'A pull request still runs every check in full. Run pnpm precommit to run them all here.'
   );
-  const run = await runStages(plan.stages, { maxParallel });
+  const run = await runStages(plan.stages, { ...limits, ...values });
   process.exitCode = passed(run) ? 0 : 1;
+  if (!passed(run) || before === undefined) return;
+  if (fingerprint(directory, listChanges(directory)) === before) {
+    storePassedRun(directory, before);
+  } else {
+    print(
+      'A file changed during the run, so the next run checks everything again.'
+    );
+  }
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) await main();
