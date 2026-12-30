@@ -6,7 +6,11 @@ import React from 'react';
 import { render, waitFor } from '@testing-library/react';
 
 import { act } from 'react';
-import { useConfigContext } from './ConfigContext';
+import { useConfigContext as useWorkspaceContext } from './ConfigContext';
+import {
+  useGenerationMessages,
+  useGenerationStatus,
+} from '../state/generation';
 
 // Mock the worker factory to prevent worker creation in tests
 const mockErgogenWorker = {
@@ -88,6 +92,14 @@ const localStorageMock = (() => {
 Object.defineProperty(window, 'localStorage', {
   value: localStorageMock,
 });
+
+/** Everything that the provider publishes, in one object. */
+const useConfigContext = () => {
+  const context = useWorkspaceContext();
+  const status = useGenerationStatus();
+  const messages = useGenerationMessages();
+  return context && { ...context, ...status, ...messages };
+};
 
 const TestComponent = () => {
   const context = useConfigContext();

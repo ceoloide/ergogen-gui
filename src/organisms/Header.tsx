@@ -2,6 +2,7 @@ import { useState, useMemo, type JSX } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import styled from 'styled-components';
 import { useConfigContext } from '../context/ConfigContext';
+import { useGenerationStatus } from '../state/generation';
 import { getErgogenVersionInfo } from '../utils/version';
 import { DevChip } from '../atoms/DevChip';
 import UpdateChip from '../atoms/UpdateChip';
@@ -178,6 +179,21 @@ type HeaderProps = {
   onUpdate?: (() => void) | undefined;
 };
 
+/** The only part of the header that renders when a generation starts or ends. */
+const DownloadArchiveButton = ({ onClick }: { onClick: () => void }) => {
+  const { isGenerating, isJscadConverting } = useGenerationStatus();
+  return (
+    <ArchiveIconButton
+      onClick={onClick}
+      disabled={isGenerating || isJscadConverting}
+      aria-label="Download archive of all generated files"
+      data-testid="header-download-outputs-button"
+    >
+      <span className="material-symbols-outlined">archive</span>
+    </ArchiveIconButton>
+  );
+};
+
 const Header = ({ onUpdate }: HeaderProps): JSX.Element => {
   const configContext = useConfigContext();
   const navigate = useNavigate();
@@ -270,12 +286,7 @@ const Header = ({ onUpdate }: HeaderProps): JSX.Element => {
   const latestConfigInput = getLatestConfigInput(configContext);
 
   const handleDownloadArchive = () => {
-    if (
-      !configContext?.results ||
-      !latestConfigInput ||
-      configContext?.isGenerating ||
-      configContext?.isJscadConverting
-    ) {
+    if (!configContext?.results || !latestConfigInput) {
       return;
     }
     trackEvent('archive_single_downloaded', {
@@ -490,17 +501,7 @@ const Header = ({ onUpdate }: HeaderProps): JSX.Element => {
                 <span className="material-symbols-outlined">add_2</span>
                 <NewButtonText>New</NewButtonText>
               </AccentIconButton>
-              <ArchiveIconButton
-                onClick={handleDownloadArchive}
-                disabled={
-                  configContext?.isGenerating ||
-                  configContext?.isJscadConverting
-                }
-                aria-label="Download archive of all generated files"
-                data-testid="header-download-outputs-button"
-              >
-                <span className="material-symbols-outlined">archive</span>
-              </ArchiveIconButton>
+              <DownloadArchiveButton onClick={handleDownloadArchive} />
               <ArchiveIconButton
                 onClick={handleShare}
                 disabled={!configContext?.configInput}

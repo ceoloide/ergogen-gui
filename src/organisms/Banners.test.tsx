@@ -2,10 +2,25 @@ import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
 import Banners from './Banners';
 import { useConfigContext } from '../context/ConfigContext';
+import * as generation from '../state/generation';
 
 vi.mock('../context/ConfigContext', () => ({
   useConfigContext: vi.fn(),
 }));
+
+const mockContext = ({
+  error,
+  deprecationWarning,
+  skippedWarning,
+  ...context
+}: any) => {
+  (useConfigContext as any).mockReturnValue(context);
+  vi.spyOn(generation, 'useGenerationMessages').mockReturnValue({
+    error,
+    deprecationWarning,
+    skippedWarning,
+  });
+};
 
 describe('Banners', () => {
   const mockClearError = vi.fn();
@@ -18,7 +33,7 @@ describe('Banners', () => {
   });
 
   it('renders nothing when there are no warnings or errors', () => {
-    (useConfigContext as any).mockReturnValue({
+    mockContext({
       error: null,
       deprecationWarning: null,
       skippedWarning: null,
@@ -39,7 +54,7 @@ describe('Banners', () => {
   });
 
   it('renders info banner when info is present and clears it on click', () => {
-    (useConfigContext as any).mockReturnValue({
+    mockContext({
       error: null,
       deprecationWarning: null,
       skippedWarning: null,
@@ -59,7 +74,7 @@ describe('Banners', () => {
   });
 
   it('renders deprecation warning banner when present and clears it on click', () => {
-    (useConfigContext as any).mockReturnValue({
+    mockContext({
       error: null,
       deprecationWarning: 'Deprecation warning',
       skippedWarning: null,
@@ -79,7 +94,7 @@ describe('Banners', () => {
   });
 
   it('renders skipped warning banner when present and clears it on click', () => {
-    (useConfigContext as any).mockReturnValue({
+    mockContext({
       error: null,
       deprecationWarning: null,
       skippedWarning: 'Skipped injections warning',
@@ -99,7 +114,7 @@ describe('Banners', () => {
   });
 
   it('renders error banner when present and clears it on click', () => {
-    (useConfigContext as any).mockReturnValue({
+    mockContext({
       error: 'Error message',
       deprecationWarning: null,
       skippedWarning: null,
@@ -121,7 +136,7 @@ describe('Banners', () => {
   it('shows routing messages as a warning, one per line, which the user can close', () => {
     // Arrange
     const clearRoutingWarning = vi.fn();
-    (useConfigContext as any).mockReturnValue({
+    mockContext({
       error: null,
       deprecationWarning: null,
       skippedWarning: null,

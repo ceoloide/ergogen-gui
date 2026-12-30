@@ -611,7 +611,7 @@ Configuration generation and preview updates work as follows:
   workers and the autorouter worker (see [Autorouter](#autorouter)) so tests
   can mock `Worker`.
 - `src/context/ConfigContext.tsx` matches worker replies to the active
-  generation with `src/utils/generationSession.ts`, by request ID for
+  generation with `src/state/generationMachine.ts`, by request ID for
   `ergogen.worker.ts` and by `configVersion` for `jscad.worker.ts`. It drops
   late replies from older requests or other configurations. Background preview
   replies carry a `background-preview-<configId>` request ID and update only

@@ -18,6 +18,7 @@ import ResizablePanel from './molecules/ResizablePanel';
 import { Preview } from './types/preview';
 
 import { useConfigContext } from './context/ConfigContext';
+import { useGenerationStatus } from './state/generation';
 import { getLatestConfigInput } from './utils/generationHelpers';
 import { previewKind, resolvePreview } from './utils/preview';
 import { isMacOS } from './utils/platform';
@@ -99,6 +100,21 @@ const SubHeaderResponsiveIconButton = styled(OutlineIconButton)`
     display: flex;
   }
 `;
+
+/** The only part of the page that renders when a generation starts or ends. */
+const DownloadArchiveButton = ({ onClick }: { onClick: () => void }) => {
+  const { isGenerating, isJscadConverting } = useGenerationStatus();
+  return (
+    <SubHeaderResponsiveIconButton
+      onClick={onClick}
+      disabled={isGenerating || isJscadConverting}
+      aria-label="Download archive of all generated files"
+      data-testid="mobile-download-outputs-button"
+    >
+      <span className="material-symbols-outlined">archive</span>
+    </SubHeaderResponsiveIconButton>
+  );
+};
 
 /**
  * A styled button with a green background, used for primary actions on mobile.
@@ -542,12 +558,7 @@ const Ergogen = ({ pwaState }: ErgogenProps) => {
   };
 
   const handleDownloadArchive = () => {
-    if (
-      !configContext.results ||
-      !latestConfigInput ||
-      configContext.isGenerating ||
-      configContext.isJscadConverting
-    ) {
+    if (!configContext.results || !latestConfigInput) {
       return;
     }
     trackEvent('archive_single_downloaded', {
@@ -633,17 +644,7 @@ const Ergogen = ({ pwaState }: ErgogenProps) => {
             )}
             {!configContext.showConfig && (
               <>
-                <SubHeaderResponsiveIconButton
-                  onClick={handleDownloadArchive}
-                  disabled={
-                    configContext.isGenerating ||
-                    configContext.isJscadConverting
-                  }
-                  aria-label="Download archive of all generated files"
-                  data-testid="mobile-download-outputs-button"
-                >
-                  <span className="material-symbols-outlined">archive</span>
-                </SubHeaderResponsiveIconButton>
+                <DownloadArchiveButton onClick={handleDownloadArchive} />
                 <OutlineIconButton
                   onClick={() =>
                     configContext.setShowDownloads(!configContext.showDownloads)

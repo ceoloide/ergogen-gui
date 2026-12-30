@@ -12,6 +12,7 @@ import {
   ConfigContextProvider,
   useConfigContext,
 } from './context/ConfigContext';
+import { useGenerationStatus } from './state/generation';
 import { getConfigFromHash, type ShareableConfig } from './utils/share';
 import ConflictResolutionDialog from './molecules/ConflictResolutionDialog';
 import { useInjectionConflictResolution } from './hooks/useInjectionConflictResolution';
@@ -298,6 +299,13 @@ function usePwaInstallPrompt(): PwaState {
     isInstalling,
   };
 }
+
+const GenerationLoadingBar = () => (
+  <LoadingBar
+    visible={useGenerationStatus().isGenerating}
+    data-testid="loading-bar"
+  />
+);
 
 /**
  * Inner component that has access to the config context.
@@ -654,10 +662,7 @@ const AppContent = ({
         />
       )}
       <Header onUpdate={onUpdate} />
-      <LoadingBar
-        visible={configContext?.isGenerating ?? false}
-        data-testid="loading-bar"
-      />
+      <GenerationLoadingBar />
       <Banners />
       <SideNavigation
         isOpen={configContext?.showSideNav ?? false}

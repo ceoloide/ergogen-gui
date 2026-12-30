@@ -9,6 +9,7 @@
     "@monaco-editor/react": "^4.6.0",
     "@react-three/drei": "^10.7.9",
     "@react-three/fiber": "^9.8.2",
+    "@xstate/react": "~6.1.0",
     "ergogen": "github:ergogen/ergogen#v4.3.0",
     "file-saver": "^2.0.5",
     "js-yaml": "^4.3.2",
@@ -30,7 +31,8 @@
     "workbox-expiration": "^7.4.1",
     "workbox-precaching": "^7.4.1",
     "workbox-routing": "^7.4.1",
-    "workbox-strategies": "^7.4.1"
+    "workbox-strategies": "^7.4.1",
+    "xstate": "~5.33.5"
   },
   "scripts": {
     "prepare": "husky",
