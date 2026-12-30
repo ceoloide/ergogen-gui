@@ -20,6 +20,7 @@ e2e/screenshots/
 
 # misc
 .DS_Store
+.env
 .env.local
 .env.development.local
 .env.test.local
@@ -40,5 +41,7 @@ src/workers/*.tmp.ts
 /dist-subpath-next/
 /dist-subpath-served/
 /.generated/
+# Markers of scripts/ci/setup-worktree.mts
+/.t3/
 
 *.timestamp-*.mjs
