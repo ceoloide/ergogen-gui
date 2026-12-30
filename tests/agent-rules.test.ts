@@ -35,6 +35,12 @@ const listedFiles = (...paths: string[]): string[] =>
 const read = (relativePath: string) =>
   readFileSync(join(root, relativePath), 'utf8');
 
+// Agents load these files into their context, so their size is capped.
+const AGENTS_MD_MAX_BYTES = 2_500;
+// All SKILL.md files together: their size on 2026-12-30, rounded up to the
+// next 1,000 bytes.
+const SKILL_MD_TOTAL_MAX_BYTES = 24_000;
+
 const PNPM_BUILTINS = new Set([
   'add',
   'dlx',
@@ -62,6 +68,7 @@ const STATIC_AGENT_AND_CONTRIBUTOR_DOCS = [
   'DEVELOPMENT.md',
   'README.md',
   'docs/diagnostics.md',
+  'docs/rule-checks.md',
   '.agents/skills/ergogen-gui-changelog/SKILL.md',
   '.agents/skills/ergogen-gui-diagnostics/SKILL.md',
   '.agents/skills/ergogen-gui-release-image/SKILL.md',
@@ -132,6 +139,28 @@ export function extractPnpmCommands(
 }
 
 describe('repository rules from AGENTS.md and DEVELOPMENT.md', () => {
+  it('keeps AGENTS.md within its byte ceiling', () => {
+    const agentsMd = read('AGENTS.md');
+
+    const bytes = Buffer.byteLength(agentsMd, 'utf8');
+
+    expect(bytes).toBeLessThanOrEqual(AGENTS_MD_MAX_BYTES);
+  });
+
+  it('keeps all SKILL.md files together within their byte ceiling', () => {
+    const skills = listedFiles('.agents/skills').filter((file) =>
+      /^\.agents\/skills\/[^/]+\/SKILL\.md$/.test(file)
+    );
+
+    const bytes = skills.reduce(
+      (total, file) => total + Buffer.byteLength(read(file), 'utf8'),
+      0
+    );
+
+    expect(skills).not.toEqual([]);
+    expect(bytes).toBeLessThanOrEqual(SKILL_MD_TOTAL_MAX_BYTES);
+  });
+
   it('uses only styled-components with no CSS files in src/', () => {
     const cssFiles = listedFiles('src').filter((file) =>
       /\.(?:css|scss|sass|less|styl)$/i.test(file)
