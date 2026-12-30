@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import styled from 'styled-components';
 import { theme } from '../theme/theme';
 import { useConfigContext } from '../context/ConfigContext';
+import { dismiss } from '../notifications/notificationStore';
 import { ConfigOption } from '../examples';
 import {
   startingConfiguration,
@@ -726,13 +727,13 @@ const Welcome = () => {
 
   const handleGitProvider = () => {
     if (!repoInput || !configContext) return;
-    const { setError, clearError, setIsGenerating } = configContext;
+    const { setError, setIsGenerating } = configContext;
     const requestId = ++importRequestIdRef.current;
     clearConflicts();
     setIsLocalLoading(false);
     setIsRepoLoading(true);
     setIsGenerating(true); // Show progress bar during loading
-    clearError();
+    dismiss('error');
 
     // Track repository import provider without transmitting raw user URLs
     trackEvent('repo_loaded', {
@@ -797,7 +798,7 @@ const Welcome = () => {
           `Failed to load from ${providerName} repository: ${e.message}`
         );
         trackError(e, false, 'repository_load', 'REPOSITORY_LOAD_FAILED');
-        configContext?.setInfo(null);
+        dismiss('info');
         // Ensure we reset loading state and don't navigate
         setIsRepoLoading(false);
         setIsGenerating(false);
@@ -819,14 +820,14 @@ const Welcome = () => {
   const processFile = async (file: File) => {
     if (!configContext) return;
 
-    const { setError, clearError, setIsGenerating } = configContext;
+    const { setError, setIsGenerating } = configContext;
     const requestId = ++importRequestIdRef.current;
     clearConflicts();
     setIsRepoLoading(false);
     setIsLocalLoading(true);
     setIsGenerating(true); // Show progress bar during file loading
     hasPendingImportRef.current = true;
-    clearError();
+    dismiss('error');
 
     // Report only a fixed file type, never any part of the local filename
     trackEvent('local_file_loaded', {
@@ -861,7 +862,7 @@ const Welcome = () => {
         'local_file',
         'LOCAL_FILE_LOAD_FAILED'
       );
-      configContext.setInfo(null);
+      dismiss('info');
       // Ensure we reset loading state and don't navigate
       setIsLocalLoading(false);
       setIsGenerating(false);

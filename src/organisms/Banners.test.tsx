@@ -1,136 +1,94 @@
-import React from 'react';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import Banners from './Banners';
-import { useConfigContext } from '../context/ConfigContext';
-
-vi.mock('../context/ConfigContext', () => ({
-  useConfigContext: vi.fn(),
-}));
+import {
+  getNotifications,
+  notify,
+  resetNotifications,
+} from '../notifications/notificationStore';
 
 describe('Banners', () => {
-  const mockClearError = vi.fn();
-  const mockClearWarning = vi.fn();
-  const mockClearSkippedWarning = vi.fn();
-  const mockClearInfo = vi.fn();
+  beforeEach(resetNotifications);
 
-  beforeEach(() => {
-    vi.clearAllMocks();
+  it('renders no banner without notifications', () => {
+    // Act
+    render(<Banners />);
+
+    // Assert
+    expect(screen.getByTestId('banners-container')).toBeEmptyDOMElement();
   });
 
-  it('renders nothing when there are no warnings or errors', () => {
-    (useConfigContext as any).mockReturnValue({
-      error: null,
-      deprecationWarning: null,
-      skippedWarning: null,
-      info: null,
-      clearError: mockClearError,
-      clearWarning: mockClearWarning,
-      clearSkippedWarning: mockClearSkippedWarning,
-      clearInfo: mockClearInfo,
-    });
+  it.each([
+    ['info', 'info-banner', 'Close info message'],
+    ['deprecationWarning', 'warning-banner', 'Close warning message'],
+    [
+      'skippedWarning',
+      'skipped-injections-banner',
+      'Close feature warning message',
+    ],
+    ['error', 'error-banner', 'Close error message'],
+  ] as const)(
+    'shows the message of %s until the user closes it',
+    (source, testId, closeLabel) => {
+      // Arrange
+      render(<Banners />);
 
+      // Act
+      act(() => notify(source, 'A message'));
+      const text = screen.getByTestId(testId).textContent;
+      fireEvent.click(screen.getByRole('button', { name: closeLabel }));
+
+      // Assert
+      expect(text).toContain('A message');
+      expect(screen.queryByText('A message')).not.toBeInTheDocument();
+      expect(getNotifications()).toEqual([]);
+    }
+  );
+
+  it('stacks the banners in a fixed order, whichever message came first', () => {
+    // Arrange
+    notify('error', 'error');
+    notify('routingWarning', 'routing', { topic: 'board' });
+    notify('skippedWarning', 'skipped');
+    notify('deprecationWarning', 'deprecated');
+    notify('info', 'info');
+
+    // Act
     render(<Banners />);
-    expect(screen.queryByTestId('info-banner')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('warning-banner')).not.toBeInTheDocument();
+
+    // Assert
     expect(
-      screen.queryByTestId('skipped-injections-banner')
-    ).not.toBeInTheDocument();
-    expect(screen.queryByTestId('error-banner')).not.toBeInTheDocument();
-  });
-
-  it('renders info banner when info is present and clears it on click', () => {
-    (useConfigContext as any).mockReturnValue({
-      error: null,
-      deprecationWarning: null,
-      skippedWarning: null,
-      info: 'Info message',
-      clearError: mockClearError,
-      clearWarning: mockClearWarning,
-      clearSkippedWarning: mockClearSkippedWarning,
-      clearInfo: mockClearInfo,
-    });
-
-    render(<Banners />);
-    expect(screen.getByTestId('info-banner')).toBeInTheDocument();
-    expect(screen.getByText('Info message')).toBeInTheDocument();
-
-    fireEvent.click(screen.getByTestId('close-info-banner'));
-    expect(mockClearInfo).toHaveBeenCalledTimes(1);
-  });
-
-  it('renders deprecation warning banner when present and clears it on click', () => {
-    (useConfigContext as any).mockReturnValue({
-      error: null,
-      deprecationWarning: 'Deprecation warning',
-      skippedWarning: null,
-      info: null,
-      clearError: mockClearError,
-      clearWarning: mockClearWarning,
-      clearSkippedWarning: mockClearSkippedWarning,
-      clearInfo: mockClearInfo,
-    });
-
-    render(<Banners />);
-    expect(screen.getByTestId('warning-banner')).toBeInTheDocument();
-    expect(screen.getByText('Deprecation warning')).toBeInTheDocument();
-
-    fireEvent.click(screen.getByTestId('close-warning-banner'));
-    expect(mockClearWarning).toHaveBeenCalledTimes(1);
-  });
-
-  it('renders skipped warning banner when present and clears it on click', () => {
-    (useConfigContext as any).mockReturnValue({
-      error: null,
-      deprecationWarning: null,
-      skippedWarning: 'Skipped injections warning',
-      info: null,
-      clearError: mockClearError,
-      clearWarning: mockClearWarning,
-      clearSkippedWarning: mockClearSkippedWarning,
-      clearInfo: mockClearInfo,
-    });
-
-    render(<Banners />);
-    expect(screen.getByTestId('skipped-injections-banner')).toBeInTheDocument();
-    expect(screen.getByText('Skipped injections warning')).toBeInTheDocument();
-
-    fireEvent.click(screen.getByTestId('close-skipped-banner'));
-    expect(mockClearSkippedWarning).toHaveBeenCalledTimes(1);
-  });
-
-  it('renders error banner when present and clears it on click', () => {
-    (useConfigContext as any).mockReturnValue({
-      error: 'Error message',
-      deprecationWarning: null,
-      skippedWarning: null,
-      info: null,
-      clearError: mockClearError,
-      clearWarning: mockClearWarning,
-      clearSkippedWarning: mockClearSkippedWarning,
-      clearInfo: mockClearInfo,
-    });
-
-    render(<Banners />);
-    expect(screen.getByTestId('error-banner')).toBeInTheDocument();
-    expect(screen.getByText('Error message')).toBeInTheDocument();
-
-    fireEvent.click(screen.getByTestId('close-error-banner'));
-    expect(mockClearError).toHaveBeenCalledTimes(1);
+      screen.getAllByRole('button').map((button) => button.ariaLabel)
+    ).toEqual([
+      'Close info message',
+      'Close warning message',
+      'Close feature warning message',
+      'Close autorouting message',
+      'Close error message',
+    ]);
   });
 
   it('shows routing messages as a warning, one per line, which the user can close', () => {
     // Arrange
-    const clearRoutingWarning = vi.fn();
-    (useConfigContext as any).mockReturnValue({
-      error: null,
-      deprecationWarning: null,
-      skippedWarning: null,
-      info: null,
-      routingWarning:
-        'board has no connections left to route.\nAutorouting of other failed: no outline. Your other outputs are unaffected.',
-      clearRoutingWarning,
+    notify('routingWarning', 'board has no connections left to route.', {
+      topic: 'board',
     });
+    notify(
+      'routingWarning',
+      'Autorouting of other failed: no outline. Your other outputs are unaffected.',
+      { topic: 'other' }
+    );
     render(<Banners />);
+    const banner = screen.getByRole('status');
+    const text = screen.getByText(/board has no connections left to route/);
+
+    // Assert
+    expect(text.textContent).toBe(
+      'board has no connections left to route.\nAutorouting of other failed: no outline. Your other outputs are unaffected.'
+    );
+    expect(text).toHaveStyle({ whiteSpace: 'pre-line' });
+    expect(
+      screen.queryByRole('button', { name: 'Close error message' })
+    ).not.toBeInTheDocument();
 
     // Act
     fireEvent.click(
@@ -138,15 +96,7 @@ describe('Banners', () => {
     );
 
     // Assert
-    const banner = screen.getByRole('status');
-    expect(banner).toHaveTextContent('board has no connections left to route.');
-    expect(banner).toHaveTextContent('Autorouting of other failed');
-    expect(
-      screen.getByText(/board has no connections left to route/)
-    ).toHaveStyle({ whiteSpace: 'pre-line' });
-    expect(
-      screen.queryByRole('button', { name: 'Close error message' })
-    ).not.toBeInTheDocument();
-    expect(clearRoutingWarning).toHaveBeenCalledTimes(1);
+    expect(banner).not.toBeInTheDocument();
+    expect(getNotifications()).toEqual([]);
   });
 });

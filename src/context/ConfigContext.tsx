@@ -30,6 +30,13 @@ import {
 } from '../utils/configAnalyzer';
 import { useInjectionConflictResolution } from '../hooks/useInjectionConflictResolution';
 import { useConfigLoader } from '../hooks/useConfigLoader';
+import { messageOf } from '../notifications/notificationQueue';
+import {
+  clearGenerationNotifications,
+  dismiss,
+  notify,
+} from '../notifications/notificationStore';
+import { useNotifications } from '../notifications/useNotifications';
 import { repositoryParameter } from '../utils/repositoryUrl';
 import type {
   WorkerRequest as ErgogenWorkerRequest,
@@ -269,14 +276,14 @@ type ContextProps = {
     options?: ProcessOptions
   ) => Promise<void>;
   error: string | null;
-  setError: Dispatch<SetStateAction<string | null>>;
+  setError: (message: string | null) => void;
   clearError: () => void;
   deprecationWarning: string | null;
   clearWarning: () => void;
   skippedWarning: string | null;
   clearSkippedWarning: () => void;
   info: string | null;
-  setInfo: Dispatch<SetStateAction<string | null>>;
+  setInfo: (message: string | null) => void;
   clearInfo: () => void;
   /** The generated results, with the routed boards among the PCBs. */
   results: Results | null;
@@ -418,6 +425,28 @@ type JscadClient = ReturnType<
 const ignoreUnanswered = (error: unknown) => {
   if (!(error instanceof WorkerRequestError)) throw error;
 };
+
+// The setters and clear functions of the context, which change the queue of
+// src/notifications.
+const setError = (message: string | null) => notify('error', message);
+const clearError = () => dismiss('error');
+const clearWarning = () => dismiss('deprecationWarning');
+const clearSkippedWarning = () => dismiss('skippedWarning');
+const setInfo = (message: string | null) => notify('info', message);
+const clearInfo = () => dismiss('info');
+const clearRoutingWarning = () => dismiss('routingWarning');
+
+/** Sets the message about routing `sourceName`, or clears it with `null`. */
+const setRoutingNotice = (sourceName: string, message: string | null) =>
+  notify('routingWarning', message, { topic: sourceName });
+
+/**
+ * Shows an error about a repository in the page address that the app cannot
+ * load. A generation cannot fix the address, so the message stays on screen
+ * until the user closes it.
+ */
+const showAddressError = (message: string) =>
+  notify('error', message, { sticky: true });
 
 const formatPreviewSvg = (svgContent: unknown): string | undefined => {
   if (!svgContent) return undefined;
@@ -637,12 +666,21 @@ const ConfigContextProvider = ({
   const setInjectionInput = useCallback((injections: string[][]) => {
     if (saveStoredInjections(injections).ok) setInjectionInputState(injections);
   }, []);
-  const [error, setError] = useState<string | null>(null);
-  const [deprecationWarning, setDeprecationWarning] = useState<string | null>(
-    null
+  const notifications = useNotifications();
+  const error = messageOf(notifications, 'error');
+  const deprecationWarning = messageOf(notifications, 'deprecationWarning');
+  const skippedWarning = messageOf(notifications, 'skippedWarning');
+  const info = messageOf(notifications, 'info');
+  const routingWarning = messageOf(notifications, 'routingWarning');
+  const routingNotices = useMemo(
+    () =>
+      Object.fromEntries(
+        notifications
+          .filter(({ source }) => source === 'routingWarning')
+          .map(({ topic, message }) => [topic, message])
+      ),
+    [notifications]
   );
-  const [skippedWarning, setSkippedWarning] = useState<string | null>(null);
-  const [info, setInfo] = useState<string | null>(null);
   // The results of the last generation, without routed boards.
   const [rawResults, setRawResults] = useState<Results | null>(null);
   const rawResultsRef = useRef<Results | null>(rawResults);
@@ -660,9 +698,6 @@ const ConfigContextProvider = ({
     {}
   );
   const routingJobsRef = useRef(routingJobs);
-  const [routingNotices, setRoutingNotices] = useState<Record<string, string>>(
-    {}
-  );
   const autorouterRef = useRef<Autorouter | null>(null);
   // The routed names of the queued jobs, first in, first out.
   const routingQueueRef = useRef<string[]>([]);
@@ -690,7 +725,7 @@ const ConfigContextProvider = ({
     setRoutedPcbs({});
     routingJobsRef.current = {};
     setRoutingJobs({});
-    setRoutingNotices({});
+    clearRoutingWarning();
   }, []);
 
   const clearResults = useCallback(() => {
@@ -881,19 +916,6 @@ const ConfigContextProvider = ({
     }));
   }, [updateSettings]);
 
-  /** Sets the message about routing `sourceName`, or clears it with `null`. */
-  const setRoutingNotice = useCallback(
-    (sourceName: string, message: string | null) => {
-      setRoutingNotices((notices) => {
-        if (message !== null) return { ...notices, [sourceName]: message };
-        if (!Object.hasOwn(notices, sourceName)) return notices;
-        const { [sourceName]: _cleared, ...rest } = notices;
-        return rest;
-      });
-    },
-    []
-  );
-
   const updateRoutingJob = useCallback(
     (routedName: string, change: Partial<RoutingJob>) => {
       const job = routingJobsRef.current[routedName];
@@ -1018,13 +1040,7 @@ const ConfigContextProvider = ({
         }
       }
     },
-    [
-      autorouterFactory,
-      updateRoutingJob,
-      removeRoutingJob,
-      setRoutingNotice,
-      updateRoutedPcbs,
-    ]
+    [autorouterFactory, updateRoutingJob, removeRoutingJob, updateRoutedPcbs]
   );
 
   /** Routes the queued jobs one at a time, until the queue is empty or reset. */
@@ -1086,7 +1102,7 @@ const ConfigContextProvider = ({
       routingQueueRef.current.push(routedName);
       void runRoutingQueue();
     },
-    [runRoutingQueue, setRoutingNotice]
+    [runRoutingQueue]
   );
 
   /**
@@ -1115,17 +1131,14 @@ const ConfigContextProvider = ({
       updateRoutedPcbs(rest);
       if (deleted) setRoutingNotice(deleted.sourceName, null);
     },
-    [updateRoutedPcbs, setRoutingNotice]
+    [updateRoutedPcbs]
   );
-
-  const clearRoutingWarning = useCallback(() => setRoutingNotices({}), []);
 
   const { results, routedExposedNames } = useMemo(
     () => mergeRoutedPcbs(rawResults, routedPcbs),
     [rawResults, routedPcbs]
   );
   const isRouting = Object.keys(routingJobs).length > 0;
-  const routingWarning = Object.values(routingNotices).join('\n') || null;
 
   /**
    * Reports a generation outcome. Explicit (manual) generations and runs with
@@ -1200,23 +1213,7 @@ const ConfigContextProvider = ({
     if (hashError) {
       setError(hashError);
     }
-  }, [hashError]); // setError is stable from useState, doesn't need to be in deps
-
-  // The message about a repository in the page address that the app cannot
-  // load. A generation cannot fix the address, so it leaves this message on
-  // screen until the user closes it.
-  const addressErrorRef = useRef<string | null>(null);
-  const showAddressError = useCallback((message: string) => {
-    addressErrorRef.current = message;
-    setError(message);
-  }, []);
-  const clearError = useCallback(() => {
-    addressErrorRef.current = null;
-    setError(null);
-  }, []);
-  const clearWarning = useCallback(() => setDeprecationWarning(null), []);
-  const clearSkippedWarning = useCallback(() => setSkippedWarning(null), []);
-  const clearInfo = useCallback(() => setInfo(null), []);
+  }, [hashError]);
 
   /**
    * Handles the answer of the JSCAD worker for the outputs of a generation.
@@ -1325,9 +1322,10 @@ const ConfigContextProvider = ({
       }
 
       if (response.warnings && response.warnings.length > 0) {
-        setDeprecationWarning(
-          (prev) => (prev ? prev + '\n' : '') + response.warnings.join('\n')
-        );
+        // Shown below the warning about the configuration, if it has one.
+        notify('deprecationWarning', response.warnings.join('\n'), {
+          topic: 'engine',
+        });
       }
 
       if (!response.results) {
@@ -1654,24 +1652,13 @@ const ConfigContextProvider = ({
       }
       const [, parsedConfig] = parseConfig(targetInput);
 
-      setError((current) =>
-        current === addressErrorRef.current ? current : null
-      );
-      setDeprecationWarning(null);
-      setSkippedWarning(null);
+      clearGenerationNotifications();
       setIsJscadConverting(false);
       setIsGenerating(true);
       generationStartTimeRef.current = performance.now();
 
-      const warning = checkForDeprecationWarnings(parsedConfig);
-      if (warning) {
-        setDeprecationWarning(warning);
-      }
-
-      const skippedWarningMsg = getSkippedInjectionsWarning(injectionInput);
-      if (skippedWarningMsg) {
-        setSkippedWarning(skippedWarningMsg);
-      }
+      notify('deprecationWarning', checkForDeprecationWarnings(parsedConfig));
+      notify('skippedWarning', getSkippedInjectionsWarning(injectionInput));
 
       const inputConfig =
         preparePreviewConfig(parsedConfig, options.pointsonly) || targetInput;
@@ -1735,9 +1722,6 @@ const ConfigContextProvider = ({
     },
     [
       parseConfig,
-      setError,
-      setDeprecationWarning,
-      setSkippedWarning,
       setIsGenerating,
       debug,
       queueGenerationEvent,
@@ -1968,41 +1952,38 @@ const ConfigContextProvider = ({
     [resetLineage, clearResults, advanceDocumentVersion]
   );
 
-  const renameConfig = useCallback(
-    (id: string, newName: string) => {
-      const trimmed = newName.trim();
-      if (!trimmed) {
-        setError('Configuration name cannot be empty');
-        return false;
-      }
-      const existing = configsRef.current.find((c) => c.id === id);
-      if (!existing) return false;
-      if (existing.name === trimmed) return true;
+  const renameConfig = useCallback((id: string, newName: string) => {
+    const trimmed = newName.trim();
+    if (!trimmed) {
+      setError('Configuration name cannot be empty');
+      return false;
+    }
+    const existing = configsRef.current.find((c) => c.id === id);
+    if (!existing) return false;
+    if (existing.name === trimmed) return true;
 
-      const isDuplicate = configsRef.current.some(
-        (c) =>
-          c.id !== id && c.name.trim().toLowerCase() === trimmed.toLowerCase()
-      );
-      if (isDuplicate) {
-        setError(`A configuration named "${trimmed}" already exists.`);
-        return false;
-      }
+    const isDuplicate = configsRef.current.some(
+      (c) =>
+        c.id !== id && c.name.trim().toLowerCase() === trimmed.toLowerCase()
+    );
+    if (isDuplicate) {
+      setError(`A configuration named "${trimmed}" already exists.`);
+      return false;
+    }
 
-      const updatedConfigs = configsRef.current.map((c) =>
-        c.id === id
-          ? { ...c, name: trimmed, updatedAt: new Date().toISOString() }
-          : c
-      );
-      setConfigs(updatedConfigs);
-      configsRef.current = updatedConfigs;
-      saveMultiConfigToStorage(updatedConfigs, activeConfigIdRef.current);
-      trackEvent('config_renamed', {
-        stored_configs_count: updatedConfigs.length,
-      });
-      return true;
-    },
-    [setError]
-  );
+    const updatedConfigs = configsRef.current.map((c) =>
+      c.id === id
+        ? { ...c, name: trimmed, updatedAt: new Date().toISOString() }
+        : c
+    );
+    setConfigs(updatedConfigs);
+    configsRef.current = updatedConfigs;
+    saveMultiConfigToStorage(updatedConfigs, activeConfigIdRef.current);
+    trackEvent('config_renamed', {
+      stored_configs_count: updatedConfigs.length,
+    });
+    return true;
+  }, []);
 
   const duplicateConfig = useCallback(
     (id: string) => {
@@ -2131,7 +2112,7 @@ const ConfigContextProvider = ({
       getCurrentInjections: () => injectionInput || [],
       setError,
     }),
-    [injectionInput, generateNow, setInjectionInput, setConfigInput, setError]
+    [injectionInput, generateNow, setInjectionInput, setConfigInput]
   );
 
   // Use the injection conflict resolution hook
@@ -2382,15 +2363,9 @@ const ConfigContextProvider = ({
       processInput,
       generateNow,
       error,
-      setError,
-      clearError,
       deprecationWarning,
-      clearWarning,
       skippedWarning,
-      clearSkippedWarning,
       info,
-      setInfo,
-      clearInfo,
       results,
       rawResults,
       resultsVersion,
@@ -2423,7 +2398,6 @@ const ConfigContextProvider = ({
       routingJobs,
       routingNotices,
       routingWarning,
-      clearRoutingWarning,
       isRouting,
       startAutoroute,
       cancelAutoroute,

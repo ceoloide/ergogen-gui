@@ -1,6 +1,12 @@
 import React from 'react';
 import styled from 'styled-components';
-import { useConfigContext } from '../context/ConfigContext';
+import {
+  messageOf,
+  type NotificationSeverity,
+  type NotificationSource,
+} from '../notifications/notificationQueue';
+import { dismiss } from '../notifications/notificationStore';
+import { useNotifications } from '../notifications/useNotifications';
 import { theme } from '../theme/theme';
 
 const bannerColors = {
@@ -52,7 +58,7 @@ const RoutingBannerText = styled(BannerText)`
   white-space: pre-line;
 `;
 
-const Banner = styled.div<{ $type: 'info' | 'warning' | 'error' | 'success' }>`
+const Banner = styled.div<{ $type: NotificationSeverity }>`
   flex-shrink: 0;
   padding: 1rem 1.5rem;
   border-radius: 4px;
@@ -117,102 +123,96 @@ const CloseButton = styled.button`
   padding-left: 1rem;
 `;
 
+interface BannerProps {
+  source: NotificationSource;
+  icon: string;
+  closeLabel: string;
+  testId?: string;
+  closeTestId?: string;
+  role?: 'status';
+  Text?: typeof BannerText;
+}
+
+/** The banner of each source, from top to bottom. */
+const BANNERS: readonly BannerProps[] = [
+  {
+    source: 'info',
+    icon: 'info',
+    closeLabel: 'Close info message',
+    testId: 'info-banner',
+    closeTestId: 'close-info-banner',
+  },
+  {
+    source: 'deprecationWarning',
+    icon: 'warning',
+    closeLabel: 'Close warning message',
+    testId: 'warning-banner',
+    closeTestId: 'close-warning-banner',
+  },
+  {
+    source: 'skippedWarning',
+    icon: 'warning',
+    closeLabel: 'Close feature warning message',
+    testId: 'skipped-injections-banner',
+    closeTestId: 'close-skipped-banner',
+  },
+  {
+    source: 'routingWarning',
+    icon: 'warning',
+    closeLabel: 'Close autorouting message',
+    role: 'status',
+    Text: RoutingBannerText,
+  },
+  {
+    source: 'error',
+    icon: 'error',
+    closeLabel: 'Close error message',
+    testId: 'error-banner',
+    closeTestId: 'close-error-banner',
+  },
+];
+
 const Banners = () => {
-  const configContext = useConfigContext();
-
-  if (!configContext) {
-    return null;
-  }
-
-  const {
-    error,
-    deprecationWarning,
-    skippedWarning,
-    routingWarning,
-    info,
-    clearError,
-    clearWarning,
-    clearSkippedWarning,
-    clearRoutingWarning,
-    clearInfo,
-  } = configContext;
+  const notifications = useNotifications();
 
   return (
     <BannersContainer data-testid="banners-container">
-      {info && (
-        <Banner $type="info" data-testid="info-banner">
-          <BannerContent>
-            <BannerIcon>info</BannerIcon>
-            <BannerText>{info}</BannerText>
-          </BannerContent>
-          <CloseButton
-            onClick={clearInfo}
-            aria-label="Close info message"
-            data-testid="close-info-banner"
-          >
-            &times;
-          </CloseButton>
-        </Banner>
-      )}
-      {deprecationWarning && (
-        <Banner $type="warning" data-testid="warning-banner">
-          <BannerContent>
-            <BannerIcon>warning</BannerIcon>
-            <BannerText>{deprecationWarning}</BannerText>
-          </BannerContent>
-          <CloseButton
-            onClick={clearWarning}
-            aria-label="Close warning message"
-            data-testid="close-warning-banner"
-          >
-            &times;
-          </CloseButton>
-        </Banner>
-      )}
-      {skippedWarning && (
-        <Banner $type="warning" data-testid="skipped-injections-banner">
-          <BannerContent>
-            <BannerIcon>warning</BannerIcon>
-            <BannerText>{skippedWarning}</BannerText>
-          </BannerContent>
-          <CloseButton
-            onClick={clearSkippedWarning}
-            aria-label="Close feature warning message"
-            data-testid="close-skipped-banner"
-          >
-            &times;
-          </CloseButton>
-        </Banner>
-      )}
-      {routingWarning && (
-        <Banner $type="warning" role="status">
-          <BannerContent>
-            <BannerIcon>warning</BannerIcon>
-            <RoutingBannerText>{routingWarning}</RoutingBannerText>
-          </BannerContent>
-          <CloseButton
-            type="button"
-            onClick={clearRoutingWarning}
-            aria-label="Close autorouting message"
-          >
-            &times;
-          </CloseButton>
-        </Banner>
-      )}
-      {error && (
-        <Banner $type="error" data-testid="error-banner">
-          <BannerContent>
-            <BannerIcon>error</BannerIcon>
-            <BannerText>{error}</BannerText>
-          </BannerContent>
-          <CloseButton
-            onClick={clearError}
-            aria-label="Close error message"
-            data-testid="close-error-banner"
-          >
-            &times;
-          </CloseButton>
-        </Banner>
+      {BANNERS.map(
+        ({
+          source,
+          icon,
+          closeLabel,
+          testId,
+          closeTestId,
+          role,
+          Text = BannerText,
+        }) => {
+          const notification = notifications.find(
+            (candidate) => candidate.source === source
+          );
+          if (!notification) return null;
+          return (
+            <Banner
+              key={source}
+              $type={notification.severity}
+              role={role}
+              data-testid={testId}
+            >
+              <BannerContent>
+                <BannerIcon>{icon}</BannerIcon>
+                <Text>{messageOf(notifications, source)}</Text>
+              </BannerContent>
+              <CloseButton
+                type="button"
+                onClick={() => dismiss(source)}
+                aria-label={closeLabel}
+                data-testid={closeTestId}
+              >
+                &times;
+              </CloseButton>
+            </Banner>
+          );
+        }
       )}
     </BannersContainer>
   );
