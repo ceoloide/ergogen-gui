@@ -6,7 +6,9 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
+  defaultMaxParallel,
   parseMaxParallel,
+  parseTimeout,
   passed,
   renderTable,
   runStages,
@@ -62,9 +64,15 @@ const stage = (name: string, script: string, after: string[] = []): Stage => ({
 });
 
 /** Runs the stages and keeps what the runner writes. */
-async function run(stages: Stage[], stop?: AbortSignal, maxParallel?: number) {
+async function run(
+  stages: Stage[],
+  stop?: AbortSignal,
+  maxParallel?: number,
+  options: { compact?: boolean; timeoutMilliseconds?: number } = {}
+) {
   let output = '';
   const result = await runStages(stages, {
+    ...options,
     write: (text) => {
       output += text;
     },
@@ -203,7 +211,7 @@ describe('the stages of pnpm validate', () => {
     // Assert
     expect(result.status).not.toBe(0);
     expect(result.stderr).toContain(
-      'VALIDATE_MAX_PARALLEL must be a positive whole number, such as 2, not "0".'
+      'VALIDATE_MAX_PARALLEL must be a whole number from 1 to 64, such as 2, not "0".'
     );
     expect(result.stdout).not.toContain('started');
   });
@@ -223,20 +231,20 @@ describe('the stages of pnpm validate', () => {
 });
 
 describe('parseMaxParallel', () => {
-  it('sets no limit when VALIDATE_MAX_PARALLEL is unset or empty', () => {
+  it('gives no number when VALIDATE_MAX_PARALLEL is unset or empty', () => {
     // Act and assert
     expect(parseMaxParallel(undefined)).toBeUndefined();
     expect(parseMaxParallel('')).toBeUndefined();
   });
 
-  it('reads a positive whole number', () => {
+  it('reads a whole number from 1 to 64', () => {
     // Act and assert
     expect(parseMaxParallel('1')).toBe(1);
     expect(parseMaxParallel('2')).toBe(2);
-    expect(parseMaxParallel('16')).toBe(16);
+    expect(parseMaxParallel('64')).toBe(64);
   });
 
-  it.each(['0', '-1', '1.5', '2e0', ' 2', 'two', '99999999999999999999'])(
+  it.each(['0', '-1', '1.5', '2e0', ' 2', 'two', '65', '9'.repeat(20)])(
     'rejects %j',
     (value) => {
       // Act
@@ -244,8 +252,47 @@ describe('parseMaxParallel', () => {
 
       // Assert
       expect(parse).toThrow(
-        `VALIDATE_MAX_PARALLEL must be a positive whole number, such as 2, not "${value}".`
+        `VALIDATE_MAX_PARALLEL must be a whole number from 1 to 64, such as 2, not "${value}".`
       );
+    }
+  );
+});
+
+describe('parseTimeout', () => {
+  it('reads seconds from 1 to 7200 as milliseconds, and 15 minutes by default', () => {
+    // Act and assert
+    expect(parseTimeout('1')).toBe(1000);
+    expect(parseTimeout('7200')).toBe(7_200_000);
+    expect(parseTimeout(undefined)).toBe(900_000);
+    expect(parseTimeout('')).toBe(900_000);
+  });
+
+  it.each(['0', '-1', '1.5', '7201', 'ten'])('rejects %j', (value) => {
+    // Act
+    const parse = () => parseTimeout(value);
+
+    // Assert
+    expect(parse).toThrow(
+      `VALIDATE_TIMEOUT_SECONDS must be a whole number from 1 to 7200, such as 900, not "${value}".`
+    );
+  });
+});
+
+describe('defaultMaxParallel', () => {
+  const gibibyte = 1024 ** 3;
+
+  it.each([
+    { cores: 4, memory: 64, stages: 4, limit: 'the cores' },
+    { cores: 16, memory: 5, stages: 2, limit: 'the memory' },
+    { cores: 1, memory: 0.5, stages: 1, limit: 'the minimum' },
+  ])(
+    'runs $stages at once on $cores cores with $memory GiB, from $limit',
+    ({ cores, memory, stages }) => {
+      // Act
+      const count = defaultMaxParallel(cores, memory * gibibyte);
+
+      // Assert
+      expect(count).toBe(stages);
     }
   );
 });
@@ -578,6 +625,71 @@ describe('runStages', () => {
     expect(await eventually(() => !isRunning(pid))).toBe(true);
   });
 
+  it('reports a stage that runs too long as TIMEOUT, ends its processes and runs the others', async () => {
+    // Arrange: unit starts a process that shares its output.
+    const stages = [
+      stageThatLeavesItsOutputOpen(
+        "print('still working'); setInterval(() => {}, 1000);"
+      ),
+      stage('build', "touch('build');", ['unit']),
+      stage('lint', 'process.exit(1);'),
+      stage('format', ''),
+    ];
+
+    // Act
+    const outcome = await run(stages, undefined, undefined, {
+      timeoutMilliseconds: 1500,
+    });
+    const pid = Number(readFileSync(file('pid'), 'utf8'));
+
+    // Assert
+    expect(resultOf(outcome, 'unit')).toBe('timed out');
+    expect(resultOf(outcome, 'build')).toBe('not run');
+    expect(resultOf(outcome, 'lint')).toBe('failed');
+    expect(resultOf(outcome, 'format')).toBe('passed');
+    expect(passed(outcome.result)).toBe(false);
+    expect(outcome.output).toContain('still working');
+    expect(outcome.output).toMatch(
+      /\| unit \| [\d.]+ \| [\d.]+ \| TIMEOUT, ran longer than 1\.5 s \|/
+    );
+    expect(outcome.output).toMatch(
+      /\| lint \| [\d.]+ \| [\d.]+ \| FAILED, exit code 1 \|/
+    );
+    expect(await eventually(() => !isRunning(pid))).toBe(true);
+  });
+
+  it('kills a stage that timed out and ignores SIGTERM, with its processes', async () => {
+    // Arrange: a process in a group of its own also holds the output open.
+    const ignoring =
+      "process.on('SIGTERM', () => {}); setTimeout(() => {}, 30000);";
+    const stages = [
+      stage(
+        'unit',
+        `
+        const { spawn } = require('node:child_process');
+        const start = (options) =>
+          spawn(process.execPath, ['-e', ${JSON.stringify(ignoring)}], { stdio: 'inherit', ...options });
+        const child = start({});
+        const outside = start({ detached: true });
+        fs.writeFileSync(at('outside'), String(outside.pid));
+        fs.writeFileSync(at('pid'), String(child.pid));
+        ${ignoring}
+        `
+      ),
+    ];
+
+    // Act
+    const outcome = await run(stages, undefined, undefined, {
+      timeoutMilliseconds: 1500,
+    });
+    const pid = Number(readFileSync(file('pid'), 'utf8'));
+    process.kill(Number(readFileSync(file('outside'), 'utf8')), 'SIGKILL');
+
+    // Assert
+    expect(resultOf(outcome, 'unit')).toBe('timed out');
+    expect(await eventually(() => !isRunning(pid))).toBe(true);
+  }, 20_000);
+
   it('rejects a stage that waits for a stage after it', async () => {
     // Arrange
     const stages = [stage('unit', '', ['engine']), stage('engine', '')];
@@ -587,6 +699,99 @@ describe('runStages', () => {
 
     // Assert
     await expect(running).rejects.toThrow('unit waits for engine');
+  });
+});
+
+describe('compact output', () => {
+  /** A stage that prints the lines and exits with the code. */
+  const printing = (name: string, lines: string[], code: number) =>
+    stage(
+      name,
+      `print(${JSON.stringify(lines.join('\n'))}); process.exitCode = ${code};`
+    );
+  const numbered = (word: string, count: number) =>
+    Array.from({ length: count }, (_, index) => `${word} ${index + 1}`);
+  const runCompact = (...stages: Stage[]) =>
+    run(stages, undefined, undefined, { compact: true });
+
+  it('leaves out what a passed stage printed and keeps a short failure whole', async () => {
+    // Act
+    const { output } = await runCompact(
+      printing('format', ['all good'], 0),
+      printing('lint', ['one problem', 'and its fix'], 1)
+    );
+
+    // Assert
+    expect(output).not.toContain('all good');
+    expect(output).toMatch(/\[validate\] format passed after/);
+    expect(output).toContain('one problem\nand its fix\n');
+    expect(output).not.toContain('left out');
+  });
+
+  it.each([
+    ['tsc', 'src/a.ts(1,15): error TS2322: Type.'],
+    ['ESLint', '  3:5  error  Unexpected any  no-explicit-any'],
+    ['Prettier', '[warn] src/a.ts'],
+    ['markdownlint', 'README.md:3 error MD012/no-multiple-blanks Blank'],
+    ['actionlint', '.github/workflows/ci.yaml:3:5: unexpected key [syntax]'],
+    ['zizmor', 'error[unpinned-uses]: unpinned action reference'],
+    ['ShellCheck', 'In patch/a.sh line 2:'],
+    ['Knip', 'Unused exports (1)'],
+    ['Vitest', ' FAIL  src/a.test.ts > adds'],
+    ['Vitest in color', '\u001b[41m FAIL \u001b[49m src/a.test.ts > adds'],
+    ['a nested run', '[validate] lint:js FAILED, exit code 1 after 2.0 s'],
+    ['any other tool', 'The build failed.'],
+  ])('keeps 40 lines around the first diagnostic of %s', async (_, line) => {
+    // Arrange
+    const lines = [...numbered('before', 60), line, ...numbered('after', 60)];
+
+    // Act
+    const { output } = await runCompact(printing('unit', lines, 1));
+
+    // Assert
+    const kept = output.split('\n').filter((text) => lines.includes(text));
+    expect(kept).toEqual(lines.slice(55, 95));
+    expect(output).toContain('--compact left out 55 lines');
+    expect(output).toContain('--compact left out 26 lines');
+  });
+
+  it('prefers a reported failure over a passing test that prints an error', async () => {
+    // Arrange
+    const lines = [
+      'error noise',
+      ...numbered('passed', 60),
+      ' FAIL  src/a.test.ts > adds',
+      ...numbered('detail', 10),
+    ];
+
+    // Act
+    const { output } = await runCompact(printing('unit', lines, 1));
+
+    // Assert
+    expect(output).not.toContain('error noise');
+    expect(output).toContain(' FAIL  src/a.test.ts > adds');
+    expect(output).toContain('detail 10\n');
+  });
+
+  it('keeps the last 40 lines of a stage that timed out without a diagnostic', async () => {
+    // Arrange
+    const lines = numbered('step', 100);
+    const hanging = stage(
+      'unit',
+      `print(${JSON.stringify(lines.join('\n'))}); setInterval(() => {}, 1000);`
+    );
+
+    // Act
+    const { output } = await run([hanging], undefined, undefined, {
+      compact: true,
+      timeoutMilliseconds: 1500,
+    });
+
+    // Assert
+    expect(output).toContain('[validate] unit TIMEOUT');
+    expect(output.split('\n').filter((text) => lines.includes(text))).toEqual(
+      lines.slice(60)
+    );
   });
 });
 

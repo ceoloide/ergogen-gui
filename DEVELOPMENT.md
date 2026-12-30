@@ -103,6 +103,22 @@ when a changed file is neither a TypeScript module in `src/` nor a test file.
 The output says why each stage or step runs in full, runs on the changed files,
 or does not run. `scripts/ci/validate-changed.mts` lists these rules.
 
+When a run passes, `pnpm validate:changed` stores a hash of what it checked in
+`node_modules/.cache/validate-changed.json`, and a later run with the same hash
+passes without running a check. The hash covers the merge base, the path, mode,
+and content of each changed file, the `.env*` files and declaration files that
+Git ignores, `pnpm-lock.yaml`, `node_modules/.modules.yaml`, the Node version,
+and `ERGOGEN_VERSION`. Staging or committing files does not change it. A run
+stores nothing when it fails or when the hash changed while it ran. To run the
+checks again, delete the file. When the `CI` environment variable is set, the
+command does not use the file. `pnpm validate:fast` and `pnpm validate` never
+use it.
+
+`pnpm validate:changed --compact` leaves out the output of each stage that
+passed, and prints at most 40 lines of any other, around its first diagnostic.
+`pnpm validate`, `pnpm validate:fast`, and `pnpm precommit` take `--compact`
+too.
+
 `pnpm validate:changed` runs no
 [component test in a browser](#component-tests-in-a-browser). When you change a
 module that one covers, also run `pnpm test:browser`.
@@ -184,17 +200,21 @@ Follow this sequence while you develop and before handoff:
 
 ### Limits for small machines
 
-By default `pnpm validate`, `pnpm precommit`, and `pnpm validate:changed` start
-every stage whose prerequisites passed. Vitest runs one worker process for each
+By default `pnpm validate`, `pnpm precommit`, and `pnpm validate:changed` run at
+most one stage at once for each core and for each 2 GiB of available memory,
+whichever is fewer, and at least one. Vitest runs one worker process for each
 core but one, and at most 8, as `test.maxWorkers` of `vitest.config.mts` sets.
 On a machine with little memory, these processes can run out of memory together.
-Two environment variables limit them, and CI sets none of them:
+These environment variables set the limits, and CI sets none of them:
 
-- `VALIDATE_MAX_PARALLEL=<N>` runs at most `N` stages at once. A ready stage
-  waits for a free slot, and ready stages start in the order that
-  `scripts/ci/validate.mts` lists them. The value must be a positive whole
-  number. Any other value fails the run before a stage starts. An empty value
-  sets no limit.
+- `VALIDATE_MAX_PARALLEL=<N>` runs at most `N` stages at once, from 1 to 64. A
+  ready stage waits for a free slot, and ready stages start in the order that
+  `scripts/ci/validate.mts` lists them. Any other value fails the run before a
+  stage starts. An empty value keeps the default. `pnpm lint` also reads it, and
+  sets no limit without it.
+- `VALIDATE_TIMEOUT_SECONDS=<N>` ends a stage and every process of its group
+  after `N` seconds, from 1 to 7200. The default is 900. The table shows such a
+  stage as `TIMEOUT` and a stage that failed by itself as `FAILED`.
 - `VITEST_MAX_WORKERS=<N>` runs at most `N` Vitest workers. It replaces the
   limit of 8, so a larger `N` also uses more of a large machine.
 
@@ -204,6 +224,47 @@ For example, on a machine with 4 cores and 5 GB of memory:
 VALIDATE_MAX_PARALLEL=2 VITEST_MAX_WORKERS=2 pnpm validate:changed
 VALIDATE_MAX_PARALLEL=2 VITEST_MAX_WORKERS=2 pnpm validate
 ```
+
+### Test keep bar
+
+Proving that a change works is always required in the pull request, whereas
+committing a permanent CI test is a separate decision. Every permanent test adds
+runtime and maintenance cost to CI, so run one-off reproductions and targeted
+checks to prove a fix, then apply this keep bar before committing a new test:
+
+- **Keep bar.** Commit a new permanent test only when it catches a realistic
+  regression that TypeScript, lint, and existing tests would miss **and** guards
+  either a user-impacting behavior or a high-consequence area: releases,
+  security and credentials, data persistence,
+  [engine contracts](#engine-contract-tests), or documented budgets.
+- **Extend before adding.** Prefer adding a case to an existing test file or
+  parameterized table over creating a standalone test file for a single bug fix.
+- **Keep pure logic out of browser tests.** Test pure logic and mocked-worker
+  branches in fast `.test.ts` or `.test.tsx` unit tests. Reserve
+  [browser tests](#browser-tests),
+  [component tests in a browser](#component-tests-in-a-browser), and
+  [verification journeys](#verification) for behavior that needs real layout,
+  WebGL, Monaco, a real worker, a production build, or the dev server.
+- **Match tooling tests to risk.** Keep tests of development and CI scripts
+  proportional to release and security risk. High-consequence release,
+  workflow-security, and contract checks (such as
+  `tests/release-publication.test.ts` and `tests/workflow-security.test.ts`)
+  belong in CI; low-risk developer conveniences do not justify large or slow
+  permanent suites.
+
+Do not commit a permanent test when it falls into one of these non-keep
+categories:
+
+- **Already guarded.** Checks for behavior that TypeScript (`pnpm typecheck`),
+  lint (`pnpm lint`), or an existing test already prevents.
+- **One-off fix proof.** Temporary reproductions, ad-hoc diagnostics, or narrow
+  sanity checks that verified a one-time edit; report their command and output
+  in the pull request instead.
+- **Wrong layer.** Browser specs in `e2e/` or `.browser.test.*` files covering
+  pure logic that a fast unit test can verify directly.
+- **Disproportionate tooling coverage.** Slow or sprawling suites for low-risk
+  helper scripts whose failure cannot affect releases, credentials, budgets, or
+  user output.
 
 ### Browser tests
 
