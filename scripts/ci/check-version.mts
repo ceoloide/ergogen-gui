@@ -13,10 +13,18 @@
 // and the tip of its base branch, and ci.yaml passes HEAD^1, that tip, as the
 // base.
 //
+// A version that a pull request may raise is compared with the version that the
+// app shows at the base, which gui-version.mts counts from the history. So only
+// that case needs the history back to the last change of the version.
+//
 // It exits 1 when the version breaks the rule, and 2 when it cannot read a
-// commit or a version, or cannot merge the head into the base.
+// commit, a version or the history, or cannot merge the head into the base.
 import { execFileSync } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { readGuiVersion } from './gui-version.mts';
 
 /**
  * A change to a file that matches `files` changes the web app, unless the file
@@ -31,7 +39,7 @@ export const changesWebApp = (path: string) =>
   webApp.files.some((pattern) => pattern.test(path)) &&
   !webApp.tests.some((pattern) => pattern.test(path));
 
-/** The check cannot read a commit or a version, or cannot merge. */
+/** The check cannot read a commit, a version or the history, or cannot merge. */
 export class CannotCheckError extends Error {}
 
 interface Version {
@@ -75,30 +83,45 @@ export interface VersionCheck {
   base: string;
   pullRequest: string;
   changesWebApp: boolean;
+  /**
+   * The version that the app shows at the base, when the pull request may raise
+   * the version and does so.
+   */
+  shown: string | undefined;
   /** The versions that the rule accepts for the pull request. */
   accepted: string[];
   passed: boolean;
 }
 
+/**
+ * Checks the version of a pull request. `readShownVersion` returns the version
+ * that the app shows at the base. A raise starts above it, because the app has
+ * already shown each version up to it.
+ */
 export function checkVersion(
   base: unknown,
   pullRequest: unknown,
-  changedFiles: readonly string[]
+  changedFiles: readonly string[],
+  readShownVersion: () => string
 ): VersionCheck {
-  const baseVersion = parseVersion(base, 'the base');
+  const baseVersion = format(parseVersion(base, 'the base'));
   const pullRequestVersion = format(
     parseVersion(pullRequest, 'the pull request')
   );
   const changes = changedFiles.some(changesWebApp);
-  const steps = stepsAbove(baseVersion).map(format);
-  // The first step is the next patch.
-  const accepted = changes
-    ? steps.slice(0, 1)
-    : [format(baseVersion), ...steps];
+  const accepted = [baseVersion];
+  let shown: string | undefined;
+  if (!changes && pullRequestVersion !== baseVersion) {
+    shown = readShownVersion();
+    accepted.push(
+      ...stepsAbove(parseVersion(shown, 'the app at the base')).map(format)
+    );
+  }
   return {
-    base: format(baseVersion),
+    base: baseVersion,
     pullRequest: pullRequestVersion,
     changesWebApp: changes,
+    shown,
     accepted,
     passed: accepted.includes(pullRequestVersion),
   };
@@ -109,16 +132,15 @@ const anyOf = (versions: string[]) =>
 
 /** The verdict, with the versions that the rule accepts when it fails. */
 export function renderVerdict(check: VersionCheck): string {
-  const { base, pullRequest, accepted } = check;
+  const { base, pullRequest, shown, accepted } = check;
+  if (pullRequest === base) {
+    return `Version ${pullRequest} passes. It is the version of the base.`;
+  }
   const rule = check.changesWebApp
-    ? `The pull request changes the web app, so it must raise the patch number of ${base}, the version of the base, by one: ${anyOf(accepted)}.`
-    : `The pull request does not change the web app, so its version must be ${base}, the version of the base, or one step above it: ${anyOf(accepted)}.`;
+    ? `The pull request changes the web app, so it must keep ${base}, the version of the base. The build raises the patch number.`
+    : `The pull request does not change the web app, so its version must be ${base}, the version of the base, or one step above ${shown}, the version that the app shows at the base: ${anyOf(accepted.slice(1))}.`;
   if (check.passed) return `Version ${pullRequest} passes. ${rule}`;
-  return [
-    `Version ${pullRequest} fails. ${rule}`,
-    'A pull request that falls behind its base raises the version again from the new base.',
-    'See the section "## Version" of DEVELOPMENT.md.',
-  ].join(' ');
+  return `Version ${pullRequest} fails. ${rule} See the section "## Version" of DEVELOPMENT.md.`;
 }
 
 interface Comparison {
@@ -202,6 +224,44 @@ function readComparison(
   };
 }
 
+/**
+ * The version that the app shows at `commit`, whose package.json has `version`.
+ * readGuiVersion counts from the HEAD of a checkout, so this gives it a
+ * temporary worktree of the commit that holds only package.json.
+ */
+function readShownVersionAt(
+  directory: string,
+  commit: string,
+  version: unknown
+): string {
+  const temporary = mkdtempSync(join(tmpdir(), 'check-version-base-'));
+  const worktree = join(temporary, 'base');
+  const gitWorktree = (...args: string[]) =>
+    execFileSync('git', ['worktree', ...args], {
+      cwd: directory,
+      stdio: 'pipe',
+    });
+  try {
+    gitWorktree('add', '--no-checkout', '--detach', worktree, commit);
+    try {
+      writeFileSync(
+        join(worktree, 'package.json'),
+        JSON.stringify({ version })
+      );
+      // As in CI, a history that is too short is an error, not a warning.
+      return readGuiVersion(worktree, { CI: 'true' });
+    } finally {
+      gitWorktree('remove', '--force', worktree);
+    }
+  } catch (error) {
+    throw new CannotCheckError(
+      `Cannot read the version that the app shows at the base. ${(error as Error).message}`
+    );
+  } finally {
+    rmSync(temporary, { recursive: true, force: true });
+  }
+}
+
 function main() {
   const [base = 'origin/main', head = 'HEAD'] = process.argv.slice(2);
   const print = (text: string) =>
@@ -211,7 +271,13 @@ function main() {
     const check = checkVersion(
       comparison.base,
       comparison.pullRequest,
-      comparison.changedFiles
+      comparison.changedFiles,
+      () =>
+        readShownVersionAt(
+          process.cwd(),
+          comparison.baseCommit,
+          comparison.base
+        )
     );
     print(
       `Base ${base} (${comparison.baseCommit.slice(0, 12)}) has version ${check.base}.`
