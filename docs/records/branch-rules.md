@@ -10,8 +10,12 @@ the [cutover record](#cutover-record). The ruleset `main: require CI` (ID 272900
 read-only. [Title check and squash merges](#title-check-and-squash-merges)
 changed the ruleset and added the merge settings of the repository. The owner
 applied that change on 2026-12-04 (UTC), and `pnpm check:settings` then
-reported `ENFORCED` and exited 0. Three reviewed payloads define these
-settings, and `pnpm check:settings` reports whether GitHub enforces them:
+reported `ENFORCED` and exited 0. On 2026-12-30 (UTC), the owner applied
+[Merged branches](#merged-branches) and
+[Branches behind main](#branches-behind-main), and `pnpm check:settings`
+reported `ENFORCED` and exited 0 after each change. Three reviewed payloads
+define these settings, and `pnpm check:settings` reports whether GitHub enforces
+them:
 
 - `scripts/ci/ruleset-proposal.json` defines a ruleset for the default branch
   only. It requires a pull request with resolved conversations, merged by
@@ -34,11 +38,9 @@ settings, and `pnpm check:settings` reports whether GitHub enforces them:
 
 While the ruleset is active, nobody can push to `main`, including the owner.
 Merges require passing runs of the required checks on the head of the pull
-request. Until the owner applies
-[Branches behind main](#branches-behind-main), they also require a branch that is
-up to date with `main`, using **Update branch**, `gh pr update-branch`, or a
-rebase. The ruleset does not cover `gh-pages`, so releases and rollbacks are
-unchanged. Open pull requests without such a check are blocked as intended.
+request. The branch may be behind `main`. The ruleset does not cover `gh-pages`,
+so releases and rollbacks are unchanged. Open pull requests without such a check
+are blocked as intended.
 
 ## Limits
 
@@ -466,9 +468,10 @@ it could merge. Two things replace that:
   [Pull request evidence](background.md#pull-request-evidence) describes.
 
 In the ruleset, only `strict_required_status_checks_policy` changes, from `true`
-to `false`. Merging the proposal changes nothing on GitHub. Until step 3,
-`pnpm check:settings` exits 1 because the live value is still `true`. Only the
-owner runs these steps, from a clean checkout of `main` that holds this section.
+to `false`. The owner applied the change on 2026-12-30 (UTC) from `main` at
+`140bb2f`, and `pnpm check:settings` reported `ENFORCED` and exited 0. Run these
+steps again only to re-apply the change after a rollback. Only the owner runs
+them, from a clean checkout of `main` that holds this section.
 
 1. **Wait for one green run on `main`.** The push that merged this section starts
    the first run of `ci.yaml` on `main`. Continue only when it succeeded:
@@ -517,14 +520,14 @@ owner runs these steps, from a clean checkout of `main` that holds this section.
    [Branch rules in DEVELOPMENT.md](../../DEVELOPMENT.md#branch-rules), and from
    `README.md`.
 
-| Record for #706                                 | Value       |
-| ----------------------------------------------- | ----------- |
-| Date and time of step 3 (UTC)                   | Not applied |
-| Commit of `main` in `reviewed-commit`           | Not applied |
-| Green `ci.yaml` run on `main` of step 1         | Not applied |
-| Result of `pnpm check:settings` after step 3    | Not applied |
-| The two pull requests of step 4                 | Not applied |
-| Date and reason of a rollback, if there was one | None        |
+| Record for #706                                 | Value                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Date and time of step 3 (UTC)                   | `2026-12-30T19:55:46Z`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| Commit of `main` in `reviewed-commit`           | `140bb2f5066fe6e09be6fe54bb2d1a58f715ba8a` (`140bb2f`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| Green `ci.yaml` run on `main` of step 1         | [run 52815069116](https://github.com/ceoloide/ergogen-gui/actions/runs/52815069116) on `da9417d` (plus [run 52812215702](https://github.com/ceoloide/ergogen-gui/actions/runs/52812215702) on `c989f8f`)                                                                                                                                                                                                                                                                                                                  |
+| Result of `pnpm check:settings` after step 3    | `ENFORCED` (exit 0; diff against snapshot changed only `strict_required_status_checks_policy` from `true` to `false`)                                                                                                                                                                                                                                                                                                                                                                                                     |
+| The two pull requests of step 4                 | `#743` and `#744` (both cut from `140bb2f`, non-overlapping files; `#743` merged first as `9d673e5` with green `ci.yaml` push [run 52832577890](https://github.com/ceoloide/ergogen-gui/actions/runs/52832577890); `#744` stayed `CLEAN` without updating and merged as `c75e685` with green `ci.yaml` push [run 52836425888](https://github.com/ceoloide/ergogen-gui/actions/runs/52836425888); `pnpm assess:pr 744` was run after merge and passed all artifact, job, and report checks with only the closed-PR notice) |
+| Date and reason of a rollback, if there was one | None                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 
 To roll back, set `repo`, `id`, `ruleset`, and `snap` as in steps 1 and 2,
 without the `mkdir` line, and restore the snapshot:
@@ -543,10 +546,14 @@ the run of `ci.yaml` on `main`, which works with both settings.
 
 The owner decided on #702 to turn on `delete_branch_on_merge`, so GitHub deletes
 the head branch of each pull request when it merges, and to prune the branches
-that earlier merges left behind. Only the owner runs these steps, from a clean
-checkout of `main` that holds this section. Merging the proposal changes nothing
-on GitHub. Until step 1, `pnpm check:settings` exits 1 because
-`repository.delete_branch_on_merge` is `false`.
+that earlier merges left behind. The owner applied step 1 and pruned merged-PR
+remote branches on 2026-12-30 (UTC, `11:37–11:47Z`): `pnpm check:settings`
+reported `ENFORCED` and exited 0, and 242 merged-PR branches were deleted (0
+kept from the prune list; remote branches reduced from 349 to 106, preserving
+`main`, `gh-pages`, `t3/interactive-config-builder`, and `feature/github-auth`).
+Run these steps again only to re-apply the setting after a rollback or prune
+branches again. Only the owner runs them, from a clean checkout of `main` that
+holds this section.
 
 1. **Apply the setting.**
 
@@ -607,6 +614,12 @@ on GitHub. Until step 1, `pnpm check:settings` exits 1 because
 
 5. **Record.** In this section, write the date you applied the setting, the
    result of the check, and the number of branches deleted.
+
+| Record for #702            | Value                                                                                                                                                                        |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Date applied (UTC)         | `2026-12-30` (`11:37–11:47Z`)                                                                                                                                                |
+| `pnpm check:settings`      | `ENFORCED` (exit 0)                                                                                                                                                          |
+| Merged-PR branches deleted | `242` (`0` kept from the prune list; remote branches reduced from `349` to `106`, preserving `main`, `gh-pages`, `t3/interactive-config-builder`, and `feature/github-auth`) |
 
 ### Restoring a branch
 
