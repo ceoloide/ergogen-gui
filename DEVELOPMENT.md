@@ -1484,10 +1484,9 @@ fail `conventional-commits`, so rename both as
 [Commit messages](#commit-messages) describes. A Dependabot pull request has a
 title such as `chore(deps): bump ...` from the prefix in
 `.github/dependabot.yml`, and one commit with the same subject, so both pass.
-`title.yaml` needs no secret, so it also runs for Dependabot. To bring a
-Dependabot pull request up to date, comment `@dependabot rebase`. **Update
-branch** adds a commit by someone else, after which Dependabot no longer
-rebases that pull request.
+`title.yaml` needs no secret, so it also runs for Dependabot.
+[Dependabot updates](#dependabot-updates) describes how to bring a Dependabot
+pull request up to date.
 
 The ruleset checks only the names and conclusions of the required checks, so
 review every change to workflows and scripts. As the owner, run
@@ -1511,6 +1510,13 @@ Every other npm update gets a pull request of its own, which a person merges.
 An entry under `ignore` holds a package back, and its comment says when to
 remove it.
 
+Both entries set `rebase-strategy: disabled`, so Dependabot rebases no pull
+request on its own, and a push to `main` causes no new CI run on the open ones.
+Ask for a rebase only when a pull request needs it, such as to resolve a conflict
+with `main`: comment `@dependabot rebase` on it. Do not use **Update branch**,
+which adds a commit by someone else, after which Dependabot no longer rebases
+that pull request.
+
 `dependabot-auto-merge.yaml` turns on auto-merge, with squash, for a pull
 request that Dependabot opened and last pushed, when `dependabot/fetch-metadata`
 reports only minor and patch updates of npm development dependencies. It never
@@ -1527,8 +1533,7 @@ a failed required check blocks it. Note these limits:
   by a person tests and releases it, or
   [release main again](#releasing-main-again).
 - While the ruleset requires a branch that is up to date with `main`, a pull
-  request that falls behind waits until Dependabot rebases it, on its weekly run
-  or after the comment `@dependabot rebase`.
+  request that falls behind waits for the comment `@dependabot rebase`.
 - Auto-merge stays on when someone with write access pushes to the pull request.
   To stop it, run `gh pr merge --disable-auto <number>`. The next push by
   Dependabot, such as a rebase, turns it on again. To hold an update, close the
