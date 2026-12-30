@@ -55,6 +55,7 @@
     "test:e2e:root": "PLAYWRIGHT_PROJECTS=root playwright test",
     "test:reports": "node scripts/ci/check-reports.mts",
     "assess:pr": "node scripts/ci/assess-pr.mts",
+    "check:bundle": "node scripts/ci/check-bundle.mts",
     "check:settings": "node scripts/ci/check-settings.mts",
     "check:survivors": "node scripts/ci/check-survivors.mts",
     "check:title": "node scripts/ci/check-title.mts",
