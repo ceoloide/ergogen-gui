@@ -2,7 +2,7 @@ import {
   compressToEncodedURIComponent,
   decompressFromEncodedURIComponent,
 } from 'lz-string';
-import guiPkg from '../../package.json';
+import { GUI_VERSION } from './guiVersion';
 import { getFullErgogenVersion } from './version';
 
 /**
@@ -22,7 +22,7 @@ export interface ShareableConfig {
  *
  * @param config - The YAML/JSON configuration string
  * @param injections - Optional array of injections (footprints, templates, etc.)
- * @param guiVersion - Optional override for GUI version (defaults to package.json version)
+ * @param guiVersion - Optional override for GUI version (defaults to the version of this build)
  * @param ergogenVersion - Optional override for Ergogen version (defaults to resolved env version)
  * @returns Encoded and compressed string suitable for URI fragment
  */
@@ -36,7 +36,7 @@ export const encodeConfig = (
     config,
     // Include all injections if present
     ...(injections && injections.length > 0 ? { injections } : {}),
-    guiVersion: guiVersion || guiPkg.version,
+    guiVersion: guiVersion || GUI_VERSION,
     ergogenVersion:
       ergogenVersion ||
       getFullErgogenVersion(import.meta.env.VITE_ERGOGEN_VERSION),

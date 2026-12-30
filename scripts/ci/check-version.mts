@@ -27,7 +27,7 @@ const webApp = {
   tests: [/^src\/.+\.test\.tsx?$/, /^src\/setupTests\.tsx$/],
 };
 
-const changesWebApp = (path: string) =>
+export const changesWebApp = (path: string) =>
   webApp.files.some((pattern) => pattern.test(path)) &&
   !webApp.tests.some((pattern) => pattern.test(path));
 
@@ -43,7 +43,7 @@ interface Version {
 /** Three numbers separated by dots, each without a leading zero. */
 const versionPattern = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 
-function parseVersion(value: unknown, source: string): Version {
+export function parseVersion(value: unknown, source: string): Version {
   const match = typeof value === 'string' ? versionPattern.exec(value) : null;
   if (!match) {
     const found =

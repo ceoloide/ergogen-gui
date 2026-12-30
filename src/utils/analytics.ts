@@ -1,4 +1,3 @@
-import guiPkg from '../../package.json';
 import { diagnosticCatalog, type DiagnosticCode } from '../diagnostics/catalog';
 import {
   DiagnosticError,
@@ -6,6 +5,7 @@ import {
   formatDiagnostic,
   type DiagnosticLocation,
 } from '../diagnostics/diagnostic';
+import { GUI_VERSION } from './guiVersion';
 import { getFullErgogenVersion } from './version';
 
 interface NavigatorStandalone extends Navigator {
@@ -394,7 +394,7 @@ export const trackEvent = (
     window.gtag('set', pageParams);
     window.gtag('event', eventName, {
       ...pageParams,
-      gui_version: guiPkg.version,
+      gui_version: GUI_VERSION,
       ergogen_version: getFullErgogenVersion(
         import.meta.env.VITE_ERGOGEN_VERSION
       ),

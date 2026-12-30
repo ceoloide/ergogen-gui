@@ -14,6 +14,7 @@ import { prepareBuild } from '../scripts/ci/e2e-build-cache.mts';
 
 describe('prepareBuild', () => {
   let root: string;
+  let guiVersion: string;
 
   const write = (path: string, content: string) => {
     mkdirSync(dirname(join(root, path)), { recursive: true });
@@ -39,11 +40,12 @@ describe('prepareBuild', () => {
   const prepare = (buildId: string, baseEnv: NodeJS.ProcessEnv = {}) =>
     prepareBuild(
       { outDir: 'dist', env: { VITE_BUILD_ID: buildId } },
-      { root, baseEnv, runBuild }
+      { root, baseEnv, guiVersion: () => guiVersion, runBuild }
     );
 
   beforeEach(() => {
     root = mkdtempSync(join(tmpdir(), 'e2e-build-cache-'));
+    guiVersion = '0.1.0';
     write('src/app.ts', 'first');
     write('public/icon.svg', '<svg/>');
     write('package.json', '{}');
@@ -78,6 +80,7 @@ describe('prepareBuild', () => {
     ['a new module', () => write('src/new/module.ts', '')],
     ['a removed asset', () => rmSync(join(root, 'public/icon.svg'))],
     ['a changed package.json', () => write('package.json', '{"a":1}')],
+    ['a new version of the app', () => (guiVersion = '0.1.1')],
     ['a new .env file', () => write('.env.local', 'VITE_GTAG_ID=G-1')],
     [
       'a changed engine',

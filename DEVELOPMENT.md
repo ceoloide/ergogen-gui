@@ -348,8 +348,9 @@ which prepares the engine and then `dist/` and `dist-subpath/` at the same time.
 It keeps a copy of each build in `node_modules/.cache/e2e-builds`, with a hash of
 everything that the build reads: `src/`, `public/`, `index.html`, the Vite and
 TypeScript configuration, the `.env` files, the package files, the installed
-packages, the prepared engine, the Node.js version, and the environment
-variables of the build. The next run reuses the copy when the hash is the same,
+packages, the prepared engine, the Node.js version, the environment variables of
+the build, and the app version that `scripts/ci/gui-version.mts` computes from
+the Git history. The next run reuses the copy when the hash is the same,
 and gives it a new build ID as `scripts/ci/stamp-build-id.mts` does. Any other
 run builds again. The output says `reused` or `built` for each build.
 
@@ -375,7 +376,10 @@ build-time settings:
   `deploy.yaml` against local Git repositories and a loopback server that
   answers like GitHub Pages, as
   [Release tests](docs/records/background.md#release-tests) details.
-- `tests/build-version.test.ts` checks build-time engine identity.
+- `tests/build-version.test.ts` checks build-time engine identity and that the
+  build gets the app version from `scripts/ci/gui-version.mts`.
+- `tests/gui-version.test.ts` checks how that script counts the commits of
+  temporary Git repositories.
 - `tests/analytics-tag-id.test.ts` checks the build-time analytics tag ID.
 - `tests/markdown-links.test.ts` checks that every relative link in Markdown
   files reaches an existing file and heading.
@@ -1155,6 +1159,10 @@ GitHub Actions runs validation and deployment under these rules:
   [Configuration in README.md](README.md#configuration). `ci.yaml`,
   `deploy.yaml`, and `vite.config.mts` read the analytics tag ID only from
   `VITE_GTAG_ID`.
+- Every job that runs Vite or Vitest checks out the full history with
+  `fetch-depth: 0`, because `scripts/ci/gui-version.mts` counts commits for the
+  app version. It fails in CI when the history does not reach the last change of
+  the version. Elsewhere, it warns and uses the version of `package.json`.
 - Actions are pinned by commit SHA and updated by Dependabot with a seven-day
   cooldown. Update `tests/workflow-security.test.ts` with any workflow change.
   [CI background](docs/records/background.md#ci-and-deployment) lists what it

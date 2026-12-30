@@ -1,7 +1,11 @@
 import { availableParallelism } from 'node:os';
 import { defineConfig, type ViteUserConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
-import { engineAliases, monacoFiles } from './vite.config.mts';
+import {
+  engineAliases,
+  guiVersionDefine,
+  monacoFiles,
+} from './vite.config.mts';
 
 // Tests that assert what the canonical engine generates. They run unless
 // ERGOGEN_VERSION selects another engine, as a deployment override does; that
@@ -26,6 +30,7 @@ const browserConfig = async (): Promise<ViteUserConfig> => {
   const { playwright } = await import('@vitest/browser-playwright');
   return {
     resolve: { alias: engineAliases },
+    define: guiVersionDefine(),
     plugins: [monacoFiles(), react()],
     // Vite bundles the packages that the tests import before they run, and
     // reloads a running test, which can then fail, when it finds one more. It
@@ -69,6 +74,7 @@ export default defineConfig(async ({ mode }) => {
 
   return {
     resolve: { alias: engineAliases },
+    define: guiVersionDefine(),
     plugins: [react()],
     test: {
       globals: true,

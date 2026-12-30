@@ -2,6 +2,13 @@
 
 import type { DetailedHTMLProps, HTMLAttributes } from 'react';
 
+declare global {
+  interface ImportMetaEnv {
+    /** The version of the app, which vite.config.mts computes. */
+    readonly VITE_GUI_VERSION: string;
+  }
+}
+
 declare module 'react' {
   namespace JSX {
     interface IntrinsicElements {

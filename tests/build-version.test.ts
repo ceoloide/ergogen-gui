@@ -4,6 +4,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { loadConfigFromFile } from 'vite';
+import { readGuiVersion } from '../scripts/ci/gui-version.mts';
 
 const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const manifest = JSON.parse(
@@ -34,6 +35,20 @@ it('keeps the canonical engine identity without repository-variable metadata', a
   expect(
     JSON.parse(loaded!.config.define!['import.meta.env.VITE_ERGOGEN_VERSION'])
   ).toBe(manifest.dependencies.ergogen);
+});
+
+it('gives the app the version computed from Git, whatever the environment says', async () => {
+  // Arrange
+  vi.stubEnv('VITE_GUI_VERSION', '99.0.0');
+  // Act
+  const loaded = await loadConfigFromFile(
+    { command: 'build', mode: 'test' },
+    resolve(projectRoot, 'vite.config.mts')
+  );
+  // Assert
+  expect(
+    JSON.parse(loaded!.config.define!['import.meta.env.VITE_GUI_VERSION'])
+  ).toBe(readGuiVersion(projectRoot));
 });
 
 it.each(versionKeys)(

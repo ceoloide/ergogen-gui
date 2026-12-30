@@ -19,8 +19,8 @@ import BulkDownloadDialog from './molecules/BulkDownloadDialog';
 import { trackError, trackEvent } from './utils/analytics';
 import { reportRejection } from './utils/reportRejection';
 import * as serviceWorkerRegistration from './serviceWorkerRegistration';
-import guiPkg from '../package.json';
 import { installedEngineVersion } from './utils/engineRequirements';
+import { GUI_VERSION } from './utils/guiVersion';
 import {
   parseVersion,
   compareVersions,
@@ -374,7 +374,7 @@ const AppContent = ({
     sharedGui?: string,
     sharedErgogen?: string
   ): VersionCompatibilityReport => {
-    const currentGui = guiPkg.version;
+    const currentGui = GUI_VERSION;
     const currentErgogen = getFullErgogenVersion(
       import.meta.env.VITE_ERGOGEN_VERSION
     );
