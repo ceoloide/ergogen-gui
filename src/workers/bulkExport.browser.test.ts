@@ -90,6 +90,7 @@ describe('exportConfigsProgressively in a browser', () => {
   it('respects stlPreview=false and stlPreview=true in full compilation mode', async () => {
     // Arrange
     const configs = [{ name: 'BoardA', config: CASE }];
+    const terminate = vi.spyOn(Worker.prototype, 'terminate');
 
     // Act
     const without = await exportArchive(configs);
@@ -104,6 +105,8 @@ describe('exportConfigsProgressively in a browser', () => {
     // The 12 triangles of a box, in 50 bytes each after a header of 84.
     const stl = await withStl.files[`${cases}left.stl`]?.async('uint8array');
     expect(stl).toHaveLength(84 + 12 * 50);
+    // Two Ergogen workers and one JSCAD worker ran, and none stays alive.
+    expect(new Set(terminate.mock.contexts).size).toBe(3);
   });
 
   it('filters worker injections by feature flags while keeping user injections in archive and sends debug option', async () => {
@@ -134,6 +137,7 @@ describe('exportConfigsProgressively in a browser', () => {
       expect.objectContaining({
         injectionInput: [footprint],
         options: { debug: true },
+        requestId: expect.stringMatching(/^export-compile-/),
       }),
     ]);
     expect(

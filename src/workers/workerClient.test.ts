@@ -1,21 +1,27 @@
 // @vitest-environment node
 import { getEventListeners } from 'node:events';
 import { assert } from 'vitest';
-import { createWorkerClient } from './workerClient';
+import {
+  createVersionedWorkerClient,
+  createWorkerClient,
+} from './workerClient';
 
 type TestRequest = { type: 'double'; value: number; requestId: string };
 type TestResponse =
   | { type: 'success'; result: number; requestId: string }
   | { type: 'error'; error: string; requestId: string };
 
-/** A client whose worker is a fake that answers only when a test makes it. */
+/** A fake worker, which answers only when a test makes it. */
+const createFakeWorker = <Message>() => ({
+  postMessage: vi.fn<(message: Message) => void>(),
+  terminate: vi.fn<() => void>(),
+  onmessage: null as ((event: { data: unknown }) => void) | null,
+  onerror: null as ((event: { message: string }) => void) | null,
+});
+
+/** A client of a fake worker. */
 const setup = () => {
-  const worker = {
-    postMessage: vi.fn<(message: TestRequest) => void>(),
-    terminate: vi.fn<() => void>(),
-    onmessage: null as ((event: { data: unknown }) => void) | null,
-    onerror: null as ((event: { message: string }) => void) | null,
-  };
+  const worker = createFakeWorker<TestRequest>();
   const client = createWorkerClient<TestRequest, TestResponse>(
     worker as unknown as Worker,
     'test-double-'
@@ -238,5 +244,64 @@ describe('createWorkerClient', () => {
       reason: 'cancelled',
     });
     await expect(late.response).rejects.toMatchObject({ reason: 'cancelled' });
+  });
+});
+
+describe('createVersionedWorkerClient', () => {
+  type VersionedRequest = {
+    type: 'double';
+    value: number;
+    configVersion: number;
+  };
+  type VersionedResponse = {
+    type: 'success' | 'error';
+    result?: number;
+    error?: string;
+    configVersion: number;
+  };
+
+  const setupVersioned = () => {
+    const worker = createFakeWorker<VersionedRequest>();
+    const client = createVersionedWorkerClient<
+      VersionedRequest,
+      VersionedResponse
+    >(worker as unknown as Worker);
+    const first = client.request({ type: 'double', value: 1 });
+    const second = client.request({ type: 'double', value: 2 });
+    const versions = worker.postMessage.mock.calls.map(
+      ([{ configVersion }]) => configVersion
+    );
+    return {
+      first,
+      second,
+      versions,
+      reply: (data: object) => worker.onmessage?.({ data }),
+    };
+  };
+
+  it('matches answers to their requests by config version', async () => {
+    // Arrange
+    const { first, second, versions, reply } = setupVersioned();
+
+    // Act
+    reply({ type: 'success', result: 4, configVersion: versions[1] });
+    reply({ type: 'success', result: 2, configVersion: versions[0] });
+
+    // Assert
+    await expect(first.response).resolves.toMatchObject({ result: 2 });
+    await expect(second.response).resolves.toMatchObject({ result: 4 });
+  });
+
+  it('answers every pending request with an error that names no version', async () => {
+    // Arrange
+    const { first, second, reply } = setupVersioned();
+    const failure = { type: 'error', error: 'JSCAD worker error' };
+
+    // Act
+    reply(failure);
+
+    // Assert
+    await expect(first.response).resolves.toEqual(failure);
+    await expect(second.response).resolves.toEqual(failure);
   });
 });

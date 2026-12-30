@@ -4,7 +4,7 @@
     "message": "Compute the value during render, or do the work in the event handler that causes it. To subscribe to a store outside React, use useSyncExternalStore."
   },
   "set_timeout": {
-    "ceiling": 16,
+    "ceiling": 14,
     "message": "Call the function in the event handler instead of on a zero-delay timer. To stop waiting after a delay, pass AbortSignal.timeout(ms). To delay a change in a component, use useTimeoutFn from react-use, which clears its timer on unmount."
   },
   "local_storage": {
