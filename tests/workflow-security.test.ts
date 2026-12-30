@@ -59,7 +59,7 @@ interface Job {
 interface Workflow {
   on: Record<string, unknown>;
   permissions: Record<string, string>;
-  concurrency?: { group: string; 'cancel-in-progress': boolean };
+  concurrency?: { group: string; 'cancel-in-progress': boolean | string };
   jobs: Record<string, Job>;
 }
 
@@ -226,7 +226,10 @@ describe('HC-013a deployment policy', () => {
       },
       repository_dispatch: null,
     });
-    expect(ci.on).toEqual({ pull_request: null });
+    expect(ci.on).toEqual({
+      pull_request: null,
+      push: { branches: ['main'] },
+    });
     expect(Object.keys(deployment.jobs).sort()).toEqual([
       'build',
       'deploy',
@@ -599,9 +602,11 @@ describe('HC-013a deployment policy', () => {
 
   it('keeps PRs and non-main builds outside production serialization', () => {
     // Assert
+    // Each push to main has a group of its own, so no run waits for another
+    // one or cancels it.
     expect(ci.concurrency).toEqual({
-      group: 'ci-${{ github.event.pull_request.number }}',
-      'cancel-in-progress': true,
+      group: 'ci-${{ github.event.pull_request.number || github.sha }}',
+      'cancel-in-progress': "${{ github.event_name == 'pull_request' }}",
     });
     for (const job of Object.values(ci.jobs)) {
       expect(job.concurrency).toBeUndefined();
@@ -819,7 +824,10 @@ describe('pull request title check', () => {
     // Assert: a body edit fires "edited", so it reruns only this job.
     expect(Object.keys(title.jobs)).toEqual(['conventional-commits']);
     expect(Object.keys(ci.jobs)).toEqual(ciJobIds);
-    expect(ci.on).toEqual({ pull_request: null });
+    expect(ci.on).toEqual({
+      pull_request: null,
+      push: { branches: ['main'] },
+    });
   });
 
   it('reads no secret and writes nothing to GitHub', () => {
@@ -2020,7 +2028,7 @@ describe('deployment engine selection', () => {
 });
 
 describe('HC-014 validation evidence contract', () => {
-  const head = '${{ github.event.pull_request.head.sha }}';
+  const head = '${{ github.event.pull_request.head.sha || github.sha }}';
   const attempt = '${{ github.run_attempt }}';
   const shard = '${{ matrix.shard }}';
   const steps = (id: string) => ci.jobs[id]?.steps ?? [];
@@ -2144,12 +2152,13 @@ describe('HC-014 validation evidence contract', () => {
   );
 
   it.each(jobs)(
-    'names the reports artifact of %s after the PR head, the attempt, the job and the shard',
+    'names the reports artifact of %s after the PR head or the pushed commit, the attempt, the job and the shard',
     (id, job) => {
       // Arrange
       const upload = step(id, 'Upload validation reports');
 
-      // Assert: github.sha would be the temporary merge commit instead.
+      // Assert: in a pull request, github.sha is the temporary merge commit,
+      // so only a push to main uses it.
       expect(upload?.uses?.startsWith('actions/upload-artifact@')).toBe(true);
       expect(upload?.if).toBe('${{ !cancelled() }}');
       expect(upload?.with?.name).toBe(
@@ -2233,7 +2242,7 @@ describe('HC-015 branch ruleset proposal', () => {
     // Assert
     expect(Object.keys(title.jobs)).toEqual(['conventional-commits']);
     expect(rule('required_status_checks')).toEqual({
-      strict_required_status_checks_policy: true,
+      strict_required_status_checks_policy: false,
       do_not_enforce_on_create: false,
       required_status_checks: [
         { context: 'conventional-commits', integration_id: githubActionsAppId },
