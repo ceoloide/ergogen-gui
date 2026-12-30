@@ -83,12 +83,7 @@ import {
   type AutoroutingSettings,
 } from '../utils/jlcpcbRules';
 
-import {
-  CONFIG_LOCAL_STORAGE_KEY,
-  MULTI_CONFIG_STORAGE_KEY,
-  LEGACY_STORAGE_CONFIG_KEY,
-  ANALYTICS_DEBOUNCE_DELAY,
-} from './constants';
+import { ANALYTICS_DEBOUNCE_DELAY } from './constants';
 import {
   filterInjectionsByFeatureFlags,
   getSkippedInjectionsWarning,
@@ -96,12 +91,21 @@ import {
   preparePreviewConfig,
 } from '../utils/generationHelpers';
 import type { ConflictResolutionStrategy } from '../utils/injections';
+import type { StorageError, StorageResult } from '../storage/browserStorage';
 import {
   migrateConfigStorage,
+  readStoredConfigs,
+  readStoredVersion,
+  saveStoredConfigs,
+  writeMigratedConfigs,
   type MultiConfigContainer,
   type SavedConfig,
-  type StoredConfigs,
-} from '../utils/configStorage';
+} from '../storage/configStorage';
+import {
+  pruneDeletedConfigs,
+  saveDeletedConfig,
+} from '../storage/deletedConfigs';
+import { INJECTIONS_STORAGE_KEY, SETTINGS_STORAGE_KEY } from '../storage/keys';
 
 import { Results } from '../types/results';
 
@@ -330,84 +334,25 @@ const getNextIndexForPattern = (
   return maxVal + 1;
 };
 
-interface DeletedConfig extends SavedConfig {
-  deletedAt: string;
-}
-
-const STORAGE_KEY_DELETED = 'ergogen:deleted-config';
-
-const reportStorageError = (error: unknown) =>
+const reportStorageError = ({ cause }: StorageError) =>
   trackError(
-    error instanceof Error ? error : String(error),
+    cause instanceof Error ? cause : String(cause),
     false,
     'config_storage',
     'CONFIG_STORAGE_FAILED'
   );
 
-const saveToDeletedStorage = (config: SavedConfig) => {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY_DELETED);
-    const data: { version: number; configs: DeletedConfig[] } = {
-      version: 1,
-      configs: [],
-    };
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (parsed && Array.isArray(parsed.configs)) {
-        data.configs = parsed.configs;
-        if (parsed.version !== undefined) {
-          data.version = parsed.version;
-        }
-      }
-    }
-    const deletedRecord: DeletedConfig = {
-      ...config,
-      deletedAt: new Date().toISOString(),
-    };
-    data.configs.push(deletedRecord);
-    localStorage.setItem(STORAGE_KEY_DELETED, JSON.stringify(data));
-  } catch (err) {
-    reportStorageError(err);
-  }
+const reportStorageFailure = (result: StorageResult<unknown>) => {
+  if (!result.ok) reportStorageError(result.error);
 };
 
-const pruneDeletedConfigs = () => {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY_DELETED);
-    if (!raw) return;
-    const parsed = JSON.parse(raw);
-    if (!parsed || !Array.isArray(parsed.configs)) return;
-
-    let configs: DeletedConfig[] = parsed.configs;
-    const now = Date.now();
-    const ninetyDaysMs = 90 * 24 * 60 * 60 * 1000;
-
-    // 1. Remove if older than 90 days (by deletedAt date)
-    configs = configs.filter((c) => {
-      const deletedTime = new Date(c.deletedAt).getTime();
-      return now - deletedTime <= ninetyDaysMs;
-    });
-
-    // 2. If more than 100 configs, delete the oldest ones (by last modified date / updatedAt) until 100 remain
-    if (configs.length > 100) {
-      // Sort by updatedAt ascending (oldest first)
-      configs.sort((a, b) => {
-        const timeA = new Date(a.updatedAt).getTime();
-        const timeB = new Date(b.updatedAt).getTime();
-        return timeA - timeB;
-      });
-      // slice the last 100 (which are the newest)
-      configs = configs.slice(configs.length - 100);
-    }
-
-    const data = {
-      version: parsed.version || 1,
-      configs,
-    };
-    localStorage.setItem(STORAGE_KEY_DELETED, JSON.stringify(data));
-  } catch (err) {
-    reportStorageError(err);
-  }
+/**
+ * For the configurations themselves. The caller must not go on as if they were
+ * loaded or saved, so this throws what the browser threw.
+ */
+const valueOrThrow = <T,>(result: StorageResult<T>): T => {
+  if (!result.ok) throw result.error.cause;
+  return result.value;
 };
 
 type ErgogenClient = ReturnType<
@@ -455,23 +400,14 @@ const saveMultiConfigToStorage = (
   version: number = 2
 ) => {
   if (typeof window === 'undefined') return;
-  const container: MultiConfigContainer = {
-    version,
-    activeConfigId,
-    configs,
-  };
-  localStorage.setItem(MULTI_CONFIG_STORAGE_KEY, JSON.stringify(container));
+  valueOrThrow(saveStoredConfigs({ version, activeConfigId, configs }));
 };
 
 const migrateLegacyConfig = (): MultiConfigContainer => {
   if (typeof window === 'undefined') {
     return { version: 2, activeConfigId: null, configs: [] };
   }
-  const stored: StoredConfigs = {
-    multiConfig: localStorage.getItem(MULTI_CONFIG_STORAGE_KEY),
-    legacyConfig: localStorage.getItem(LEGACY_STORAGE_CONFIG_KEY),
-    singleConfig: localStorage.getItem(CONFIG_LOCAL_STORAGE_KEY),
-  };
+  const stored = valueOrThrow(readStoredConfigs());
   const migration = migrateConfigStorage(
     stored,
     new Date().toISOString(),
@@ -480,17 +416,7 @@ const migrateLegacyConfig = (): MultiConfigContainer => {
   if (migration.readError) {
     reportStorageError(migration.readError);
   }
-  const keys = [
-    [MULTI_CONFIG_STORAGE_KEY, 'multiConfig'],
-    [LEGACY_STORAGE_CONFIG_KEY, 'legacyConfig'],
-    [CONFIG_LOCAL_STORAGE_KEY, 'singleConfig'],
-  ] as const;
-  for (const [key, field] of keys) {
-    const text = migration.stored[field];
-    if (text === stored[field]) continue;
-    if (text === null) localStorage.removeItem(key);
-    else localStorage.setItem(key, text);
-  }
+  valueOrThrow(writeMigratedConfigs(stored, migration.stored));
   return migration.container;
 };
 
@@ -510,24 +436,15 @@ const ConfigContextProvider = ({
 }: Props) => {
   const [hadLegacyConfig] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
-    const legacy1 = localStorage.getItem(LEGACY_STORAGE_CONFIG_KEY);
-    const legacy2 = localStorage.getItem(CONFIG_LOCAL_STORAGE_KEY);
-    return !!(legacy1 || legacy2);
+    const { legacyConfig, singleConfig } = valueOrThrow(readStoredConfigs());
+    return !!(legacyConfig || singleConfig);
   });
 
   const [loadedVersion] = useState<number>(() => {
     if (typeof window === 'undefined') return 2;
-    const stored = localStorage.getItem(MULTI_CONFIG_STORAGE_KEY);
-    if (stored) {
-      try {
-        const parsed = JSON.parse(stored);
-        if (parsed && typeof parsed.version === 'number') {
-          return parsed.version;
-        }
-      } catch (err) {
-        console.warn('Failed to parse loaded version:', err);
-      }
-    }
+    const version = readStoredVersion();
+    if (version.ok) return version.value;
+    console.warn('Failed to parse loaded version:', version.error.cause);
     return 1;
   });
 
@@ -664,7 +581,7 @@ const ConfigContextProvider = ({
   }, [flushPendingGenerationEvent]);
 
   const [injectionInput, setInjectionInput] = useLocalStorage<string[][]>(
-    'ergogen:injection',
+    INJECTIONS_STORAGE_KEY,
     initialInjectionInput
   );
   const [error, setError] = useState<string | null>(null);
@@ -732,7 +649,7 @@ const ConfigContextProvider = ({
     resetRouting();
   }, [resetRouting]);
   const [settings, setSettings] = useLocalStorage<StoredSettings>(
-    'ergogen:settings',
+    SETTINGS_STORAGE_KEY,
     getDefaultSettings()
   );
 
@@ -1217,7 +1134,7 @@ const ConfigContextProvider = ({
 
   // Effect to prune deleted configs on load
   useEffect(() => {
-    pruneDeletedConfigs();
+    reportStorageFailure(pruneDeletedConfigs(new Date()));
   }, []);
 
   /**
@@ -2104,7 +2021,7 @@ const ConfigContextProvider = ({
       }
 
       if (deletedConfigObj) {
-        saveToDeletedStorage(deletedConfigObj);
+        reportStorageFailure(saveDeletedConfig(deletedConfigObj, new Date()));
         void deleteConfigRoutedPcbs(id);
       }
 
@@ -2136,7 +2053,7 @@ const ConfigContextProvider = ({
   }, [storePreview]);
 
   const handlePruneDeletedConfigs = useCallback(() => {
-    pruneDeletedConfigs();
+    reportStorageFailure(pruneDeletedConfigs(new Date()));
   }, []);
 
   const activeConfigName = useMemo(() => {
@@ -2238,7 +2155,10 @@ const ConfigContextProvider = ({
    * Effect to process the input configuration whenever it or the auto-generation settings change.
    */
   useEffect(() => {
-    localStorage.setItem('ergogen:injection', JSON.stringify(injectionInput));
+    localStorage.setItem(
+      INJECTIONS_STORAGE_KEY,
+      JSON.stringify(injectionInput)
+    );
     if (autoGen && !showSettings) {
       processInput(configInputState, injectionInput, {
         pointsonly: !autoGen3D,

@@ -14,6 +14,7 @@ const LAYER_ORDER = [
   'types',
   'theme',
   'diagnostics',
+  'storage',
   'utils',
   'workers',
   'hooks',

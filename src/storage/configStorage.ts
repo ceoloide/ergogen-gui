@@ -1,3 +1,20 @@
+import {
+  attempt,
+  parseJson,
+  readJson,
+  readText,
+  removeKey,
+  writeJson,
+  writeText,
+  type StorageError,
+  type StorageResult,
+} from './browserStorage';
+import {
+  CONFIG_LOCAL_STORAGE_KEY,
+  LEGACY_STORAGE_CONFIG_KEY,
+  MULTI_CONFIG_STORAGE_KEY,
+} from './keys';
+
 /** A configuration that the app keeps in storage. */
 export interface SavedConfig {
   id: string;
@@ -20,11 +37,11 @@ export interface MultiConfigContainer {
  * key is missing.
  */
 export interface StoredConfigs {
-  /** `ergogen:multi-config`: the container, storage version 1 or 2. */
+  /** The text of MULTI_CONFIG_STORAGE_KEY: the container, storage version 1 or 2. */
   multiConfig: string | null;
-  /** `LOCAL_STORAGE_CONFIG`: editor text of releases from 2022 to October 2025. */
+  /** The text of LEGACY_STORAGE_CONFIG_KEY. */
   legacyConfig: string | null;
-  /** `ergogen:config`: editor text of releases from October 2025 to July 2026. */
+  /** The text of CONFIG_LOCAL_STORAGE_KEY. */
   singleConfig: string | null;
 }
 
@@ -34,7 +51,7 @@ interface ConfigStorageMigration {
   /** The text of each key after the migration. Write back each one that changed. */
   stored: StoredConfigs;
   /** Why the stored container could not be read, when it could not. */
-  readError?: unknown;
+  readError?: StorageError | undefined;
 }
 
 const LEGACY_CONFIG_NAME = 'Legacy Config';
@@ -46,40 +63,50 @@ const emptyContainer = (): MultiConfigContainer => ({
   configs: [],
 });
 
+/** A stored container. Only `version` is checked. */
+interface StoredContainer {
+  version: number;
+  activeConfigId: string | null;
+  configs?: (Omit<SavedConfig, 'createdAt' | 'updatedAt'> &
+    Partial<Pick<SavedConfig, 'createdAt' | 'updatedAt'>>)[];
+}
+
+const isStoredContainer = (value: unknown): value is StoredContainer =>
+  typeof value === 'object' &&
+  value !== null &&
+  'version' in value &&
+  typeof value.version === 'number';
+
 /** Storage version 1 kept no timestamps, so a missing one becomes `now`. */
 const readContainer = (
   multiConfig: string | null,
   now: string
 ): Pick<ConfigStorageMigration, 'container' | 'readError'> => {
   if (!multiConfig) return { container: emptyContainer() };
-  try {
-    const parsed = JSON.parse(multiConfig);
-    if (parsed && typeof parsed.version === 'number') {
-      const configs = (parsed.configs || []).map(
-        (cfg: Partial<SavedConfig>) => ({
-          ...cfg,
-          createdAt: cfg.createdAt || now,
-          updatedAt: cfg.updatedAt || now,
-        })
-      );
-      return { container: { ...parsed, configs } };
-    }
-  } catch (error) {
-    return { container: emptyContainer(), readError: error };
+  const parsed = parseJson(MULTI_CONFIG_STORAGE_KEY, multiConfig);
+  if (!parsed.ok) {
+    return { container: emptyContainer(), readError: parsed.error };
   }
-  return { container: emptyContainer() };
+  const stored = parsed.value;
+  if (!isStoredContainer(stored)) return { container: emptyContainer() };
+  const configs = attempt('shape', MULTI_CONFIG_STORAGE_KEY, () =>
+    (stored.configs || []).map((cfg) => ({
+      ...cfg,
+      createdAt: cfg.createdAt || now,
+      updatedAt: cfg.updatedAt || now,
+    }))
+  );
+  if (!configs.ok) {
+    return { container: emptyContainer(), readError: configs.error };
+  }
+  return { container: { ...stored, configs: configs.value } };
 };
 
 /** Releases before the container stored the editor text as a JSON string. */
-const readLegacyText = (value: string | null): string => {
+const readLegacyText = (key: string, value: string | null): string => {
   if (value === null) return '';
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(value);
-  } catch {
-    return value;
-  }
-  return typeof parsed === 'string' ? parsed : value;
+  const parsed = parseJson(key, value);
+  return parsed.ok && typeof parsed.value === 'string' ? parsed.value : value;
 };
 
 const isBlank = (text: string) => text.trim() === '';
@@ -104,8 +131,14 @@ export const migrateConfigStorage = (
   newId: () => string
 ): ConfigStorageMigration => {
   const { container, readError } = readContainer(stored.multiConfig, now);
-  const legacyText = readLegacyText(stored.legacyConfig);
-  const singleText = readLegacyText(stored.singleConfig);
+  const legacyText = readLegacyText(
+    LEGACY_STORAGE_CONFIG_KEY,
+    stored.legacyConfig
+  );
+  const singleText = readLegacyText(
+    CONFIG_LOCAL_STORAGE_KEY,
+    stored.singleConfig
+  );
   const activeText = isBlank(singleText) ? legacyText : singleText;
   if (isBlank(activeText)) {
     return { container, stored, readError };
@@ -156,3 +189,61 @@ export const migrateConfigStorage = (
     readError,
   };
 };
+
+/** The text of each configuration key. */
+export const readStoredConfigs = (): StorageResult<StoredConfigs> => {
+  const multiConfig = readText(MULTI_CONFIG_STORAGE_KEY);
+  if (!multiConfig.ok) return multiConfig;
+  const legacyConfig = readText(LEGACY_STORAGE_CONFIG_KEY);
+  if (!legacyConfig.ok) return legacyConfig;
+  const singleConfig = readText(CONFIG_LOCAL_STORAGE_KEY);
+  if (!singleConfig.ok) return singleConfig;
+  return {
+    ok: true,
+    value: {
+      multiConfig: multiConfig.value,
+      legacyConfig: legacyConfig.value,
+      singleConfig: singleConfig.value,
+    },
+  };
+};
+
+/**
+ * Writes back each text that a migration changed. It writes the container
+ * first and stops at the first failure, so a legacy key is removed only after
+ * its text is stored in the container.
+ */
+export const writeMigratedConfigs = (
+  before: StoredConfigs,
+  after: StoredConfigs
+): StorageResult<void> => {
+  const keys = [
+    [MULTI_CONFIG_STORAGE_KEY, 'multiConfig'],
+    [LEGACY_STORAGE_CONFIG_KEY, 'legacyConfig'],
+    [CONFIG_LOCAL_STORAGE_KEY, 'singleConfig'],
+  ] as const;
+  for (const [key, field] of keys) {
+    const text = after[field];
+    if (text === before[field]) continue;
+    const written = text === null ? removeKey(key) : writeText(key, text);
+    if (!written.ok) return written;
+  }
+  return { ok: true, value: undefined };
+};
+
+/** The version of the stored container, or 1 when there is no container. */
+export const readStoredVersion = (): StorageResult<number> => {
+  const stored = readJson(MULTI_CONFIG_STORAGE_KEY);
+  if (!stored.ok) return stored;
+  return {
+    ok: true,
+    value: isStoredContainer(stored.value) ? stored.value.version : 1,
+  };
+};
+
+export const saveStoredConfigs = ({
+  version,
+  activeConfigId,
+  configs,
+}: MultiConfigContainer): StorageResult<void> =>
+  writeJson(MULTI_CONFIG_STORAGE_KEY, { version, activeConfigId, configs });

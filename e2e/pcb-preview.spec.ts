@@ -4,7 +4,7 @@ import { pasteIntoEditor } from './journeys/app';
 import ADux from '../src/examples/adux';
 import Reviung41 from '../src/examples/reviung41';
 import Tiny20 from '../src/examples/tiny20';
-import { CONFIG_LOCAL_STORAGE_KEY } from '../src/context/constants';
+import { CONFIG_LOCAL_STORAGE_KEY } from '../src/storage/keys';
 
 type Box = { x: number; y: number; w: number; h: number };
 type Framing = { camera: Box; board: Box; sheet: Box };
