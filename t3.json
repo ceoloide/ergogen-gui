@@ -1,14 +1,12 @@
 {
   "scripts": [
     {
-      "id": "dev",
       "name": "Dev",
       "command": "pnpm dev",
       "icon": "play",
       "runOnWorktreeCreate": false
     },
     {
-      "id": "setup-worktree",
       "name": "Setup Worktree",
       "command": "node scripts/ci/setup-worktree.mts",
       "icon": "configure",

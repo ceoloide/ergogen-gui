@@ -1109,7 +1109,9 @@ that the dev server and the build link the engine of an override.
 
 [`t3.json`](t3.json) gives [T3 Code](https://t3.codes) two scripts: `Dev`, which
 runs `pnpm dev`, and `Setup Worktree`, which T3 Code runs in each worktree that
-it creates, before work starts there. To set up a worktree that you made with
+it creates, before work starts there. If your T3 Code project has not picked
+them up yet, import them from `t3.json` in **Settings → Projects → Actions**
+(**Import from t3.json**). To set up a worktree that you made with
 `git worktree add`, run the same command from its root:
 
 ```sh

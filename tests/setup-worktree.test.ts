@@ -284,14 +284,12 @@ describe('t3.json', () => {
     expect(project).toEqual({
       scripts: [
         {
-          id: 'dev',
           name: 'Dev',
           command: 'pnpm dev',
           icon: 'play',
           runOnWorktreeCreate: false,
         },
         {
-          id: 'setup-worktree',
           name: 'Setup Worktree',
           command: `node ${script}`,
           icon: 'configure',
