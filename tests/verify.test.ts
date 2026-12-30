@@ -176,7 +176,8 @@ describe('pnpm verify', () => {
     print: (line) => printed.push(line),
     runPlaywright: async (options) => {
       runs.push(options);
-      mkdirSync(envOf(options.env, 'VERIFY_BUILD_DIR'), { recursive: true });
+      const { VERIFY_BUILD_DIR } = options.env;
+      if (VERIFY_BUILD_DIR) mkdirSync(VERIFY_BUILD_DIR, { recursive: true });
       journeys(options.env, options.root);
       return status;
     },
@@ -1007,6 +1008,9 @@ describe('pnpm verify', () => {
     [['--gallery', '--base-proof', 'no-such-folder']],
     [['--gallery', '--base', 'main', '--base-proof', '.']],
     [['--list', '--gallery']],
+    [['--renders', 'generate']],
+    [['--renders', '--gallery']],
+    [['--renders', '--url', 'https://example.com']],
   ])('exits with 2 and runs nothing for %j', async (args) => {
     // Act
     const status = await main(args, context(0));
@@ -1014,6 +1018,56 @@ describe('pnpm verify', () => {
     // Assert
     expect(status).toBe(2);
     expect(runs).toHaveLength(0);
+  });
+
+  const writeRenderCounts = () =>
+    writeFileSync(
+      join(root, 'reports', 'renders', 'result.json'),
+      JSON.stringify({
+        reactVersion: '19.0.0',
+        typing: { commits: 1, renders: { Editor: 1 } },
+        settled: { commits: 4, renders: { Editor: 3, Button: 3, App: 7 } },
+      })
+    );
+
+  it('counts the renders with --renders and prints them, most renders first', async () => {
+    // Act
+    const status = await main(['--renders'], context(0, writeRenderCounts));
+
+    // Assert
+    expect(status).toBe(0);
+    expect(runs).toHaveLength(1);
+    expect(runAt(0).env.VERIFY_RENDERS).toBe('true');
+    expect(runAt(0).env.VERIFY_FEATURES).toBeUndefined();
+    expect(printed.join('\n')).toBe(
+      [
+        'React 19.0.0',
+        '',
+        '| Component | Typing | Settled |',
+        '| --- | ---: | ---: |',
+        '| Commits | 1 | 4 |',
+        '| App | 0 | 7 |',
+        '| Button | 0 | 3 |',
+        '| Editor | 1 | 3 |',
+        '',
+        'Render counts in reports/renders/result.json.',
+      ].join('\n')
+    );
+  });
+
+  it('exits with 1 when the render count fails, and shows no earlier counts', async () => {
+    // Arrange
+    await main(['--renders'], context(0, writeRenderCounts));
+    printed = [];
+
+    // Act
+    const status = await main(['--renders'], context(0));
+
+    // Assert
+    expect(status).toBe(1);
+    expect(printed).toEqual([
+      'The render count failed. Read reports/renders/playwright.log.',
+    ]);
   });
 
   it('exits with 2 for a feature after --list', async () => {
@@ -1116,6 +1170,26 @@ describe('pnpm verify configuration modes', () => {
       buildId: process.env.VERIFY_BUILD_ID,
       deployed: false,
     });
+  });
+
+  it('counts renders on the dev server, without a tag, a build, or a journey, with VERIFY_RENDERS', async () => {
+    // Act
+    const config = await loadConfig({ VERIFY_RENDERS: 'true' });
+
+    // Assert
+    expect(config.projects).toHaveLength(1);
+    expect(projectOf(config)).toMatchObject({
+      name: 'renders',
+      testMatch: '**/typing.renders.ts',
+      metadata: { buildId: process.env.VERIFY_BUILD_ID },
+    });
+    expect(config.outputDir).toMatch(/reports\/renders\/traces$/);
+    expect(config.webServer).toEqual([
+      expect.objectContaining({
+        command: expect.stringMatching(/^pnpm dev /),
+        env: expect.objectContaining({ VITE_GTAG_ID: '', BROWSER: 'none' }),
+      }),
+    ]);
   });
 
   it('runs four journeys at a time when CI is set, and one otherwise', async () => {
