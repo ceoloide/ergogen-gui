@@ -30,8 +30,8 @@
 //   pretest:unit and prebuild, and then find the engine up to date, so two
 //   copies never replace the folder at once.
 // - test:unit writes reports/unit.xml and node_modules/.vite/vitest, build
-//   writes dist, and lint writes node_modules/.cache/jiti. No other stage
-//   reads them.
+//   writes dist, and lint writes node_modules/.cache/jiti. Only check:bundle
+//   reads one of them, dist, so it waits for build.
 // - Vite and Vitest load their configuration through a temporary file next to
 //   it, named *.timestamp-<time>-<random>.mjs. Prettier and ESLint skip those
 //   files without opening them, and the TypeScript projects do not include
@@ -74,6 +74,7 @@ export const validationStages: readonly Stage[] = [
   pnpmRun('typecheck:declarations'),
   pnpmRun('test:unit', ['build-ergogen']),
   pnpmRun('build', ['build-ergogen']),
+  pnpmRun('check:bundle', ['build']),
 ];
 
 interface Timing {

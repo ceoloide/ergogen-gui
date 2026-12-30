@@ -27,7 +27,8 @@ These commands run validation and tests:
   TypeScript projects, our declaration check, and all Vitest tests except the
   [component tests in a browser](#component-tests-in-a-browser). It never
   modifies files.
-- `pnpm validate` also runs the production build. Deployment requires it.
+- `pnpm validate` also runs the production build, then checks its size with
+  `pnpm check:bundle`. Deployment requires it.
   Both run `scripts/ci/validate.mts`, which runs independent checks at once.
   Each of the three type checks, `typecheck:app`, `typecheck:tooling`, and
   `typecheck:declarations`, is a stage of its own.
@@ -170,6 +171,24 @@ the message, which names what to write instead. Replace the pattern instead of
 raising the ceiling. A count below its ceiling also fails and prints the new
 ceiling. After you remove a match, set that ceiling in `budgets.json` to the
 printed count in the same commit.
+
+The bundle check, `pnpm check:bundle`, reads the build in `dist/`, so run
+`pnpm build` first. It prints five measurements and fails when one is above its
+ceiling in `bundle-budgets.json`:
+
+- `entryBytes` is the size of the entry script of `dist/index.html`.
+- `eagerJsBytes` is the size of the JavaScript modules that load before the app
+  starts: the entry script and each chunk that a `modulepreload` link names.
+- `totalBytes` is the size of all files in `dist/`.
+- `precacheEntries` and `precacheBytes` are the number and the size of the files
+  that the [service worker](#service-worker) precaches on the first visit.
+
+Sizes are in bytes, before compression. Each ceiling was set about 10% above a
+build of `main`, and a measurement below its ceiling passes. When the check
+fails, make the build smaller or load the new code on demand. Raise a ceiling
+only on purpose, and give the reason in the pull request. The check also fails
+when it cannot measure the build, such as when `dist/index.html` has no
+`modulepreload` link.
 
 Vitest writes `reports/unit.xml`, `pnpm test:browser` writes
 `reports/component.xml` and a screenshot of each failed test in

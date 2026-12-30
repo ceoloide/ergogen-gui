@@ -123,7 +123,7 @@ async function eventually(check: () => boolean) {
 }
 
 describe('the stages of pnpm validate', () => {
-  it('run every check of the old chain with the same command', () => {
+  it('run every check of the old chain with the same command, and the bundle check', () => {
     // Arrange: before the runner, pnpm validate ran "pnpm validate:fast &&
     // pnpm build", and pnpm validate:fast ran "pnpm format:check && pnpm lint
     // && pnpm typecheck && pnpm test:unit". test:unit and build ran
@@ -153,6 +153,7 @@ describe('the stages of pnpm validate', () => {
       'pnpm run typecheck:declarations',
       'pnpm run test:unit',
       'pnpm run build',
+      'pnpm run check:bundle',
     ]);
     expect(fast.map(({ name }) => name)).toEqual([
       'build-ergogen',
@@ -170,7 +171,7 @@ describe('the stages of pnpm validate', () => {
     expect(scripts['typecheck:app']).toBe('tsc --project tsconfig.json');
   });
 
-  it('make the stages that read the engine wait for build-ergogen', () => {
+  it('make a stage wait for the stage that writes what it reads', () => {
     // Act
     const after = Object.fromEntries(
       validationStages.map(({ name, after }) => [name, after])
@@ -186,6 +187,7 @@ describe('the stages of pnpm validate', () => {
       'typecheck:declarations': [],
       'test:unit': ['build-ergogen'],
       build: ['build-ergogen'],
+      'check:bundle': ['build'],
     });
   });
 

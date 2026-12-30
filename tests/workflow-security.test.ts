@@ -119,7 +119,7 @@ const ciJobIds = [...validationIds, requiredJob];
 const contractJob = (id: string) =>
   validationJobs.find((job) => job.id === id)!;
 const checksValidation =
-  'pnpm metrics format:check lint typecheck:app typecheck:tooling typecheck:declarations build';
+  'pnpm metrics format:check lint typecheck:app typecheck:tooling typecheck:declarations build check:bundle';
 // The step of each validation job that validates: its name, the id whose
 // outcome the report check reads, and its command, with the shard totals and
 // the Playwright project groups of the contract.

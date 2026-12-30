@@ -60,7 +60,7 @@ jobs:
       # reports/metrics.json. It fails when any stage fails.
       - name: Validate
         id: validate
-        run: pnpm metrics format:check lint typecheck:app typecheck:tooling typecheck:declarations build
+        run: pnpm metrics format:check lint typecheck:app typecheck:tooling typecheck:declarations build check:bundle
         env:
           VITE_GTAG_ID: ${{ vars.VITE_GTAG_ID }}
           VITE_PUBLIC_URL: ${{ vars.PUBLIC_URL }}
