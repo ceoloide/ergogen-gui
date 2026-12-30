@@ -32,21 +32,30 @@ import {
 import { useInjectionConflictResolution } from '../hooks/useInjectionConflictResolution';
 import { useConfigLoader } from '../hooks/useConfigLoader';
 import { repositoryParameter } from '../utils/repositoryUrl';
-import type { WorkerResponse as ErgogenWorkerResponse } from '../workers/ergogen.worker.types';
+import type {
+  WorkerRequest as ErgogenWorkerRequest,
+  WorkerResponse as ErgogenWorkerResponse,
+} from '../workers/ergogen.worker.types';
 import {
   beginGeneration,
   buildRequestKey,
-  classifyErgogenResponse,
   createGenerationSession,
   failActiveGeneration,
   invalidateSession,
   isActiveJscadVersion,
+  settleGeneration,
   shouldSkipRequest,
+  type ActiveGeneration,
 } from '../utils/generationSession';
 import type {
   JscadWorkerRequest,
   JscadWorkerResponse,
 } from '../workers/jscad.worker.types';
+import {
+  createVersionedWorkerClient,
+  createWorkerClient,
+  WorkerRequestError,
+} from '../workers/workerClient';
 import {
   AutorouteFailure,
   autorouteFailureCode,
@@ -399,6 +408,21 @@ const pruneDeletedConfigs = () => {
   } catch (err) {
     reportStorageError(err);
   }
+};
+
+type ErgogenClient = ReturnType<
+  typeof createWorkerClient<ErgogenWorkerRequest, ErgogenWorkerResponse>
+>;
+type JscadClient = ReturnType<
+  typeof createVersionedWorkerClient<JscadWorkerRequest, JscadWorkerResponse>
+>;
+
+/**
+ * Handles a request that got no answer. A cancelled request changes nothing,
+ * and the crash handler of the client reports a crash once for the worker.
+ */
+const ignoreUnanswered = (error: unknown) => {
+  if (!(error instanceof WorkerRequestError)) throw error;
 };
 
 const formatPreviewSvg = (svgContent: unknown): string | undefined => {
@@ -1182,9 +1206,9 @@ const ConfigContextProvider = ({
   const [isGenerating, setIsGenerating] = useState<boolean>(false);
   const [workerReady, setWorkerReady] = useState<boolean>(false);
 
-  // Worker refs
-  const ergogenWorkerRef = useRef<Worker | null>(null);
-  const jscadWorkerRef = useRef<Worker | null>(null);
+  // The clients of the workers that run
+  const ergogenClientRef = useRef<ErgogenClient | null>(null);
+  const jscadClientRef = useRef<JscadClient | null>(null);
   const jscadWorkerFailedRef = useRef<boolean>(false);
 
   const [isJscadConverting, setIsJscadConverting] = useState<boolean>(false);
@@ -1223,18 +1247,11 @@ const ConfigContextProvider = ({
   const clearInfo = useCallback(() => setInfo(null), []);
 
   /**
-   * Handler for messages received from the JSCAD worker.
+   * Handles the answer of the JSCAD worker for the outputs of a generation.
    */
-  const handleJscadWorkerMessage = useCallback(
-    (event: MessageEvent<JscadWorkerResponse>) => {
-      const response = event.data;
-
-      if (
-        !isActiveJscadVersion(
-          generationSessionRef.current,
-          response.configVersion
-        )
-      ) {
+  const handleJscadAnswer = useCallback(
+    (configVersion: number, response: JscadWorkerResponse) => {
+      if (!isActiveJscadVersion(generationSessionRef.current, configVersion)) {
         return;
       }
 
@@ -1247,8 +1264,8 @@ const ConfigContextProvider = ({
         );
         setIsJscadConverting(false);
         setIsGenerating(false);
-      } else if (response.type === 'success' && response.results) {
-        setRawResults(response.results as Results);
+      } else if (response.results) {
+        setRawResults(response.results);
         setResultsVersion((v) => v + 1);
         setIsJscadConverting(false);
         setIsGenerating(false);
@@ -1257,95 +1274,67 @@ const ConfigContextProvider = ({
     []
   );
 
-  const handleJscadWorkerMessageRef = useRef(handleJscadWorkerMessage);
-  handleJscadWorkerMessageRef.current = handleJscadWorkerMessage;
-
-  const startJscadWorker = useCallback(() => {
-    if (jscadWorkerRef.current) {
-      jscadWorkerRef.current.terminate();
-      jscadWorkerRef.current = null;
-    }
-
-    const jscadWorker = createJscadWorker();
-    if (jscadWorker) {
-      jscadWorkerFailedRef.current = false;
-      jscadWorker.onmessage = (event) =>
-        handleJscadWorkerMessageRef.current(event);
-      jscadWorker.onerror = (e) => {
-        jscadWorker.terminate();
-        if (jscadWorkerRef.current === jscadWorker) {
-          jscadWorkerRef.current = null;
-        }
-        jscadWorkerFailedRef.current = true;
-        setIsJscadConverting(false);
-        setIsGenerating(false);
-        trackError(
-          e.message || 'Worker crash',
-          false,
-          'jscad_worker',
-          'STL_WORKER_FAILED'
-        );
-      };
-      jscadWorkerRef.current = jscadWorker;
-    } else {
+  const startJscadWorker = useCallback((): JscadClient | null => {
+    const worker = createJscadWorker();
+    if (!worker) {
       trackError(
         'The browser cannot start a worker',
         false,
         'jscad_worker',
         'STL_WORKER_FAILED'
       );
+      return null;
     }
-    return jscadWorker;
+    const client: JscadClient = createVersionedWorkerClient(
+      worker,
+      (message) => {
+        client.dispose();
+        jscadClientRef.current = null;
+        jscadWorkerFailedRef.current = true;
+        setIsJscadConverting(false);
+        setIsGenerating(false);
+        trackError(
+          message || 'Worker crash',
+          false,
+          'jscad_worker',
+          'STL_WORKER_FAILED'
+        );
+      }
+    );
+    jscadWorkerFailedRef.current = false;
+    jscadClientRef.current = client;
+    return client;
+  }, []);
+
+  /** Stores the preview of a saved configuration, if the results have one. */
+  const savePreviewSvg = useCallback((configId: string, results: Results) => {
+    const formattedSvg = formatPreviewSvg(
+      results.outlines?.preview?.svg || results.demo?.svg
+    );
+    if (!formattedSvg) return;
+    setConfigs((prevConfigs) => {
+      const updated = prevConfigs.map((c) =>
+        c.id === configId ? { ...c, previewSvg: formattedSvg } : c
+      );
+      saveMultiConfigToStorage(updated, activeConfigIdRef.current, 2);
+      return updated;
+    });
   }, []);
 
   /**
-   * Handler for messages received from the Ergogen worker.
-   * Processes success, error, and warning responses from the worker.
+   * Handles the answer of the Ergogen worker for a generation: shows its
+   * outputs and converts their cases to STL, or reports why it failed.
    */
-  const handleErgogenWorkerMessage = useCallback(
-    (event: MessageEvent<ErgogenWorkerResponse>) => {
-      const response = event.data;
-      const classification = classifyErgogenResponse(
-        generationSessionRef.current,
-        response
-      );
-
-      if (classification.kind === 'background-preview') {
-        const configId = classification.configId;
-        if (response.type === 'success' && response.results) {
-          const resultsObj = response.results as Results;
-          const svgContent =
-            resultsObj.outlines?.preview?.svg || resultsObj.demo?.svg;
-          const formattedSvg = formatPreviewSvg(svgContent);
-          if (formattedSvg) {
-            setConfigs((prevConfigs) => {
-              const updated = prevConfigs.map((c) =>
-                c.id === configId ? { ...c, previewSvg: formattedSvg } : c
-              );
-              saveMultiConfigToStorage(updated, activeConfigIdRef.current, 2);
-              return updated;
-            });
-          }
-        } else if (response.type === 'error') {
-          console.warn(
-            `Background generation failed for config ${configId}:`,
-            response.error
-          );
-        }
+  const handleErgogenAnswer = useCallback(
+    (generation: ActiveGeneration, response: ErgogenWorkerResponse) => {
+      const session = generationSessionRef.current;
+      if (!settleGeneration(session, generation, response.type === 'success')) {
         return;
       }
 
-      if (classification.kind === 'stale') {
-        return;
-      }
-
-      if (classification.kind === 'active-error') {
-        const errorMsg =
-          response.type === 'error'
-            ? response.error || 'Unknown worker error'
-            : 'Unknown worker error';
-        const errorCode: DiagnosticCode =
-          response.type === 'error' ? response.code : 'UNCLASSIFIED';
+      if (response.type === 'error') {
+        const errorMsg = response.error || 'Unknown worker error';
+        const errorCode = response.code;
         trackError(errorMsg, false, 'ergogen_worker', errorCode);
         setError(errorMsg);
         setIsGenerating(false);
@@ -1356,184 +1345,139 @@ const ConfigContextProvider = ({
             error_code: errorCode,
             error_kind: diagnosticCatalog[errorCode].kind,
             stored_configs_count: configsRef.current.length,
-            trigger: classification.isManual ? 'manual' : 'auto',
+            trigger: generation.isManual ? 'manual' : 'auto',
           },
-          classification.isManual
+          generation.isManual
         );
         return;
       }
 
-      if (classification.kind === 'active-success') {
-        if (
-          response.type === 'success' &&
-          response.warnings &&
-          response.warnings.length > 0
-        ) {
-          setDeprecationWarning(
-            (prev) => (prev ? prev + '\n' : '') + response.warnings.join('\n')
-          );
-        }
+      if (response.warnings && response.warnings.length > 0) {
+        setDeprecationWarning(
+          (prev) => (prev ? prev + '\n' : '') + response.warnings.join('\n')
+        );
+      }
 
-        if (response.type === 'success' && response.results) {
-          const newResults = response.results as Results;
-
-          const duration = generationStartTimeRef.current
-            ? performance.now() - generationStartTimeRef.current
-            : 0;
-          queueGenerationEvent(
-            'generation_completed',
-            {
-              duration_ms: Math.round(duration),
-              points_count: newResults.points
-                ? Object.keys(newResults.points).length
-                : 0,
-              pcbs_count: newResults.pcbs
-                ? Object.keys(newResults.pcbs).length
-                : 0,
-              cases_count: newResults.cases
-                ? Object.keys(newResults.cases).length
-                : 0,
-              has_outlines: !!newResults.outlines,
-              stored_configs_count: configsRef.current.length,
-              trigger: classification.isManual ? 'manual' : 'auto',
-            },
-            classification.isManual
-          );
-
-          try {
-            const canonicalText = yaml.dump(newResults.canonical || {});
-            const pointsText = yaml.dump(newResults.points || {});
-            const payload: KeyboardAnalyticsPayload = analyzeConfiguration(
-              canonicalText,
-              pointsText,
-              Math.round(duration),
-              lastTrackedConfigIdRef.current
-            );
-
-            if (payload.config_id !== lastTrackedConfigIdRef.current) {
-              if (pendingAnalyticsRef.current) {
-                clearTimeout(pendingAnalyticsRef.current.timeoutId);
-              }
-
-              const timeoutId = setTimeout(() => {
-                trackEvent('keyboard_generated', payload);
-                lastTrackedConfigIdRef.current = payload.config_id;
-                pendingAnalyticsRef.current = null;
-              }, ANALYTICS_DEBOUNCE_DELAY);
-
-              pendingAnalyticsRef.current = {
-                timeoutId,
-                payload,
-                configId: payload.config_id,
-              };
-            }
-          } catch (err) {
-            console.error(
-              'Failed to generate keyboard configuration analytics:',
-              err
-            );
-          }
-
-          const svgContent =
-            newResults.outlines?.preview?.svg || newResults.demo?.svg;
-          const formattedSvg = formatPreviewSvg(svgContent);
-          const targetConfigId = classification.targetConfigId;
-          if (formattedSvg && targetConfigId) {
-            setConfigs((prevConfigs) => {
-              const updated = prevConfigs.map((c) =>
-                c.id === targetConfigId ? { ...c, previewSvg: formattedSvg } : c
-              );
-              saveMultiConfigToStorage(updated, activeConfigIdRef.current, 2);
-              return updated;
-            });
-          }
-
-          let willConvertStl = false;
-
-          if (
-            stlPreviewRef.current &&
-            newResults.cases &&
-            Object.keys(newResults.cases).length > 0
-          ) {
-            for (const name of Object.keys(newResults.cases)) {
-              const caseObj = newResults.cases[name];
-              if (caseObj?.jscad) {
-                caseObj.stl = undefined;
-              }
-            }
-
-            const jscadWorker =
-              jscadWorkerRef.current ??
-              (jscadWorkerFailedRef.current ? startJscadWorker() : null);
-            if (jscadWorker) {
-              willConvertStl = true;
-              setIsJscadConverting(true);
-              const request: JscadWorkerRequest = {
-                type: 'batch_jscad_to_stl',
-                results: newResults,
-                configVersion: classification.version,
-              };
-              jscadWorker.postMessage(request);
-            }
-          }
-
-          setRawResults(newResults);
-          setResultsVersion((v) => v + 1);
-
-          if (!willConvertStl) {
-            setIsJscadConverting(false);
-            setIsGenerating(false);
-          }
-        } else {
-          setIsJscadConverting(false);
-          setIsGenerating(false);
-        }
-      } else {
-        setIsGenerating(false);
+      if (!response.results) {
         setIsJscadConverting(false);
+        setIsGenerating(false);
+        return;
+      }
+
+      const newResults = response.results as Results;
+
+      const duration = generationStartTimeRef.current
+        ? performance.now() - generationStartTimeRef.current
+        : 0;
+      queueGenerationEvent(
+        'generation_completed',
+        {
+          duration_ms: Math.round(duration),
+          points_count: newResults.points
+            ? Object.keys(newResults.points).length
+            : 0,
+          pcbs_count: newResults.pcbs ? Object.keys(newResults.pcbs).length : 0,
+          cases_count: newResults.cases
+            ? Object.keys(newResults.cases).length
+            : 0,
+          has_outlines: !!newResults.outlines,
+          stored_configs_count: configsRef.current.length,
+          trigger: generation.isManual ? 'manual' : 'auto',
+        },
+        generation.isManual
+      );
+
+      try {
+        const canonicalText = yaml.dump(newResults.canonical || {});
+        const pointsText = yaml.dump(newResults.points || {});
+        const payload: KeyboardAnalyticsPayload = analyzeConfiguration(
+          canonicalText,
+          pointsText,
+          Math.round(duration),
+          lastTrackedConfigIdRef.current
+        );
+
+        if (payload.config_id !== lastTrackedConfigIdRef.current) {
+          if (pendingAnalyticsRef.current) {
+            clearTimeout(pendingAnalyticsRef.current.timeoutId);
+          }
+
+          const timeoutId = setTimeout(() => {
+            trackEvent('keyboard_generated', payload);
+            lastTrackedConfigIdRef.current = payload.config_id;
+            pendingAnalyticsRef.current = null;
+          }, ANALYTICS_DEBOUNCE_DELAY);
+
+          pendingAnalyticsRef.current = {
+            timeoutId,
+            payload,
+            configId: payload.config_id,
+          };
+        }
+      } catch (err) {
+        console.error(
+          'Failed to generate keyboard configuration analytics:',
+          err
+        );
+      }
+
+      if (generation.targetConfigId) {
+        savePreviewSvg(generation.targetConfigId, newResults);
+      }
+
+      let willConvertStl = false;
+
+      if (
+        stlPreviewRef.current &&
+        newResults.cases &&
+        Object.keys(newResults.cases).length > 0
+      ) {
+        for (const name of Object.keys(newResults.cases)) {
+          const caseObj = newResults.cases[name];
+          if (caseObj?.jscad) {
+            caseObj.stl = undefined;
+          }
+        }
+
+        const jscadClient =
+          jscadClientRef.current ??
+          (jscadWorkerFailedRef.current ? startJscadWorker() : null);
+        if (jscadClient) {
+          willConvertStl = true;
+          setIsJscadConverting(true);
+          const { version } = generation;
+          const conversion = jscadClient.request(
+            { type: 'batch_jscad_to_stl', results: newResults },
+            { configVersion: version }
+          );
+          session.cancelRequest = conversion.cancel;
+          void conversion.response.then(
+            (answer) => handleJscadAnswer(version, answer),
+            ignoreUnanswered
+          );
+        }
+      }
+
+      setRawResults(newResults);
+      setResultsVersion((v) => v + 1);
+
+      if (!willConvertStl) {
+        setIsJscadConverting(false);
+        setIsGenerating(false);
       }
     },
-    [queueGenerationEvent, startJscadWorker]
+    [queueGenerationEvent, startJscadWorker, handleJscadAnswer, savePreviewSvg]
   );
 
-  const handleErgogenWorkerMessageRef = useRef(handleErgogenWorkerMessage);
-  handleErgogenWorkerMessageRef.current = handleErgogenWorkerMessage;
-
-  const startErgogenWorker = useCallback(() => {
-    if (ergogenWorkerRef.current) {
-      ergogenWorkerRef.current.terminate();
-      ergogenWorkerRef.current = null;
+  const startErgogenWorker = useCallback((): ErgogenClient | null => {
+    if (ergogenClientRef.current) {
+      ergogenClientRef.current.dispose();
+      ergogenClientRef.current = null;
       setWorkerReady(false);
     }
 
     const worker = createErgogenWorker();
-    if (worker) {
-      worker.onmessage = (event) =>
-        handleErgogenWorkerMessageRef.current(event);
-      // The worker's own onerror handles errors once its script has started,
-      // so this fires only when the script failed to load or start. Such a
-      // worker never answers, so drop it and let runGeneration start another.
-      worker.onerror = (e) => {
-        worker.terminate();
-        if (ergogenWorkerRef.current === worker) {
-          ergogenWorkerRef.current = null;
-          setWorkerReady(false);
-        }
-        const errorMessage = e.message || 'Ergogen worker error';
-        failActiveGeneration(generationSessionRef.current);
-        setError(errorMessage);
-        setIsGenerating(false);
-        setIsJscadConverting(false);
-        trackError(
-          e.message || 'Worker crash',
-          false,
-          'ergogen_worker',
-          'GENERATION_WORKER_FAILED'
-        );
-      };
-      ergogenWorkerRef.current = worker;
-      setWorkerReady(true);
-    } else {
+    if (!worker) {
       setWorkerReady(false);
       trackError(
         'The browser cannot start a worker',
@@ -1541,32 +1485,55 @@ const ConfigContextProvider = ({
         'ergogen_worker',
         'GENERATION_WORKER_FAILED'
       );
+      return null;
     }
-    return worker;
+    // The worker's own onerror handles errors once its script has started,
+    // so this fires only when the script failed to load or start. Such a
+    // worker never answers, so drop it and let runGeneration start another.
+    const client: ErgogenClient = createWorkerClient(
+      worker,
+      'ergogen-generate-',
+      (message) => {
+        client.dispose();
+        ergogenClientRef.current = null;
+        setWorkerReady(false);
+        failActiveGeneration(generationSessionRef.current);
+        setError(message || 'Ergogen worker error');
+        setIsGenerating(false);
+        setIsJscadConverting(false);
+        trackError(
+          message || 'Worker crash',
+          false,
+          'ergogen_worker',
+          'GENERATION_WORKER_FAILED'
+        );
+      }
+    );
+    ergogenClientRef.current = client;
+    setWorkerReady(true);
+    return client;
   }, []);
 
   /**
    * Effect to initialize and terminate workers.
    */
   useEffect(() => {
-    if (!ergogenWorkerRef.current) {
+    if (!ergogenClientRef.current) {
       startErgogenWorker();
     }
 
-    if (!jscadWorkerRef.current) {
+    if (!jscadClientRef.current) {
       startJscadWorker();
     }
 
     return () => {
-      if (ergogenWorkerRef.current) {
-        ergogenWorkerRef.current.terminate();
-        ergogenWorkerRef.current = null;
+      if (ergogenClientRef.current) {
+        ergogenClientRef.current.dispose();
+        ergogenClientRef.current = null;
         setWorkerReady(false);
       }
-      if (jscadWorkerRef.current) {
-        jscadWorkerRef.current.terminate();
-        jscadWorkerRef.current = null;
-      }
+      jscadClientRef.current?.dispose();
+      jscadClientRef.current = null;
       resetRouting();
     };
   }, [startErgogenWorker, startJscadWorker, resetRouting]);
@@ -1737,39 +1704,45 @@ const ConfigContextProvider = ({
       const inputConfig =
         preparePreviewConfig(parsedConfig, options.pointsonly) || targetInput;
 
-      try {
-        const worker = ergogenWorkerRef.current ?? startErgogenWorker();
-        if (!worker) {
-          // startErgogenWorker reported the diagnostic.
-          failActiveGeneration(generationSessionRef.current);
-          setIsGenerating(false);
-          setIsJscadConverting(false);
-          setError('Worker not available for processing request.');
-          return;
-        }
+      const session = generationSessionRef.current;
+      const client = ergogenClientRef.current ?? startErgogenWorker();
+      if (!client) {
+        // startErgogenWorker reported the diagnostic.
+        failActiveGeneration(session);
+        setIsGenerating(false);
+        setIsJscadConverting(false);
+        setError('Worker not available for processing request.');
+        return;
+      }
 
-        const active = beginGeneration(generationSessionRef.current, {
-          requestKey,
-          targetConfigId: isPreviewRef.current
-            ? null
-            : activeConfigIdRef.current,
-          isManual: Boolean(options.isManual),
-        });
-        worker.postMessage({
+      const generation = beginGeneration(session, {
+        requestKey,
+        targetConfigId: isPreviewRef.current ? null : activeConfigIdRef.current,
+        isManual: Boolean(options.isManual),
+      });
+      const { response, cancel } = client.request(
+        {
           type: 'generate',
           inputConfig,
           injectionInput: inputInjection,
-          requestId: active.requestId,
-          options: {
-            debug: debug,
-            svg: true,
-          },
-        });
-      } catch (e: unknown) {
-        failActiveGeneration(generationSessionRef.current);
+          options: { debug },
+        },
+        generation.isManual ? { requestIdPrefix: 'ergogen-manual-' } : {}
+      );
+      session.cancelRequest = cancel;
+
+      // The worker cannot take the request, such as when the browser cannot
+      // copy one of its values.
+      const handleUnsent = (e: unknown) => {
+        if (
+          e instanceof WorkerRequestError ||
+          !settleGeneration(session, generation, false)
+        ) {
+          return;
+        }
         setIsGenerating(false);
         setIsJscadConverting(false);
-        const errMsg = typeof e === 'string' ? e : String(e);
+        const errMsg = String(e);
         setError(errMsg);
         trackError(errMsg, false, 'ergogen_worker');
         queueGenerationEvent(
@@ -1778,12 +1751,15 @@ const ConfigContextProvider = ({
             error_code: 'UNCLASSIFIED' satisfies DiagnosticCode,
             error_kind: diagnosticCatalog.UNCLASSIFIED.kind,
             stored_configs_count: configsRef.current.length,
-            trigger: options.isManual ? 'manual' : 'auto',
+            trigger: generation.isManual ? 'manual' : 'auto',
           },
-          Boolean(options.isManual)
+          generation.isManual
         );
-        return;
-      }
+      };
+      void response.then(
+        (answer) => handleErgogenAnswer(generation, answer),
+        handleUnsent
+      );
     },
     [
       parseConfig,
@@ -1794,6 +1770,7 @@ const ConfigContextProvider = ({
       debug,
       queueGenerationEvent,
       startErgogenWorker,
+      handleErgogenAnswer,
     ]
   );
 
@@ -1810,7 +1787,7 @@ const ConfigContextProvider = ({
           injectionInput: string[][] | undefined,
           options: ProcessOptions = { pointsonly: true }
         ) => {
-          if (!ergogenWorkerRef.current) {
+          if (!ergogenClientRef.current) {
             return;
           }
           // Caught here, because a debounced call returns the promise of the
@@ -2303,19 +2280,28 @@ const ConfigContextProvider = ({
           console.log(
             `Triggering background preview generation for: ${cfg.name}`
           );
-          ergogenWorkerRef.current?.postMessage({
-            type: 'generate',
-            inputConfig: cfg.config,
-            requestId: `background-preview-${cfg.id}`,
-            options: {
-              debug: true,
-              svg: true,
+          const preview = ergogenClientRef.current?.request(
+            {
+              type: 'generate',
+              inputConfig: cfg.config,
+              options: { debug: true },
             },
-          });
+            { requestIdPrefix: `background-preview-${cfg.id}-` }
+          );
+          void preview?.response.then((answer) => {
+            if (answer.type === 'error') {
+              console.warn(
+                `Background generation failed for config ${cfg.id}:`,
+                answer.error
+              );
+            } else if (answer.results) {
+              savePreviewSvg(cfg.id, answer.results as Results);
+            }
+          }, ignoreUnanswered);
         }
       });
     }
-  }, [workerReady, loadedVersion, hadLegacyConfig]);
+  }, [workerReady, loadedVersion, hadLegacyConfig, savePreviewSvg]);
 
   const contextValue = useMemo(
     () => ({

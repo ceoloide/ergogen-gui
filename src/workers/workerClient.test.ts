@@ -22,12 +22,15 @@ const createFakeWorker = <Message>() => ({
 /** A client of a fake worker. */
 const setup = () => {
   const worker = createFakeWorker<TestRequest>();
+  const onCrash = vi.fn<(message: string) => void>();
   const client = createWorkerClient<TestRequest, TestResponse>(
     worker as unknown as Worker,
-    'test-double-'
+    'test-double-',
+    onCrash
   );
   return {
     client,
+    onCrash,
     worker,
     /** The ID of the request that the worker got at `index`. */
     requestIdAt: (index: number): string => {
@@ -66,6 +69,22 @@ describe('createWorkerClient', () => {
     });
     await expect(response).resolves.toEqual(answer);
     expect(worker.terminate).not.toHaveBeenCalled();
+  });
+
+  it('replaces the ID prefix for a request that gives its own', async () => {
+    // Arrange
+    const { client, requestIdAt, reply } = setup();
+
+    // Act
+    const { response } = client.request(
+      { type: 'double', value: 2 },
+      { requestIdPrefix: 'test-manual-' }
+    );
+    reply({ type: 'success', result: 4, requestId: requestIdAt(0) });
+
+    // Assert
+    expect(requestIdAt(0)).toMatch(/^test-manual-/);
+    await expect(response).resolves.toMatchObject({ result: 4 });
   });
 
   it('resolves with an answer that reports an error', async () => {
@@ -213,6 +232,29 @@ describe('createWorkerClient', () => {
     }
   );
 
+  it('reports a crash while no request is pending', () => {
+    // Arrange
+    const { onCrash, crash } = setup();
+
+    // Act
+    crash('The script did not load');
+
+    // Assert
+    expect(onCrash).toHaveBeenCalledExactlyOnceWith('The script did not load');
+  });
+
+  it('reports no crash of a disposed worker', () => {
+    // Arrange
+    const { client, onCrash, crash } = setup();
+    client.dispose();
+
+    // Act
+    crash('Script error');
+
+    // Assert
+    expect(onCrash).not.toHaveBeenCalled();
+  });
+
   it('rejects with the error of a message that cannot be posted', async () => {
     // Arrange
     const { client, worker } = setup();
@@ -272,6 +314,8 @@ describe('createVersionedWorkerClient', () => {
       ([{ configVersion }]) => configVersion
     );
     return {
+      client,
+      worker,
       first,
       second,
       versions,
@@ -290,6 +334,26 @@ describe('createVersionedWorkerClient', () => {
     // Assert
     await expect(first.response).resolves.toMatchObject({ result: 2 });
     await expect(second.response).resolves.toMatchObject({ result: 4 });
+  });
+
+  it('sends the config version that a request gives', async () => {
+    // Arrange
+    const { client, worker, reply } = setupVersioned();
+
+    // Act
+    const { response } = client.request(
+      { type: 'double', value: 3 },
+      { configVersion: 7 }
+    );
+    reply({ type: 'success', result: 6, configVersion: 7 });
+
+    // Assert
+    expect(worker.postMessage).toHaveBeenLastCalledWith({
+      type: 'double',
+      value: 3,
+      configVersion: 7,
+    });
+    await expect(response).resolves.toMatchObject({ result: 6 });
   });
 
   it('answers every pending request with an error that names no version', async () => {
