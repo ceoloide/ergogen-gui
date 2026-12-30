@@ -270,7 +270,8 @@ browsers and chat apps truncate long URLs.
 
 Issues and pull requests are welcome. [DEVELOPMENT.md](DEVELOPMENT.md) covers
 architecture, validation, and engine preparation. [AGENTS.md](AGENTS.md) lists
-the rules for every change, and
+the rules for every change, [docs/rule-checks.md](docs/rule-checks.md) names the
+checks for each rule, and
 [Commit messages](DEVELOPMENT.md#commit-messages) gives the format of pull
 request titles and commit subjects. [CHANGELOG.md](CHANGELOG.md) summarizes
 user-facing changes. While the `main` ruleset is active, merges require an up-to-date pull
