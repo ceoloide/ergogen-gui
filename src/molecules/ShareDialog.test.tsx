@@ -50,6 +50,12 @@ describe('ShareDialog', () => {
     (createErgogenWorker as Mock).mockReturnValue(mockWorker);
   });
 
+  /** Answers the latest request, as the worker does, with its request ID. */
+  const replyFromWorker = (response: object) => {
+    const [{ requestId }] = mockWorker.postMessage.mock.lastCall;
+    mockWorker.onmessage({ data: { ...response, requestId } });
+  };
+
   it('renders Step 1 with Include custom libraries switched ON by default', () => {
     // Arrange & Act
     render(
@@ -127,23 +133,21 @@ describe('ShareDialog', () => {
     // Act - trigger success message from worker with canonical that includes the used
     // footprint, the template, and an outline injection
     await act(async () => {
-      mockWorker.onmessage({
-        data: {
-          type: 'success',
-          results: {
-            canonical: {
-              pcbs: {
-                board: {
-                  template: 'kicad8',
-                  footprints: {
-                    sw1: { what: 'mx' }, // 'mx' is used, 'choc' is not
-                  },
+      replyFromWorker({
+        type: 'success',
+        results: {
+          canonical: {
+            pcbs: {
+              board: {
+                template: 'kicad8',
+                footprints: {
+                  sw1: { what: 'mx' }, // 'mx' is used, 'choc' is not
                 },
               },
-              outlines: {
-                board: {
-                  base: { what: 'my_svg' }, // 'my_svg' outline injection is used
-                },
+            },
+            outlines: {
+              board: {
+                base: { what: 'my_svg' }, // 'my_svg' outline injection is used
               },
             },
           },
@@ -185,22 +189,20 @@ describe('ShareDialog', () => {
 
     // Act - mock successful worker run
     await act(async () => {
-      mockWorker.onmessage({
-        data: {
-          type: 'success',
-          results: {
-            canonical: {
-              pcbs: {
-                board: {
-                  template: 'kicad8',
-                  footprints: {
-                    sw1: { what: 'mx' },
-                  },
+      replyFromWorker({
+        type: 'success',
+        results: {
+          canonical: {
+            pcbs: {
+              board: {
+                template: 'kicad8',
+                footprints: {
+                  sw1: { what: 'mx' },
                 },
               },
-              outlines: {
-                board: { base: { what: 'my_svg' } },
-              },
+            },
+            outlines: {
+              board: { base: { what: 'my_svg' } },
             },
           },
         },
@@ -242,16 +244,14 @@ describe('ShareDialog', () => {
 
     // Act - worker returns canonical where the pcb uses kicad5 (not kicad8)
     await act(async () => {
-      mockWorker.onmessage({
-        data: {
-          type: 'success',
-          results: {
-            canonical: {
-              pcbs: {
-                board: {
-                  template: 'kicad5', // 'kicad8' is NOT used
-                  footprints: { sw1: { what: 'mx' } },
-                },
+      replyFromWorker({
+        type: 'success',
+        results: {
+          canonical: {
+            pcbs: {
+              board: {
+                template: 'kicad5', // 'kicad8' is NOT used
+                footprints: { sw1: { what: 'mx' } },
               },
             },
           },
@@ -278,20 +278,18 @@ describe('ShareDialog', () => {
 
     // Act - worker returns canonical where no outline uses 'my_svg'
     await act(async () => {
-      mockWorker.onmessage({
-        data: {
-          type: 'success',
-          results: {
-            canonical: {
-              pcbs: {
-                board: {
-                  template: 'kicad8',
-                  footprints: { sw1: { what: 'mx' } },
-                },
+      replyFromWorker({
+        type: 'success',
+        results: {
+          canonical: {
+            pcbs: {
+              board: {
+                template: 'kicad8',
+                footprints: { sw1: { what: 'mx' } },
               },
-              outlines: {
-                board: { base: { what: 'rectangle' } }, // only built-in, no 'my_svg'
-              },
+            },
+            outlines: {
+              board: { base: { what: 'rectangle' } }, // only built-in, no 'my_svg'
             },
           },
         },
@@ -350,12 +348,10 @@ describe('ShareDialog', () => {
 
     // Act - Trigger worker error
     await act(async () => {
-      mockWorker.onmessage({
-        data: {
-          type: 'error',
-          error: 'YamL parsing error',
-          code: 'CONFIG_INVALID',
-        },
+      replyFromWorker({
+        type: 'error',
+        error: 'YamL parsing error',
+        code: 'CONFIG_INVALID',
       });
     });
 
@@ -367,6 +363,75 @@ describe('ShareDialog', () => {
       'share_dialog',
       'CONFIG_INVALID'
     );
+  });
+
+  it('reports a worker crash and stops the worker', async () => {
+    // Arrange
+    render(
+      <ShareDialog
+        config={mockConfig}
+        injections={mockInjections}
+        onClose={mockClose}
+      />
+    );
+
+    // Act
+    await act(async () => {
+      mockWorker.onerror({ message: '' });
+    });
+
+    // Assert
+    expect(
+      screen.getByText('Worker encountered an error during analysis.')
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText(/Analyzing configuration/i)
+    ).not.toBeInTheDocument();
+    expect(trackError).toHaveBeenCalledExactlyOnceWith(
+      'Worker crash',
+      false,
+      'share_dialog',
+      'GENERATION_WORKER_FAILED'
+    );
+    expect(mockWorker.terminate).toHaveBeenCalled();
+  });
+
+  it('keeps analyzing the new configuration when the old analysis is cancelled', async () => {
+    // Arrange
+    const { rerender, unmount } = render(
+      <ShareDialog
+        config={mockConfig}
+        injections={mockInjections}
+        onClose={mockClose}
+      />
+    );
+    const nextWorker = { ...mockWorker, terminate: vi.fn() };
+    (createErgogenWorker as Mock).mockReturnValue(nextWorker);
+
+    // Act
+    await act(async () => {
+      rerender(
+        <ShareDialog
+          config="points:\n  key: 2"
+          injections={mockInjections}
+          onClose={mockClose}
+        />
+      );
+    });
+
+    // Assert
+    expect(mockWorker.terminate).toHaveBeenCalled();
+    expect(nextWorker.terminate).not.toHaveBeenCalled();
+    expect(screen.getByText(/Analyzing configuration/i)).toBeInTheDocument();
+
+    // Act
+    await act(async () => {
+      unmount();
+    });
+
+    // Assert
+    expect(nextWorker.terminate).toHaveBeenCalled();
+    expect(trackError).not.toHaveBeenCalled();
   });
 
   it('tracks share_link_copied when link is copied', async () => {
