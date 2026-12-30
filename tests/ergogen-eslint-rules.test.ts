@@ -363,6 +363,41 @@ describe('custom Ergogen ESLint rules', () => {
     expect(badDocument).toContain('no-restricted-globals');
   });
 
+  it('restricts localStorage in production code to src/storage/', async () => {
+    const wayPastStorage = [
+      ["localStorage.getItem('key');", 'no-restricted-globals'],
+      ["window.localStorage.setItem('key', '');", 'no-restricted-properties'],
+      [
+        'export const { localStorage: store } = window;',
+        'no-restricted-properties',
+      ],
+      [
+        "import { useLocalStorage } from 'react-use';\nexport const use = useLocalStorage;",
+        'no-restricted-imports',
+      ],
+    ] as const;
+    const direct = wayPastStorage
+      .slice(0, 2)
+      .map(([code]) => code)
+      .join('\n');
+
+    for (const [code, rule] of wayPastStorage) {
+      expect(await lintRuleIds(code, 'src/atoms/DevChip.tsx')).toEqual([rule]);
+    }
+    expect(await lintRuleIds(direct, 'src/workers/ergogen.worker.ts')).toEqual(
+      expect.arrayContaining([
+        'no-restricted-globals',
+        'no-restricted-properties',
+      ])
+    );
+    for (const allowed of [
+      'src/storage/browserStorage.ts',
+      'src/utils/analytics.test.ts',
+    ]) {
+      expect(await lintRuleIds(direct, allowed)).toEqual([]);
+    }
+  });
+
   it('restricts the autorouter and the vendored bundles to the modules that wrap them', async () => {
     const autorouter =
       "import { route } from '@ceoloide/ergogen-autorouter';\nroute();\n";

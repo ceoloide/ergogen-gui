@@ -12,4 +12,9 @@ export const LEGACY_STORAGE_CONFIG_KEY = 'LOCAL_STORAGE_CONFIG';
 /** Copies of deleted configurations. */
 export const DELETED_CONFIGS_STORAGE_KEY = 'ergogen:deleted-config';
 export const SETTINGS_STORAGE_KEY = 'ergogen:settings';
+/** Before the settings object, each setting had a key of its own: this and its name. */
+export const LEGACY_SETTING_KEY_PREFIX = 'ergogen:config:';
+/** Written only when the user explicitly toggles "Send Usage Metrics". */
+export const CONSENT_STORAGE_KEY = 'ergogen:consent:sendUsageMetrics';
+export const LEGACY_CONSENT_STORAGE_KEY = 'ergogen:config:sendUsageMetrics';
 export const INJECTIONS_STORAGE_KEY = 'ergogen:injection';

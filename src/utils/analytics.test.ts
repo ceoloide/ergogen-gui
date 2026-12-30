@@ -163,6 +163,36 @@ describe('Analytics Utility', () => {
       }
     });
 
+    it.each([
+      'ergogen:consent:sendUsageMetrics',
+      'ergogen:config:sendUsageMetrics',
+      'ergogen:settings',
+    ])('should fail closed when only %s cannot be read', (refusedKey) => {
+      const { getItem } = Storage.prototype;
+      const getItemSpy = vi
+        .spyOn(Storage.prototype, 'getItem')
+        .mockImplementation(function (this: Storage, key) {
+          if (key === refusedKey) throw new Error('SecurityError');
+          return getItem.call(this, key);
+        });
+
+      try {
+        expect(getSendUsageMetricsEnabled()).toBe(false);
+      } finally {
+        getItemSpy.mockRestore();
+      }
+    });
+
+    it('should skip corrupted text and use the next source', () => {
+      localStorage.setItem('ergogen:consent:sendUsageMetrics', 'fal');
+      localStorage.setItem('ergogen:config:sendUsageMetrics', '{');
+      localStorage.setItem('ergogen:settings', '{"sendUsageMetrics":');
+      expect(getSendUsageMetricsEnabled()).toBe(true);
+
+      localStorage.setItem('ergogen:settings', '{"sendUsageMetrics":false}');
+      expect(getSendUsageMetricsEnabled()).toBe(false);
+    });
+
     it('should keep a toggle in memory while storage writes fail, and drop it once a write succeeds', () => {
       // Arrange: storage writes fail when the user opts in
       const setItemSpy = vi

@@ -18,6 +18,7 @@ import { useInjectionConflictResolution } from './hooks/useInjectionConflictReso
 import BulkDownloadDialog from './molecules/BulkDownloadDialog';
 import { trackError, trackEvent } from './utils/analytics';
 import { reportRejection } from './utils/reportRejection';
+import { saveStoredInjections } from './storage/injectionStorage';
 import * as serviceWorkerRegistration from './serviceWorkerRegistration';
 import { installedEngineVersion } from './utils/engineRequirements';
 import { GUI_VERSION } from './utils/guiVersion';
@@ -355,11 +356,12 @@ const AppContent = ({
     },
     getCurrentInjections: () => configContext?.injectionInput || [],
     onComplete: async (_config, injections) => {
-      // Store merged result in localStorage to persist.
+      // Store merged result in browser storage to persist.
       // Do not call loadPreview() again here: setConfigInput already loaded
       // the preview before generateNow(), and calling it again would call
       // clearResults() and invalidate the in-flight generation session.
-      localStorage.setItem('ergogen:injection', JSON.stringify(injections));
+      const saved = saveStoredInjections(injections);
+      if (!saved.ok) throw saved.error.cause;
     },
     setError: (error) => configContext?.setError(error),
   });

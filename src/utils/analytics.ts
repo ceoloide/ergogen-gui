@@ -5,6 +5,12 @@ import {
   formatDiagnostic,
   type DiagnosticLocation,
 } from '../diagnostics/diagnostic';
+import { readJson, writeJson } from '../storage/browserStorage';
+import {
+  CONSENT_STORAGE_KEY,
+  LEGACY_CONSENT_STORAGE_KEY,
+  SETTINGS_STORAGE_KEY,
+} from '../storage/keys';
 import { GUI_VERSION } from './guiVersion';
 import { getFullErgogenVersion } from './version';
 
@@ -137,49 +143,37 @@ const getPageReferrerParams = (): { page_referrer?: string } => {
 };
 
 /**
- * Storage key written only when the user explicitly toggles "Send Usage Metrics".
- */
-const CONSENT_KEY = 'ergogen:consent:sendUsageMetrics';
-
-/**
- * Older storage locations. Earlier builds wrote `true` to both of them
- * automatically (the legacy key on every mount until 211ff8a, the settings
- * object on first visit), so only a stored `false` there reflects a choice.
- */
-const LEGACY_CONSENT_KEY = 'ergogen:config:sendUsageMetrics';
-const SETTINGS_KEY = 'ergogen:settings';
-
-/**
- * Consent chosen this session that could not be saved to localStorage.
+ * Consent chosen this session that could not be saved to browser storage.
  * It is cleared as soon as a save succeeds, so storage stays the source of
  * truth and changes made in other tabs are honored.
  */
 let unsavedSessionConsent: boolean | undefined;
 
-const readStoredBoolean = (key: string): boolean | undefined => {
-  const raw = localStorage.getItem(key);
-  if (raw === null) return undefined;
-  try {
-    const parsed = JSON.parse(raw);
-    return typeof parsed === 'boolean' ? parsed : undefined;
-  } catch {
-    return undefined;
-  }
+/**
+ * The JSON value under `key`, or undefined when the key is missing or its text
+ * is corrupted. Any other failure throws, so that consent fails closed.
+ */
+const readStoredValue = (key: string): unknown => {
+  const stored = readJson(key);
+  if (stored.ok) return stored.value;
+  if (stored.error.kind === 'parse') return undefined;
+  throw stored.error.cause;
 };
 
-const readSettingsConsent = (): boolean | undefined => {
-  const raw = localStorage.getItem(SETTINGS_KEY);
-  if (raw === null) return undefined;
-  try {
-    const parsed = JSON.parse(raw);
-    return parsed &&
-      typeof parsed === 'object' &&
-      typeof parsed.sendUsageMetrics === 'boolean'
-      ? parsed.sendUsageMetrics
-      : undefined;
-  } catch {
-    return undefined;
-  }
+/**
+ * Earlier builds wrote `true` to both older storage locations automatically
+ * (the legacy key on every mount until 211ff8a, the settings object on first
+ * visit), so only a stored `false` there reflects a choice.
+ */
+const hasOlderOptOut = (): boolean => {
+  if (readStoredValue(LEGACY_CONSENT_STORAGE_KEY) === false) return true;
+  const settings = readStoredValue(SETTINGS_STORAGE_KEY);
+  return (
+    typeof settings === 'object' &&
+    settings !== null &&
+    'sendUsageMetrics' in settings &&
+    settings.sendUsageMetrics === false
+  );
 };
 
 /**
@@ -188,22 +182,16 @@ const readSettingsConsent = (): boolean | undefined => {
  * 2. The explicit consent key, written only by the settings toggle.
  * 3. A `false` in the legacy key or the settings object (an older opt-out).
  * 4. The default: enabled on the web, disabled in standalone PWA mode.
- * Fails closed if localStorage cannot be read.
+ * Fails closed if browser storage cannot be read.
  */
 export const getSendUsageMetricsEnabled = (): boolean => {
   if (typeof window === 'undefined') return false;
   if (unsavedSessionConsent !== undefined) return unsavedSessionConsent;
 
   try {
-    const explicitConsent = readStoredBoolean(CONSENT_KEY);
-    if (explicitConsent !== undefined) return explicitConsent;
-
-    if (
-      readStoredBoolean(LEGACY_CONSENT_KEY) === false ||
-      readSettingsConsent() === false
-    ) {
-      return false;
-    }
+    const explicitConsent = readStoredValue(CONSENT_STORAGE_KEY);
+    if (typeof explicitConsent === 'boolean') return explicitConsent;
+    if (hasOlderOptOut()) return false;
   } catch {
     return false;
   }
@@ -212,16 +200,12 @@ export const getSendUsageMetricsEnabled = (): boolean => {
 };
 
 /**
- * Records an explicit "Send Usage Metrics" choice. If localStorage rejects
+ * Records an explicit "Send Usage Metrics" choice. If the browser rejects
  * the write, the choice is kept in memory for the rest of the session.
  */
 export const setSendUsageMetricsEnabled = (enabled: boolean): void => {
-  try {
-    localStorage.setItem(CONSENT_KEY, JSON.stringify(enabled));
-    unsavedSessionConsent = undefined;
-  } catch {
-    unsavedSessionConsent = enabled;
-  }
+  const saved = writeJson(CONSENT_STORAGE_KEY, enabled);
+  unsavedSessionConsent = saved.ok ? undefined : enabled;
 };
 
 let wasDisabledAfterLoad = false;

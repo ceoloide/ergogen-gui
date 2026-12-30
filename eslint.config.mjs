@@ -27,6 +27,9 @@ const LAYER_ORDER = [
 
 const LAYER_EXCEPTIONS = [];
 
+const LOCAL_STORAGE_MESSAGE =
+  'Only src/storage reads and writes localStorage. Use readJson and writeJson from src/storage/browserStorage.ts, with a key from src/storage/keys.ts.';
+
 const today = new Date().toISOString().slice(0, 10);
 const activeLayerExceptions = LAYER_EXCEPTIONS.filter(
   ({ expires }) => today <= expires
@@ -217,6 +220,22 @@ export default tseslint.config(
     },
   },
   {
+    // The first rule finds the global, the second finds window.localStorage and
+    // const { localStorage } = window.
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/storage/**', 'src/**/*.test.{ts,tsx}', 'src/setupTests.tsx'],
+    rules: {
+      'no-restricted-globals': [
+        'error',
+        { name: 'localStorage', message: LOCAL_STORAGE_MESSAGE },
+      ],
+      'no-restricted-properties': [
+        'error',
+        { property: 'localStorage', message: LOCAL_STORAGE_MESSAGE },
+      ],
+    },
+  },
+  {
     files: [
       'src/**/*.test.{ts,tsx}',
       'tests/**/*.ts',
@@ -286,8 +305,9 @@ export default tseslint.config(
     },
   },
   {
-    // The vendored bundles have no types, so one module wraps OpenJSCAD, and
-    // index.html loads KiCanvas. This is the core rule on purpose: a second
+    // useLocalStorage of react-use goes past src/storage. The vendored bundles
+    // have no types, so one module wraps OpenJSCAD, and index.html loads
+    // KiCanvas. This is the core rule on purpose: a second
     // @typescript-eslint/no-restricted-imports would replace the options of
     // the one above.
     ignores: ['src/workers/openjscad.ts'],
@@ -295,6 +315,13 @@ export default tseslint.config(
       'no-restricted-imports': [
         'error',
         {
+          paths: [
+            {
+              name: 'react-use',
+              importNames: ['useLocalStorage'],
+              message: LOCAL_STORAGE_MESSAGE,
+            },
+          ],
           patterns: [
             {
               regex: '(^|/)dependencies/(kicanvas|openjscad)(\\.js)?($|\\?)',
@@ -324,8 +351,10 @@ export default tseslint.config(
     rules: {
       '@typescript-eslint/no-explicit-any': 'off',
       '@typescript-eslint/no-unused-vars': 'warn',
+      // These options replace those above, so they repeat localStorage.
       'no-restricted-globals': [
         'error',
+        { name: 'localStorage', message: LOCAL_STORAGE_MESSAGE },
         {
           name: 'window',
           message:

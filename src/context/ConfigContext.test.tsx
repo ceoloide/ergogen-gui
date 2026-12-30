@@ -1901,7 +1901,82 @@ describe('ConfigContextProvider', () => {
       expect(capturedContext.sendUsageMetrics).toBe(false);
     });
 
-    it('should preserve prior settings changes across sequential setting updates without stale useLocalStorage clobbering', () => {
+    describe('stored settings and injections', () => {
+      const footprint = ['footprint', 'key', 'module.exports = {}'];
+      let context: NonNullable<ReturnType<typeof useConfigContext>>;
+      const Probe = () => {
+        const value = useConfigContext();
+        assert(value);
+        context = value;
+        return null;
+      };
+      const renderProvider = () =>
+        render(
+          <ConfigContextProvider initialInjectionInput={[]}>
+            <Probe />
+          </ConfigContextProvider>
+        );
+
+      it('writes the bytes of release 0.23 on the first visit and after a change', () => {
+        localStorage.setItem('ergogen:config:autoGen', 'false');
+
+        renderProvider();
+
+        expect(localStorage.getItem('ergogen:settings')).toBe(
+          '{"debug":false,"autoGen":false,"autoGen3D":true,"kicanvasPreview":true,"stlPreview":true,"autorouting":false,"sendUsageMetrics":true}'
+        );
+        expect(localStorage.getItem('ergogen:injection')).toBe('[]');
+
+        act(() => {
+          context.setDebug(true);
+          context.setInjectionInput([footprint]);
+        });
+
+        expect(localStorage.getItem('ergogen:settings')).toBe(
+          '{"debug":true,"autoGen":false,"autoGen3D":true,"kicanvasPreview":true,"stlPreview":true,"autorouting":false,"sendUsageMetrics":true}'
+        );
+        expect(localStorage.getItem('ergogen:injection')).toBe(
+          '[["footprint","key","module.exports = {}"]]'
+        );
+        expect(context.injectionInput).toEqual([footprint]);
+      });
+
+      it('uses the default of a missing or invalid setting and keeps what a later release stored', () => {
+        localStorage.setItem(
+          'ergogen:settings',
+          '{"autoGen":false,"stlPreview":"no","newer":{"a":1}}'
+        );
+
+        renderProvider();
+        expect(context).toMatchObject({
+          autoGen: false,
+          stlPreview: true,
+          autorouting: false,
+        });
+        act(() => context.setDebug((debug) => !debug));
+
+        expect(JSON.parse(localStorage.getItem('ergogen:settings')!)).toEqual({
+          autoGen: false,
+          newer: { a: 1 },
+          debug: true,
+        });
+      });
+
+      it('loads the defaults for corrupted settings and keeps the text until a change', () => {
+        localStorage.setItem('ergogen:settings', '{"debug":tr');
+
+        renderProvider();
+
+        expect(context).toMatchObject({ debug: false, autoGen: true });
+        expect(localStorage.getItem('ergogen:settings')).toBe('{"debug":tr');
+        act(() => context.setDebug(true));
+        expect(
+          JSON.parse(localStorage.getItem('ergogen:settings')!)
+        ).toMatchObject({ debug: true, autoGen: true });
+      });
+    });
+
+    it('should preserve prior settings changes across sequential setting updates without stale clobbering', () => {
       // Arrange
       let capturedContext: any = null;
       const TestComponent = () => {

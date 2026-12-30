@@ -8,8 +8,8 @@
     "message": "Call the function in the event handler instead of on a zero-delay timer. To stop waiting after a delay, pass AbortSignal.timeout(ms). To delay a change in a component, use useTimeoutFn from react-use, which clears its timer on unmount."
   },
   "local_storage": {
-    "ceiling": 11,
-    "message": "Keep the value in a useLocalStorage hook from react-use, as src/context/ConfigContext.tsx does for the settings."
+    "ceiling": 4,
+    "message": "Read and write the value through src/storage, with readJson and writeJson from src/storage/browserStorage.ts and a key from src/storage/keys.ts."
   },
   "console": {
     "ceiling": 59,

@@ -11,7 +11,6 @@ import React, {
 } from 'react';
 import yaml from 'js-yaml';
 import debounce from 'lodash.debounce';
-import { useLocalStorage } from 'react-use';
 import {
   createErgogenWorker,
   createJscadWorker,
@@ -91,7 +90,12 @@ import {
   preparePreviewConfig,
 } from '../utils/generationHelpers';
 import type { ConflictResolutionStrategy } from '../utils/injections';
-import type { StorageError, StorageResult } from '../storage/browserStorage';
+import {
+  readJson,
+  writeJson,
+  type StorageError,
+  type StorageResult,
+} from '../storage/browserStorage';
 import {
   migrateConfigStorage,
   readStoredConfigs,
@@ -105,7 +109,14 @@ import {
   pruneDeletedConfigs,
   saveDeletedConfig,
 } from '../storage/deletedConfigs';
-import { INJECTIONS_STORAGE_KEY, SETTINGS_STORAGE_KEY } from '../storage/keys';
+import {
+  readStoredInjections,
+  saveStoredInjections,
+} from '../storage/injectionStorage';
+import {
+  LEGACY_SETTING_KEY_PREFIX,
+  SETTINGS_STORAGE_KEY,
+} from '../storage/keys';
 
 import { Results } from '../types/results';
 
@@ -127,35 +138,71 @@ interface AppSettings {
 }
 
 /**
- * The settings as they are stored. Analytics reports every member of
- * AppSettings, so the autorouting settings, which hold the user's own values,
- * are stored beside them instead.
+ * The settings as they are stored. An older release did not store each one.
+ * Analytics reports every member of AppSettings, so the autorouting settings,
+ * which hold the user's own values, are stored beside them instead.
  */
-interface StoredSettings extends AppSettings {
-  autoroutingSettings?: AutoroutingSettings;
+interface StoredSettings extends Partial<AppSettings> {
+  autoroutingSettings?: unknown;
 }
+
+/** Consent is not here, because src/utils/analytics.ts resolves its default. */
+const DEFAULT_SETTINGS: Omit<AppSettings, 'sendUsageMetrics'> = {
+  debug: false,
+  autoGen: true,
+  autoGen3D: true,
+  kicanvasPreview: true,
+  stlPreview: true,
+  autorouting: false,
+};
 
 type Autorouter = ReturnType<typeof createAutorouter>;
 
-const getLegacySetting = (key: string, defaultValue: boolean): boolean => {
-  if (typeof window === 'undefined') return defaultValue;
-  try {
-    const item = localStorage.getItem(key);
-    return item !== null ? JSON.parse(item) : defaultValue;
-  } catch {
-    return defaultValue;
-  }
+const getLegacySetting = (name: keyof typeof DEFAULT_SETTINGS): boolean => {
+  const stored = readJson(`${LEGACY_SETTING_KEY_PREFIX}${name}`);
+  return stored.ok && typeof stored.value === 'boolean'
+    ? stored.value
+    : DEFAULT_SETTINGS[name];
 };
 
 const getDefaultSettings = (): AppSettings => ({
-  debug: getLegacySetting('ergogen:config:debug', false),
-  autoGen: getLegacySetting('ergogen:config:autoGen', true),
-  autoGen3D: getLegacySetting('ergogen:config:autoGen3D', true),
-  kicanvasPreview: getLegacySetting('ergogen:config:kicanvasPreview', true),
-  stlPreview: getLegacySetting('ergogen:config:stlPreview', true),
-  autorouting: getLegacySetting('ergogen:config:autorouting', false),
+  debug: getLegacySetting('debug'),
+  autoGen: getLegacySetting('autoGen'),
+  autoGen3D: getLegacySetting('autoGen3D'),
+  kicanvasPreview: getLegacySetting('kicanvasPreview'),
+  stlPreview: getLegacySetting('stlPreview'),
+  autorouting: getLegacySetting('autorouting'),
   sendUsageMetrics: getSendUsageMetricsEnabled(),
 });
+
+/**
+ * Drops a setting that is not a boolean, so that its default applies. Keeps
+ * each member that it does not know, which a later release may have stored.
+ */
+const parseSettings = (value: unknown): StoredSettings | undefined => {
+  if (typeof value !== 'object' || value === null) return undefined;
+  return Object.fromEntries(
+    Object.entries(value).filter(
+      ([name, setting]) =>
+        !Object.hasOwn(DEFAULT_SETTINGS, name) || typeof setting === 'boolean'
+    )
+  );
+};
+
+/**
+ * The stored settings, or the defaults. The first visit stores the defaults.
+ * Corrupted text stays in storage until the user changes a setting.
+ */
+const loadSettings = (): StoredSettings => {
+  const stored = readJson(SETTINGS_STORAGE_KEY);
+  const settings = stored.ok ? parseSettings(stored.value) : undefined;
+  if (settings) return settings;
+  const defaults = getDefaultSettings();
+  if (stored.ok && stored.value === undefined) {
+    writeJson(SETTINGS_STORAGE_KEY, defaults);
+  }
+  return defaults;
+};
 
 declare global {
   interface Window {
@@ -204,7 +251,7 @@ type ContextProps = {
   savePreviewConfig: () => void;
   pruneDeletedConfigs: () => void;
   injectionInput: string[][] | undefined;
-  setInjectionInput: Dispatch<SetStateAction<string[][] | undefined>>;
+  setInjectionInput: (injections: string[][]) => void;
   processInput: ReturnType<
     typeof debounce<
       (
@@ -347,8 +394,8 @@ const reportStorageFailure = (result: StorageResult<unknown>) => {
 };
 
 /**
- * For the configurations themselves. The caller must not go on as if they were
- * loaded or saved, so this throws what the browser threw.
+ * For the configurations and the injections. The caller must not go on as if
+ * they were loaded or saved, so this throws what the browser threw.
  */
 const valueOrThrow = <T,>(result: StorageResult<T>): T => {
   if (!result.ok) throw result.error.cause;
@@ -580,10 +627,14 @@ const ConfigContextProvider = ({
     }
   }, [flushPendingGenerationEvent]);
 
-  const [injectionInput, setInjectionInput] = useLocalStorage<string[][]>(
-    INJECTIONS_STORAGE_KEY,
-    initialInjectionInput
-  );
+  const [injectionInput, setInjectionInputState] = useState(() => {
+    const stored = readStoredInjections();
+    return (stored.ok && stored.value) || initialInjectionInput;
+  });
+  // Changes nothing when the browser refuses to store the injections.
+  const setInjectionInput = useCallback((injections: string[][]) => {
+    if (saveStoredInjections(injections).ok) setInjectionInputState(injections);
+  }, []);
   const [error, setError] = useState<string | null>(null);
   const [deprecationWarning, setDeprecationWarning] = useState<string | null>(
     null
@@ -648,16 +699,17 @@ const ConfigContextProvider = ({
     setIsJscadConverting(false);
     resetRouting();
   }, [resetRouting]);
-  const [settings, setSettings] = useLocalStorage<StoredSettings>(
-    SETTINGS_STORAGE_KEY,
-    getDefaultSettings()
-  );
+  const [settings, setSettings] = useState(loadSettings);
 
-  const debug = settings?.debug ?? false;
-  const autoGen = settings?.autoGen ?? true;
-  const autoGen3D = settings?.autoGen3D ?? true;
-  const kicanvasPreview = settings?.kicanvasPreview ?? true;
-  const stlPreview = settings?.stlPreview ?? true;
+  const {
+    debug = DEFAULT_SETTINGS.debug,
+    autoGen = DEFAULT_SETTINGS.autoGen,
+    autoGen3D = DEFAULT_SETTINGS.autoGen3D,
+    kicanvasPreview = DEFAULT_SETTINGS.kicanvasPreview,
+    stlPreview = DEFAULT_SETTINGS.stlPreview,
+    autorouting = DEFAULT_SETTINGS.autorouting,
+    autoroutingSettings: storedAutoroutingSettings,
+  } = settings;
   const stlPreviewRef = useRef<boolean>(stlPreview);
   stlPreviewRef.current = stlPreview;
 
@@ -668,7 +720,7 @@ const ConfigContextProvider = ({
     getSendUsageMetricsEnabled
   );
 
-  const settingsRef = useRef<StoredSettings | undefined>(settings);
+  const settingsRef = useRef<StoredSettings>(settings);
   settingsRef.current = settings;
 
   const autoGenRef = useRef<boolean>(autoGen);
@@ -679,12 +731,11 @@ const ConfigContextProvider = ({
 
   const updateSettings = useCallback(
     (updater: (current: StoredSettings) => StoredSettings) => {
-      const current = settingsRef.current || getDefaultSettings();
-      const next = updater(current);
+      const next = updater(settingsRef.current);
       settingsRef.current = next;
-      setSettings(next);
+      if (writeJson(SETTINGS_STORAGE_KEY, next).ok) setSettings(next);
     },
-    [setSettings]
+    []
   );
 
   const setDebug = useCallback(
@@ -692,7 +743,7 @@ const ConfigContextProvider = ({
       updateSettings((current) => {
         const val =
           typeof valueOrFunc === 'function'
-            ? valueOrFunc(current.debug)
+            ? valueOrFunc(current.debug ?? DEFAULT_SETTINGS.debug)
             : valueOrFunc;
         return { ...current, debug: val };
       });
@@ -705,7 +756,7 @@ const ConfigContextProvider = ({
       updateSettings((current) => {
         const val =
           typeof valueOrFunc === 'function'
-            ? valueOrFunc(current.autoGen)
+            ? valueOrFunc(current.autoGen ?? DEFAULT_SETTINGS.autoGen)
             : valueOrFunc;
         return { ...current, autoGen: val };
       });
@@ -718,7 +769,7 @@ const ConfigContextProvider = ({
       updateSettings((current) => {
         const val =
           typeof valueOrFunc === 'function'
-            ? valueOrFunc(current.autoGen3D)
+            ? valueOrFunc(current.autoGen3D ?? DEFAULT_SETTINGS.autoGen3D)
             : valueOrFunc;
         return { ...current, autoGen3D: val };
       });
@@ -731,7 +782,9 @@ const ConfigContextProvider = ({
       updateSettings((current) => {
         const val =
           typeof valueOrFunc === 'function'
-            ? valueOrFunc(current.kicanvasPreview)
+            ? valueOrFunc(
+                current.kicanvasPreview ?? DEFAULT_SETTINGS.kicanvasPreview
+              )
             : valueOrFunc;
         return { ...current, kicanvasPreview: val };
       });
@@ -744,7 +797,7 @@ const ConfigContextProvider = ({
       updateSettings((current) => {
         const val =
           typeof valueOrFunc === 'function'
-            ? valueOrFunc(current.stlPreview)
+            ? valueOrFunc(current.stlPreview ?? DEFAULT_SETTINGS.stlPreview)
             : valueOrFunc;
         return { ...current, stlPreview: val };
       });
@@ -752,8 +805,6 @@ const ConfigContextProvider = ({
     [updateSettings]
   );
 
-  const autorouting = settings?.autorouting ?? false;
-  const storedAutoroutingSettings = settings?.autoroutingSettings;
   const autoroutingSettings = useMemo(
     () => sanitizeAutoroutingSettings(storedAutoroutingSettings),
     [storedAutoroutingSettings]
@@ -798,10 +849,11 @@ const ConfigContextProvider = ({
   /** Turning autorouting off stops every job and hides the routed boards. */
   const setAutorouting = useCallback(
     (valueOrFunc: SetStateAction<boolean>) => {
-      const current = settingsRef.current || getDefaultSettings();
       const enabled =
         typeof valueOrFunc === 'function'
-          ? valueOrFunc(current.autorouting ?? false)
+          ? valueOrFunc(
+              settingsRef.current.autorouting ?? DEFAULT_SETTINGS.autorouting
+            )
           : valueOrFunc;
       updateSettings((latest) => ({ ...latest, autorouting: enabled }));
       if (!enabled) resetRouting();
@@ -2155,10 +2207,7 @@ const ConfigContextProvider = ({
    * Effect to process the input configuration whenever it or the auto-generation settings change.
    */
   useEffect(() => {
-    localStorage.setItem(
-      INJECTIONS_STORAGE_KEY,
-      JSON.stringify(injectionInput)
-    );
+    if (injectionInput) valueOrThrow(saveStoredInjections(injectionInput));
     if (autoGen && !showSettings) {
       processInput(configInputState, injectionInput, {
         pointsonly: !autoGen3D,

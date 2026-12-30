@@ -7,6 +7,7 @@ import {
   type SavedConfig,
 } from './configStorage';
 import { pruneDeletedConfigs, saveDeletedConfig } from './deletedConfigs';
+import { readStoredInjections, saveStoredInjections } from './injectionStorage';
 
 // Key names are literal text here: browsers of existing users hold data under
 // them, so a test that imports the constants would not notice a rename.
@@ -153,7 +154,49 @@ describe('deleted configurations', () => {
   });
 });
 
+describe('stored injections', () => {
+  it('writes the bytes of release 0.23 and reads them back', () => {
+    const injections = [['footprint', 'ü/key', "module.exports = '\n'"]];
+
+    const saved = saveStoredInjections(injections);
+
+    expect(saved.ok).toBe(true);
+    expect(localStorage.getItem('ergogen:injection')).toBe(
+      '[["footprint","ü/key","module.exports = \'\\n\'"]]'
+    );
+    expect(readStoredInjections()).toEqual({ ok: true, value: injections });
+  });
+
+  it.each([
+    ['parse', '[["footprint"', SyntaxError],
+    ['shape', '{"0":["footprint","key",""]}', TypeError],
+  ])(
+    'gives a %s error for the corrupted text %s and keeps the text',
+    (kind, text, cause) => {
+      localStorage.setItem('ergogen:injection', text);
+
+      expect(readStoredInjections()).toEqual({
+        ok: false,
+        error: { kind, key: 'ergogen:injection', cause: expect.any(cause) },
+      });
+      expect(localStorage.getItem('ergogen:injection')).toBe(text);
+    }
+  );
+});
+
 describe('readJson', () => {
+  it.each(['ergogen:settings', 'ergogen:consent:sendUsageMetrics'])(
+    'gives a parse error for corrupted text under %s',
+    (key) => {
+      localStorage.setItem(key, '{"debug":');
+
+      expect(readJson(key)).toEqual({
+        ok: false,
+        error: { kind: 'parse', key, cause: expect.any(SyntaxError) },
+      });
+    }
+  );
+
   it('tells a missing or empty key from a stored null', () => {
     localStorage.setItem('empty', '');
     localStorage.setItem('null', 'null');
