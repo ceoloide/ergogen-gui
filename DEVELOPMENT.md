@@ -216,8 +216,7 @@ checks to prove a fix, then apply this keep bar before committing a new test:
   regression that TypeScript, lint, and existing tests would miss **and** guards
   either a user-impacting behavior or a high-consequence area: releases,
   security and credentials, data persistence,
-  [engine contracts](#engine-contract-tests), or documented budgets in
-  `budgets.json`.
+  [engine contracts](#engine-contract-tests), or documented budgets.
 - **Extend before adding.** Prefer adding a case to an existing test file or
   parameterized table over creating a standalone test file for a single bug fix.
 - **Keep pure logic out of browser tests.** Test pure logic and mocked-worker
@@ -225,7 +224,7 @@ checks to prove a fix, then apply this keep bar before committing a new test:
   [browser tests](#browser-tests),
   [component tests in a browser](#component-tests-in-a-browser), and
   [verification journeys](#verification) for behavior that needs real layout,
-  WebGL, Monaco, a real worker, or a production build.
+  WebGL, Monaco, a real worker, a production build, or the dev server.
 - **Match tooling tests to risk.** Keep tests of development and CI scripts
   proportional to release and security risk. High-consequence release,
   workflow-security, and contract checks (such as
