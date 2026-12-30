@@ -292,8 +292,24 @@ result only as the check that branch rules see.
   reports satisfy that job's contract when checked again with `main`'s code.
 - Each artifact's evidence names this pull request, head, run, and attempt, and
   either names its job or no job. Every job tested the same commit, and that
-  commit is a merge of the head into the pull request's current base. If the
-  base has moved, update the branch.
+  commit is a merge of the head into a commit of `main`, the tested base.
+- The tested base is the tip of `main`, or `main` has moved since in a way that
+  cannot overlap with the pull request. All of these must then hold:
+  - The tested base is an ancestor of the tip of `main`.
+  - No file that changed between the tested base and the tip of `main` is a file
+    that the pull request changes. A renamed file counts with both of its paths.
+    The problem names each file that both changed.
+  - Both lists of changed files hold fewer than 300 files. GitHub lists at most
+    300 files of a comparison, so a longer list could hide an overlap.
+
+  Otherwise, update the branch, so that CI tests it against the new `main`.
+
+The assessor reads the tip of `main` from the branch itself, because GitHub
+leaves the `base.sha` of an open pull request at the tip that `main` had when the
+pull request was last pushed to. For a closed pull request, it uses the recorded
+`base.sha`. Two pull requests that change different files can still break each
+other, for example when one renames a function that the other starts to call. The
+assessor cannot see that. The run of `ci.yaml` on the push to `main` reports it.
 
 ## Analytics and privacy
 

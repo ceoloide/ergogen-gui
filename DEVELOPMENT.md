@@ -1163,12 +1163,15 @@ The command exits with a status other than 0 when the install fails or when
 
 GitHub Actions runs validation and deployment under these rules:
 
-- `ci.yaml` runs on every pull request, including stacked ones, with a
-  read-only token and unpersisted checkout credentials. Its `lint-and-test`
-  job, which branch rules require, waits for the validation jobs, checks out
-  nothing, and fails unless each one succeeded, also when the run was
-  cancelled. A newer push to the pull request cancels the run of the older
-  push, so a failed `lint-and-test` check on an older commit is expected. The
+- `ci.yaml` runs on every pull request, including stacked ones, and on every
+  push to `main`, with a read-only token and unpersisted checkout credentials.
+  Its `lint-and-test` job, which branch rules require, waits for the validation
+  jobs, checks out nothing, and fails unless each one succeeded, also when the
+  run was cancelled. A newer push to the pull request cancels the run of the
+  older push, so a failed `lint-and-test` check on an older commit is expected.
+  A run on `main` is never cancelled and does not wait for another one. It tests
+  the merged commit, because a pull request may merge after CI tested it against
+  an older `main`. If it fails, fix `main` or revert the merge first. The
   validation jobs run at the same time, each on a fresh checkout and install,
   and each runs `pnpm test:reports --job <id>` and uploads `reports/` and
   Playwright output, as [Pull request evidence](#pull-request-evidence)
@@ -1419,7 +1422,9 @@ as after `pnpm validate:extended`. `pnpm test:reports --job <id>` checks only
 the reports of that job, records the job in the evidence, and fails at once for
 an id that the contract does not name. Each job and shard uploads an artifact
 named `validation-<PR head>-attempt-<n>-<job>`, or
-`validation-<PR head>-attempt-<n>-<job>-<shard>`, that holds that proof too.
+`validation-<PR head>-attempt-<n>-<job>-<shard>`, that holds that proof too. A
+run on a push to `main` has no pull request, so its evidence names none, and its
+artifacts carry the pushed commit in place of the PR head.
 
 Always assess a pull request from an up-to-date `main` checkout, never from the
 pull request branch:
@@ -1431,16 +1436,19 @@ pnpm assess:pr <number> [--json]
 The assessor makes read-only `gh api` calls. It exits 0 only if the pull
 request is open, targets `main`, and did not change during the assessment, and
 the newest `ci.yaml` run for its exact head passed with intact evidence that
-names it. If the base has moved, update the branch. It exits 1 with a list of
-problems, or 2 if it cannot run because of a GitHub API error or an unexpected
-response shape.
-[Pull request evidence background](docs/records/background.md#pull-request-evidence)
-lists every condition. To triage a failure, open the printed run and job links,
-read the job summary, and download the artifact for the JUnit reports,
-Playwright HTML report, and traces.
-Artifacts expire after seven days, after which you must re-run the workflow to
-assess again. Pass `--allow-closed` only to audit a merged pull request. A pass
-describes only the moment it finished and does not stop later pushes or merges.
+names it. When `main` has moved since CI tested the pull request, it also passes
+only if the tested base is an ancestor of `main` and `main` has since changed no
+file that the pull request changes. Otherwise, it names the overlapping files,
+or says why it cannot compare them. Then update the branch. It exits 1 with a
+list of problems, or 2 if it cannot run because of a GitHub API error or an
+unexpected response shape. [Pull request evidence
+background](docs/records/background.md#pull-request-evidence) lists every
+condition. To triage a failure, open the printed run and job links, read the job
+summary, and download the artifact for the JUnit reports, Playwright HTML
+report, and traces. Artifacts expire after seven days, after which you must
+re-run the workflow to assess again. Pass `--allow-closed` only to audit a
+merged pull request. A pass describes only the moment it finished and does not
+stop later pushes or merges.
 
 ### Branch rules
 
@@ -1452,7 +1460,9 @@ including the owner. A pull request merges only when all of these hold:
 
 - Its conversations are resolved.
 - The checks `conventional-commits` and `lint-and-test` from the GitHub Actions
-  app pass on a branch that is up to date with `main`. Update the branch with
+  app pass on its head. The branch may be behind `main`. Until the owner applies
+  [Branches behind main](docs/records/branch-rules.md#branches-behind-main),
+  GitHub still requires a branch that is up to date with `main`. Update it with
   **Update branch**, `gh pr update-branch`, or a rebase.
 - It merges by squash. With `PR_TITLE`, the title of the pull request is the
   default subject of the commit on `main`, and the person who merges can still
@@ -1513,10 +1523,12 @@ a failed required check blocks it. Note these limits:
 - Development dependencies such as `vite` build the site, so an update can
   change what users get.
 - GitHub starts no workflow for a push that the token of a workflow causes, so
-  this merge does not start `deploy.yaml`. The next merge by a person releases
-  it, or [release main again](#releasing-main-again).
-- A pull request that falls behind `main` waits until Dependabot rebases it, on
-  its weekly run or after the comment `@dependabot rebase`.
+  this merge starts neither `deploy.yaml` nor `ci.yaml` on `main`. The next merge
+  by a person tests and releases it, or
+  [release main again](#releasing-main-again).
+- While the ruleset requires a branch that is up to date with `main`, a pull
+  request that falls behind waits until Dependabot rebases it, on its weekly run
+  or after the comment `@dependabot rebase`.
 - Auto-merge stays on when someone with write access pushes to the pull request.
   To stop it, run `gh pr merge --disable-auto <number>`. The next push by
   Dependabot, such as a rebase, turns it on again. To hold an update, close the
@@ -1810,9 +1822,10 @@ A change that users notice also gets a [changelog](#changelog) entry. A raise
 creates no tag and no release.
 
 `pnpm check:version` checks this rule. The `checks` job of `ci.yaml`
-runs it for every pull request against the base branch of that pull request. The
-check merges the pull request into its base, as GitHub does, and compares the
-`version` of the result with the `version` of the base:
+runs it for every pull request against the base branch of that pull request, and
+for every push to `main` against the commit before the merge. The check merges
+the pull request into its base, as GitHub does, and compares the `version` of
+the result with the `version` of the base:
 
 - A pull request that changes the web app passes only when both are equal.
 - Any other pull request passes when both are equal, or when its `version` is

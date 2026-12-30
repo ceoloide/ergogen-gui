@@ -39,6 +39,7 @@ export interface Assessment {
   repo: string;
   pullRequest: number;
   headSha?: string;
+  /** The tip of main; for a closed PR, the base commit GitHub recorded. */
   baseSha?: string;
   testedSha?: string;
   testedBaseSha?: string;
@@ -53,6 +54,9 @@ export interface Assessment {
 
 /** Artifacts beyond this size are refused rather than downloaded. */
 export const maxArtifactBytes = 100 * 1024 * 1024;
+
+/** GitHub lists at most this many changed files of a comparison. */
+const maxComparedFiles = 300;
 
 // Small typed views of the REST responses. `read` rejects a response whose
 // fields have unexpected types, so a changed API fails closed.
@@ -127,8 +131,19 @@ export async function assessPullRequest(
   const problem = (text: string) => result.problems.push(text);
   const api = `repos/${repo}`;
 
-  // 1. The PR as it is now.
-  const pr = readPullRequest(await github.json(`${api}/pulls/${pullRequest}`));
+  // 1. The PR as it is now. GitHub leaves base.sha of an open PR at the tip
+  // that its base branch had when the PR was last pushed to, so the current
+  // base is read from the branch.
+  const currentPullRequest = async () => {
+    const current = readPullRequest(
+      await github.json(`${api}/pulls/${pullRequest}`)
+    );
+    if (current.state !== 'open' || current.baseRef !== 'main') return current;
+    const ref = object(await github.json(`${api}/git/ref/heads/main`), 'main');
+    const tip = object(ref.object, 'main.object');
+    return { ...current, baseSha: field(tip, 'sha', 'string', 'main.object') };
+  };
+  const pr = await currentPullRequest();
   const head = pr.headSha;
   result.headSha = head;
   result.baseSha = pr.baseSha;
@@ -379,8 +394,51 @@ export async function assessPullRequest(
     }
   }
 
-  // 7. The tested commit, verified as a merge of this head into the PR's
-  // current base. Every job must have tested the same one.
+  // 7. The tested commit, verified as a merge of this head into the PR's base.
+  // Every job must have tested the same one. The base may have moved on since,
+  // but only in files that the PR does not change.
+  const compare = async (from: string, to: string) => {
+    const comparison = object(
+      await github.json(`${api}/compare/${from}...${to}`),
+      'comparison'
+    );
+    const files = list(comparison, 'files', 'comparison');
+    return {
+      status: field(comparison, 'status', 'string', 'comparison'),
+      complete: files.length < maxComparedFiles,
+      // A renamed file changes both of its paths.
+      paths: new Set(
+        files.flatMap((file) => {
+          const path = field(file, 'filename', 'string', 'file');
+          const earlier = optionalString(file, 'previous_filename');
+          return earlier === null ? [path] : [path, earlier];
+        })
+      ),
+    };
+  };
+  const checkMovedBase = async (testedBase: string) => {
+    const moved = await compare(testedBase, pr.baseSha);
+    if (moved.status !== 'ahead') {
+      problem(
+        `CI tested against base ${testedBase}, which is not an ancestor of the current base ${pr.baseSha}; update the branch`
+      );
+      return;
+    }
+    const changed = await compare(testedBase, head);
+    const movedText = `CI tested against base ${testedBase}, but the PR base is now ${pr.baseSha}`;
+    if (!moved.complete || !changed.complete) {
+      problem(
+        `${movedText}, and GitHub lists at most ${maxComparedFiles} changed files of a comparison, so an overlap cannot be ruled out; update the branch`
+      );
+      return;
+    }
+    const overlap = [...changed.paths].filter((path) => moved.paths.has(path));
+    if (overlap.length > 0) {
+      problem(
+        `${movedText}, and both changed ${overlap.join(', ')}; update the branch`
+      );
+    }
+  };
   const [testedSha] = testedShas;
   if (testedShas.size > 1) {
     problem(`the jobs tested different commits: ${[...testedShas].join(', ')}`);
@@ -396,12 +454,9 @@ export async function assessPullRequest(
     if (parents.length !== 2 || parents[1] !== head) {
       problem(`tested commit ${testedSha} is not a merge of ${head}`);
     } else {
-      result.testedBaseSha = String(parents[0]);
-      if (parents[0] !== pr.baseSha) {
-        problem(
-          `CI tested against base ${String(parents[0])}, but the PR base is now ${pr.baseSha}; update the branch`
-        );
-      }
+      const testedBase = String(parents[0]);
+      result.testedBaseSha = testedBase;
+      if (testedBase !== pr.baseSha) await checkMovedBase(testedBase);
     }
   }
 
@@ -417,9 +472,7 @@ export async function assessPullRequest(
       `the newest run of ${head} changed during assessment (${runNow}, was ${runBefore}); assess again`
     );
   }
-  const after = readPullRequest(
-    await github.json(`${api}/pulls/${pullRequest}`)
-  );
+  const after = await currentPullRequest();
   if (
     after.headSha !== head ||
     after.baseSha !== pr.baseSha ||

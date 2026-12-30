@@ -278,8 +278,9 @@ the rules for every change, [docs/rule-checks.md](docs/rule-checks.md) names the
 checks for each rule, and
 [Commit messages](DEVELOPMENT.md#commit-messages) gives the format of pull
 request titles and commit subjects. [CHANGELOG.md](CHANGELOG.md) summarizes
-user-facing changes. While the `main` ruleset is active, merges require an up-to-date pull
-request whose required checks GitHub accepts. See
+user-facing changes. While the `main` ruleset is active, merges require a pull
+request whose required checks GitHub accepts and, until the owner changes the
+ruleset, a branch that is up to date with `main`. See
 [Branch rules](DEVELOPMENT.md#branch-rules) for the merge rules and
 [their limits](docs/records/branch-rules.md#limits).
 
