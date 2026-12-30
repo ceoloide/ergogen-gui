@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures';
 import EmptyYAML from '../src/examples/empty_yaml';
-import { CONFIG_LOCAL_STORAGE_KEY } from '../src/context/constants';
+import { CONFIG_LOCAL_STORAGE_KEY } from '../src/storage/keys';
 import {
   diagnosticCatalog,
   type DiagnosticCode,

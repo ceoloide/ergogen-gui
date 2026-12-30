@@ -1,7 +1,7 @@
 import { test, expect } from './fixtures';
 import { makeShooter } from './utils/screenshots';
 import Absolem from '../src/examples/absolem';
-import { MULTI_CONFIG_STORAGE_KEY } from '../src/context/constants';
+import { MULTI_CONFIG_STORAGE_KEY } from '../src/storage/keys';
 
 test.describe('Routing and Welcome Page', () => {
   test('new user is redirected to /new', async ({ page }) => {

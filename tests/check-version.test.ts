@@ -66,7 +66,7 @@ describe('checkVersion', () => {
 
   it.each([
     ['src/App.test.tsx'],
-    ['src/utils/configStorage.property.test.ts'],
+    ['src/storage/configStorage.property.test.ts'],
     ['src/setupTests.tsx'],
   ])('with a change to only the test file %s, a release passes', (path) => {
     // Act

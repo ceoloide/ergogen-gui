@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { compressToEncodedURIComponent } from 'lz-string';
 import { makeShooter } from './utils/screenshots';
-import { MULTI_CONFIG_STORAGE_KEY } from '../src/context/constants';
+import { MULTI_CONFIG_STORAGE_KEY } from '../src/storage/keys';
 
 // A configuration that Ergogen cannot generate. Its error text holds the long
 // word `pcbs.board.footprints.marker.what`, which has no space to break at.
