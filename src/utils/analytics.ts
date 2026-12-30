@@ -276,7 +276,7 @@ export const initAnalytics = (): void => {
       win.dataLayer = dataLayer;
 
       win.gtag = function () {
-        // eslint-disable-next-line prefer-rest-params
+        // eslint-disable-next-line prefer-rest-params -- gtag.js ignores arrays and reads only `arguments` objects.
         dataLayer.push(arguments);
       };
       win.gtag('js', new Date());

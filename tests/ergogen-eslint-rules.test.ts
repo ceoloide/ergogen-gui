@@ -206,6 +206,115 @@ describe('custom Ergogen ESLint rules', () => {
     expect(allowedDisable).not.toContain('ergogen/no-inline-eslint-config');
   });
 
+  describe('ergogen/require-suppression-reason', () => {
+    const rule = 'ergogen/require-suppression-reason';
+    const directives = [
+      '/* eslint-disable */',
+      '/* eslint-disable no-console */',
+      '// eslint-disable-line',
+      '// eslint-disable-line no-console',
+      '// eslint-disable-next-line',
+      '// eslint-disable-next-line no-console',
+      '// @ts-expect-error',
+      '// @ts-ignore',
+      '// @ts-nocheck',
+      '/* @ts-expect-error */',
+    ];
+    const withText = (directive: string, text: string) =>
+      directive.endsWith(' */')
+        ? directive.replace(/ \*\/$/, `${text} */`)
+        : directive + text;
+    const lintBefore = (comments: string) =>
+      lintRuleIds(`${comments}\nconsole.log(1);\n`, 'src/utils/platform.ts');
+
+    it.each(directives)('rejects %s without a reason', async (directive) => {
+      const bare = await lintBefore(directive);
+      const emptyReason = await lintBefore(withText(directive, ' -- '));
+      const noSeparator = await lintBefore(withText(directive, ' because'));
+
+      expect(bare).toContain(rule);
+      expect(emptyReason).toContain(rule);
+      expect(noSeparator).toContain(rule);
+    });
+
+    it.each(directives)('accepts %s with a reason', async (directive) => {
+      const inline = await lintBefore(
+        withText(directive, ' -- The CLI prints here.')
+      );
+      const lineAbove = await lintBefore(
+        `// The CLI prints here.\n${directive}`
+      );
+      const blockAbove = await lintBefore(
+        `/*\n * The CLI prints here.\n */\n${directive}`
+      );
+
+      expect(inline).not.toContain(rule);
+      expect(lineAbove).not.toContain(rule);
+      expect(blockAbove).not.toContain(rule);
+    });
+
+    it.each([
+      ['a comment two lines above', '// The CLI prints here.\n'],
+      ['a comment after code', 'const x = 1; // The first number.'],
+      ['a separator line', '// ----------'],
+      ['another directive', '// @ts-expect-error -- The types are wrong.'],
+      ['an eslint-enable comment', '/* eslint-enable no-alert */'],
+      ['a prettier-ignore comment', '// prettier-ignore'],
+    ])('does not take %s as the reason', async (_name, above) => {
+      const ruleIds = await lintBefore(
+        `${above}\n// eslint-disable-next-line no-console`
+      );
+
+      expect(ruleIds).toContain(rule);
+    });
+
+    it('checks directives in JSX comments', async () => {
+      const lintJsx = (comments: string) =>
+        lintRuleIds(
+          `export const Box = () => (\n  <p>\n${comments}\n    <b />\n  </p>\n);\n`,
+          'src/atoms/DevChip.tsx'
+        );
+      const directive = '{/* eslint-disable-next-line react/jsx-key */}';
+
+      const bare = await lintJsx(directive);
+      const above = await lintJsx(`{/* The list is static. */}\n${directive}`);
+
+      expect(bare).toContain(rule);
+      expect(above).not.toContain(rule);
+    });
+
+    it('ignores prose that names a directive', async () => {
+      const ruleIds = await lintBefore(
+        [
+          '// pnpm typecheck fails when a line under @ts-expect-error compiles.',
+          '',
+          '/* Do not add eslint-disable or @ts-ignore here. */',
+        ].join('\n')
+      );
+
+      expect(ruleIds).not.toContain(rule);
+    });
+  });
+
+  it('allows three.js element props in StlPreview.tsx and rejects unknown props', async () => {
+    const threeProps = await lintRuleIds(
+      'export const Light = () => <ambientLight intensity={1} position={[0, 0, 0]} />;\n',
+      'src/atoms/StlPreview.tsx'
+    );
+    const typo = await lintRuleIds(
+      'export const Box = () => <div class="box" />;\n',
+      'src/atoms/StlPreview.tsx'
+    );
+    const otherFile = await lintRuleIds(
+      'export const Light = () => <div intensity={1} />;\n',
+      'src/atoms/DevChip.tsx'
+    );
+
+    expect(threeProps).not.toContain('react/no-unknown-property');
+    expect(typo).toContain('react/no-unknown-property');
+    expect(otherFile).toContain('react/no-unknown-property');
+  });
+
   it('rejects skipped or focused tests in unit, node, and e2e test suites', async () => {
     const badSkip = await lintRuleIds(
       "test.skip('ignored', () => {});\n",
