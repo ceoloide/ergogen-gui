@@ -16,6 +16,8 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
+const TABLE_FILE = 'docs/rule-checks.md';
+
 const KIND_SOURCES = {
   script: 'script in package.json',
   eslint: 'rule that eslint.config.mjs turns on',
@@ -97,10 +99,12 @@ function tableRows(markdown: string): Row[] {
 function problems(markdown: string, lookup: Lookup): string[] {
   const rows = tableRows(markdown);
   if (rows.length === 0) {
-    return ['AGENTS.md has no row under the header | Rule | Check | Status |.'];
+    return [
+      `${TABLE_FILE} has no row under the header | Rule | Check | Status |.`,
+    ];
   }
   return rows.flatMap(({ line, rule, check }) => {
-    const row = `AGENTS.md:${line} "${rule}"`;
+    const row = `${TABLE_FILE}:${line} "${rule}"`;
     if (check === 'none') return [];
     if (!/^`[^`]+`(, `[^`]+`)*$/.test(check)) {
       return [
@@ -159,7 +163,7 @@ describe('the files of a repository', () => {
   });
 });
 
-describe('checks for each rule in AGENTS.md', () => {
+describe('checks for each rule in docs/rule-checks.md', () => {
   let lookup: Lookup;
 
   beforeAll(async () => {
@@ -167,9 +171,9 @@ describe('checks for each rule in AGENTS.md', () => {
   }, 120_000);
 
   it('finds the check that each ID of the table names', () => {
-    const agents = readFileSync(join(root, 'AGENTS.md'), 'utf8');
+    const table = readFileSync(join(root, TABLE_FILE), 'utf8');
 
-    expect(problems(agents, lookup)).toEqual([]);
+    expect(problems(table, lookup)).toEqual([]);
   });
 
   it('fails for each row that names an unknown check', () => {
@@ -190,13 +194,13 @@ describe('checks for each rule in AGENTS.md', () => {
     const result = problems(markdown, lookup);
 
     expect(result).toEqual([
-      'AGENTS.md:5 "Script" names script:no-such-script, but no script in package.json has that name.',
-      'AGENTS.md:6 "Lint" names eslint:no-such-rule, but no rule that eslint.config.mjs turns on has that name.',
-      'AGENTS.md:7 "Budget" names budget:no_such_budget, but no key of budgets.json has that name.',
-      'AGENTS.md:8 "Missing test" names test:tests/no-such.test.ts, but no test file has that name.',
-      'AGENTS.md:9 "Not a test" names test:README.md, but no test file has that name.',
-      'AGENTS.md:10 "No kind" names lint:budgets, which is not a check ID. Start it with script:, eslint:, budget:, or test:.',
-      'AGENTS.md:11 "Prose": write the Check cell as none, or as check IDs in backticks separated by commas.',
+      'docs/rule-checks.md:5 "Script" names script:no-such-script, but no script in package.json has that name.',
+      'docs/rule-checks.md:6 "Lint" names eslint:no-such-rule, but no rule that eslint.config.mjs turns on has that name.',
+      'docs/rule-checks.md:7 "Budget" names budget:no_such_budget, but no key of budgets.json has that name.',
+      'docs/rule-checks.md:8 "Missing test" names test:tests/no-such.test.ts, but no test file has that name.',
+      'docs/rule-checks.md:9 "Not a test" names test:README.md, but no test file has that name.',
+      'docs/rule-checks.md:10 "No kind" names lint:budgets, which is not a check ID. Start it with script:, eslint:, budget:, or test:.',
+      'docs/rule-checks.md:11 "Prose": write the Check cell as none, or as check IDs in backticks separated by commas.',
     ]);
   });
 
@@ -204,7 +208,7 @@ describe('checks for each rule in AGENTS.md', () => {
     const result = problems('# Rules\n\n- A rule.\n', lookup);
 
     expect(result).toEqual([
-      'AGENTS.md has no row under the header | Rule | Check | Status |.',
+      'docs/rule-checks.md has no row under the header | Rule | Check | Status |.',
     ]);
   });
 });

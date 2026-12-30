@@ -6,3 +6,10 @@ blockExoticSubdeps: false
 allowBuilds:
   core-js: true
   core-js-pure: true
+
+# Security fixes for transitive packages. cross-spawn stays in the 7.x range
+# that its dependants accept. react-use 17.6.0 asks for js-cookie 2.x, which has
+# no fix; only its useCookie hook reads js-cookie, and the app does not use it.
+overrides:
+  cross-spawn: '^7.1.1'
+  js-cookie: '>=3.0.7'

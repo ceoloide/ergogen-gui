@@ -730,7 +730,7 @@ describe('Analytics Utility', () => {
     it('should accept only a code of the catalog', () => {
       // pnpm typecheck fails when a line under @ts-expect-error compiles.
       const misuse = () =>
-        // @ts-expect-error UNKNOWN_CODE is not a code of the catalog.
+        // @ts-expect-error -- UNKNOWN_CODE is not a code of the catalog.
         trackError('x', false, 'unhandled_error', 'UNKNOWN_CODE');
 
       expect(misuse).toBeTypeOf('function');

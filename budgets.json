@@ -16,7 +16,7 @@
     "message": "Show an error to the user with setError from ConfigContext, or throw it to the caller. Delete debug output before you commit."
   },
   "eslint_disable": {
-    "ceiling": 11,
+    "ceiling": 4,
     "message": "Change the code until the rule passes. If the rule does not fit a kind of file, change it for those files in eslint.config.mjs."
   },
   "as_unknown_as": {

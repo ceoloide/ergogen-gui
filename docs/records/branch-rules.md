@@ -22,7 +22,8 @@ settings, and `pnpm check:settings` reports whether GitHub enforces them:
   count an author's approval of their own pull request. Automated tests keep it
   aligned with the contract.
 - `scripts/ci/merge-settings-proposal.json` allows only squash merges in the
-  repository and names each squash commit after the title of its pull request.
+  repository, names each squash commit after the title of its pull request, and
+  [deletes the head branch of a merged pull request](#merged-branches).
 - `scripts/ci/workflow-permissions-proposal.json` sets the default
   `GITHUB_TOKEN` to read-only and stops Actions from approving pull requests.
   Every job in `ci.yaml` and `deploy.yaml` declares explicit permissions at the
@@ -440,3 +441,88 @@ snapshot, restore the ruleset from the proposal before this change with
 `gh api --method PUT "$repo/rulesets/$id" --input <(git show 53e006c:scripts/ci/ruleset-proposal.json)`.
 Until a pull request reverts the proposals, `pnpm check:settings` then lists
 the five problems of step 1 again.
+
+## Merged branches
+
+The owner decided on #702 to turn on `delete_branch_on_merge`, so GitHub deletes
+the head branch of each pull request when it merges, and to prune the branches
+that earlier merges left behind. Only the owner runs these steps, from a clean
+checkout of `main` that holds this section. Merging the proposal changes nothing
+on GitHub. Until step 1, `pnpm check:settings` exits 1 because
+`repository.delete_branch_on_merge` is `false`.
+
+1. **Apply the setting.**
+
+   ```shell
+   repo=ceoloide/ergogen-gui
+   git status --porcelain   # expect no output
+   pnpm check:settings      # expect exit 1, only delete_branch_on_merge
+   gh api --method PATCH "repos/$repo" --input scripts/ci/merge-settings-proposal.json --silent
+   pnpm check:settings      # expect ENFORCED, exit 0
+   ```
+
+2. **Save the list of branches to delete.** A branch is on the list only if its
+   current commit is the head of a merged pull request of this repository. A
+   branch that received commits after its merge therefore stays, as do `main`,
+   `gh-pages`, and the head and base branches of every open pull request, such as
+   the heads of #256 (`t3/interactive-config-builder`) and #209
+   (`feature/github-auth`). Each line holds a commit SHA, a branch, and a pull
+   request number. Keep the directory, because [restoring](#restoring-a-branch) a
+   branch reads it.
+
+   ```shell
+   snap="$HOME/ergogen-gui-branches-$(date -u +%Y%m%dT%H%M%SZ)"; mkdir "$snap"
+   echo "$snap"             # record this path
+   git ls-remote --heads origin | sed 's#refs/heads/##' > "$snap/branches.tsv"
+   gh pr list -R "$repo" --state merged --limit 5000 --json number,headRefName,headRefOid,isCrossRepository > "$snap/merged.json"
+   gh pr list -R "$repo" --state open --limit 5000 --json headRefName,baseRefName > "$snap/open.json"
+   jq -rRn --slurpfile merged "$snap/merged.json" --slurpfile open "$snap/open.json" '
+     ($merged[0]
+       | map(select(.isCrossRepository | not)
+           | {key: "\(.headRefOid) \(.headRefName)", value: .number})
+       | from_entries) as $merged_heads
+     | (["main", "gh-pages"] + [$open[0][] | .headRefName, .baseRefName]) as $keep
+     | inputs
+     | split("\t") as [$sha, $branch]
+     | select($keep | index($branch) | not)
+     | $merged_heads["\($sha) \($branch)"] // empty
+     | "\($sha) \($branch) \(.)"
+   ' "$snap/branches.tsv" > "$snap/prune.txt"
+   wc -l "$snap/prune.txt"  # read the list before you continue
+   ```
+
+3. **Delete the listed branches.** The lease makes GitHub refuse to delete a
+   branch that moved after step 2.
+
+   ```shell
+   while read -r sha branch pr; do
+     git push --force-with-lease="${branch}:${sha}" origin ":refs/heads/${branch}" </dev/null ||
+       echo "kept ${branch}"
+   done < "$snap/prune.txt"
+   ```
+
+4. **Check.**
+
+   ```shell
+   git ls-remote origin refs/heads/main refs/heads/gh-pages refs/heads/t3/interactive-config-builder refs/heads/feature/github-auth   # expect four lines
+   pnpm check:settings      # expect ENFORCED, exit 0
+   ```
+
+5. **Record.** In this section, write the date you applied the setting, the
+   result of the check, and the number of branches deleted.
+
+### Restoring a branch
+
+Take the SHA, branch, and pull request number from the line of `prune.txt`.
+GitHub keeps the head of a pull request under `refs/pull`, so fetch it from
+there and push it back:
+
+```shell
+git fetch origin "pull/<number>/head"
+git push origin "<sha>:refs/heads/<branch>"
+```
+
+To roll back the setting, run
+`gh api --method PATCH repos/ceoloide/ergogen-gui -F delete_branch_on_merge=false`.
+Until a pull request reverts the proposal, `pnpm check:settings` then reports the
+difference again. Rolling back the setting restores no branch.
