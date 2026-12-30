@@ -42,6 +42,7 @@ jobs:
   build:
     if: ${{ !inputs.rollback_to }}
     runs-on: ubuntu-26.04
+    timeout-minutes: 15
     permissions:
       contents: read
     outputs:
@@ -145,6 +146,7 @@ jobs:
     needs: build
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event_name == 'repository_dispatch')
     runs-on: ubuntu-26.04
+    timeout-minutes: 10
     permissions:
       contents: write
     outputs:
@@ -251,6 +253,7 @@ jobs:
   rollback:
     if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.rollback_to
     runs-on: ubuntu-26.04
+    timeout-minutes: 10
     permissions:
       contents: write
     outputs:
@@ -331,6 +334,7 @@ jobs:
     needs: [deploy, rollback]
     if: ${{ !cancelled() && (needs.deploy.outputs.published == 'true' || needs.rollback.outputs.published == 'true') }}
     runs-on: ubuntu-26.04
+    timeout-minutes: 20
     permissions:
       contents: read
     steps:

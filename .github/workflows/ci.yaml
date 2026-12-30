@@ -26,6 +26,7 @@ concurrency:
 jobs:
   checks:
     runs-on: ubuntu-26.04
+    timeout-minutes: 15
     steps:
       # A depth of 2 also fetches the parents of the merge commit, which the
       # version check reads.
@@ -85,6 +86,7 @@ jobs:
   unit:
     name: unit (${{ matrix.shard }})
     runs-on: ubuntu-26.04
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -132,6 +134,7 @@ jobs:
 
   component:
     runs-on: ubuntu-26.04
+    timeout-minutes: 10
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -174,6 +177,7 @@ jobs:
   e2e-root:
     name: e2e-root (${{ matrix.shard }})
     runs-on: ubuntu-26.04
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -222,6 +226,7 @@ jobs:
 
   e2e-extras:
     runs-on: ubuntu-26.04
+    timeout-minutes: 20
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -262,6 +267,7 @@ jobs:
 
   journey:
     runs-on: ubuntu-26.04
+    timeout-minutes: 20
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -310,6 +316,7 @@ jobs:
     needs: [checks, unit, component, e2e-root, e2e-extras, journey]
     if: ${{ always() }}
     runs-on: ubuntu-26.04
+    timeout-minutes: 5
     steps:
       - name: Require every validation job to succeed
         env:
