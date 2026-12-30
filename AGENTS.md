@@ -27,7 +27,9 @@ these non-enforceable rules and workflows:
 - **Tests**: where practical, write a failing test first in arrange, act,
   assert order. Mock heavy work and keep global setup in
   `src/setupTests.tsx`, or in `tests/browser-setup.ts` for `pnpm test:browser`.
-  Prefer role, accessible name, or text queries over `data-testid`.
+  Prefer role, accessible name, or text queries over `data-testid`. Apply the
+  [test keep bar](DEVELOPMENT.md#test-keep-bar) before committing a permanent
+  CI test.
 - **Code style**: prefer clear code over short code. Use `styled-components`
   with tokens from `src/theme/theme.ts` (including spacing), inline `style` for
   frequently changing values such as drag widths, and semantic HTML with ARIA

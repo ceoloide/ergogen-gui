@@ -1,6 +1,6 @@
 {
   "name": "ergogen-gui",
-  "version": "0.23.1",
+  "version": "0.23.2",
   "description": "A web-based GUI for Ergogen, the ergonomic keyboard layout generator.",
   "license": "MIT",
   "private": false,
@@ -20,7 +20,7 @@
     "react": "~19.3.1",
     "react-dom": "~19.3.1",
     "react-easy-panzoom": "^0.4.4",
-    "react-hotkeys-hook": "^5.1.0",
+    "react-hotkeys-hook": "^5.4.0",
     "react-router-dom": "^7.18.5",
     "react-use": "^17.6.1",
     "styled-components": "^6.1.8",

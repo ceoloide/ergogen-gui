@@ -138,6 +138,10 @@ Check these hosting requirements before you deploy:
   `/ergogen-gui/`. To test that build locally, run
   `VITE_PUBLIC_URL=/ergogen-gui/ pnpm exec vite preview` and open
   `http://localhost:4173/ergogen-gui/`.
+- **Git history.** The build counts Git commits for the app version, so build
+  from a full clone. Without the history, such as in an unpacked source archive,
+  the build warns and uses the version in `package.json`. With `CI` set, as most
+  hosted build services do, it fails instead, so turn off shallow clones there.
 - **SPA fallback.** Configure your host so an initial request for a client route
   such as `/new` or `/ergogen-gui/new` returns `index.html`. The GitHub deploy
   workflow copies `index.html` to `404.html` for GitHub Pages.

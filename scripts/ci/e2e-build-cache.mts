@@ -26,6 +26,7 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 import { hashFiles } from './check-reproducible-build.mts';
+import { readGuiVersion } from './gui-version.mts';
 
 export interface E2eBuild {
   /** The folder that the build writes, relative to the repository. */
@@ -66,7 +67,11 @@ const inputs = [
 const inputVariable =
   /^(VITE_.*|BROWSERSLIST|BROWSERSLIST_ENV|ERGOGEN_VERSION|NODE_ENV|PUBLIC_URL)$/;
 
-function hashInputs(root: string, env: NodeJS.ProcessEnv): string {
+function hashInputs(
+  root: string,
+  env: NodeJS.ProcessEnv,
+  guiVersion: string
+): string {
   const variables = Object.entries(env)
     // Each run has its own build ID, which stamp-build-id.mts replaces.
     .filter(([name]) => inputVariable.test(name) && name !== 'VITE_BUILD_ID')
@@ -75,7 +80,7 @@ function hashInputs(root: string, env: NodeJS.ProcessEnv): string {
     .filter((input) => existsSync(join(root, input)))
     .map((input) => [input, hashInput(join(root, input))]);
   return createHash('sha256')
-    .update(JSON.stringify([process.version, variables, files]))
+    .update(JSON.stringify([process.version, guiVersion, variables, files]))
     .digest('hex');
 }
 
@@ -93,10 +98,13 @@ export async function prepareBuild(
   {
     root,
     baseEnv,
+    guiVersion,
     runBuild,
   }: {
     root: string;
     baseEnv: NodeJS.ProcessEnv;
+    /** Reads the version of the app, which a new commit can change. */
+    guiVersion: () => string;
     runBuild: (outDir: string, env: NodeJS.ProcessEnv) => Promise<void>;
   }
 ): Promise<'reused' | 'built'> {
@@ -105,7 +113,7 @@ export async function prepareBuild(
   const entry = join(root, 'node_modules/.cache/e2e-builds', outDir);
   const copy = join(entry, 'build');
   const hashFile = join(entry, 'inputs.sha256');
-  const hash = hashInputs(root, buildEnv);
+  const hash = hashInputs(root, buildEnv, guiVersion());
 
   if (
     baseEnv.PLAYWRIGHT_FORCE_BUILD !== '1' &&
@@ -123,8 +131,8 @@ export async function prepareBuild(
 
   await runBuild(outDir, buildEnv);
   rmSync(entry, { recursive: true, force: true });
-  // A file that changed during the build may be in the build or not.
-  if (hashInputs(root, buildEnv) === hash) {
+  // A file or a version that changed during the build may be in it or not.
+  if (hashInputs(root, buildEnv, guiVersion()) === hash) {
     await cp(output, copy, { recursive: true });
     // The hash comes last, so a copy that was interrupted is never reused.
     writeFileSync(hashFile, hash);
@@ -155,11 +163,13 @@ async function main() {
   // The script `build-ergogen` of package.json, without the seconds that pnpm
   // takes to start.
   execFileSync('sh', ['patch/patch_ergogen.sh'], { stdio: 'inherit' });
+  const root = resolve('.');
   const results = await Promise.allSettled(
     builds.map(async (build) => {
       const result = await prepareBuild(build, {
-        root: resolve('.'),
+        root,
         baseEnv: process.env,
+        guiVersion: () => readGuiVersion(root),
         runBuild: viteBuild,
       });
       // Playwright prints only the errors stream of a server.

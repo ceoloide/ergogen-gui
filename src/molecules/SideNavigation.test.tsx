@@ -4,6 +4,7 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import SideNavigation from './SideNavigation';
 import { useConfigContext } from '../context/ConfigContext';
 import guiPkg from '../../package.json';
+import { GUI_VERSION } from '../utils/guiVersion';
 import { getSemverFromErgogenVersion } from '../utils/version';
 
 // Mock ConfigContext
@@ -228,7 +229,7 @@ describe('SideNavigation', () => {
     const guiBtn = screen.getByTestId('side-nav-gui-version-button');
     expect(guiBtn).toBeInTheDocument();
     expect(screen.getByText('Web UI')).toBeInTheDocument();
-    expect(screen.getByText(guiPkg.version)).toBeInTheDocument();
+    expect(screen.getByText(GUI_VERSION)).toBeInTheDocument();
 
     // Assert Ergogen button and version
     const ergogenBtn = screen.getByTestId('side-nav-ergogen-version-button');

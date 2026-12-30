@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { defineConfig, loadEnv, Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
+import { readGuiVersion } from './scripts/ci/gui-version.mts';
 import { engineLinkOf, withEngineLink } from './scripts/llms/engine-link.mts';
 
 /**
@@ -54,6 +55,13 @@ export const monacoFiles = () =>
       },
     ],
   });
+
+/** Gives the app its own version. vitest.config.mts gives it to the tests. */
+export const guiVersionDefine = () => ({
+  'import.meta.env.VITE_GUI_VERSION': JSON.stringify(
+    readGuiVersion(import.meta.dirname)
+  ),
+});
 
 /**
  * Serves and builds llms.txt with the link of the engine that the site runs.
@@ -225,6 +233,7 @@ export default defineConfig(({ mode }) => {
     ],
     base: env.VITE_PUBLIC_URL || env.PUBLIC_URL || '/',
     define: {
+      ...guiVersionDefine(),
       'import.meta.env.VITE_ERGOGEN_VERSION': JSON.stringify(engineVersion),
       'import.meta.env.VITE_GTAG_ID': JSON.stringify(env.VITE_GTAG_ID || ''),
       'import.meta.env.VITE_FEATURE_TEMPLATES': JSON.stringify(

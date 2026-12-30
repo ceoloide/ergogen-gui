@@ -260,6 +260,37 @@ describe('HC-013a deployment policy', () => {
     }
   });
 
+  it('fetches the full history in every job that can run Vite or Vitest', () => {
+    // Arrange: both come from the dependencies, so only a job that installs
+    // them can run either one, also through another script of package.json.
+    const jobs = Object.entries({ ci, deployment, gallery, mutation, preview })
+      .flatMap(([name, workflow]) =>
+        Object.entries(workflow.jobs).map(
+          ([id, job]) => [`${name} ${id}`, job] as const
+        )
+      )
+      .filter(([, job]) =>
+        job.steps.some((step) => step.run?.includes('pnpm install'))
+      );
+
+    // Assert: scripts/ci/gui-version.mts counts commits for the version of the
+    // app, and fails in a clone that does not hold them.
+    expect(jobs.map(([name]) => name)).toEqual([
+      ...validationIds.map((id) => `ci ${id}`),
+      'deployment build',
+      'gallery gallery',
+      'mutation mutation',
+      'preview build',
+      'preview journey',
+    ]);
+    for (const [name, job] of jobs) {
+      expect(action(job, 'actions/checkout')?.with, name).toEqual({
+        'fetch-depth': 0,
+        'persist-credentials': false,
+      });
+    }
+  });
+
   it('passes no expression into a script, only through the environment', () => {
     // Assert: GitHub writes the value of an expression into the script
     // before the shell reads it, so a value with a quote or a $( runs.
@@ -335,7 +366,7 @@ describe('HC-013a deployment policy', () => {
     const step = job.steps.find((candidate) => candidate.run === command);
 
     // Assert: HEAD is the merge commit of the pull request and the tip of its
-    // base branch. HEAD^1, that tip, is in the clone only from a depth of 2.
+    // base branch. HEAD^1 is that tip, which a clone of depth 1 does not hold.
     expect(packageJson.scripts['check:version']).toBe(
       'node scripts/ci/check-version.mts'
     );
@@ -346,7 +377,7 @@ describe('HC-013a deployment policy', () => {
       commands.indexOf(checksValidation)
     );
     expect(action(job, 'actions/checkout')?.with).toEqual({
-      'fetch-depth': 2,
+      'fetch-depth': 0,
       'persist-credentials': false,
     });
   });
@@ -714,9 +745,9 @@ describe('pull request screenshot gallery', () => {
 
   it('compares with the tip of the base branch, which the checkout fetches, and can fail', () => {
     // Assert: HEAD is the merge commit of the pull request and the tip of its
-    // base branch. HEAD^1, that tip, is in the clone only from a depth of 2.
+    // base branch. HEAD^1 is that tip, which a clone of depth 1 does not hold.
     expect(action(job, 'actions/checkout')?.with).toEqual({
-      'fetch-depth': 2,
+      'fetch-depth': 0,
       'persist-credentials': false,
     });
     expect(buildStep?.run).toContain(galleryCommand);
@@ -2009,10 +2040,10 @@ describe('HC-014 validation evidence contract', () => {
     expect(Object.keys(validationSteps)).toEqual(validationIds);
   });
 
-  it.each(jobs)('checks out the merge commit and its parents in %s', (id) => {
+  it.each(jobs)('checks out the merge commit and its history in %s', (id) => {
     // Assert
     expect(action(jobOf(ci, id), 'actions/checkout')?.with).toEqual({
-      'fetch-depth': 2,
+      'fetch-depth': 0,
       'persist-credentials': false,
     });
   });

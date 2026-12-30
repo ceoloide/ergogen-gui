@@ -2,9 +2,9 @@ import React, { useEffect, useState, useRef, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import styled from 'styled-components';
 import { theme } from '../theme/theme';
+import { GUI_VERSION } from '../utils/guiVersion';
 import { getErgogenVersionInfo } from '../utils/version';
 import { DevChip } from '../atoms/DevChip';
-import guiPkg from '../../package.json';
 import DiscordIcon from '../atoms/DiscordIcon';
 import { GithubVersionButton } from './GithubVersionButton';
 import { useConfigContext } from '../context/ConfigContext';
@@ -37,7 +37,6 @@ const SideNavigation: React.FC<SideNavigationProps> = ({
 
   const configContext = useConfigContext();
   const navigate = useNavigate();
-  const guiVersion = guiPkg.version;
 
   const {
     configs,
@@ -497,7 +496,7 @@ const SideNavigation: React.FC<SideNavigationProps> = ({
             </OutlineButton>
             <GithubVersionButton
               label="Web UI"
-              version={guiVersion}
+              version={GUI_VERSION}
               url="https://github.com/ceoloide/ergogen-gui"
               data-testid="side-nav-gui-version-button"
             />

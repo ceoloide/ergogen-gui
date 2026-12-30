@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { spawnSync } from 'node:child_process';
 import {
+  chmodSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -12,11 +13,12 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join, matchesGlob, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import vitestConfig from '../vitest.config.mts';
 import {
   ComparisonError,
   changedFileReader,
+  fingerprint,
   listChanges,
   planStages,
   testFilePatterns,
@@ -87,8 +89,11 @@ const publishMain = (...paths: string[]) => {
   git('update-ref', 'refs/remotes/origin/main', 'HEAD');
 };
 
-const runCommand = (extraEnvironment: NodeJS.ProcessEnv = {}) =>
-  spawnSync(process.execPath, [script], {
+const runCommand = (
+  extraEnvironment: NodeJS.ProcessEnv = {},
+  ...args: string[]
+) =>
+  spawnSync(process.execPath, [script, ...args], {
     cwd: repository,
     env: { ...environment, ...extraEnvironment },
     encoding: 'utf8',
@@ -255,9 +260,187 @@ describe('pnpm validate:changed', () => {
     // Assert
     expect(result.status).not.toBe(0);
     expect(result.stderr).toContain(
-      'VALIDATE_MAX_PARALLEL must be a positive whole number, such as 2, not "0".'
+      'VALIDATE_MAX_PARALLEL must be a whole number from 1 to 64, such as 2, not "0".'
     );
     expect(result.stdout).toBe('');
+  });
+});
+
+// Each test starts the command up to three times, which can take longer than
+// the default 5 seconds while the whole suite runs.
+describe('the cache of the last run that passed', { timeout: 30_000 }, () => {
+  const cacheFile = 'node_modules/.cache/validate-changed.json';
+  let home: string;
+
+  /** What the stand-in for pnpm does after it logs its arguments. */
+  const duringRun = (commands: string) =>
+    writeFileSync(join(home, 'during-run'), commands);
+
+  /** Runs the command and says whether it ran the stages. */
+  const validate = (
+    extraEnvironment: NodeJS.ProcessEnv = {},
+    ...args: string[]
+  ) => {
+    const log = join(home, 'log');
+    rmSync(log, { force: true });
+    const { status, stdout, stderr } = runCommand(
+      { PATH: `${join(home, 'bin')}:${process.env.PATH}`, ...extraEnvironment },
+      ...args
+    );
+    return { status, stdout, stderr, ranStages: existsSync(log) };
+  };
+
+  // Stand-ins replace the tools, and src/work.ts differs from origin/main.
+  beforeEach(() => {
+    home = environment.HOME!;
+    mkdirSync(join(home, 'bin'));
+    for (const tool of ['pnpm', 'eslint', 'knip']) {
+      writeFileSync(
+        join(home, 'bin', tool),
+        '#!/bin/sh\necho "$0 $*" | tee -a "$HOME/log"\n[ ! -f "$HOME/during-run" ] || . "$HOME/during-run"\n',
+        { mode: 0o755 }
+      );
+    }
+    write('.gitignore', '/node_modules\n.env.local\n*.ignored.d.ts\n');
+    write('pnpm-lock.yaml');
+    write('scripts/ci/check-budgets.mts', '');
+    publishMain('src/base.ts', 'src/work.ts');
+    write('node_modules/.modules.yaml');
+    write('src/work.ts', 'export const work = 1;\n');
+    write('src/untracked.ts', 'export const untracked = 1;\n');
+  });
+
+  it('passes a repeated run after git add or git commit without running a stage', () => {
+    // Act
+    const first = validate();
+    git('add', '--all');
+    const staged = validate();
+    commit('work');
+    const committed = validate();
+
+    // Assert
+    expect(first).toMatchObject({ status: 0, ranStages: true });
+    for (const run of [staged, committed]) {
+      expect(run).toMatchObject({ status: 0, ranStages: false });
+      expect(run.stdout).toContain('passed in an earlier run');
+    }
+  });
+
+  const fingerprintNow = () => fingerprint(repository, listChanges(repository));
+
+  it.each<[string, () => unknown]>([
+    ['a changed file is edited', () => write('src/work.ts', 'let a;\n')],
+    ['an untracked file is edited', () => write('src/untracked.ts', 'let a;')],
+    [
+      'a changed file becomes executable',
+      () => chmodSync(join(repository, 'src/work.ts'), 0o755),
+    ],
+    ['a file is added', () => write('src/new.ts')],
+    ['a file is deleted', () => unlinkSync(join(repository, 'src/base.ts'))],
+    ['an ignored .env file is added', () => write('.env.local')],
+    ['an ignored declaration file is added', () => write('src/a.ignored.d.ts')],
+    ['the lockfile changes', () => write('pnpm-lock.yaml', 'changed\n')],
+    [
+      'other packages are installed',
+      () => write('node_modules/.modules.yaml', 'changed\n'),
+    ],
+    [
+      'the merge base moves',
+      () => {
+        git('commit', '-q', '--allow-empty', '-m', 'main moves');
+        git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+      },
+    ],
+    [
+      'ERGOGEN_VERSION selects another engine',
+      () => vi.stubEnv('ERGOGEN_VERSION', 'ergogen@1.0.0'),
+    ],
+    [
+      'another version of Node runs',
+      () => vi.stubGlobal('process', { ...process, version: 'v1.0.0' }),
+    ],
+  ])('has another fingerprint when %s', (_, change) => {
+    // Arrange
+    const before = fingerprintNow();
+    const unchanged = fingerprintNow();
+
+    // Act
+    change();
+    const after = fingerprintNow();
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+
+    // Assert
+    expect(before).toMatch(/^[0-9a-f]{64}$/);
+    expect(unchanged).toBe(before);
+    expect(after).not.toBe(before);
+  });
+
+  it('runs the stages when the cache is damaged and after an edit', () => {
+    // Arrange
+    write(cacheFile, '{');
+
+    // Act
+    const damaged = validate();
+    write('src/work.ts', 'export const work = 2;\n');
+    const edited = validate();
+
+    // Assert
+    expect(damaged).toMatchObject({ status: 0, ranStages: true });
+    expect(edited).toMatchObject({ status: 0, ranStages: true });
+  });
+
+  it('stores no run that failed', () => {
+    // Arrange
+    duringRun('exit 1');
+
+    // Act
+    const failed = validate();
+    duringRun('');
+    const next = validate();
+
+    // Assert
+    expect(failed.status).toBe(1);
+    expect(next).toMatchObject({ status: 0, ranStages: true });
+  });
+
+  it('stores no run during which someone edited a file', () => {
+    // Arrange: src/base.ts had no change when the run started.
+    duringRun("echo '// edit' >> src/base.ts");
+
+    // Act
+    const edited = validate();
+    duringRun('');
+    const next = validate();
+
+    // Assert
+    expect(edited.status).toBe(0);
+    expect(edited.stdout).toContain('A file changed during the run');
+    expect(next).toMatchObject({ status: 0, ranStages: true });
+  });
+
+  it('neither reads nor writes the cache in CI', () => {
+    // Arrange: the added space stays only when no run writes the file.
+    expect(validate().status).toBe(0);
+    const stored = `${readFileSync(join(repository, cacheFile), 'utf8')} `;
+    write(cacheFile, stored);
+
+    // Act
+    const inCi = validate({ CI: 'true' });
+
+    // Assert
+    expect(inCi).toMatchObject({ status: 0, ranStages: true });
+    expect(readFileSync(join(repository, cacheFile), 'utf8')).toBe(stored);
+  });
+
+  it('leaves out what passed stages print with --compact', () => {
+    // Act
+    const { status, stdout } = validate({}, '--compact');
+
+    // Assert
+    expect(status).toBe(0);
+    expect(stdout).toMatch(/\[validate\] knip passed after/);
+    expect(stdout).not.toContain('/bin/knip');
   });
 });
 
