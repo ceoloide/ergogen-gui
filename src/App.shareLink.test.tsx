@@ -1,7 +1,7 @@
 import { assert } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import guiPkg from '../package.json';
+import { GUI_VERSION } from './utils/guiVersion';
 import { encodeConfig } from './utils/share';
 
 // src/setupTests.tsx mocks the router, and the whole app needs real routes.
@@ -10,7 +10,7 @@ vi.unmock('react-router-dom');
 const sharedConfig = 'points: {zones: {shared_zone: {}}}';
 const footprint = (code: string) => ['footprint', 'shared/switch', code];
 
-const [major, minor, patch] = guiPkg.version.split('.').map(Number);
+const [major, minor, patch] = GUI_VERSION.split('.').map(Number);
 assert(minor !== undefined, 'The GUI version has no minor number');
 const newerGuiVersion = `${major}.${minor + 1}.${patch}`;
 

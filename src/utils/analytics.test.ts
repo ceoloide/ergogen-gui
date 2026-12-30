@@ -13,7 +13,7 @@ import {
   classifyFileType,
   classifyInjectionType,
 } from './analytics';
-import guiPkg from '../../package.json';
+import { GUI_VERSION } from './guiVersion';
 import ergogenPkg from 'ergogen/package.json';
 
 describe('Analytics Utility', () => {
@@ -347,7 +347,7 @@ describe('Analytics Utility', () => {
       trackEvent(eventName, eventParams);
 
       expect(window.gtag).toHaveBeenCalledWith('event', eventName, {
-        gui_version: guiPkg.version,
+        gui_version: GUI_VERSION,
         ergogen_version: `github:ergogen/ergogen#v${ergogenPkg.version}`,
         is_pwa: false,
         page_location: `${window.location.origin}/`,
@@ -363,7 +363,7 @@ describe('Analytics Utility', () => {
       trackEvent(eventName);
 
       expect(window.gtag).toHaveBeenCalledWith('event', eventName, {
-        gui_version: guiPkg.version,
+        gui_version: GUI_VERSION,
         ergogen_version: `github:ergogen/ergogen#v${ergogenPkg.version}`,
         is_pwa: false,
         page_location: `${window.location.origin}/`,
@@ -388,7 +388,7 @@ describe('Analytics Utility', () => {
       trackEvent(eventName);
 
       expect(window.gtag).toHaveBeenCalledWith('event', eventName, {
-        gui_version: guiPkg.version,
+        gui_version: GUI_VERSION,
         ergogen_version: 'github:ceoloide/ergogen#v4.3.0',
         is_pwa: false,
         page_location: `${window.location.origin}/`,
@@ -406,7 +406,7 @@ describe('Analytics Utility', () => {
       trackEvent('test_event');
 
       expect(window.gtag).toHaveBeenCalledWith('event', 'test_event', {
-        gui_version: guiPkg.version,
+        gui_version: GUI_VERSION,
         ergogen_version: `github:ergogen/ergogen#v${ergogenPkg.version}`,
         is_pwa: true,
         page_location: `${window.location.origin}/`,
@@ -566,7 +566,7 @@ describe('Analytics Utility', () => {
       trackError('test error message', true, 'unhandled_error');
 
       expect(window.gtag).toHaveBeenCalledWith('event', 'exception', {
-        gui_version: guiPkg.version,
+        gui_version: GUI_VERSION,
         ergogen_version: `github:ergogen/ergogen#v${ergogenPkg.version}`,
         is_pwa: false,
         page_location: `${window.location.origin}/`,
@@ -585,7 +585,7 @@ describe('Analytics Utility', () => {
       trackError(err, false, 'canvas_renderer');
 
       expect(window.gtag).toHaveBeenCalledWith('event', 'exception', {
-        gui_version: guiPkg.version,
+        gui_version: GUI_VERSION,
         ergogen_version: `github:ergogen/ergogen#v${ergogenPkg.version}`,
         is_pwa: false,
         page_location: `${window.location.origin}/`,

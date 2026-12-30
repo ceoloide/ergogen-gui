@@ -66,9 +66,12 @@ jobs:
       site-artifact-id: ${{ steps.upload-site.outputs.artifact-id }}
       wrangler-artifact-id: ${{ steps.upload-wrangler.outputs.artifact-id }}
     steps:
+      # The full history, because the build counts its commits for the version of
+      # the app (see scripts/ci/gui-version.mts).
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          fetch-depth: 0
           persist-credentials: false
       # The deploy job checks the hashes of these two files before it installs
       # Wrangler from them, so no step of this job can change what it installs.
@@ -263,10 +266,11 @@ jobs:
             exit 1
           fi
       # The merge commit that GitHub makes of the pull request, which the build
-      # job built.
+      # job built, with the full history as in that job.
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          fetch-depth: 0
           persist-credentials: false
       - name: Install pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1

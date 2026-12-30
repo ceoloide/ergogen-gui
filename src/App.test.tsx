@@ -3,11 +3,10 @@ import React from 'react';
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import App, { type PwaState } from './App';
 import { getConfigFromHash } from './utils/share';
-import guiPkg from '../package.json';
+import { GUI_VERSION } from './utils/guiVersion';
 
 // Parse dynamic package versions for mock matching
-const currentGuiVersion = guiPkg.version;
-const [major, minor, patch] = currentGuiVersion.split('.').map(Number);
+const [major, minor, patch] = GUI_VERSION.split('.').map(Number);
 assert(minor !== undefined, 'The GUI version has no minor number');
 const newerGuiVersion = `${major}.${minor + 1}.${patch}`;
 const olderGuiVersion = `${major}.${minor - 1 >= 0 ? minor - 1 : 0}.${patch}`;
@@ -179,7 +178,7 @@ describe('App shared version compatibility checks', () => {
       success: true,
       config: {
         config: 'points: {}',
-        guiVersion: currentGuiVersion,
+        guiVersion: GUI_VERSION,
         ergogenVersion: 'github:ceoloide/ergogen#v4.3.0', // Custom
       },
     });
