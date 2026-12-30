@@ -169,8 +169,8 @@ jobs:
           cp preview-wrangler/package.json preview-wrangler/package-lock.json "$RUNNER_TEMP/wrangler/"
           cd "$RUNNER_TEMP/wrangler"
           sha256sum --check --strict <<'EOF'
-          78f7b35495f7c1d0ae2281f391703050757d5744b1684339b149c0139342d214  package.json
-          abaffd03b91706b336a7c9296a6df456e25089d5782a2dfc17b5a778dfb175c7  package-lock.json
+          dfd8068cd7f8fc47782560d6e4eb2edc8186d5a6228d3071e90ab1eccbdaf9e0  package.json
+          0d838d304913abb9440cbb7f3b32ca416efc15427abb4f0bf7815b3136458857  package-lock.json
           EOF
           npm ci --ignore-scripts --no-audit --no-fund
       # Wrangler would upload the file that a link points to, and would bundle
