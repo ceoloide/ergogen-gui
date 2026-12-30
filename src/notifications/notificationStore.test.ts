@@ -13,8 +13,6 @@ const shown = (source: NotificationSource) =>
   messageOf(getNotifications(), source);
 
 describe('notification queue', () => {
-  beforeEach(resetNotifications);
-
   it.each([
     ['info', 'info'],
     ['deprecationWarning', 'warning'],

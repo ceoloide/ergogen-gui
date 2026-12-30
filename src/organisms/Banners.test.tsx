@@ -1,14 +1,8 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import Banners from './Banners';
-import {
-  getNotifications,
-  notify,
-  resetNotifications,
-} from '../notifications/notificationStore';
+import { getNotifications, notify } from '../notifications/notificationStore';
 
 describe('Banners', () => {
-  beforeEach(resetNotifications);
-
   it('renders no banner without notifications', () => {
     // Act
     render(<Banners />);
