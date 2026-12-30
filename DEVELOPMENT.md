@@ -1040,6 +1040,39 @@ for another package. A canonical build writes `llms.txt` unchanged, so keep the 
 `tests/llms-engine-link.test.ts` checks the link of each kind of specifier and
 that the dev server and the build link the engine of an override.
 
+## Worktree setup
+
+[`t3.json`](t3.json) gives [T3 Code](https://t3.codes) two scripts: `Dev`, which
+runs `pnpm dev`, and `Setup Worktree`, which T3 Code runs in each worktree that
+it creates, before work starts there. To set up a worktree that you made with
+`git worktree add`, run the same command from its root:
+
+```sh
+node scripts/ci/setup-worktree.mts
+```
+
+`scripts/ci/setup-worktree.mts` takes these steps, and you can run it again at
+any time:
+
+1. It links `.env` to the `.env` of the project checkout that
+   `T3CODE_PROJECT_ROOT` names. It skips this step when the variable is not set,
+   when that file does not exist, or when the worktree already has a `.env`.
+2. It warns when the pnpm store is on another filesystem than the worktree,
+   because pnpm then copies each package instead of linking it.
+3. It runs `pnpm install --frozen-lockfile`.
+
+Git ignores `.env` and the marker files in `.t3/`, which show the state of the
+setup:
+
+| File                | Meaning                                                   |
+| ------------------- | --------------------------------------------------------- |
+| `.t3/setup-running` | The setup runs. The file holds its process ID.            |
+| `.t3/setup-done`    | The last setup succeeded.                                 |
+| `.t3/setup-failed`  | The last setup failed or was stopped. The file holds why. |
+
+The command exits with a status other than 0 when the install fails or when
+`SIGINT`, `SIGTERM`, or `SIGHUP` stops it.
+
 ## CI and deployment
 
 GitHub Actions runs validation and deployment under these rules:
