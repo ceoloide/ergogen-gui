@@ -113,12 +113,19 @@ const liveParameters = (responses: Responses, type: string) =>
 
 describe('repository settings check', () => {
   it('passes when GitHub enforces every proposed setting', async () => {
+    // Arrange
+    const responses = applied();
+    liveRepository(responses).delete_branch_on_merge = true;
+
     // Act
-    const result = await check(applied());
+    const result = await check(responses);
 
     // Assert
     expect(result.problems).toEqual([]);
     expect(result).toMatchObject({ passed: true, rulesetId });
+    expect(renderSettingsCheck(result)).toContain(
+      `Settings of ${repo}: ENFORCED`
+    );
     expect(renderSettingsCheck(result)).toContain(
       `Ruleset: https://github.com/${repo}/rules/${rulesetId}`
     );
@@ -139,6 +146,7 @@ describe('repository settings check', () => {
       'repository.allow_squash_merge is nothing, expected true',
       'repository.squash_merge_commit_title is nothing, expected "PR_TITLE"',
       'repository.squash_merge_commit_message is nothing, expected "COMMIT_MESSAGES"',
+      'repository.delete_branch_on_merge is nothing, expected true',
     ]);
   });
 
@@ -154,6 +162,7 @@ describe('repository settings check', () => {
       'repository.allow_merge_commit is true, expected false',
       'repository.allow_rebase_merge is true, expected false',
       'repository.squash_merge_commit_title is "COMMIT_OR_PR_TITLE", expected "PR_TITLE"',
+      'repository.delete_branch_on_merge is nothing, expected true',
     ]);
   });
 
@@ -404,6 +413,13 @@ describe('repository settings check', () => {
         liveRepository(responses).squash_merge_commit_message = 'PR_BODY';
       },
       'repository.squash_merge_commit_message is "PR_BODY", expected "COMMIT_MESSAGES"',
+    ],
+    [
+      'head branches kept after a merge',
+      (responses) => {
+        liveRepository(responses).delete_branch_on_merge = false;
+      },
+      'repository.delete_branch_on_merge is false, expected true',
     ],
     [
       'Actions able to approve pull requests',

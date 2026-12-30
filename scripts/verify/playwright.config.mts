@@ -34,6 +34,10 @@
 // proof.mts that the browser emulates, with the options of that size. The
 // proof goes to the folder of that size. Without it, the journeys run at the
 // desktop size.
+//
+// VERIFY_RENDERS, which `pnpm verify --renders` sets, runs no journey. It counts
+// the renders of the app (see e2e/journeys/typing.renders.ts) on the dev
+// server of Vite, because a production build shortens the component names.
 import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { createServer, type Server } from 'node:net';
@@ -47,6 +51,7 @@ import {
   JOURNEY_SUFFIX,
   markFile,
   proofPath,
+  RENDERS_PATH,
   SIZES,
   type Size,
 } from './proof.mts';
@@ -122,7 +127,8 @@ if (!/^[1-9]\d*$/.test(workerCount) || workers > 64) {
     `VERIFY_WORKERS must be a whole number from 1 to 64, got "${workerCount}"`
   );
 }
-const proofDir = join(root, proofPath(size));
+const countsRenders = env.VERIFY_RENDERS === 'true';
+const proofDir = join(root, countsRenders ? RENDERS_PATH : proofPath(size));
 const deployed = env.VERIFY_URL !== undefined;
 const baseURL = env.VERIFY_URL ?? `http://127.0.0.1:${env.VERIFY_PORT}`;
 const offlineURL = `http://127.0.0.1:${env.VERIFY_OFFLINE_PORT}`;
@@ -181,12 +187,19 @@ export default defineConfig({
   reporter: [['list']],
   ...(!deployed && {
     globalSetup: [
-      join(root, 'scripts', 'verify', 'servers-ready.mts'),
+      ...(countsRenders
+        ? []
+        : [join(root, 'scripts', 'verify', 'servers-ready.mts')]),
       join(root, 'e2e', 'global-setup.ts'),
     ],
   }),
   use: { trace: 'retain-on-failure', screenshot: 'off' },
-  projects: [
+  projects: countsRenders ? [rendersProject()] : journeyProjects(),
+  webServer: deployed ? [] : countsRenders ? [devServer()] : localServers(),
+});
+
+function journeyProjects() {
+  return [
     ...(runsOffline
       ? [
           {
@@ -224,9 +237,36 @@ export default defineConfig({
       },
       use: { ...use, baseURL },
     },
-  ],
-  webServer: deployed ? [] : localServers(),
-});
+  ];
+}
+
+function rendersProject() {
+  return {
+    name: 'renders',
+    testMatch: '**/typing.renders.ts',
+    metadata: { proofDir, buildId, baseURL },
+    use: { ...use, baseURL },
+  };
+}
+
+// `pnpm dev` prepares the engine first. The app has no analytics tag.
+function devServer() {
+  return {
+    command: `pnpm dev --host 127.0.0.1 --port ${env.VERIFY_PORT} --strictPort --bypass-lock`,
+    cwd: root,
+    // BROWSER=none keeps Vite from opening a browser. `--open false` does not:
+    // Vite then opens the path /false.
+    env: {
+      ...buildEnv,
+      VITE_GTAG_ID: '',
+      VITE_BUILD_ID: buildId,
+      BROWSER: 'none',
+    },
+    url: `${baseURL}/build-id.txt`,
+    reuseExistingServer: false,
+    timeout: 60_000,
+  };
+}
 
 // Playwright starts these servers one after another, so the second one can
 // copy the build of the first, which also prepared the engine, and no two
