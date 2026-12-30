@@ -33,6 +33,8 @@ type RequestOptions = {
   timeoutMs?: number;
 };
 
+type CrashHandler = (message: string) => void;
+
 type PendingRequest<Response> = {
   resolve: (response: Response) => void;
   reject: (error: unknown) => void;
@@ -43,7 +45,12 @@ type PendingRequest<Response> = {
 /**
  * Takes over `worker`, including its `onmessage` and `onerror` handlers. Its
  * messages hold the request ID in `idField`, and `createId` makes the ID of
- * the request with the given number, which counts from 1.
+ * the request with the given number, which counts from 1, from the options of
+ * that request.
+ *
+ * `onCrash` runs when the worker crashes, even if no request waits for an
+ * answer, such as when its script does not load. It gets the message of the
+ * browser, which can be empty. The client does not terminate a crashed worker.
  *
  * A timeout or `cancel` ends only the wait: the worker may still be busy, and
  * its late answer is ignored. `dispose` also terminates the worker.
@@ -53,10 +60,12 @@ const createClient = <
   Id extends string | number,
   Request extends Record<IdField, Id>,
   Response extends WorkerReply<IdField, Id>,
+  IdOptions extends object,
 >(
   worker: Worker,
   idField: IdField,
-  createId: (requestNumber: number) => Id
+  createId: (requestNumber: number, options: IdOptions | undefined) => Id,
+  onCrash: CrashHandler | undefined
 ) => {
   const pending = new Map<Id, PendingRequest<Response>>();
   let requestCount = 0;
@@ -91,15 +100,19 @@ const createClient = <
     }
   };
 
-  worker.onerror = (event) =>
+  worker.onerror = (event) => {
+    if (disposed) return;
     failAll('crashed', event.message || 'Worker crash');
+    onCrash?.(event.message);
+  };
 
   const request = (
     message: Omit<Request, IdField>,
-    { timeoutMs }: RequestOptions = {}
+    options?: RequestOptions & IdOptions
   ) => {
+    const timeoutMs = options?.timeoutMs;
     requestCount += 1;
-    const requestId = createId(requestCount);
+    const requestId = createId(requestCount, options);
 
     const response = new Promise<Response>((resolve, reject) => {
       if (disposed) {
@@ -148,33 +161,51 @@ const createClient = <
 
 /**
  * A client for a worker that matches messages by `requestId`. Each request ID
- * starts with `requestIdPrefix`.
+ * starts with `requestIdPrefix`, which a request can replace in its options.
  */
 export const createWorkerClient = <
   Request extends { requestId: string },
   Response extends WorkerReply<'requestId', string>,
 >(
   worker: Worker,
-  requestIdPrefix: string
+  requestIdPrefix: string,
+  onCrash?: CrashHandler
 ) =>
-  createClient<'requestId', string, Request, Response>(
+  createClient<
+    'requestId',
+    string,
+    Request,
+    Response,
+    { requestIdPrefix?: string }
+  >(
     worker,
     'requestId',
-    (requestNumber) => `${requestIdPrefix}${requestNumber}-${Date.now()}`
+    (requestNumber, options) =>
+      `${options?.requestIdPrefix ?? requestIdPrefix}${requestNumber}-${Date.now()}`,
+    onCrash
   );
 
 /**
  * A client for a worker that matches messages by `configVersion`, as the JSCAD
- * worker does. The client numbers its requests itself.
+ * worker does. The client numbers its requests itself, unless the caller gives
+ * every request its own `configVersion` in the options.
  */
 export const createVersionedWorkerClient = <
   Request extends { configVersion: number },
   Response extends WorkerReply<'configVersion', number>,
 >(
-  worker: Worker
+  worker: Worker,
+  onCrash?: CrashHandler
 ) =>
-  createClient<'configVersion', number, Request, Response>(
+  createClient<
+    'configVersion',
+    number,
+    Request,
+    Response,
+    { configVersion?: number }
+  >(
     worker,
     'configVersion',
-    (requestNumber) => requestNumber
+    (requestNumber, options) => options?.configVersion ?? requestNumber,
+    onCrash
   );

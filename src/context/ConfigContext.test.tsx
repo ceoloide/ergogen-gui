@@ -323,7 +323,7 @@ describe('ConfigContextProvider', () => {
         },
       };
 
-      act(() => {
+      await act(async () => {
         mockErgogenWorker.onmessage({
           data: {
             type: 'success',
@@ -350,7 +350,7 @@ describe('ConfigContextProvider', () => {
 
       // 3. Simulate JSCAD worker returning the batch converted STL
       const stlContent = 'solid mock_stl';
-      act(() => {
+      await act(async () => {
         mockJscadWorker.onmessage({
           data: {
             type: 'success',
@@ -420,7 +420,7 @@ describe('ConfigContextProvider', () => {
         },
       };
 
-      act(() => {
+      await act(async () => {
         mockErgogenWorker.onmessage({
           data: {
             type: 'success',
@@ -452,7 +452,7 @@ describe('ConfigContextProvider', () => {
         },
       };
 
-      act(() => {
+      await act(async () => {
         mockErgogenWorker.onmessage({
           data: {
             type: 'success',
@@ -464,7 +464,7 @@ describe('ConfigContextProvider', () => {
 
       // 6. Simulate JSCAD worker returning stale results from version 2
       const staleStlContent = 'solid stale_stl';
-      act(() => {
+      await act(async () => {
         mockJscadWorker.onmessage({
           data: {
             type: 'success',
@@ -494,7 +494,7 @@ describe('ConfigContextProvider', () => {
 
       // 8. Now simulate fresh results from version 3
       const freshStlContent = 'solid fresh_stl';
-      act(() => {
+      await act(async () => {
         mockJscadWorker.onmessage({
           data: {
             type: 'success',
@@ -1010,7 +1010,7 @@ describe('ConfigContextProvider', () => {
       // other one gets a background preview.
       expect(ergogenRequests().map((message) => message.requestId)).toEqual([
         expect.stringMatching(/^ergogen-generate-/),
-        'background-preview-cfg-v1-2',
+        expect.stringMatching(/^background-preview-cfg-v1-2-/),
       ]);
       expect(ergogenRequests()[0].inputConfig).toEqual({ points: { A: {} } });
       expect(ergogenRequests()[1]).toEqual(
@@ -1045,14 +1045,21 @@ describe('ConfigContextProvider', () => {
       ]);
     });
 
-    it('should process background generation worker success message and update previewSvg in local storage without triggering STL conversion', () => {
+    it('should process background generation worker success message and update previewSvg in local storage without triggering STL conversion', async () => {
       const TestComponent = () => {
         useConfigContext();
         return null;
       };
 
-      // Pre-populate multi-config
+      // A version 1 container gets previews for its inactive configurations
       const initialConfigs = [
+        {
+          id: 'cfg-active',
+          name: 'Active Config',
+          config: 'points: {}',
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        },
         {
           id: 'cfg-bg-1',
           name: 'BG Config',
@@ -1061,12 +1068,12 @@ describe('ConfigContextProvider', () => {
           updatedAt: new Date().toISOString(),
         },
       ];
-      const containerV2 = {
-        version: 2,
-        activeConfigId: 'cfg-bg-1',
+      const containerV1 = {
+        version: 1,
+        activeConfigId: 'cfg-active',
         configs: initialConfigs,
       };
-      localStorage.setItem('ergogen:multi-config', JSON.stringify(containerV2));
+      localStorage.setItem('ergogen:multi-config', JSON.stringify(containerV1));
 
       mockJscadWorker.postMessage.mockClear();
 
@@ -1077,11 +1084,11 @@ describe('ConfigContextProvider', () => {
       );
 
       // Simulate worker success callback for background preview
-      act(() => {
+      await act(async () => {
         mockErgogenWorker.onmessage({
           data: {
             type: 'success',
-            requestId: 'background-preview-cfg-bg-1',
+            requestId: ergogenRequests().at(-1)?.requestId,
             results: {
               demo: {
                 svg: '<svg><path stroke="#000" /></svg>',
@@ -1094,16 +1101,16 @@ describe('ConfigContextProvider', () => {
 
       // Verify that previewSvg was formatted and stored
       const stored = JSON.parse(localStorage.getItem('ergogen:multi-config')!);
-      expect(stored.configs[0].previewSvg).toContain(
+      expect(stored.configs[1].previewSvg).toContain(
         'style="background-color: rgb(51,51,51);"'
       );
-      expect(stored.configs[0].previewSvg).toContain('stroke="#AAA"');
+      expect(stored.configs[1].previewSvg).toContain('stroke="#AAA"');
 
       // Verify that JSCAD/STL converter was NOT called
       expect(mockJscadWorker.postMessage).not.toHaveBeenCalled();
     });
 
-    it('should save formatted previewSvg to the active configuration when user-initiated generation completes successfully', () => {
+    it('should save formatted previewSvg to the active configuration when user-initiated generation completes successfully', async () => {
       const TestComponent = () => {
         useConfigContext();
         return null;
@@ -1133,7 +1140,7 @@ describe('ConfigContextProvider', () => {
       );
 
       // Simulate worker success callback for normal generation
-      act(() => {
+      await act(async () => {
         mockErgogenWorker.onmessage({
           data: {
             type: 'success',
@@ -1329,7 +1336,7 @@ describe('ConfigContextProvider', () => {
       // Assert
       expect(generationRequests()).toHaveLength(2);
       expect(generationRequests()[1]).toEqual(
-        expect.objectContaining({ options: { debug: true, svg: true } })
+        expect.objectContaining({ options: { debug: true } })
       );
     });
 
@@ -1446,7 +1453,7 @@ describe('ConfigContextProvider', () => {
         await Promise.all([generate(), generate()]);
       });
       const request = recoveredWorker.postMessage.mock.lastCall?.[0];
-      act(() => {
+      await act(async () => {
         recoveredWorker.onmessage({
           data: {
             type: 'success',
@@ -1498,7 +1505,7 @@ describe('ConfigContextProvider', () => {
       );
 
       // Trigger first success response (will calculate config_id A)
-      act(() => {
+      await act(async () => {
         mockErgogenWorker.onmessage({
           data: {
             type: 'success',
@@ -1524,7 +1531,7 @@ describe('ConfigContextProvider', () => {
       });
 
       // Trigger second success response before debounce expires (different coordinates, config_id B)
-      act(() => {
+      await act(async () => {
         mockErgogenWorker.onmessage({
           data: {
             type: 'success',
@@ -1577,7 +1584,7 @@ describe('ConfigContextProvider', () => {
       );
 
       // 1. First compile (config A)
-      act(() => {
+      await act(async () => {
         mockErgogenWorker.onmessage({
           data: {
             type: 'success',
@@ -1606,7 +1613,7 @@ describe('ConfigContextProvider', () => {
       });
 
       // 2. Second compile (config B)
-      act(() => {
+      await act(async () => {
         mockErgogenWorker.onmessage({
           data: {
             type: 'success',
@@ -1644,7 +1651,7 @@ describe('ConfigContextProvider', () => {
       );
 
       // 1. First compile
-      act(() => {
+      await act(async () => {
         mockErgogenWorker.onmessage({
           data: {
             type: 'success',
@@ -1670,7 +1677,7 @@ describe('ConfigContextProvider', () => {
       });
 
       // 2. Second compile with identical values
-      act(() => {
+      await act(async () => {
         mockErgogenWorker.onmessage({
           data: {
             type: 'success',
@@ -1706,7 +1713,7 @@ describe('ConfigContextProvider', () => {
       );
 
       // 1. First compile
-      act(() => {
+      await act(async () => {
         mockErgogenWorker.onmessage({
           data: {
             type: 'success',
@@ -1736,7 +1743,7 @@ describe('ConfigContextProvider', () => {
       });
 
       // 2. Second compile (different coordinates, should have previous_config_id = undefined)
-      act(() => {
+      await act(async () => {
         mockErgogenWorker.onmessage({
           data: {
             type: 'success',
@@ -1760,14 +1767,14 @@ describe('ConfigContextProvider', () => {
       expect(secondPayload.previous_config_id).toBeUndefined();
     });
 
-    it('should flush pending events immediately on unmount', () => {
+    it('should flush pending events immediately on unmount', async () => {
       const { unmount } = render(
         <ConfigContextProvider>
           <div />
         </ConfigContextProvider>
       );
 
-      act(() => {
+      await act(async () => {
         mockErgogenWorker.onmessage({
           data: {
             type: 'success',
@@ -1961,7 +1968,7 @@ describe('ConfigContextProvider', () => {
       );
 
       // Rapid compilation completions
-      act(() => {
+      await act(async () => {
         mockErgogenWorker.onmessage({
           data: {
             type: 'success',
@@ -1985,7 +1992,7 @@ describe('ConfigContextProvider', () => {
       });
 
       // Another completion before debounce finishes
-      act(() => {
+      await act(async () => {
         mockErgogenWorker.onmessage({
           data: {
             type: 'success',
@@ -2026,7 +2033,7 @@ describe('ConfigContextProvider', () => {
       );
 
       // First error
-      act(() => {
+      await act(async () => {
         mockErgogenWorker.onmessage({
           data: {
             type: 'error',
@@ -2050,7 +2057,7 @@ describe('ConfigContextProvider', () => {
       });
 
       // Second error
-      act(() => {
+      await act(async () => {
         mockErgogenWorker.onmessage({
           data: {
             type: 'error',
@@ -2076,7 +2083,7 @@ describe('ConfigContextProvider', () => {
       );
     });
 
-    it('should send, not drop, a pending generation event when switching configs', () => {
+    it('should send, not drop, a pending generation event when switching configs', async () => {
       // Arrange: an auto-build finishes, then the user switches config within 5s
       let capturedContext: any = null;
       const TestComponent = () => {
@@ -2088,7 +2095,7 @@ describe('ConfigContextProvider', () => {
           <TestComponent />
         </ConfigContextProvider>
       );
-      act(() => {
+      await act(async () => {
         mockErgogenWorker.onmessage({
           data: {
             type: 'success',
@@ -2131,7 +2138,7 @@ describe('ConfigContextProvider', () => {
       ],
     ])(
       'should report %s in generation_failed and its diagnostic',
-      (_, code, error, expected) => {
+      async (_, code, error, expected) => {
         // Arrange
         render(
           <ConfigContextProvider>
@@ -2140,7 +2147,7 @@ describe('ConfigContextProvider', () => {
         );
 
         // Act
-        act(() => {
+        await act(async () => {
           mockErgogenWorker.onmessage({
             data: {
               type: 'error',
@@ -2235,7 +2242,7 @@ describe('ConfigContextProvider', () => {
       );
 
       // Error occurs
-      act(() => {
+      await act(async () => {
         mockErgogenWorker.onmessage({
           data: {
             type: 'error',
@@ -2255,7 +2262,7 @@ describe('ConfigContextProvider', () => {
       });
 
       // User fixes error and generation succeeds
-      act(() => {
+      await act(async () => {
         mockErgogenWorker.onmessage({
           data: {
             type: 'success',
@@ -2280,7 +2287,7 @@ describe('ConfigContextProvider', () => {
       expect(completedCalls.length).toBe(1);
     });
 
-    it('should fire immediately when autoGen is false', () => {
+    it('should fire immediately when autoGen is false', async () => {
       localStorage.setItem(
         'ergogen:settings',
         JSON.stringify({ autoGen: false })
@@ -2292,7 +2299,7 @@ describe('ConfigContextProvider', () => {
         </ConfigContextProvider>
       );
 
-      act(() => {
+      await act(async () => {
         mockErgogenWorker.onmessage({
           data: {
             type: 'success',
@@ -2336,7 +2343,7 @@ describe('ConfigContextProvider', () => {
         await act(async () => {
           await capturedContext.generateNow(`points: { i${i}: {} }`, undefined);
         });
-        act(() => {
+        await act(async () => {
           mockErgogenWorker.onmessage({
             data: {
               type: 'success',
@@ -2369,7 +2376,7 @@ describe('ConfigContextProvider', () => {
       await act(async () => {
         await capturedContext.generateNow('points: { final: {} }', undefined);
       });
-      act(() => {
+      await act(async () => {
         mockErgogenWorker.onmessage({
           data: {
             type: 'success',
@@ -2414,7 +2421,7 @@ describe('ConfigContextProvider', () => {
         mockErgogenWorker.postMessage.mock.calls.at(-1)?.[0];
       expect(postedMessage?.requestId).toMatch(/^ergogen-manual-/);
 
-      act(() => {
+      await act(async () => {
         mockErgogenWorker.onmessage({
           data: {
             type: 'success',
@@ -2524,7 +2531,7 @@ pcbs:
       expect(req1Id).not.toBe(req2Id);
 
       // Stale error for request 1 must not clear isGenerating or surface error
-      act(() => {
+      await act(async () => {
         mockErgogenWorker.onmessage({
           data: {
             type: 'error',
@@ -2538,7 +2545,7 @@ pcbs:
       expect(capturedContext.isGenerating).toBe(true);
 
       // Stale success for request 1 must not overwrite results or clear isGenerating
-      act(() => {
+      await act(async () => {
         mockErgogenWorker.onmessage({
           data: {
             type: 'success',
@@ -2551,7 +2558,7 @@ pcbs:
       expect(capturedContext.isGenerating).toBe(true);
 
       // Fresh success for request 2 applies cleanly
-      act(() => {
+      await act(async () => {
         mockErgogenWorker.onmessage({
           data: {
             type: 'success',
@@ -2615,7 +2622,7 @@ pcbs:
       });
 
       // Late reply from cfg-1 arrives
-      act(() => {
+      await act(async () => {
         mockErgogenWorker.onmessage({
           data: {
             type: 'success',
@@ -2668,7 +2675,7 @@ pcbs:
       });
       mockJscadWorker.postMessage.mockClear();
 
-      act(() => {
+      await act(async () => {
         mockErgogenWorker.onmessage({
           data: {
             type: 'success',
@@ -2704,7 +2711,7 @@ pcbs:
         await capturedContext.generateNow('points: { p1: {} }', undefined);
       });
       const { requestId } = mockErgogenWorker.postMessage.mock.calls.at(-1)![0];
-      act(() => {
+      await act(async () => {
         mockErgogenWorker.onmessage({
           data: {
             type: 'success',
@@ -2717,7 +2724,7 @@ pcbs:
         mockJscadWorker.postMessage.mock.calls.at(-1)![0];
 
       // Act
-      act(() => {
+      await act(async () => {
         mockJscadWorker.onmessage({
           data: { type: 'error', error: 'out of memory', configVersion },
         } as MessageEvent);
@@ -2802,6 +2809,58 @@ pcbs:
       expect(capturedContext.error).toMatch(/worker/i);
     });
 
+    it('ends the generation when the worker fails without naming a request', async () => {
+      // Arrange
+      let capturedContext: any = null;
+      const TestComponent = () => {
+        capturedContext = useConfigContext();
+        return null;
+      };
+      mockInitialConfig('points: { p1: {} }');
+      render(
+        <ConfigContextProvider>
+          <TestComponent />
+        </ConfigContextProvider>
+      );
+      expect(capturedContext.isGenerating).toBe(true);
+
+      // Act
+      await act(async () => {
+        mockErgogenWorker.onmessage({
+          data: {
+            type: 'error',
+            error: 'Ergogen worker initialization failed',
+            code: 'GENERATION_WORKER_FAILED',
+          },
+        });
+      });
+
+      // Assert
+      expect(capturedContext.isGenerating).toBe(false);
+      expect(capturedContext.error).toBe(
+        'Ergogen worker initialization failed'
+      );
+    });
+
+    it('reports no failure when the app unmounts during a generation', async () => {
+      // Arrange
+      mockInitialConfig('points: { p1: {} }');
+      const { unmount } = render(
+        <ConfigContextProvider>
+          <div />
+        </ConfigContextProvider>
+      );
+      expect(getLatestErgogenRequestId()).toMatch(/^ergogen-generate-/);
+      (trackError as Mock).mockClear();
+
+      // Act
+      await act(async () => unmount());
+
+      // Assert
+      expect(mockErgogenWorker.terminate).toHaveBeenCalled();
+      expect(trackError).not.toHaveBeenCalled();
+    });
+
     it('synchronizes realtimeConfigInputRef across selectConfig(null) and createNewConfig + immediate generateNow', async () => {
       // Arrange
       let capturedContext: any = null;
@@ -2882,7 +2941,7 @@ pcbs:
       });
       const previewRequestId = getLatestErgogenRequestId();
 
-      act(() => {
+      await act(async () => {
         mockErgogenWorker.onmessage({
           data: {
             type: 'success',
@@ -2936,7 +2995,7 @@ pcbs:
         await capturedContext.generateNow('cases: { bottom: {} }', []);
       });
       const gen1Id = getLatestErgogenRequestId();
-      act(() => {
+      await act(async () => {
         mockErgogenWorker.onmessage({
           data: {
             type: 'success',
@@ -2954,7 +3013,7 @@ pcbs:
         await capturedContext.generateNow('points: { only_points: {} }', []);
       });
       const gen2Id = getLatestErgogenRequestId();
-      act(() => {
+      await act(async () => {
         mockErgogenWorker.onmessage({
           data: {
             type: 'success',
@@ -2968,7 +3027,7 @@ pcbs:
       expect(capturedContext.isGenerating).toBe(false);
       expect(capturedContext.isJscadConverting).toBe(false);
 
-      act(() => {
+      await act(async () => {
         mockJscadWorker.onmessage({
           data: {
             type: 'success',
@@ -3027,7 +3086,7 @@ pcbs:
       await act(async () => {
         await capturedContext.generateNow('cases: { c2: {} }', []);
       });
-      act(() => {
+      await act(async () => {
         mockErgogenWorker.onmessage({
           data: {
             type: 'success',
@@ -3043,7 +3102,7 @@ pcbs:
       const version =
         secondWorker.postMessage.mock.calls[0]?.[0]?.configVersion;
 
-      act(() => {
+      await act(async () => {
         secondWorker.onmessage({
           data: {
             type: 'success',
@@ -3246,8 +3305,8 @@ pcbs:
       return { autorouter, view, current: () => context };
     };
 
-    const replyWithPcbs = (pcbs: Record<string, string>) => {
-      act(() => {
+    const replyWithPcbs = (pcbs: Record<string, string>) =>
+      act(async () => {
         mockErgogenWorker.onmessage({
           data: {
             type: 'success',
@@ -3256,7 +3315,6 @@ pcbs:
           },
         } as MessageEvent);
       });
-    };
 
     /** Lets the promise callbacks of the context run. */
     const settle = () => act(async () => {});
@@ -3281,7 +3339,7 @@ pcbs:
         act(() => {
           current().setAutorouting(true);
         });
-        replyWithPcbs({ board: BOARD });
+        await replyWithPcbs({ board: BOARD });
         act(() => {
           current().startAutoroute('board');
         });
@@ -3305,7 +3363,7 @@ pcbs:
         expect(current().hasRawResults).toBe(false);
         expect(current().results.pcbDsns.board).toBe(routed().dsn);
         expect(current().results.pcbSess.board).toBe(routed().ses);
-        replyWithPcbs({});
+        await replyWithPcbs({});
         expect(current().hasRawResults).toBe(true);
 
         act(() => {
@@ -3403,7 +3461,7 @@ pcbs:
         act(() => {
           current().setAutorouting(true);
         });
-        replyWithPcbs({ board: BOARD, other: OTHER_BOARD });
+        await replyWithPcbs({ board: BOARD, other: OTHER_BOARD });
         act(() => {
           current().startAutoroute('board');
         });
@@ -3441,7 +3499,7 @@ pcbs:
             isManual: true,
           });
         });
-        replyWithPcbs({ board: BOARD, other: OTHER_BOARD });
+        await replyWithPcbs({ board: BOARD, other: OTHER_BOARD });
 
         act(() => {
           current().startAutoroute('other');
@@ -3496,7 +3554,7 @@ pcbs:
             isManual: true,
           });
         });
-        replyWithPcbs({ board: BOARD });
+        await replyWithPcbs({ board: BOARD });
 
         act(() => {
           current().startAutoroute('board');
@@ -3563,7 +3621,7 @@ pcbs:
         act(() => {
           current().setAutorouting(true);
         });
-        replyWithPcbs({ board: BOARD });
+        await replyWithPcbs({ board: BOARD });
 
         // Act: startAutoroute runs while hydration is still in flight
         act(() => {
@@ -3584,7 +3642,7 @@ pcbs:
     it('is off by default, and then starts nothing and creates no autorouter', async () => {
       // Arrange
       const { autorouter, current } = renderRouting();
-      replyWithPcbs({ board: BOARD });
+      await replyWithPcbs({ board: BOARD });
 
       // Act
       act(() => {
@@ -3682,14 +3740,14 @@ pcbs:
       });
 
       // Act
-      replyWithPcbs({ board: BOARD });
+      await replyWithPcbs({ board: BOARD });
       act(() => {
         current().generateNow(mockConfig, [], {
           pointsonly: false,
           isManual: true,
         });
       });
-      replyWithPcbs({ board: BOARD });
+      await replyWithPcbs({ board: BOARD });
       await settle();
 
       // Assert
@@ -3703,7 +3761,7 @@ pcbs:
       act(() => {
         current().setAutorouting(true);
       });
-      replyWithPcbs({ board: BOARD, other: OTHER_BOARD });
+      await replyWithPcbs({ board: BOARD, other: OTHER_BOARD });
 
       // Act
       act(() => {
@@ -3781,7 +3839,7 @@ pcbs:
       act(() => {
         current().setAutorouting(true);
       });
-      replyWithPcbs({ board: BOARD });
+      await replyWithPcbs({ board: BOARD });
       act(() => {
         current().startAutoroute('board');
       });
@@ -3869,7 +3927,7 @@ pcbs:
       act(() => {
         current().setAutorouting(true);
       });
-      replyWithPcbs({ board: BOARD, other: OTHER_BOARD });
+      await replyWithPcbs({ board: BOARD, other: OTHER_BOARD });
 
       // Act
       act(() => {
@@ -3897,7 +3955,7 @@ pcbs:
       act(() => {
         current().setAutorouting(true);
       });
-      replyWithPcbs({ board: BOARD, other: OTHER_BOARD });
+      await replyWithPcbs({ board: BOARD, other: OTHER_BOARD });
       act(() => {
         current().startAutoroute('board');
         current().startAutoroute('other');
@@ -3922,7 +3980,7 @@ pcbs:
       act(() => {
         current().setAutorouting(true);
       });
-      replyWithPcbs({ board: BOARD, other: OTHER_BOARD });
+      await replyWithPcbs({ board: BOARD, other: OTHER_BOARD });
       act(() => {
         current().startAutoroute('board');
         current().startAutoroute('other');
@@ -3954,7 +4012,7 @@ pcbs:
       act(() => {
         current().setAutorouting(true);
       });
-      replyWithPcbs({ board: BOARD });
+      await replyWithPcbs({ board: BOARD });
       act(() => {
         current().startAutoroute('board');
       });
@@ -3985,7 +4043,7 @@ pcbs:
       act(() => {
         current().setAutorouting(true);
       });
-      replyWithPcbs({ board: BOARD });
+      await replyWithPcbs({ board: BOARD });
       act(() => {
         current().startAutoroute('board');
       });
@@ -4009,7 +4067,7 @@ pcbs:
       act(() => {
         current().setAutorouting(true);
       });
-      replyWithPcbs({ board: BOARD });
+      await replyWithPcbs({ board: BOARD });
       act(() => {
         current().startAutoroute('board');
       });
@@ -4039,7 +4097,7 @@ pcbs:
       act(() => {
         current().setAutorouting(true);
       });
-      replyWithPcbs({ board: BOARD });
+      await replyWithPcbs({ board: BOARD });
       act(() => {
         current().startAutoroute('board');
       });
@@ -4088,7 +4146,7 @@ pcbs:
       act(() => {
         current().setAutorouting(true);
       });
-      replyWithPcbs({ board: BOARD });
+      await replyWithPcbs({ board: BOARD });
       act(() => {
         current().startAutoroute('board');
       });
@@ -4120,7 +4178,7 @@ pcbs:
       act(() => {
         current().setAutorouting(true);
       });
-      replyWithPcbs({ board: BOARD });
+      await replyWithPcbs({ board: BOARD });
       act(() => {
         current().startAutoroute('board');
       });
@@ -4156,7 +4214,7 @@ pcbs:
       act(() => {
         current().setAutorouting(true);
       });
-      replyWithPcbs({ board: BOARD });
+      await replyWithPcbs({ board: BOARD });
       act(() => {
         current().startAutoroute('board');
       });
@@ -4186,7 +4244,7 @@ pcbs:
       act(() => {
         current().setAutorouting(true);
       });
-      replyWithPcbs({ board: BOARD });
+      await replyWithPcbs({ board: BOARD });
       act(() => {
         current().startAutoroute('board');
       });
@@ -4199,7 +4257,7 @@ pcbs:
           isManual: true,
         });
       });
-      replyWithPcbs({ board: CHANGED_BOARD });
+      await replyWithPcbs({ board: CHANGED_BOARD });
       act(() => {
         current().setShowSettings(true);
       });
@@ -4221,7 +4279,7 @@ pcbs:
       act(() => {
         current().setAutorouting(true);
       });
-      replyWithPcbs({ _debug: BOARD, old: KICAD5_BOARD });
+      await replyWithPcbs({ _debug: BOARD, old: KICAD5_BOARD });
 
       // Act
       act(() => {
@@ -4242,7 +4300,7 @@ pcbs:
       act(() => {
         current().setAutorouting(true);
       });
-      replyWithPcbs({ board: BOARD });
+      await replyWithPcbs({ board: BOARD });
       act(() => {
         current().startAutoroute('board');
       });
@@ -4257,7 +4315,7 @@ pcbs:
           isManual: true,
         });
       });
-      replyWithPcbs({ board: BOARD, board_routed: OTHER_BOARD });
+      await replyWithPcbs({ board: BOARD, board_routed: OTHER_BOARD });
 
       // Assert
       expect(current().routedExposedNames).toEqual({
@@ -4273,7 +4331,7 @@ pcbs:
       act(() => {
         current().setAutorouting(true);
       });
-      replyWithPcbs({ board: BOARD });
+      await replyWithPcbs({ board: BOARD });
       act(() => {
         current().startAutoroute('board');
       });
@@ -4302,7 +4360,7 @@ pcbs:
       act(() => {
         current().setAutorouting(true);
       });
-      replyWithPcbs({ board: BOARD, other: OTHER_BOARD });
+      await replyWithPcbs({ board: BOARD, other: OTHER_BOARD });
       act(() => {
         current().startAutoroute('board');
       });
@@ -4335,7 +4393,7 @@ pcbs:
       act(() => {
         current().setAutorouting(true);
       });
-      replyWithPcbs({ board: BOARD, other: OTHER_BOARD });
+      await replyWithPcbs({ board: BOARD, other: OTHER_BOARD });
       act(() => {
         current().startAutoroute('board');
       });
@@ -4372,7 +4430,7 @@ pcbs:
       act(() => {
         current().setAutorouting(true);
       });
-      replyWithPcbs({ board: BOARD });
+      await replyWithPcbs({ board: BOARD });
       const workersBefore = mockCreateErgogenWorker.mock.calls.length;
 
       // Act
@@ -4394,7 +4452,7 @@ pcbs:
       act(() => {
         current().setAutorouting(true);
       });
-      replyWithPcbs({ board: BOARD });
+      await replyWithPcbs({ board: BOARD });
       act(() => {
         current().startAutoroute('board');
       });

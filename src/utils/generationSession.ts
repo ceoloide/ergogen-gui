@@ -1,5 +1,4 @@
-interface ActiveGeneration {
-  requestId: string;
+export interface ActiveGeneration {
   version: number;
   targetConfigId: string | null;
   requestKey: string;
@@ -11,37 +10,20 @@ interface GenerationSessionState {
   active: ActiveGeneration | null;
   settledVersion: number | null;
   settledRequestKey: string | null;
+  /**
+   * Stops the wait for the answer that the current generation needs next,
+   * which holds its outputs or their STL files.
+   */
+  cancelRequest: (() => void) | null;
 }
-
-type ErgogenResponseClassification =
-  | { kind: 'background-preview'; configId: string }
-  | { kind: 'stale' }
-  | { kind: 'active-error'; isManual: boolean }
-  | {
-      kind: 'active-success';
-      version: number;
-      targetConfigId: string | null;
-      isManual: boolean;
-    }
-  | { kind: 'active-unknown'; isManual: boolean };
-
-const BACKGROUND_PREVIEW_PREFIX = 'background-preview-';
 
 export const createGenerationSession = (): GenerationSessionState => ({
   version: 0,
   active: null,
   settledVersion: null,
   settledRequestKey: null,
+  cancelRequest: null,
 });
-
-export const isBackgroundPreviewRequestId = (
-  requestId: string | undefined
-): string | null => {
-  if (!requestId || !requestId.startsWith(BACKGROUND_PREVIEW_PREFIX)) {
-    return null;
-  }
-  return requestId.slice(BACKGROUND_PREVIEW_PREFIX.length);
-};
 
 export const buildRequestKey = (
   config: string,
@@ -66,66 +48,46 @@ export const shouldSkipRequest = (
   );
 };
 
-export const beginGeneration = (
-  state: GenerationSessionState,
-  params: {
-    requestKey: string;
-    targetConfigId: string | null;
-    isManual: boolean;
-    now?: number;
-  }
-): ActiveGeneration => {
-  state.version += 1;
-  const prefix = params.isManual ? 'ergogen-manual' : 'ergogen-generate';
-  const active: ActiveGeneration = {
-    requestId: `${prefix}-${state.version}-${params.now ?? Date.now()}`,
-    version: state.version,
-    targetConfigId: params.targetConfigId,
-    requestKey: params.requestKey,
-    isManual: params.isManual,
-  };
-  state.active = active;
+/** Forgets the current generation and stops the wait for its answer. */
+export const failActiveGeneration = (state: GenerationSessionState): void => {
+  state.cancelRequest?.();
+  state.cancelRequest = null;
+  state.active = null;
   state.settledVersion = null;
   state.settledRequestKey = null;
+};
+
+export const invalidateSession = (state: GenerationSessionState): void => {
+  failActiveGeneration(state);
+  state.version += 1;
+};
+
+export const beginGeneration = (
+  state: GenerationSessionState,
+  params: Omit<ActiveGeneration, 'version'>
+): ActiveGeneration => {
+  invalidateSession(state);
+  const active: ActiveGeneration = { ...params, version: state.version };
+  state.active = active;
   return active;
 };
 
-export const classifyErgogenResponse = (
+/**
+ * Ends the wait for the outputs of `generation`. Returns whether it was still
+ * the active one, because a generation that is not must change nothing.
+ */
+export const settleGeneration = (
   state: GenerationSessionState,
-  response: { type: string; requestId?: string }
-): ErgogenResponseClassification => {
-  const backgroundConfigId = isBackgroundPreviewRequestId(response.requestId);
-  if (backgroundConfigId !== null) {
-    return { kind: 'background-preview', configId: backgroundConfigId };
+  generation: ActiveGeneration,
+  succeeded: boolean
+): boolean => {
+  if (state.active !== generation) {
+    return false;
   }
-
-  if (!state.active || response.requestId !== state.active.requestId) {
-    return { kind: 'stale' };
-  }
-
-  const current = state.active;
   state.active = null;
-
-  if (response.type === 'error') {
-    state.settledVersion = null;
-    state.settledRequestKey = null;
-    return { kind: 'active-error', isManual: current.isManual };
-  }
-
-  if (response.type === 'success') {
-    state.settledVersion = current.version;
-    state.settledRequestKey = current.requestKey;
-    return {
-      kind: 'active-success',
-      version: current.version,
-      targetConfigId: current.targetConfigId,
-      isManual: current.isManual,
-    };
-  }
-
-  state.settledVersion = null;
-  state.settledRequestKey = null;
-  return { kind: 'active-unknown', isManual: current.isManual };
+  state.settledVersion = succeeded ? generation.version : null;
+  state.settledRequestKey = succeeded ? generation.requestKey : null;
+  return true;
 };
 
 export const isActiveJscadVersion = (
@@ -135,16 +97,3 @@ export const isActiveJscadVersion = (
   state.active === null &&
   state.settledVersion !== null &&
   configVersion === state.settledVersion;
-
-export const failActiveGeneration = (state: GenerationSessionState): void => {
-  state.active = null;
-  state.settledVersion = null;
-  state.settledRequestKey = null;
-};
-
-export const invalidateSession = (state: GenerationSessionState): void => {
-  state.version += 1;
-  state.active = null;
-  state.settledVersion = null;
-  state.settledRequestKey = null;
-};

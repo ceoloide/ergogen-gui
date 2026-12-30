@@ -2,63 +2,45 @@
 import {
   beginGeneration,
   buildRequestKey,
-  classifyErgogenResponse,
   createGenerationSession,
   failActiveGeneration,
   invalidateSession,
   isActiveJscadVersion,
-  isBackgroundPreviewRequestId,
+  settleGeneration,
   shouldSkipRequest,
 } from './generationSession';
 
+const key = buildRequestKey('points: {}', undefined, false, false);
+
+const begin = (
+  session: ReturnType<typeof createGenerationSession>,
+  requestKey = key
+) =>
+  beginGeneration(session, {
+    requestKey,
+    targetConfigId: 'cfg-1',
+    isManual: false,
+  });
+
 describe('generationSession', () => {
-  it('routes background preview responses independently without touching active foreground state', () => {
+  it('keeps the request key and accepts the STL files of a generation that succeeds', () => {
+    // Arrange
     const session = createGenerationSession();
-    const key = buildRequestKey('points: {}', undefined, false, false);
-    const active = beginGeneration(session, {
+    const active = begin(session);
+    expect(shouldSkipRequest(session, key, true)).toBe(true);
+    expect(shouldSkipRequest(session, key, false)).toBe(false);
+    expect(isActiveJscadVersion(session, active.version)).toBe(false);
+
+    // Act
+    const settled = settleGeneration(session, active, true);
+
+    // Assert
+    expect(settled).toBe(true);
+    expect(active).toEqual({
+      version: 1,
       requestKey: key,
       targetConfigId: 'cfg-1',
       isManual: false,
-      now: 1000,
-    });
-
-    const classification = classifyErgogenResponse(session, {
-      type: 'success',
-      requestId: 'background-preview-cfg-2',
-    });
-
-    expect(classification).toEqual({
-      kind: 'background-preview',
-      configId: 'cfg-2',
-    });
-    expect(session.active).toEqual(active);
-    expect(isBackgroundPreviewRequestId(active.requestId)).toBeNull();
-  });
-
-  it('correlates active requestId and preserves targetConfigId on success', () => {
-    const session = createGenerationSession();
-    const key = buildRequestKey('points: {}', undefined, false, true);
-    const active = beginGeneration(session, {
-      requestKey: key,
-      targetConfigId: 'cfg-a',
-      isManual: true,
-      now: 1234,
-    });
-
-    expect(active.requestId).toBe('ergogen-manual-1-1234');
-    expect(shouldSkipRequest(session, key, true)).toBe(true);
-    expect(shouldSkipRequest(session, key, false)).toBe(false);
-
-    const result = classifyErgogenResponse(session, {
-      type: 'success',
-      requestId: active.requestId,
-    });
-
-    expect(result).toEqual({
-      kind: 'active-success',
-      version: 1,
-      targetConfigId: 'cfg-a',
-      isManual: true,
     });
     expect(shouldSkipRequest(session, key, true)).toBe(true);
     expect(isActiveJscadVersion(session, 1)).toBe(true);
@@ -67,28 +49,17 @@ describe('generationSession', () => {
 
   it('skips an automatic points-only request when a full request for the same config is active or settled', () => {
     const session = createGenerationSession();
-    const fullKey = buildRequestKey('points: {}', undefined, false, false);
     const pointsOnlyKey = buildRequestKey('points: {}', undefined, true, false);
-    const active = beginGeneration(session, {
-      requestKey: fullKey,
-      targetConfigId: null,
-      isManual: false,
-      now: 500,
-    });
+    const active = begin(session);
 
     // While full request is active
-    expect(shouldSkipRequest(session, pointsOnlyKey, true, fullKey)).toBe(true);
+    expect(shouldSkipRequest(session, pointsOnlyKey, true, key)).toBe(true);
     // Manual points-only (skipIfCurrent=false) is never skipped
-    expect(shouldSkipRequest(session, pointsOnlyKey, false, fullKey)).toBe(
-      false
-    );
+    expect(shouldSkipRequest(session, pointsOnlyKey, false, key)).toBe(false);
 
     // After full request settles
-    classifyErgogenResponse(session, {
-      type: 'success',
-      requestId: active.requestId,
-    });
-    expect(shouldSkipRequest(session, pointsOnlyKey, true, fullKey)).toBe(true);
+    settleGeneration(session, active, true);
+    expect(shouldSkipRequest(session, pointsOnlyKey, true, key)).toBe(true);
 
     // A different config is not skipped
     const otherPointsKey = buildRequestKey(
@@ -108,125 +79,73 @@ describe('generationSession', () => {
     );
   });
 
-  it('drops stale responses (success and error) and messages without matching requestId', () => {
+  it('settles only the active generation, and only once', () => {
+    // Arrange
     const session = createGenerationSession();
-    const first = beginGeneration(session, {
-      requestKey: buildRequestKey('points: {a: {}}', undefined, false, false),
-      targetConfigId: 'cfg-1',
-      isManual: false,
-      now: 10,
-    });
-    const second = beginGeneration(session, {
-      requestKey: buildRequestKey('points: {b: {}}', undefined, false, false),
-      targetConfigId: 'cfg-2',
-      isManual: true,
-      now: 20,
-    });
+    const first = begin(session);
+    const second = begin(session, 'another request');
 
-    expect(
-      classifyErgogenResponse(session, {
-        type: 'success',
-        requestId: first.requestId,
-      })
-    ).toEqual({ kind: 'stale' });
-    expect(
-      classifyErgogenResponse(session, {
-        type: 'error',
-        requestId: first.requestId,
-      })
-    ).toEqual({ kind: 'stale' });
-    expect(
-      classifyErgogenResponse(session, {
-        type: 'success',
-      })
-    ).toEqual({ kind: 'stale' });
-
-    expect(session.active).toEqual(second);
-    expect(
-      classifyErgogenResponse(session, {
-        type: 'success',
-        requestId: second.requestId,
-      })
-    ).toEqual({
-      kind: 'active-success',
-      version: 2,
-      targetConfigId: 'cfg-2',
-      isManual: true,
-    });
+    // Act and assert
+    expect(settleGeneration(session, first, true)).toBe(false);
+    expect(settleGeneration(session, first, false)).toBe(false);
+    expect(session.active).toBe(second);
+    expect(settleGeneration(session, second, true)).toBe(true);
+    expect(settleGeneration(session, second, false)).toBe(false);
+    expect(isActiveJscadVersion(session, second.version)).toBe(true);
   });
 
-  it('clears dedup key and invalidates JSCAD on error or worker failure so retries run', () => {
+  it('runs a failed request again and accepts no STL files for it', () => {
+    // Arrange
     const session = createGenerationSession();
-    const key = buildRequestKey('points: {}', undefined, false, false);
-    const first = beginGeneration(session, {
-      requestKey: key,
-      targetConfigId: 'cfg-1',
-      isManual: false,
-      now: 100,
-    });
+    const active = begin(session);
 
-    expect(
-      classifyErgogenResponse(session, {
-        type: 'error',
-        requestId: first.requestId,
-      })
-    ).toEqual({ kind: 'active-error', isManual: false });
-    expect(shouldSkipRequest(session, key, true)).toBe(false);
-    expect(isActiveJscadVersion(session, first.version)).toBe(false);
+    // Act
+    const settled = settleGeneration(session, active, false);
 
-    const second = beginGeneration(session, {
-      requestKey: key,
-      targetConfigId: 'cfg-1',
-      isManual: false,
-      now: 200,
-    });
-    failActiveGeneration(session);
+    // Assert
+    expect(settled).toBe(true);
     expect(shouldSkipRequest(session, key, true)).toBe(false);
-    expect(
-      classifyErgogenResponse(session, {
-        type: 'success',
-        requestId: second.requestId,
-      })
-    ).toEqual({ kind: 'stale' });
+    expect(isActiveJscadVersion(session, active.version)).toBe(false);
   });
 
-  it('invalidates both in-flight Ergogen and in-flight JSCAD versions on session reset', () => {
+  it.each([
+    ['fails', failActiveGeneration],
+    ['is invalidated', invalidateSession],
+    ['is superseded', (session) => begin(session, 'another request')],
+  ] satisfies [
+    string,
+    (session: ReturnType<typeof createGenerationSession>) => unknown,
+  ][])(
+    'cancels the pending request once and forgets the generation when it %s',
+    (_, end) => {
+      // Arrange
+      const session = createGenerationSession();
+      const active = begin(session);
+      const cancel = vi.fn();
+      session.cancelRequest = cancel;
+
+      // Act
+      end(session);
+      invalidateSession(session);
+
+      // Assert
+      expect(cancel).toHaveBeenCalledOnce();
+      expect(settleGeneration(session, active, true)).toBe(false);
+      expect(shouldSkipRequest(session, key, true)).toBe(false);
+    }
+  );
+
+  it('invalidates the settled results and an STL conversion in flight on session reset', () => {
+    // Arrange
     const session = createGenerationSession();
-    const key = buildRequestKey('points: {}', undefined, false, false);
-    const first = beginGeneration(session, {
-      requestKey: key,
-      targetConfigId: 'cfg-1',
-      isManual: false,
-      now: 100,
-    });
+    const active = begin(session);
+    settleGeneration(session, active, true);
 
-    classifyErgogenResponse(session, {
-      type: 'success',
-      requestId: first.requestId,
-    });
-    expect(isActiveJscadVersion(session, first.version)).toBe(true);
-
+    // Act
     invalidateSession(session);
-    expect(isActiveJscadVersion(session, first.version)).toBe(false);
+
+    // Assert
+    expect(isActiveJscadVersion(session, active.version)).toBe(false);
     expect(shouldSkipRequest(session, key, true)).toBe(false);
-  });
-
-  it('handles unknown active response types cleanly', () => {
-    const session = createGenerationSession();
-    const first = beginGeneration(session, {
-      requestKey: buildRequestKey('points: {}', undefined, false, false),
-      targetConfigId: 'cfg-1',
-      isManual: true,
-      now: 100,
-    });
-
-    expect(
-      classifyErgogenResponse(session, {
-        type: 'unexpected',
-        requestId: first.requestId,
-      })
-    ).toEqual({ kind: 'active-unknown', isManual: true });
-    expect(session.active).toBeNull();
-    expect(isActiveJscadVersion(session, first.version)).toBe(false);
   });
 });
