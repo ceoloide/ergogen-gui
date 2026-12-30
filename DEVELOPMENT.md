@@ -613,13 +613,15 @@ footprint pin update, follow these steps:
 
 UI components follow atomic design in `src/atoms`, `src/molecules`,
 `src/organisms`, and `src/pages`. `src/context/ConfigContext.tsx` holds global
-state, `src/utils` holds pure logic, `src/workers` holds Web Workers, and
-`src/theme/theme.ts` defines theme tokens.
+state, `src/storage` reads and writes `localStorage`, `src/utils` holds pure
+logic, `src/workers` holds Web Workers, and `src/theme/theme.ts` defines theme
+tokens.
 `src/diagnostics` gives each error that the app reports a code. The
 [diagnostics page](docs/diagnostics.md) lists the codes and how to add one.
 
-ESLint enforces the layer order `types`, `theme`, `diagnostics`, `utils`,
-`workers`, `hooks`, `context`, `atoms`, `molecules`, `organisms`, and `pages`.
+ESLint enforces the layer order `types`, `theme`, `diagnostics`, `storage`,
+`utils`, `workers`, `hooks`, `context`, `atoms`, `molecules`, `organisms`, and
+`pages`.
 `import/no-restricted-paths` checks that a folder in `src` imports only from the
 folders before it. When code in two layers needs the same thing, move it to the
 earlier layer, such as a shared type to `src/types`. `LAYER_EXCEPTIONS` in
@@ -952,6 +954,13 @@ saved by a legacy single-configuration store or storage version 1, it compiles
 each one that lacks a preview in the background, without the STL stage. It
 skips the configuration that the load-time generation targets, whose results
 set its preview.
+
+Only `src/storage` uses `localStorage`, and ESLint rejects it in other
+production code. `src/storage/keys.ts` names each key. Browsers of existing
+users hold data under these names, so keep the names and the stored formats. A
+function there never throws or reports an error. It returns a `StorageError`
+that says whether the browser refused the call or the stored text is corrupted,
+and the caller decides what to do.
 
 `src/utils/zip.ts` provides `createZip` for a single configuration, and
 `src/workers/bulkExport.ts` provides `exportConfigsProgressively` for bulk
