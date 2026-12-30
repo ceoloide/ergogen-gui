@@ -154,6 +154,207 @@ describe('exportConfigsProgressively', () => {
     );
   });
 
+  describe('when a worker fails', () => {
+    /** Stops each wait for a worker when the test aborts the controller. */
+    const controlTimeout = () => {
+      const timer = new AbortController();
+      const timeout = vi
+        .spyOn(AbortSignal, 'timeout')
+        .mockReturnValue(timer.signal);
+      onTestFinished(() => timeout.mockRestore());
+      return { timer, timeout };
+    };
+
+    /** A worker that gets each request and does only what `act` does. */
+    const fakeWorker = (act: (worker: any, request: any) => void) => {
+      const worker: any = { onmessage: null, onerror: null };
+      worker.terminate = vi.fn();
+      worker.postMessage = vi.fn((request: any) =>
+        queueMicrotask(() => act(worker, request))
+      );
+      return worker;
+    };
+
+    const silenceConsole = () => {
+      const consoleError = vi
+        .spyOn(console, 'error')
+        .mockImplementation(() => {});
+      onTestFinished(() => consoleError.mockRestore());
+      return consoleError;
+    };
+
+    const exportCase = (signal?: AbortSignal) =>
+      exportConfigsProgressively(
+        [{ id: 'cfg-1', name: 'Board', config: 'points: {}' }],
+        undefined,
+        false,
+        true, // stlPreview
+        false,
+        vi.fn(),
+        () => false,
+        signal ? { signal } : {}
+      );
+
+    it.each<{
+      failure: string;
+      act: (worker: any, timer: AbortController) => void;
+      code: string;
+      detail: string;
+    }>([
+      {
+        failure: 'does not answer in time',
+        act: (_worker, timer) => timer.abort(),
+        code: 'GENERATION_WORKER_TIMEOUT',
+        detail: 'Compilation timed out',
+      },
+      {
+        failure: 'crashes',
+        act: (worker) => worker.onerror({ message: 'Out of memory' }),
+        code: 'GENERATION_WORKER_FAILED',
+        detail: 'Out of memory',
+      },
+      {
+        failure: 'fails outside of a request',
+        act: (worker) =>
+          worker.onmessage({
+            data: {
+              type: 'error',
+              error: 'Bad start',
+              code: 'GENERATION_WORKER_FAILED',
+            },
+          }),
+        code: 'GENERATION_WORKER_FAILED',
+        detail: 'Bad start',
+      },
+    ])(
+      'reports $code when the Ergogen worker $failure',
+      async ({ act, code, detail }) => {
+        // Arrange
+        const { timer, timeout } = controlTimeout();
+        const consoleError = silenceConsole();
+        const worker = fakeWorker((self) => act(self, timer));
+        mockCreateErgogenWorker.mockReturnValue(worker);
+
+        // Act
+        const summary = await exportCase();
+
+        // Assert
+        expect(summary).toEqual({ succeededCount: 0, failedCount: 1 });
+        expect(timeout).toHaveBeenCalledExactlyOnceWith(30000);
+        expect(mockFolders['Board'].file).toHaveBeenCalledWith(
+          'error.txt',
+          `Compilation failed: ${detail}`
+        );
+        expect(consoleError).toHaveBeenCalledExactlyOnceWith(
+          expect.stringMatching(new RegExp(`^${code}: `))
+        );
+        expect(worker.terminate).toHaveBeenCalled();
+      }
+    );
+
+    /** An Ergogen worker that generates one case, which the export converts. */
+    const generateCase = () => {
+      const worker = fakeWorker((self, { requestId }) =>
+        self.onmessage({
+          data: {
+            type: 'success',
+            requestId,
+            results: { cases: { left: { jscad: 'left case' } } },
+            warnings: [],
+          },
+        })
+      );
+      mockCreateErgogenWorker.mockReturnValue(worker);
+      return worker;
+    };
+
+    it.each<{
+      failure: string;
+      act: (worker: any, timer: AbortController, request: any) => void;
+      code: string;
+      detail: string;
+    }>([
+      {
+        failure: 'does not answer in time',
+        act: (_worker, timer) => timer.abort(),
+        code: 'STL_CONVERSION_FAILED',
+        detail: 'Conversion timed out',
+      },
+      {
+        failure: 'answers with an error',
+        act: (worker, _timer, { configVersion }) =>
+          worker.onmessage({
+            data: { type: 'error', error: 'Bad batch', configVersion },
+          }),
+        code: 'STL_CONVERSION_FAILED',
+        detail: 'Bad batch',
+      },
+      {
+        failure: 'fails outside of a batch',
+        act: (worker) =>
+          worker.onmessage({ data: { type: 'error', error: 'Bad start' } }),
+        code: 'STL_CONVERSION_FAILED',
+        detail: 'Bad start',
+      },
+      {
+        failure: 'crashes',
+        act: (worker) => worker.onerror({ message: 'Out of memory' }),
+        code: 'STL_WORKER_FAILED',
+        detail: 'Out of memory',
+      },
+    ])(
+      'reports $code and exports the case without STL when the JSCAD worker $failure',
+      async ({ act, code, detail }) => {
+        // Arrange
+        const { timer, timeout } = controlTimeout();
+        const consoleError = silenceConsole();
+        generateCase();
+        const worker = fakeWorker((self, request) => act(self, timer, request));
+        mockCreateJscadWorker.mockReturnValue(worker);
+
+        // Act
+        const summary = await exportCase();
+
+        // Assert
+        expect(summary).toEqual({ succeededCount: 1, failedCount: 0 });
+        expect(timeout.mock.calls).toEqual([[30000], [30000]]);
+        const cases = mockFolders['cases'].file;
+        expect(cases).toHaveBeenCalledExactlyOnceWith(
+          'left.jscad',
+          'left case'
+        );
+        expect(consoleError).toHaveBeenCalledExactlyOnceWith(
+          expect.stringMatching(
+            new RegExp(`^${code}: [^]*\\nError: ${detail}\\n`)
+          )
+        );
+        expect(worker.terminate).toHaveBeenCalled();
+      }
+    );
+
+    it('terminates the running JSCAD worker at once when the export is cancelled', async () => {
+      // Arrange
+      const consoleError = silenceConsole();
+      const compiler = generateCase();
+      const worker = fakeWorker(() => {});
+      mockCreateJscadWorker.mockReturnValue(worker);
+      const cancel = new AbortController();
+      const exporting = exportCase(cancel.signal);
+      await vi.waitFor(() => expect(worker.postMessage).toHaveBeenCalled());
+      expect(compiler.terminate).toHaveBeenCalled();
+      expect(worker.terminate).not.toHaveBeenCalled();
+
+      // Act
+      cancel.abort();
+
+      // Assert
+      expect(worker.terminate).toHaveBeenCalled();
+      expect(await exporting).toBeUndefined();
+      expect(consoleError).not.toHaveBeenCalled();
+      expect(saveAs).not.toHaveBeenCalled();
+    });
+  });
+
   describe('with routed boards', () => {
     const BOARD = '(kicad_pcb (version 20240108) (net 1 "A"))';
     const settingsKey = serializeAutoroutingSettings(

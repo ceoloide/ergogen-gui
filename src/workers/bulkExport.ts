@@ -27,7 +27,16 @@ import {
   autorouteFailureCode,
   createAutorouter,
 } from './autorouter';
-import { WorkerRequest } from './ergogen.worker.types';
+import type { WorkerRequest, WorkerResponse } from './ergogen.worker.types';
+import type {
+  JscadWorkerRequest,
+  JscadWorkerResponse,
+} from './jscad.worker.types';
+import {
+  createVersionedWorkerClient,
+  createWorkerClient,
+  WorkerRequestError,
+} from './workerClient';
 import { createErgogenWorker, createJscadWorker } from './workerFactory';
 
 const WORKER_TIMEOUT_MS = 30000;
@@ -51,94 +60,79 @@ const parseConfigForWorker = (config: string): string | object => {
   return config;
 };
 
-const compileConfigAbortable = (
+/** The part of a worker client that `requestOnce` uses. */
+type OneRequestClient<Message, Response> = {
+  request: (
+    message: Message,
+    options: { timeoutMs: number }
+  ) => { response: Promise<Response> };
+  dispose: () => void;
+};
+
+/**
+ * Sends the only request of a worker. The worker is terminated when the
+ * request ends, or at once when `signal` aborts.
+ */
+const requestOnce = async <Message, Response>(
+  client: OneRequestClient<Message, Response>,
+  message: Message,
+  signal: AbortSignal
+): Promise<Response> => {
+  signal.addEventListener('abort', client.dispose, { once: true });
+  try {
+    return await client.request(message, { timeoutMs: WORKER_TIMEOUT_MS })
+      .response;
+  } finally {
+    signal.removeEventListener('abort', client.dispose);
+    client.dispose();
+  }
+};
+
+const compileConfigAbortable = async (
   config: string,
   injections: string[][] | undefined,
   debug: boolean,
-  activeWorkers: Set<Worker>,
   isAborted: () => boolean,
-  signal?: AbortSignal
+  signal: AbortSignal
 ): Promise<Results> => {
-  return new Promise((resolve, reject) => {
-    if (isAborted()) {
-      reject(new Error('Aborted'));
-      return;
-    }
-    const worker = createErgogenWorker();
-    if (!worker) {
-      reject(
-        new DiagnosticError('GENERATION_WORKER_FAILED', {
-          cause: 'Failed to create Ergogen worker',
-        })
-      );
-      return;
-    }
-    activeWorkers.add(worker);
+  if (isAborted()) throw new Error('Aborted');
+  const worker = createErgogenWorker();
+  if (!worker) {
+    throw new DiagnosticError('GENERATION_WORKER_FAILED', {
+      cause: 'Failed to create Ergogen worker',
+    });
+  }
 
-    let settled = false;
-    const onAbort = () => {
-      if (settled) return;
-      settled = true;
-      cleanup();
-      reject(new Error('Aborted'));
-    };
-
-    const cleanup = () => {
-      clearTimeout(timeout);
-      signal?.removeEventListener('abort', onAbort);
-      worker.terminate();
-      activeWorkers.delete(worker);
-    };
-
-    signal?.addEventListener('abort', onAbort, { once: true });
-
-    const timeout = setTimeout(() => {
-      if (settled) return;
-      settled = true;
-      cleanup();
-      reject(
-        new DiagnosticError('GENERATION_WORKER_TIMEOUT', {
+  let response: WorkerResponse;
+  try {
+    response = await requestOnce(
+      createWorkerClient<WorkerRequest, WorkerResponse>(
+        worker,
+        'export-compile-'
+      ),
+      {
+        type: 'generate',
+        inputConfig: parseConfigForWorker(config),
+        injectionInput: injections,
+        options: { debug },
+      },
+      signal
+    );
+  } catch (error) {
+    if (!(error instanceof WorkerRequestError)) throw error;
+    if (error.reason === 'cancelled') throw new Error('Aborted');
+    throw error.reason === 'timeout'
+      ? new DiagnosticError('GENERATION_WORKER_TIMEOUT', {
           cause: 'Compilation timed out',
         })
-      );
-    }, WORKER_TIMEOUT_MS);
-
-    worker.onmessage = (event) => {
-      if (settled) return;
-      const response = event.data;
-      if (response.type === 'error') {
-        settled = true;
-        cleanup();
-        reject(new DiagnosticError(response.code, { cause: response.error }));
-      } else if (response.type === 'success') {
-        settled = true;
-        cleanup();
-        resolve(response.results as Results);
-      }
-    };
-
-    worker.onerror = (error) => {
-      if (settled) return;
-      settled = true;
-      cleanup();
-      reject(
-        new DiagnosticError('GENERATION_WORKER_FAILED', {
-          cause: error.message || 'Worker crash',
-        })
-      );
-    };
-
-    const request: WorkerRequest = {
-      type: 'generate',
-      inputConfig: parseConfigForWorker(config),
-      injectionInput: injections,
-      requestId: `export-compile-${Date.now()}`,
-      options: {
-        debug,
-      },
-    };
-    worker.postMessage(request);
-  });
+      : new DiagnosticError('GENERATION_WORKER_FAILED', {
+          cause: error.message,
+        });
+  }
+  if (response.type === 'error') {
+    throw new DiagnosticError(response.code, { cause: response.error });
+  }
+  return response.results as Results;
 };
 
 /** Reports that the archive holds the cases of a configuration without STL. */
@@ -147,81 +141,46 @@ const reportStlFailure = (
   detail: string
 ) => trackError(detail, false, 'bulk_download', code);
 
-const compileJscadToStlAbortable = (
+const compileJscadToStlAbortable = async (
   results: Results,
-  activeWorkers: Set<Worker>,
   isAborted: () => boolean,
-  signal?: AbortSignal
+  signal: AbortSignal
 ): Promise<Results> => {
-  return new Promise((resolve) => {
-    if (
-      isAborted() ||
-      !results.cases ||
-      Object.keys(results.cases).length === 0
-    ) {
-      resolve(results);
-      return;
-    }
-    const jscadWorker = createJscadWorker();
-    if (!jscadWorker) {
-      reportStlFailure('STL_WORKER_FAILED', 'Failed to create JSCAD worker');
-      resolve(results);
-      return;
-    }
-    activeWorkers.add(jscadWorker);
+  if (
+    isAborted() ||
+    !results.cases ||
+    Object.keys(results.cases).length === 0
+  ) {
+    return results;
+  }
+  const worker = createJscadWorker();
+  if (!worker) {
+    reportStlFailure('STL_WORKER_FAILED', 'Failed to create JSCAD worker');
+    return results;
+  }
 
-    let settled = false;
-    const onAbort = () => {
-      if (settled) return;
-      settled = true;
-      cleanup();
-      resolve(results);
-    };
-
-    const cleanup = () => {
-      clearTimeout(timeout);
-      signal?.removeEventListener('abort', onAbort);
-      jscadWorker.terminate();
-      activeWorkers.delete(jscadWorker);
-    };
-
-    signal?.addEventListener('abort', onAbort, { once: true });
-
-    const timeout = setTimeout(() => {
-      if (settled) return;
-      settled = true;
-      cleanup();
+  try {
+    const response = await requestOnce(
+      createVersionedWorkerClient<JscadWorkerRequest, JscadWorkerResponse>(
+        worker
+      ),
+      { type: 'batch_jscad_to_stl', results },
+      signal
+    );
+    if (response.type === 'success') return response.results ?? results;
+    reportStlFailure(
+      'STL_CONVERSION_FAILED',
+      response.error ?? 'Conversion failed'
+    );
+  } catch (error) {
+    if (!(error instanceof WorkerRequestError)) throw error;
+    if (error.reason === 'timeout') {
       reportStlFailure('STL_CONVERSION_FAILED', 'Conversion timed out');
-      resolve(results);
-    }, WORKER_TIMEOUT_MS);
-
-    jscadWorker.onmessage = (event) => {
-      if (settled) return;
-      const response = event.data;
-      if (response.type === 'success') {
-        settled = true;
-        cleanup();
-        resolve(response.results as Results);
-      } else if (response.type === 'error') {
-        settled = true;
-        cleanup();
-        reportStlFailure('STL_CONVERSION_FAILED', response.error);
-        resolve(results);
-      }
-    };
-    jscadWorker.onerror = (error) => {
-      if (settled) return;
-      settled = true;
-      cleanup();
-      reportStlFailure('STL_WORKER_FAILED', error.message || 'Worker crash');
-      resolve(results);
-    };
-    jscadWorker.postMessage({
-      type: 'batch_jscad_to_stl',
-      results: results,
-      configVersion: 0,
-    });
-  });
+    } else if (error.reason === 'crashed') {
+      reportStlFailure('STL_WORKER_FAILED', error.message);
+    }
+  }
+  return results;
 };
 
 interface ProgressiveExportSummary {
@@ -355,11 +314,10 @@ export const exportConfigsProgressively = async (
     folderName: getUniqueName(usedNames, configRecord.name),
   }));
 
-  const activeWorkers = new Set<Worker>();
-  // Cancels the routing that runs when the export is cancelled or ends.
-  const routing = new AbortController();
-  const stopRouting = () => routing.abort();
-  autoroutingOptions.signal?.addEventListener('abort', stopRouting, {
+  // Terminates the workers that run when the export is cancelled or ends.
+  const work = new AbortController();
+  const stopWork = () => work.abort();
+  autoroutingOptions.signal?.addEventListener('abort', stopWork, {
     once: true,
   });
   const autoroutingSettings = sanitizeAutoroutingSettings(
@@ -377,7 +335,7 @@ export const exportConfigsProgressively = async (
       autorouter ??= createAutorouter();
       return autorouter.routePcb(pcb, {
         settings: autoroutingSettings,
-        signal: routing.signal,
+        signal: work.signal,
       });
     });
     routingTurn = turn.catch(() => undefined);
@@ -418,9 +376,8 @@ export const exportConfigsProgressively = async (
         configRecord.config,
         filteredInjections,
         debug,
-        activeWorkers,
         isExportAborted,
-        routing.signal
+        work.signal
       );
       let finalResults = results;
       if (
@@ -430,9 +387,8 @@ export const exportConfigsProgressively = async (
       ) {
         finalResults = await compileJscadToStlAbortable(
           results,
-          activeWorkers,
           isExportAborted,
-          routing.signal
+          work.signal
         );
       }
 
@@ -518,19 +474,13 @@ export const exportConfigsProgressively = async (
 
     await Promise.all(promises);
 
-    if (isExportAborted()) {
-      activeWorkers.forEach((w) => w.terminate());
-      activeWorkers.clear();
-      return;
-    }
+    if (isExportAborted()) return;
 
     onProgress(configs.length, configs.length, 'Creating ZIP...');
     await generateAndSaveZip(zip, 'ergogen-export-all');
     return { succeededCount, failedCount };
   } finally {
-    stopRouting();
-    autoroutingOptions.signal?.removeEventListener('abort', stopRouting);
-    activeWorkers.forEach((w) => w.terminate());
-    activeWorkers.clear();
+    stopWork();
+    autoroutingOptions.signal?.removeEventListener('abort', stopWork);
   }
 };

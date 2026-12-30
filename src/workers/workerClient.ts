@@ -20,8 +20,13 @@ export class WorkerRequestError extends Error {
   }
 }
 
-/** A worker leaves out the ID when it fails outside of a request. */
-type WorkerReply = { type: string; requestId?: string };
+/**
+ * An answer, which holds the ID of its request in the field `IdField`. A
+ * worker leaves out the ID when it fails outside of a request.
+ */
+type WorkerReply<IdField extends string, Id> = { type: string } & {
+  [Field in IdField]?: Id;
+};
 
 type RequestOptions = {
   /** Milliseconds to wait for the answer. Without it, the wait has no limit. */
@@ -36,32 +41,36 @@ type PendingRequest<Response> = {
 };
 
 /**
- * Takes over `worker`, including its `onmessage` and `onerror` handlers. Each
- * request ID starts with `requestIdPrefix`.
+ * Takes over `worker`, including its `onmessage` and `onerror` handlers. Its
+ * messages hold the request ID in `idField`, and `createId` makes the ID of
+ * the request with the given number, which counts from 1.
  *
  * A timeout or `cancel` ends only the wait: the worker may still be busy, and
  * its late answer is ignored. `dispose` also terminates the worker.
  */
-export const createWorkerClient = <
-  Request extends { requestId: string },
-  Response extends WorkerReply,
+const createClient = <
+  IdField extends string,
+  Id extends string | number,
+  Request extends Record<IdField, Id>,
+  Response extends WorkerReply<IdField, Id>,
 >(
   worker: Worker,
-  requestIdPrefix: string
+  idField: IdField,
+  createId: (requestNumber: number) => Id
 ) => {
-  const pending = new Map<string, PendingRequest<Response>>();
+  const pending = new Map<Id, PendingRequest<Response>>();
   let requestCount = 0;
   let disposed = false;
 
   /** Removes a request, so that only its first outcome counts. */
-  const take = (requestId: string) => {
+  const take = (requestId: Id) => {
     const request = pending.get(requestId);
     pending.delete(requestId);
     request?.stopTimeout();
     return request;
   };
 
-  const fail = (requestId: string, error: unknown) =>
+  const fail = (requestId: Id, error: unknown) =>
     take(requestId)?.reject(error);
 
   const failAll = (reason: WorkerRequestFailure, message: string) => {
@@ -71,12 +80,13 @@ export const createWorkerClient = <
   };
 
   worker.onmessage = ({ data: response }: MessageEvent<Response>) => {
-    if (response.requestId !== undefined) {
-      take(response.requestId)?.resolve(response);
+    const requestId: Id | undefined = response[idField];
+    if (requestId !== undefined) {
+      take(requestId)?.resolve(response);
     } else if (response.type === 'error') {
       // The worker itself failed, so no pending request gets its own answer.
-      for (const requestId of [...pending.keys()]) {
-        take(requestId)?.resolve(response);
+      for (const pendingId of [...pending.keys()]) {
+        take(pendingId)?.resolve(response);
       }
     }
   };
@@ -85,11 +95,11 @@ export const createWorkerClient = <
     failAll('crashed', event.message || 'Worker crash');
 
   const request = (
-    message: Omit<Request, 'requestId'>,
+    message: Omit<Request, IdField>,
     { timeoutMs }: RequestOptions = {}
   ) => {
     requestCount += 1;
-    const requestId = `${requestIdPrefix}${requestCount}-${Date.now()}`;
+    const requestId = createId(requestCount);
 
     const response = new Promise<Response>((resolve, reject) => {
       if (disposed) {
@@ -111,7 +121,7 @@ export const createWorkerClient = <
         timeout?.removeEventListener('abort', onTimeout);
       pending.set(requestId, { resolve, reject, stopTimeout });
       try {
-        worker.postMessage({ ...message, requestId });
+        worker.postMessage({ ...message, [idField]: requestId });
       } catch (error) {
         fail(requestId, error);
       }
@@ -135,3 +145,36 @@ export const createWorkerClient = <
 
   return { request, dispose };
 };
+
+/**
+ * A client for a worker that matches messages by `requestId`. Each request ID
+ * starts with `requestIdPrefix`.
+ */
+export const createWorkerClient = <
+  Request extends { requestId: string },
+  Response extends WorkerReply<'requestId', string>,
+>(
+  worker: Worker,
+  requestIdPrefix: string
+) =>
+  createClient<'requestId', string, Request, Response>(
+    worker,
+    'requestId',
+    (requestNumber) => `${requestIdPrefix}${requestNumber}-${Date.now()}`
+  );
+
+/**
+ * A client for a worker that matches messages by `configVersion`, as the JSCAD
+ * worker does. The client numbers its requests itself.
+ */
+export const createVersionedWorkerClient = <
+  Request extends { configVersion: number },
+  Response extends WorkerReply<'configVersion', number>,
+>(
+  worker: Worker
+) =>
+  createClient<'configVersion', number, Request, Response>(
+    worker,
+    'configVersion',
+    (requestNumber) => requestNumber
+  );
