@@ -22,14 +22,20 @@ enters `pnpm-lock.yaml` exclusively as a transitive dependency of
   (`GHSA-hrxw-jjj6-2g2j`, fixed in `3.5.0`) or the `< 3.4.18` medium alert
   (`GHSA-qm7q-q8h9-jg8q`, fixed in `3.4.18`).
 - **Reachability conclusion:** 22 of the 23 alerts are strictly unreachable
-  through Monaco's inlined DOMPurify call sites. The remaining alert
-  (`GHSA-v9jr-rg53-9pgp` / `CVE-2026-41238`, medium) is a secondary bypass that
-  requires a prior `Object.prototype` pollution vulnerability plus untrusted
-  raw HTML reaching Monaco's sanitizer; neither condition is met in this app.
-- **Recommended action:** Dismiss all 23 alerts as **Vulnerable code is not
-  actually used** (`not_used`) referencing this record, and track upgrading
-  `monaco-editor` in a dedicated follow-up issue once a stable release bundles
-  `dompurify >= 3.5.0`.
+  through Monaco's inlined DOMPurify call sites (and for `#31`, `#33`, and
+  `#36`, `EXTRA_ELEMENT_HANDLING` does not exist in DOMPurify `3.2.7`). The
+  remaining alert (`#34`, `GHSA-v9jr-rg53-9pgp` / `CVE-2026-41238`, medium)
+  targets the default `CUSTOM_ELEMENT_HANDLING` fallback (`dompurify.js:560`),
+  which executes whenever Monaco calls `K_.sanitize`. Exploitation still
+  requires both an independent `Object.prototype` pollution vulnerability (none
+  found in `src/`) and untrusted raw custom-element HTML reaching Monaco's
+  sanitizer (blocked by `supportHtml: false` and escaping across all active
+  Monaco paths).
+- **Recommended action:** Dismiss the 22 strictly unreachable alerts as
+  **Vulnerable code is not actually used** (`not_used`) and alert `#34` as
+  **Risk is tolerable to this project** (`tolerable_risk`), each referencing this
+  record, and track upgrading `monaco-editor` in a dedicated follow-up issue
+  once a stable release bundles `dompurify >= 3.5.0`.
 
 ## Why neither a `pnpm` override nor a `monaco-editor` upgrade resolves this now
 
@@ -112,8 +118,12 @@ on 2026-12-30. All 23 alerts are `runtime` / `transitive` on
 
 ### Every Monaco invocation surface in `src/`
 
-Grep across `src/` confirms exactly five production files touch Monaco or
-`@monaco-editor/react`:
+Grep across `src/` confirms five production files use the Monaco API or
+`@monaco-editor/react` (outside these five,
+[src/Ergogen.tsx](../../src/Ergogen.tsx) only checks `.closest?.('.monaco-editor')`
+DOM selectors at lines 367 and 385 so the global generate hotkey does not
+double-fire inside an editor, and [src/theme/theme.ts](../../src/theme/theme.ts)
+lists `'Monaco'` in the monospace font stack):
 
 1. **[src/index.tsx](../../src/index.tsx):** Calls
    ``loader.config({ paths: { vs: `${import.meta.env.BASE_URL}monaco/vs` } })``,
@@ -174,23 +184,23 @@ property accesses in the entire shipped bundle:
 
 Configuration options verified at both `K_.sanitize` call sites:
 
-| DOMPurify option / API                             | Used in shipped Monaco `0.55.1`?   | Verified behavior                                                                                                                                                                                             |
-| :------------------------------------------------- | :--------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `ALLOWED_TAGS`                                     | Yes (string array)                 | Explicit allowlist (`basicMarkupHtmlTags` / `allowedMarkdownHtmlTags` / `buttonSanitizerConfig`); excludes `script`, `noscript`, `xmp`, `iframe`, `noembed`, `noframes`, `form`, `template`, `animate`, `set` |
-| `ALLOWED_ATTR`                                     | Yes (string array)                 | Explicit lowercase string array built via `Array.from(allowedAttrNames)`                                                                                                                                      |
-| `ALLOW_UNKNOWN_PROTOCOLS`                          | Yes (`true`)                       | Paired with `afterSanitizeAttributes` hook enforcing `http`/`https` (and `mailto`/`file`/`data` per config)                                                                                                   |
-| `RETURN_DOM_FRAGMENT`                              | Yes (`true` in `safeSetInnerHtml`) | Returned `DocumentFragment` is appended via `reset(node, fragment)` (`parent.textContent = ''; parent.append(...children);` in `dom.js`), never via `innerHTML`                                               |
-| `RETURN_TRUSTED_TYPE`                              | Yes (`true` in `sanitizeHtml`)     | Called solely by `renderAsPlaintext` (`markdownRenderer.js`), which calls `.toString()`, unescapes entities, and passes the resulting plain string to `Button.setTitle()` (`button.js`)                       |
-| `SAFE_FOR_TEMPLATES`                               | **No** (default `false`)           | Never passed                                                                                                                                                                                                  |
-| `IN_PLACE`                                         | **No** (default `false`)           | Never passed; input `untrusted` is always a string, never a DOM `Node`                                                                                                                                        |
-| `RETURN_DOM`                                       | **No** (default `false`)           | Never passed (`RETURN_DOM_FRAGMENT` is used instead)                                                                                                                                                          |
-| `USE_PROFILES`                                     | **No** (default `false`)           | Never passed                                                                                                                                                                                                  |
-| `ADD_TAGS` / `ADD_ATTR` / `EXTRA_ELEMENT_HANDLING` | **No**                             | Never passed                                                                                                                                                                                                  |
-| `FORBID_TAGS` / `FORBID_ATTR`                      | **No**                             | Never passed                                                                                                                                                                                                  |
-| `CUSTOM_ELEMENT_HANDLING`                          | **No** (default fallback)          | Never configured to allow custom elements; default fallback exists internally in DOMPurify `3.2.7`                                                                                                            |
-| `PARSER_MEDIA_TYPE`                                | **No** (default `'text/html'`)     | Never set to `'application/xhtml+xml'`                                                                                                                                                                        |
-| `TRUSTED_TYPES_POLICY`                             | **No**                             | Never passed                                                                                                                                                                                                  |
-| `setConfig()` / `clearConfig()`                    | **No**                             | Zero references on `K_` in `editor.api-CalNCsUg.js`                                                                                                                                                           |
+| DOMPurify option / API                             | Used in shipped Monaco `0.55.1`?   | Verified behavior                                                                                                                                                                                              |
+| :------------------------------------------------- | :--------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ALLOWED_TAGS`                                     | Yes (string array)                 | Explicit allowlist (`basicMarkupHtmlTags` / `allowedMarkdownHtmlTags` / `buttonSanitizerConfig`); excludes `script`, `noscript`, `xmp`, `iframe`, `noembed`, `noframes`, `form`, `template`, `animate`, `set`  |
+| `ALLOWED_ATTR`                                     | Yes (string array)                 | Explicit lowercase string array built via `Array.from(allowedAttrNames)`                                                                                                                                       |
+| `ALLOW_UNKNOWN_PROTOCOLS`                          | Yes (`true`)                       | Paired with `afterSanitizeAttributes` hook enforcing `http`/`https` (and `mailto`/`file`/`data` per config)                                                                                                    |
+| `RETURN_DOM_FRAGMENT`                              | Yes (`true` in `safeSetInnerHtml`) | Returned `DocumentFragment` is appended via `reset(node, fragment)` (`parent.textContent = ''; parent.append(...children);` in `dom.js`), never via `innerHTML`                                                |
+| `RETURN_TRUSTED_TYPE`                              | Yes (`true` in `sanitizeHtml`)     | Called solely by `renderAsPlaintext` (`markdownRenderer.js`), which calls `.toString()`, unescapes entities, and passes the resulting plain string to `Button.setTitle()` (`button.js`)                        |
+| `SAFE_FOR_TEMPLATES`                               | **No** (default `false`)           | Never passed                                                                                                                                                                                                   |
+| `IN_PLACE`                                         | **No** (default `false`)           | Never passed; input `untrusted` is always a string, never a DOM `Node`                                                                                                                                         |
+| `RETURN_DOM`                                       | **No** (default `false`)           | Never passed (`RETURN_DOM_FRAGMENT` is used instead)                                                                                                                                                           |
+| `USE_PROFILES`                                     | **No** (default `false`)           | Never passed                                                                                                                                                                                                   |
+| `ADD_TAGS` / `ADD_ATTR` / `EXTRA_ELEMENT_HANDLING` | **No**                             | Never passed; `EXTRA_ELEMENT_HANDLING` does not appear anywhere in the inlined DOMPurify `3.2.7` source (`cfg.ADD_TAGS` / `cfg.ADD_ATTR` only call `addToSet`)                                                 |
+| `FORBID_TAGS` / `FORBID_ATTR`                      | **No**                             | Never passed                                                                                                                                                                                                   |
+| `CUSTOM_ELEMENT_HANDLING`                          | **No** (default fallback executes) | Never passed, so `dompurify.js:560` executes `CUSTOM_ELEMENT_HANDLING = cfg.CUSTOM_ELEMENT_HANDLING \|\| {}` on every `K_.sanitize` call; no custom elements are allowed unless `Object.prototype` is polluted |
+| `PARSER_MEDIA_TYPE`                                | **No** (default `'text/html'`)     | Never set to `'application/xhtml+xml'`                                                                                                                                                                         |
+| `TRUSTED_TYPES_POLICY`                             | **No**                             | Never passed                                                                                                                                                                                                   |
+| `setConfig()` / `clearConfig()`                    | **No**                             | Zero references on `K_` in `editor.api-CalNCsUg.js`                                                                                                                                                            |
 
 ### What inputs can actually reach Monaco's Markdown/HTML renderer?
 
@@ -199,8 +209,33 @@ against the languages active in `ergogen-gui`:
 
 - **`yaml` (`ConfigEditor`, `TextPreview`), `xml` (`InjectionEditor` SVG
   outlines), and `text` (`TextPreview` `txt`/`dsn`/`ses`):** Use only Monarch
-  syntax highlighters or plain text. No language worker, hover provider,
-  completion provider, or signature-help provider runs for these models.
+  syntax highlighters or plain text, with no language-specific worker, semantic
+  hover, or signature-help provider. However, Monaco registers three built-in
+  language-agnostic (`*`) features across **every** model (including `yaml`,
+  `xml`, `text`, and `javascript`), all reachable but benign:
+  - **Built-in link provider and hover** (`editorWorkerService.js:58`,
+    `linkComputer.js`, `links.js:339`): Detects `http://`, `https://`, and
+    `file://` URLs in any buffer (including URLs inside a shared config).
+    Hovering a detected URL builds `new MarkdownString('', true)`
+    (`isTrusted: true`, `supportHtml: false`) and sends the rendered `<p><a ...>Follow link</a> (...)</p>`
+    HTML to `safeSetInnerHtml` (`K_.sanitize`). It is benign because
+    `LinkComputer` force-terminates URLs on `<`, `>`, `'`, `"`, and whitespace,
+    `MarkdownString.appendLink` escapes `)`, `defaultMarkedRenderers.link`
+    HTML-encodes `href` and `title` around the static `'Follow link'` label, and
+    DOMPurify runs with Monaco's unchanged options.
+  - **Built-in word-based completions** (`editorWorkerService.js:68`): Registers
+    `WordBasedCompletionItemProvider` on `*`. It returns plain-text
+    `CompletionItem` objects (`label`, `insertText`, `range`) with no
+    `documentation` markdown, so it never reaches `markdownRenderer.js` or
+    DOMPurify.
+  - **Built-in Unicode highlighter hover** (`unicodeHighlighter.js:398,671`):
+    When a buffer contains an ambiguous, invisible, or non-basic-ASCII
+    character, hovering it builds `new MarkdownString('', true)`
+    (`isTrusted: true`, `supportHtml: false`) with the single code point
+    formatted as hex plus inline backtick code (`formatCodePointMarkdown`),
+    localized static text, and an internal `command:` link ("Adjust settings").
+    It reaches `K_.sanitize` with unchanged DOMPurify options and cannot inject
+    raw HTML from a single inline-code-wrapped character.
 - **`javascript` (`InjectionEditor` JS footprints/templates/outlines,
   `TextPreview` `jscad`):** Uses Monaco's built-in `ts.worker`
   (`esm/vs/language/typescript/languageFeatures.js`), whose `QuickInfoAdapter`
@@ -212,15 +247,19 @@ against the languages active in `ergogen-gui`:
   - In `markdownRenderer.js`, `createMarkdownRenderer` checks
     `if (!markdown.supportHtml)` and installs a `marked` `renderer.html` hook
     that returns `''` for untrusted strings, stripping raw HTML tokens before
-    DOMPurify is invoked.
-  - Monaco's internal UI widgets (`unicodeHighlighter` hover, `button.js`
-    labels, editor message banners) pass static or escaped internal strings.
+    DOMPurify is invoked. (Even when `isTrusted: true` and `supportHtml: false`,
+    as in the built-in link and Unicode hovers above, `renderer.html` allows
+    only literal `<span>`/`</span>` tags.)
+  - Remaining internal UI widgets (`button.js` labels, editor message banners)
+    pass static or escaped internal strings.
 - **External inputs (URL share links and GitHub imports):**
   [src/utils/share.ts](../../src/utils/share.ts) decodes lz-string hash
   fragments with `JSON.parse` and validates shallow fields (`config` string and
   `injections` `[type, name, content]` string tuples) without recursive object
-  merging. Shared configs load into `ConfigEditor` (`yaml`); shared or
-  imported JS injections can be viewed in `InjectionEditor` (`javascript`).
+  merging. Shared configs load into `ConfigEditor` (`yaml`, where URLs or
+  non-ASCII characters can trigger the benign built-in link and Unicode hovers
+  above); shared or imported JS injections can be viewed in `InjectionEditor`
+  (`javascript`).
 
 ### Client-only threat model and existing trust boundary
 
@@ -240,40 +279,61 @@ bypass.
 
 ## Risk conclusion by vulnerability class
 
-| Vulnerability class                                                            | Alerts                                            | Status in `ergogen-gui`                                              | Primary-source evidence                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| :----------------------------------------------------------------------------- | :------------------------------------------------ | :------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `SAFE_FOR_TEMPLATES` bypasses                                                  | `#35`, `#55`, `#177`, **`#178` (High)**           | **Strictly unreachable**                                             | `SAFE_FOR_TEMPLATES` is never set at either `K_.sanitize` call site; React 19 compiles JSX at build time and has no client-side in-DOM template compiler (Vue/AngularJS).                                                                                                                                                                                                                                                                                                                                                                             |
-| `IN_PLACE` live-DOM sanitization bypasses                                      | `#50`, `#51`, `#53`, `#54`, `#91`, `#139`, `#150` | **Strictly unreachable**                                             | `IN_PLACE` is never set; Monaco passes HTML strings only, never live DOM nodes, cross-realm nodes, `<form>` roots, or `<template>` shadow roots.                                                                                                                                                                                                                                                                                                                                                                                                      |
-| Function-based `ADD_TAGS` / `ADD_ATTR` (`EXTRA_ELEMENT_HANDLING`)              | `#31`, `#33`, `#36`                               | **Strictly unreachable**                                             | Monaco never passes `ADD_TAGS`, `ADD_ATTR`, `FORBID_TAGS`, `FORBID_ATTR`, or `EXTRA_ELEMENT_HANDLING` to DOMPurify.                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| `USE_PROFILES` `Array.prototype` pollution                                     | `#30`                                             | **Strictly unreachable**                                             | Monaco never sets `USE_PROFILES`; `ALLOWED_ATTR` is always set explicitly from `Array.from(allowedAttrNames)`.                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| XHTML `PARSER_MEDIA_TYPE` SMIL `<animate>` bypass                              | `#149`                                            | **Strictly unreachable**                                             | Monaco uses the default `'text/html'` parser mode and allows neither `<animate>`/`<set>` nor `attributeName`.                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| `CUSTOM_ELEMENT_HANDLING` skips `afterSanitizeElements`                        | `#68`                                             | **Strictly unreachable**                                             | Monaco never configures `CUSTOM_ELEMENT_HANDLING.tagNameCheck` and never registers an `afterSanitizeElements` hook.                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| Hook mutation of `data.allowedTags` / `data.allowedAttributes` & `setConfig()` | `#52`, `#59`                                      | **Strictly unreachable**                                             | `K_.setConfig` is never called; explicit `ALLOWED_TAGS` and `ALLOWED_ATTR` arrays are passed per call; Monaco's hooks never mutate `data.allowedTags` or `data.allowedAttributes`; `K_.removeAllHooks()` runs in `finally`.                                                                                                                                                                                                                                                                                                                           |
-| `TRUSTED_TYPES_POLICY` survives `clearConfig()`                                | `#57`                                             | **Strictly unreachable**                                             | Monaco never calls `K_.clearConfig()` or passes `TRUSTED_TYPES_POLICY`; the only `RETURN_TRUSTED_TYPE: true` caller (`renderAsPlaintext`) immediately converts the output to a plain string via `.toString()`.                                                                                                                                                                                                                                                                                                                                        |
-| Rawtext wrapper re-contextualization mXSS (`SAFE_FOR_XML`)                     | `#26`, `#28`                                      | **Strictly unreachable**                                             | `safeSetInnerHtml` uses `RETURN_DOM_FRAGMENT: true` and appends DOM nodes via `reset()` (`parent.append(...)`), not `innerHTML`, into `<div>`/`<a>` containers; `button.js` reads `.innerHTML` only from a `<p>` and re-sanitizes with `RETURN_DOM_FRAGMENT: true`; rawtext tags (`noscript`, `xmp`, `iframe`, `noembed`, `noframes`, `script`) are absent from all allowlists and sink containers.                                                                                                                                                   |
-| Default `CUSTOM_ELEMENT_HANDLING` fallback via `Object.prototype` pollution    | `#34` (`CVE-2026-41238`)                          | **Unreachable without separate prerequisite (residual gadget only)** | Monaco omits `CUSTOM_ELEMENT_HANDLING`, so the vulnerable fallback code exists inside DOMPurify `3.2.7`. Exploitation still requires (1) an independent `Object.prototype` pollution gadget (none found in `src/`), and (2) attacker-controlled raw HTML surviving `marked` (`ts.worker` hover/completion sets `supportHtml: false`, so `renderer.html` drops raw HTML before DOMPurify). Even in the hypothetical hover case for JS injections, loading untrusted JS injections already executes code via `new Function` in `injectionEvaluator.ts`. |
+| Vulnerability class                                                            | Alerts                                            | Status in `ergogen-gui`                                         | Primary-source evidence                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| :----------------------------------------------------------------------------- | :------------------------------------------------ | :-------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `SAFE_FOR_TEMPLATES` bypasses                                                  | `#35`, `#55`, `#177`, **`#178` (High)**           | **Strictly unreachable**                                        | `SAFE_FOR_TEMPLATES` is never set at either `K_.sanitize` call site; React 19 compiles JSX at build time and has no client-side in-DOM template compiler (Vue/AngularJS).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `IN_PLACE` live-DOM sanitization bypasses                                      | `#50`, `#51`, `#53`, `#54`, `#91`, `#139`, `#150` | **Strictly unreachable**                                        | `IN_PLACE` is never set; Monaco passes HTML strings only, never live DOM nodes, cross-realm nodes, `<form>` roots, or `<template>` shadow roots.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| Function-based `ADD_TAGS` / `ADD_ATTR` (`EXTRA_ELEMENT_HANDLING`)              | `#31`, `#33`, `#36`                               | **Strictly unreachable**                                        | `EXTRA_ELEMENT_HANDLING` does not appear anywhere in the inlined DOMPurify `3.2.7` source (`dompurify.js` passes `cfg.ADD_TAGS` / `cfg.ADD_ATTR` only to `addToSet`, with no predicate-function support), and Monaco never passes `ADD_TAGS`, `ADD_ATTR`, `FORBID_TAGS`, or `FORBID_ATTR`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `USE_PROFILES` `Array.prototype` pollution                                     | `#30`                                             | **Strictly unreachable**                                        | Monaco never sets `USE_PROFILES`; `ALLOWED_ATTR` is always set explicitly from `Array.from(allowedAttrNames)`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| XHTML `PARSER_MEDIA_TYPE` SMIL `<animate>` bypass                              | `#149`                                            | **Strictly unreachable**                                        | Monaco uses the default `'text/html'` parser mode and allows neither `<animate>`/`<set>` nor `attributeName`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `CUSTOM_ELEMENT_HANDLING` skips `afterSanitizeElements`                        | `#68`                                             | **Strictly unreachable**                                        | Monaco never configures `CUSTOM_ELEMENT_HANDLING.tagNameCheck` and never registers an `afterSanitizeElements` hook.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| Hook mutation of `data.allowedTags` / `data.allowedAttributes` & `setConfig()` | `#52`, `#59`                                      | **Strictly unreachable**                                        | `K_.setConfig` is never called; explicit `ALLOWED_TAGS` and `ALLOWED_ATTR` arrays are passed per call; Monaco's hooks never mutate `data.allowedTags` or `data.allowedAttributes`; `K_.removeAllHooks()` runs in `finally`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `TRUSTED_TYPES_POLICY` survives `clearConfig()`                                | `#57`                                             | **Strictly unreachable**                                        | Monaco never calls `K_.clearConfig()` or passes `TRUSTED_TYPES_POLICY`; the only `RETURN_TRUSTED_TYPE: true` caller (`renderAsPlaintext`) immediately converts the output to a plain string via `.toString()`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| Rawtext wrapper re-contextualization mXSS (`SAFE_FOR_XML`)                     | `#26`, `#28`                                      | **Strictly unreachable**                                        | `safeSetInnerHtml` uses `RETURN_DOM_FRAGMENT: true` and appends DOM nodes via `reset()` (`parent.append(...)`), not `innerHTML`, into `<div>`/`<a>` containers; `button.js` reads `.innerHTML` only from a `<p>` and re-sanitizes with `RETURN_DOM_FRAGMENT: true`; rawtext tags (`noscript`, `xmp`, `iframe`, `noembed`, `noframes`, `script`) are absent from all allowlists and sink containers.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| Default `CUSTOM_ELEMENT_HANDLING` fallback via `Object.prototype` pollution    | `#34` (`CVE-2026-41238`)                          | **Fallback runs; unexploitable without separate prerequisites** | Monaco omits `CUSTOM_ELEMENT_HANDLING`, so `dompurify.js:560` executes `CUSTOM_ELEMENT_HANDLING = cfg.CUSTOM_ELEMENT_HANDLING \|\| {}` whenever `K_.sanitize` runs (including on the built-in link and Unicode hovers in `yaml`/`xml`/`text` and JSDoc hovers in `javascript`). Exploitation still requires (1) an independent `Object.prototype` pollution gadget (none found in `src/`), and (2) attacker-controlled raw custom-element HTML surviving `marked` (`supportHtml: false` across all active Monaco paths: `ts.worker` strips raw HTML via `renderer.html`, while the built-in `isTrusted: true` link and Unicode hovers escape/encode URLs or inline-code-wrap single characters and `renderer.html` permits only literal `<span>` tags). Even in the hypothetical hover case for JS injections, loading untrusted JS injections already executes code via `new Function` in `injectionEvaluator.ts`. |
 
 ## Disposition and revisit trigger
 
 ### Recommended Dependabot dismissal
 
-- **Scope:** All 23 open runtime `dompurify` Dependabot alerts (`#26`, `#28`,
-  `#30`, `#31`, `#33`, `#34`, `#35`, `#36`, `#50`, `#51`, `#52`, `#53`, `#54`,
-  `#55`, `#57`, `#59`, `#68`, `#91`, `#139`, `#149`, `#150`, `#177`, `#178`)
-  inherited from `monaco-editor@0.55.1`.
+#### 1. 22 strictly unreachable alerts (`not_used`)
+
+- **Scope:** `#26`, `#28`, `#30`, `#31`, `#33`, `#35`, `#36`, `#50`, `#51`,
+  `#52`, `#53`, `#54`, `#55`, `#57`, `#59`, `#68`, `#91`, `#139`, `#149`,
+  `#150`, `#177`, `#178` (inherited from `monaco-editor@0.55.1`).
 - **GitHub dismissal reason:** `not_used` ("Vulnerable code is not actually
   used").
 - **Dismissal comment (template for owner use):**
   > Transitive dependency of `monaco-editor@0.55.1` (inlined `DOMPurify 3.2.7`
   > in `min/vs/editor.api-*.js`). Audited in `docs/records/monaco-dompurify-audit.md`:
-  > 22/23 alerts target unused DOMPurify options/sinks (`SAFE_FOR_TEMPLATES`,
-  > `IN_PLACE`, `ADD_TAGS`/`ADD_ATTR` predicates, `USE_PROFILES`, XHTML SMIL,
-  > `setConfig`/`clearConfig`, rawtext `innerHTML` wrappers), and the remaining
-  > alert (`GHSA-v9jr-rg53-9pgp`) requires an independent `Object.prototype`
-  > pollution gadget plus raw HTML reaching Monaco's sanitizer. A `pnpm`
+  > all 22 alerts target unused DOMPurify options/sinks (`SAFE_FOR_TEMPLATES`,
+  > `IN_PLACE`, `ADD_TAGS`/`ADD_ATTR`, `USE_PROFILES`, XHTML SMIL,
+  > `setConfig`/`clearConfig`, rawtext `innerHTML` wrappers) or
+  > `EXTRA_ELEMENT_HANDLING` code absent from DOMPurify `3.2.7`. A `pnpm`
   > override would not alter shipped bytes, and `monaco-editor@0.58.0` still
   > bundles `dompurify@3.4.17` (`< 3.5.0`). Tracked for upgrade once a stable
   > `monaco-editor` release ships `dompurify >= 3.5.0`.
+
+#### 2. Alert `#34` (`GHSA-v9jr-rg53-9pgp` / `CVE-2026-41238`) (`tolerable_risk`)
+
+- **Scope:** `#34` (inherited from `monaco-editor@0.55.1`).
+- **GitHub dismissal reason:** `tolerable_risk` ("Risk is tolerable to this
+  project") — `not_used` does not apply because `dompurify.js:560` executes
+  `CUSTOM_ELEMENT_HANDLING = cfg.CUSTOM_ELEMENT_HANDLING || {}` whenever Monaco
+  calls `K_.sanitize`.
+- **Dismissal comment (template for owner use):**
+  > Transitive dependency of `monaco-editor@0.55.1` (inlined `DOMPurify 3.2.7`
+  > in `min/vs/editor.api-*.js`). Audited in `docs/records/monaco-dompurify-audit.md`:
+  > Monaco omits `CUSTOM_ELEMENT_HANDLING`, so the default fallback at
+  > `dompurify.js:560` runs when `K_.sanitize` is invoked (including on built-in
+  > link/Unicode hovers), but exploitation requires both an independent
+  > `Object.prototype` pollution primitive (none found in `src/`) and untrusted
+  > raw custom-element HTML surviving `marked` (`supportHtml: false` and
+  > escaping across all active Monaco paths). This is a static client-only SPA
+  > where untrusted JS injections already run via `new Function` in a worker. A
+  > `pnpm` override would not alter shipped bytes, and `monaco-editor@0.58.0`
+  > still bundles `dompurify@3.4.17` (`< 3.5.0`). Tracked for upgrade once a
+  > stable `monaco-editor` release ships `dompurify >= 3.5.0`.
 
 ### Revisit and upgrade trigger
 
@@ -285,10 +345,11 @@ of the following occurs:
    `npm view monaco-editor dependencies` and inspecting the inlined version
    string in `node_modules/monaco-editor/min/vs`), tracked in a dedicated
    follow-up GitHub issue.
-2. **Scope-change trigger:** `ceoloide/ergogen-gui` adds a custom Monaco hover,
-   completion, or widget provider that sets `supportHtml: true` or
-   `isTrusted: true` on user- or URL-controlled input, or introduces a direct
-   dependency on `dompurify`.
+2. **Scope-change trigger:** `ceoloide/ergogen-gui` adds an application-defined
+   Monaco hover, completion, or widget provider (beyond Monaco's built-in link
+   and Unicode hovers) that sets `supportHtml: true` or `isTrusted: true` on
+   user- or URL-controlled input, or introduces a direct dependency on
+   `dompurify`.
 3. **New-advisory trigger:** A new `dompurify` advisory affects default-config
    `RETURN_DOM_FRAGMENT: true` string sanitization without requiring
    `SAFE_FOR_TEMPLATES`, `IN_PLACE`, prototype pollution, or rawtext `innerHTML`
