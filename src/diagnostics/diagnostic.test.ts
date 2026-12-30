@@ -24,9 +24,9 @@ describe('DiagnosticError', () => {
     // Act
     // pnpm typecheck fails when a line under @ts-expect-error compiles.
     const misuses = [
-      // @ts-expect-error UNKNOWN_CODE is not a code of the catalog.
+      // @ts-expect-error -- UNKNOWN_CODE is not a code of the catalog.
       () => new DiagnosticError('UNKNOWN_CODE'),
-      // @ts-expect-error A plain string is not a DiagnosticCode.
+      // @ts-expect-error -- A plain string is not a DiagnosticCode.
       () => new DiagnosticError(plainString),
     ];
 

@@ -458,20 +458,16 @@ const SceneContent: React.FC<{ stl: string | ArrayBuffer | Uint8Array }> = ({
 
   return (
     <>
-      {/* eslint-disable-next-line react/no-unknown-property */}
       <mesh ref={meshRef} geometry={geometry}>
         <meshStandardMaterial color={theme.colors.accent} />
       </mesh>
       {isDebug && <DebugDisplay />}
       {isDebug && geometry.boundingSphere && (
         <mesh>
-          {/* eslint-disable-next-line react/no-unknown-property */}
           <sphereGeometry args={[geometry.boundingSphere.radius, 32, 32]} />
-          {/* eslint-disable-next-line react/no-unknown-property */}
           <meshBasicMaterial color="red" transparent opacity={0.2} wireframe />
         </mesh>
       )}
-      {/* eslint-disable-next-line react/no-unknown-property */}
       {isDebug && <gridHelper args={[gridSize, gridDivisions]} />}
       <CameraController geometry={geometry} />
     </>
@@ -489,11 +485,8 @@ const StlPreview: React.FC<StlPreviewProps> = ({
         <Canvas camera={{ position: [50, 50, 50], fov: 30 }}>
           <IgnoreCaughtErrorReport />
           <Suspense fallback={null}>
-            {/* eslint-disable-next-line react/no-unknown-property */}
             <ambientLight intensity={1.5} />
-            {/* eslint-disable-next-line react/no-unknown-property */}
             <directionalLight position={[10, 10, 5]} intensity={1} />
-            {/* eslint-disable-next-line react/no-unknown-property */}
             <directionalLight position={[-10, -10, -5]} intensity={0.5} />
             <SceneContent stl={stl} />
             <OrbitControls makeDefault enableDamping={false} />

@@ -2225,7 +2225,7 @@ const ConfigContextProvider = ({
         pointsonly: false,
       }).catch(reportRejection(setError, 'Failed to generate'));
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- Runs when loading ends; an edit to the config must not run it again.
   }, [isConfigLoading]);
 
   // Track previous showSettings value
