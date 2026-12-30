@@ -52,6 +52,7 @@ interface Job {
   concurrency?: unknown;
   'continue-on-error'?: boolean;
   env?: Record<string, string>;
+  'timeout-minutes'?: number;
   steps: Step[];
 }
 
@@ -182,6 +183,16 @@ describe('HC-013a deployment policy', () => {
     for (const workflow of workflows) {
       for (const job of Object.values(workflow.jobs)) {
         expect(job['runs-on']).toBe('ubuntu-26.04');
+      }
+    }
+  });
+  it('bounds the run time of every job', () => {
+    // Assert: without timeout-minutes, a hung job runs for 6 hours.
+    for (const workflow of workflows) {
+      for (const [id, job] of Object.entries(workflow.jobs)) {
+        expect(job['timeout-minutes'], id).toSatisfy(
+          (minutes) => Number.isFinite(minutes) && Number(minutes) > 0
+        );
       }
     }
   });
