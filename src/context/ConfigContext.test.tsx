@@ -1962,17 +1962,39 @@ describe('ConfigContextProvider', () => {
         });
       });
 
-      it('loads the defaults for corrupted settings and keeps the text until a change', () => {
-        localStorage.setItem('ergogen:settings', '{"debug":tr');
+      it.each(['{"debug":tr', '[1, 2]'])(
+        'loads the defaults for the unusable settings %s and keeps the text until a change',
+        (text) => {
+          localStorage.setItem('ergogen:config:autoGen', 'false');
+          localStorage.setItem('ergogen:settings', text);
 
+          renderProvider();
+
+          expect(context).toMatchObject({ debug: false, autoGen: false });
+          expect(localStorage.getItem('ergogen:settings')).toBe(text);
+          act(() => context.setDebug(true));
+          expect(localStorage.getItem('ergogen:settings')).toBe(
+            '{"debug":true,"autoGen":false,"autoGen3D":true,"kicanvasPreview":true,"stlPreview":true,"autorouting":false,"sendUsageMetrics":true}'
+          );
+        }
+      );
+
+      it('does not bring back a change that the browser refused to store', () => {
         renderProvider();
-
-        expect(context).toMatchObject({ debug: false, autoGen: true });
-        expect(localStorage.getItem('ergogen:settings')).toBe('{"debug":tr');
+        const setItem = vi
+          .spyOn(localStorage, 'setItem')
+          .mockImplementation(() => {
+            throw new DOMException('Full', 'QuotaExceededError');
+          });
         act(() => context.setDebug(true));
+        setItem.mockRestore();
+
+        act(() => context.setAutoGen(false));
+
+        expect(context).toMatchObject({ debug: false, autoGen: false });
         expect(
           JSON.parse(localStorage.getItem('ergogen:settings')!)
-        ).toMatchObject({ debug: true, autoGen: true });
+        ).toMatchObject({ debug: false, autoGen: false });
       });
     });
 

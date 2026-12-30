@@ -180,7 +180,9 @@ const getDefaultSettings = (): AppSettings => ({
  * each member that it does not know, which a later release may have stored.
  */
 const parseSettings = (value: unknown): StoredSettings | undefined => {
-  if (typeof value !== 'object' || value === null) return undefined;
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return undefined;
+  }
   return Object.fromEntries(
     Object.entries(value).filter(
       ([name, setting]) =>
@@ -732,8 +734,9 @@ const ConfigContextProvider = ({
   const updateSettings = useCallback(
     (updater: (current: StoredSettings) => StoredSettings) => {
       const next = updater(settingsRef.current);
+      if (!writeJson(SETTINGS_STORAGE_KEY, next).ok) return;
       settingsRef.current = next;
-      if (writeJson(SETTINGS_STORAGE_KEY, next).ok) setSettings(next);
+      setSettings(next);
     },
     []
   );
