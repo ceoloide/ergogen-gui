@@ -426,6 +426,57 @@ const noInlineEslintConfig = {
   },
 };
 
+const SUPPRESSION_RE =
+  /^[\s*/]*(eslint-disable(?:-next-line|-line)?|@ts-(?:expect-error|ignore|nocheck))(?![\w-])/;
+const TOOL_COMMENT_RE = /^[\s*/]*(?:eslint-enable|prettier-ignore)(?![\w-])/;
+const INLINE_REASON_RE = /\s-{2,}\s.*[\p{L}\p{N}]/su;
+
+const requireSuppressionReason = {
+  meta: {
+    type: 'problem',
+    docs: {
+      description:
+        'Require a written reason on every eslint-disable, @ts-expect-error, @ts-ignore, and @ts-nocheck comment.',
+    },
+    schema: [],
+  },
+  create(context) {
+    const { sourceCode } = context;
+
+    // A comment after code describes that code. `{` opens a JSX comment.
+    const startsItsLine = ({ loc }) =>
+      /^\s*\{?\s*$/.test(
+        sourceCode.lines[loc.start.line - 1].slice(0, loc.start.column)
+      );
+    const explains = (comment) =>
+      /[\p{L}\p{N}]/u.test(comment.value) &&
+      !SUPPRESSION_RE.test(comment.value) &&
+      !TOOL_COMMENT_RE.test(comment.value) &&
+      startsItsLine(comment);
+
+    return {
+      Program() {
+        const comments = sourceCode.getAllComments();
+        for (const comment of comments) {
+          const directive = SUPPRESSION_RE.exec(comment.value)?.[1];
+          if (!directive || INLINE_REASON_RE.test(comment.value)) continue;
+          const { line } = comment.loc.start;
+          const hasReasonAbove = comments.some(
+            (other) => other.loc.end.line === line - 1 && explains(other)
+          );
+          if (hasReasonAbove) continue;
+          context.report({
+            // A blanket disable also hides reports at its own position. Column
+            // -1 comes before that position, so the report stays.
+            loc: { line, column: -1 },
+            message: `Give the reason for this ${directive}: end the comment with "-- <reason>", or explain it in a comment on the line above.`,
+          });
+        }
+      },
+    };
+  },
+};
+
 const noSkippedOrFocusedTests = {
   meta: {
     type: 'problem',
@@ -582,6 +633,7 @@ export const ergogenPlugin = {
     'no-hardcoded-hex-colors': noHardcodedHexColors,
     'no-inline-eslint-config': noInlineEslintConfig,
     'no-skipped-or-focused-tests': noSkippedOrFocusedTests,
+    'require-suppression-reason': requireSuppressionReason,
     'styled-transient-props': styledTransientProps,
     'journey-rules': journeyRules,
   },

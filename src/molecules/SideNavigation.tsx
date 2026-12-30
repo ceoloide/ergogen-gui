@@ -403,7 +403,7 @@ const SideNavigation: React.FC<SideNavigationProps> = ({
                         type="text"
                         value={renameValue}
                         onChange={(e) => setRenameValue(e.target.value)}
-                        // eslint-disable-next-line jsx-a11y/no-autofocus
+                        // eslint-disable-next-line jsx-a11y/no-autofocus -- The user just chose to rename, so focus belongs here.
                         autoFocus
                         aria-label="Rename input"
                       />
