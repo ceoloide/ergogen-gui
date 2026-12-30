@@ -1,6 +1,7 @@
 import React from 'react';
 import styled from 'styled-components';
 import { useConfigContext } from '../context/ConfigContext';
+import { useGenerationMessages } from '../state/generation';
 import { theme } from '../theme/theme';
 
 const bannerColors = {
@@ -119,15 +120,13 @@ const CloseButton = styled.button`
 
 const Banners = () => {
   const configContext = useConfigContext();
+  const { error, deprecationWarning, skippedWarning } = useGenerationMessages();
 
   if (!configContext) {
     return null;
   }
 
   const {
-    error,
-    deprecationWarning,
-    skippedWarning,
     routingWarning,
     info,
     clearError,

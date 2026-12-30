@@ -1,11 +1,9 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import {
-  ConfigContextProvider,
-  useConfigContext,
-} from '../context/ConfigContext';
+import { ConfigContextProvider } from '../context/ConfigContext';
+import { useGenerationMessages } from '../state/generation';
 import Injections from './Injections';
 
-const ErrorMessage = () => <p role="alert">{useConfigContext()?.error}</p>;
+const ErrorMessage = () => <p role="alert">{useGenerationMessages().error}</p>;
 
 describe('Injections', () => {
   afterEach(() => {
