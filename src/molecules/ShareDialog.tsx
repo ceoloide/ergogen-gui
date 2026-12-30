@@ -6,6 +6,15 @@ import {
   extractUsedInjectionsFromCanonical,
 } from '../utils/share';
 import { isValidInjection } from '../utils/injections';
+import type { Results } from '../types/results';
+import type {
+  WorkerRequest,
+  WorkerResponse,
+} from '../workers/ergogen.worker.types';
+import {
+  createWorkerClient,
+  WorkerRequestError,
+} from '../workers/workerClient';
 import { createErgogenWorker } from '../workers/workerFactory';
 import { trackError, trackEvent } from '../utils/analytics';
 
@@ -128,7 +137,6 @@ const ShareDialog: React.FC<ShareDialogProps> = ({
       return;
     }
 
-    let active = true;
     setLoading(true);
     setError(null);
 
@@ -145,12 +153,14 @@ const ShareDialog: React.FC<ShareDialogProps> = ({
       return;
     }
 
-    worker.onmessage = (event: MessageEvent) => {
-      if (!active) return;
-      const response = event.data;
+    const client = createWorkerClient<WorkerRequest, WorkerResponse>(
+      worker,
+      'share-analysis-'
+    );
 
+    const showAnalysis = (response: WorkerResponse) => {
       if (response.type === 'success') {
-        const canonical = response.results?.canonical;
+        const canonical = (response.results as Results | null)?.canonical;
         const {
           footprints: usedFootprints,
           templates: usedTemplates,
@@ -182,42 +192,44 @@ const ShareDialog: React.FC<ShareDialogProps> = ({
 
         setSelectionItems(eligibleItems);
         setHasAnalyzed(true);
-      } else if (response.type === 'error') {
+      } else {
         const message = response.error || 'Failed to analyze configuration.';
         setError(message);
         trackError(message, false, 'share_dialog', response.code);
       }
       setLoading(false);
-      worker.terminate();
+      client.dispose();
     };
 
-    worker.onerror = (e) => {
-      if (!active) return;
+    const showFailure = (failure: unknown) => {
+      if (
+        failure instanceof WorkerRequestError &&
+        failure.reason === 'cancelled'
+      ) {
+        return;
+      }
       setError('Worker encountered an error during analysis.');
       trackError(
-        e.message || 'Worker crash',
+        failure instanceof Error ? failure.message : String(failure),
         false,
         'share_dialog',
         'GENERATION_WORKER_FAILED'
       );
       setLoading(false);
-      worker.terminate();
+      client.dispose();
     };
 
-    worker.postMessage({
+    const { response } = client.request({
       type: 'generate',
       inputConfig: config,
       injectionInput: safeInjections,
-      requestId: `share-analysis-${Date.now()}`,
       options: {
         debug: true,
       },
     });
+    void response.then(showAnalysis, showFailure);
 
-    return () => {
-      active = false;
-      worker.terminate();
-    };
+    return client.dispose;
   }, [includeCustom, hasAnalyzed, safeInjections, config, step]);
 
   const checkedCountRef = useRef(0);
