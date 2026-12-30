@@ -6,6 +6,9 @@ updates:
       default-days: 7
     schedule:
       interval: weekly
+    # A rebase runs CI again, so a person asks for one with the comment
+    # @dependabot rebase.
+    rebase-strategy: disabled
     open-pull-requests-limit: 5
     # Dependabot adds the colon, so its titles read chore(deps): bump ... and
     # chore(deps-dev): bump ..., which the check of title.yaml accepts.
@@ -89,6 +92,7 @@ updates:
       default-days: 7
     schedule:
       interval: weekly
+    rebase-strategy: disabled
     # Dependabot adds the colon, so its titles read chore(deps): bump ...
     commit-message:
       prefix: chore

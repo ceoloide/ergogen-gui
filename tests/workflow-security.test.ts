@@ -911,6 +911,7 @@ describe('Dependabot updates', () => {
   ) as {
     updates: {
       'package-ecosystem': string;
+      'rebase-strategy'?: string;
       ignore?: unknown;
       groups: Record<string, Group>;
     }[];
@@ -919,6 +920,19 @@ describe('Dependabot updates', () => {
   const job = jobOf(dependabotAutoMerge, 'auto-merge');
   const metadata = defined(job.steps[0], 'the metadata step');
   const merge = defined(job.steps[1], 'the merge step');
+
+  it('rebases no pull request on its own, in either ecosystem', () => {
+    // Assert
+    expect(
+      updates.map((entry) => [
+        entry['package-ecosystem'],
+        entry['rebase-strategy'],
+      ])
+    ).toEqual([
+      ['npm', 'disabled'],
+      ['github-actions', 'disabled'],
+    ]);
+  });
 
   it('groups minor and patch updates of development dependencies apart from the major updates of each family', () => {
     // Arrange
