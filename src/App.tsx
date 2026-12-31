@@ -20,6 +20,11 @@ import {
 } from './hooks/injectionStore';
 import { useAppLifecycle } from './hooks/useAppLifecycle';
 import { useInjections } from './hooks/useInjections';
+import {
+  usePwaInstallPrompt,
+  type PwaState,
+} from './hooks/usePwaInstallPrompt';
+import { useServiceWorkerUpdate } from './hooks/useServiceWorkerUpdate';
 import { loadPreview } from './hooks/workspaceActions';
 import { showError } from './notifications/notificationStore';
 import { useRouting } from './routing/useRouting';
@@ -33,7 +38,6 @@ import BulkDownloadDialog from './molecules/BulkDownloadDialog';
 import { trackError, trackEvent } from './utils/analytics';
 import { reportRejection } from './utils/reportRejection';
 import { saveStoredInjections } from './storage/injectionStorage';
-import * as serviceWorkerRegistration from './serviceWorkerRegistration';
 import { installedEngineVersion } from './utils/engineRequirements';
 import { GUI_VERSION } from './utils/guiVersion';
 import {
@@ -55,6 +59,9 @@ let hashHasBeenRead = false;
 
 const reportShareLinkError = (message: string) =>
   trackError(message, false, 'share_link', 'SHARE_LINK_INVALID');
+
+export { useServiceWorkerUpdate };
+export type { PwaState };
 
 const App = () => {
   // Synchronously get the initial value to avoid race conditions on first render.
@@ -116,202 +123,6 @@ const App = () => {
     </>
   );
 };
-
-/**
- * Top-level service worker registration. Placed here so it runs once when the
- * App component first mounts. The `onUpdate` callback stores a reference to
- * the waiting registration so the Header chip can trigger activation.
- *
- * **Dev testing**: add `?force_update` to the URL to immediately show the
- * update chip without needing a deployed SW update (e.g. `/?force_update`).
- * Clicking the chip will simply reload the page.
- */
-export function useServiceWorkerUpdate(): (() => void) | undefined {
-  const [waitingRegistration, setWaitingRegistration] =
-    useState<ServiceWorkerRegistration | null>(null);
-  const isUpdatingRef = useRef(false);
-
-  // Development helper: ?force_update in the URL immediately shows the chip.
-  const isForceUpdate = new URLSearchParams(window.location.search).has(
-    'force_update'
-  );
-
-  useEffect(() => {
-    serviceWorkerRegistration.register({
-      onUpdate: (registration) => {
-        setWaitingRegistration(registration);
-      },
-    });
-  }, []);
-
-  if (isForceUpdate) {
-    return () => {
-      console.log(
-        '[SW] Force-update triggered via ?force_update URL parameter.'
-      );
-      window.location.reload();
-    };
-  }
-
-  if (!waitingRegistration) return undefined;
-
-  return () => {
-    if (isUpdatingRef.current) return;
-    isUpdatingRef.current = true;
-
-    let timeoutId: ReturnType<typeof setTimeout> | undefined;
-
-    if ('serviceWorker' in navigator) {
-      let refreshing = false;
-      navigator.serviceWorker.addEventListener('controllerchange', () => {
-        if (!refreshing) {
-          refreshing = true;
-          if (timeoutId) {
-            clearTimeout(timeoutId);
-          }
-          window.location.reload();
-        }
-      });
-    }
-
-    // Signal the waiting service worker to skip the waiting phase and activate.
-    const worker = waitingRegistration.waiting;
-    if (worker) {
-      worker.postMessage({ type: 'SKIP_WAITING' });
-      // Safety fallback: if controllerchange doesn't trigger a reload within 1 second, reload anyway.
-      timeoutId = setTimeout(() => {
-        window.location.reload();
-      }, 1000);
-    } else {
-      // Fallback: reload immediately if there is no waiting worker
-      window.location.reload();
-    }
-  };
-}
-
-interface BeforeInstallPromptEvent extends Event {
-  readonly platforms: string[];
-  readonly userChoice: Promise<{
-    outcome: 'accepted' | 'dismissed';
-    platform: string;
-  }>;
-  prompt(): Promise<void>;
-}
-
-/**
- * Custom hook to manage the PWA installation event.
- * Captures the 'beforeinstallprompt' event and exposes an install trigger.
- * Gated behind the `?force_install` URL query parameter.
- */
-export interface PwaState {
-  onInstall: () => void;
-  isAvailable: boolean;
-  isInstalled: boolean;
-  isInstalling: boolean;
-}
-
-function usePwaInstallPrompt(): PwaState {
-  const [deferredPrompt, setDeferredPrompt] =
-    useState<BeforeInstallPromptEvent | null>(null);
-  const [isInstalling, setIsInstalling] = useState(false);
-  const isInstallingRef = useRef(false);
-  const [isInstalled, setIsInstalled] = useState(false);
-
-  // Check if ?force_install is present in the URL query string
-  const isForceInstall = new URLSearchParams(window.location.search).has(
-    'force_install'
-  );
-
-  useEffect(() => {
-    const checkIsInstalled = () => {
-      const isStandalone =
-        typeof window !== 'undefined' &&
-        typeof window.matchMedia === 'function' &&
-        window.matchMedia('(display-mode: standalone)').matches;
-      const isIOSStandalone =
-        (window.navigator as unknown as { standalone?: boolean }).standalone ===
-        true;
-      setIsInstalled(isStandalone || isIOSStandalone);
-    };
-
-    checkIsInstalled();
-
-    const handleBeforeInstallPrompt = (e: Event) => {
-      // Prevent the mini-infobar from appearing on mobile
-      e.preventDefault();
-      // Stash the event so it can be triggered later.
-      setDeferredPrompt(e as BeforeInstallPromptEvent);
-      console.log('[PWA] beforeinstallprompt event fired and captured.');
-    };
-
-    const handleAppInstalled = () => {
-      console.log('[PWA] appinstalled event fired.');
-      setIsInstalled(true);
-      isInstallingRef.current = false;
-      setIsInstalling(false);
-    };
-
-    window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
-    window.addEventListener('appinstalled', handleAppInstalled);
-
-    return () => {
-      window.removeEventListener(
-        'beforeinstallprompt',
-        handleBeforeInstallPrompt
-      );
-      window.removeEventListener('appinstalled', handleAppInstalled);
-    };
-  }, []);
-
-  const isAvailable = !!deferredPrompt || isForceInstall;
-
-  const onInstall = () => {
-    if (isInstallingRef.current) return;
-    trackEvent('pwa_install_click');
-    isInstallingRef.current = true;
-    setIsInstalling(true);
-    if (deferredPrompt) {
-      const promptEvent = deferredPrompt;
-      void Promise.resolve()
-        .then(() => promptEvent.prompt())
-        .then(() => promptEvent.userChoice)
-        .then((choiceResult: { outcome: string }) => {
-          if (choiceResult.outcome === 'accepted') {
-            console.log('[PWA] User accepted the install prompt');
-            trackEvent('pwa_install_accepted');
-            setIsInstalled(true);
-          } else {
-            console.log('[PWA] User dismissed the install prompt');
-            trackEvent('pwa_install_dismissed');
-          }
-        })
-        .catch(() => {
-          // Recover cleanly if prompt() or userChoice rejects.
-        })
-        .finally(() => {
-          isInstallingRef.current = false;
-          setIsInstalling(false);
-          setDeferredPrompt(null);
-        });
-    } else {
-      console.log(
-        '[PWA] Install prompt triggered (deferredPrompt is not available on this device/browser)'
-      );
-      alert(
-        'PWA installation is not supported by this browser or is restricted on this device. If you are on iOS/iPadOS, please open this site in Safari and select "Add to Home Screen" from the Share menu.'
-      );
-      isInstallingRef.current = false;
-      setIsInstalling(false);
-    }
-  };
-
-  return {
-    onInstall,
-    isAvailable,
-    isInstalled,
-    isInstalling,
-  };
-}
 
 /** The page. AppLifecycle runs the workers and loads a repository beside it. */
 const AppContent = ({
