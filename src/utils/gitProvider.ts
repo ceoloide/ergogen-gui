@@ -1,5 +1,27 @@
 import { isFeatureEnabled } from './featureFlags';
 import { enforceFileSizeLimit } from './ergogenBundleLoader';
+import { RateLimitError } from './gitErrors';
+import { GitProviderRegistry } from './gitProviderRegistry';
+import type { ErgogenWorkspaceBundle, GitProvider } from './gitProviderTypes';
+import { GitRepositoryReader } from './gitRepositoryReader';
+import {
+  createBundleState,
+  processSubmodules,
+  type RepositoryLocation,
+} from './gitSubmodules';
+
+export {
+  NotFoundError,
+  RateLimitError,
+  tooManyRequestsMessage,
+} from './gitErrors';
+export { parseLink } from './gitProviderRegistry';
+export type {
+  ErgogenWorkspaceBundle,
+  GitFileItem,
+  GitInjection,
+} from './gitProviderTypes';
+export { parseGitmodules } from './gitSubmodules';
 
 /**
  * Breadth-First Search (BFS) caps for Git Provider repository traversal
@@ -7,207 +29,8 @@ import { enforceFileSizeLimit } from './ergogenBundleLoader';
 const GIT_BFS_MAX_REQUESTS = 40;
 const GIT_BFS_MAX_DEPTH = 3;
 
-export class RateLimitError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = 'RateLimitError';
-  }
-}
-
-// An HTTP date in the form that RFC 9110 requires of a sender, such as
-// `Wed, 21 Oct 2015 07:28:00 GMT`.
-const HTTP_DATE =
-  /^[A-Z][a-z]{2}, \d{2} [A-Z][a-z]{2} \d{4} \d{2}:\d{2}:\d{2} GMT$/;
-
-/**
- * The seconds that a Retry-After header asks the client to wait. The header
- * holds a number of seconds or an HTTP date. Returns null for any other
- * value, for a wait that is over, and for no header, which is also what a
- * page sees when the host does not expose the header to other origins.
- */
-const retryAfterSeconds = (header: string | null): number | null => {
-  const value = header?.trim() ?? '';
-  let seconds: number;
-  if (/^\d+$/.test(value)) {
-    seconds = Number(value);
-  } else if (HTTP_DATE.test(value)) {
-    seconds = Math.ceil((Date.parse(value) - Date.now()) / 1000);
-  } else {
-    return null;
-  }
-  return seconds > 0 ? seconds : null;
-};
-
-/** A wait in seconds, as whole seconds, minutes, or hours, rounded up. */
-const formatWait = (seconds: number): string => {
-  const [count, unit] =
-    seconds < 60
-      ? [seconds, 'second']
-      : seconds < 3600
-        ? [Math.ceil(seconds / 60), 'minute']
-        : [Math.ceil(seconds / 3600), 'hour'];
-  return `${count} ${unit}${count === 1 ? '' : 's'}`;
-};
-
-/**
- * The message of an answer of HTTP 429 (Too Many Requests) from `host`. It
- * names the host and, when the answer has a Retry-After header that the page
- * can read, the wait that the header asks for.
- */
-export const tooManyRequestsMessage = (
-  host: string,
-  response: Response
-): string => {
-  const seconds = retryAfterSeconds(response.headers.get('Retry-After'));
-  const wait = seconds === null ? '' : ` ${formatWait(seconds)}`;
-  return `Too many requests to ${host}. Please wait${wait} and try again.`;
-};
-
-/**
- * A host answered a listing with 404, because the folder or the branch does
- * not exist.
- */
-export class NotFoundError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = 'NotFoundError';
-  }
-}
-
-export interface GitInjection {
-  name: string;
-  content: string;
-}
-
-export interface ErgogenWorkspaceBundle {
-  config: string;
-  footprints: GitInjection[];
-  outlines: GitInjection[];
-  templates: GitInjection[];
-  configPath: string;
-  rateLimitWarning?: string;
-}
-
-interface GitProvider {
-  fetchConfig(url: string): Promise<ErgogenWorkspaceBundle>;
-}
-
-export type GitFileItem =
-  | { name: string; path: string; type: 'file' | 'dir' }
-  // `commit` is the commit that the listed repository pins for the submodule.
-  | { name: string; path: string; type: 'submodule'; commit: string };
-
-const WEB_SCHEME = /^https?:\/\//i;
-const OWNER_AND_REPOSITORY = /^[a-zA-Z0-9-]+\/[a-zA-Z0-9_.-]+$/;
-
-/**
- * Reads a link to a repository as a URL. A link without a scheme, such as
- * `github.com/owner/repo`, is read as https, and `owner/repo` alone names a
- * repository on GitHub. Throws a TypeError for text that is no URL.
- */
-export const parseLink = (link: string): URL => {
-  const text = link.trim();
-  if (OWNER_AND_REPOSITORY.test(text)) {
-    return new URL(`https://github.com/${text}`);
-  }
-  return new URL(WEB_SCHEME.test(text) ? text : `https://${text}`);
-};
-
 // Global registry of providers
-class GitProviderRegistry {
-  private providersByHostname = new Map<string, GitProvider>();
-  private otherHostsProvider: GitProvider | null = null;
-
-  /**
-   * Registers `provider` for the host names `hostnames`, or, with none, for a
-   * link with a scheme to any host that no provider is registered for.
-   */
-  register(provider: GitProvider, hostnames: string[] = []) {
-    if (hostnames.length === 0) this.otherHostsProvider = provider;
-    for (const hostname of hostnames) {
-      this.providersByHostname.set(hostname, provider);
-    }
-  }
-
-  /** The provider that serves `hostname`, a host name in lower case. */
-  resolveHostname(hostname: string): GitProvider | null {
-    return this.providersByHostname.get(hostname) ?? null;
-  }
-
-  /**
-   * The provider registered for the host name that `parseLink` reads from a
-   * link to a repository. A link with a scheme to any other host goes to the
-   * provider of other hosts, and any other link to none.
-   */
-  resolve(url: string): GitProvider | null {
-    let hostname: string;
-    try {
-      hostname = parseLink(url).hostname;
-    } catch {
-      return null;
-    }
-    return (
-      this.resolveHostname(hostname) ??
-      (WEB_SCHEME.test(url.trim()) ? this.otherHostsProvider : null)
-    );
-  }
-}
-
 export const gitProviderRegistry = new GitProviderRegistry();
-
-/**
- * Parses the content of a .gitmodules file and returns the list of submodules.
- */
-export const parseGitmodules = (
-  content: string
-): Array<{ path: string; url: string }> => {
-  const submodules: Array<{ path: string; url: string }> = [];
-  const lines = content.split('\n');
-  let currentSubmodule: { path?: string; url?: string } = {};
-
-  for (const line of lines) {
-    const trimmed = line.trim();
-    if (trimmed.startsWith('[submodule')) {
-      if (currentSubmodule.path && currentSubmodule.url) {
-        submodules.push({
-          path: currentSubmodule.path,
-          url: currentSubmodule.url,
-        });
-      }
-      currentSubmodule = {};
-    } else {
-      const eqIndex = trimmed.indexOf('=');
-      if (eqIndex !== -1) {
-        const key = trimmed.substring(0, eqIndex).trim();
-        const value = trimmed.substring(eqIndex + 1).trim();
-        if (key === 'path') {
-          currentSubmodule.path = value;
-        } else if (key === 'url') {
-          currentSubmodule.url = value;
-        }
-      }
-    }
-  }
-
-  if (currentSubmodule.path && currentSubmodule.url) {
-    submodules.push({
-      path: currentSubmodule.path,
-      url: currentSubmodule.url,
-    });
-  }
-
-  return submodules;
-};
-
-/**
- * A repository and the provider and host that serve its files.
- */
-interface RepositoryLocation {
-  provider: BaseGitProvider;
-  owner: string;
-  repo: string;
-  host: string | undefined;
-}
 
 // The characters that GitHub, Codeberg, and Forgejo allow in the name of an
 // owner or a repository. Any other, such as `?`, `%`, `@`, or `\`, would change
@@ -311,36 +134,10 @@ const locateSubmodule = (
 /**
  * Abstract Base Class for Git Providers that centralizes all orchestration logic.
  */
-export abstract class BaseGitProvider implements GitProvider {
-  // Primitives to be implemented by each concrete provider:
-  abstract parseUrl(url: string): {
-    owner: string;
-    repo: string;
-    branch: string;
-    filePath?: string | undefined;
-    isRepoRoot: boolean;
-    host?: string;
-  };
-
-  abstract fetchFileContent(
-    owner: string,
-    repo: string,
-    path: string,
-    ref: string,
-    host: string | undefined
-  ): Promise<string>;
-
-  abstract listDirectory(
-    owner: string,
-    repo: string,
-    path: string,
-    ref: string,
-    host: string | undefined
-  ): Promise<GitFileItem[]>;
-
-  // Hook for provider-specific response validation (e.g. rate limit checking)
-  protected onResponse?(response: Response, url: string): void;
-
+export abstract class BaseGitProvider
+  extends GitRepositoryReader
+  implements GitProvider
+{
   /**
    * Main entry point to fetch workspace configuration.
    */
@@ -349,143 +146,6 @@ export abstract class BaseGitProvider implements GitProvider {
     const { owner, repo, branch, filePath, isRepoRoot } = parsed;
     const host = parsed.host;
     console.log(`[GitHub] Starting fetch of ${owner}/${repo}`);
-
-    const createBundleState = () => ({
-      footprints: [] as GitInjection[],
-      outlines: [] as GitInjection[],
-      templates: [] as GitInjection[],
-      // The commit that the repository pins for each submodule path, as the
-      // listings of its footprints, outlines, and templates folders give it.
-      pinnedCommits: new Map<string, string>(),
-    });
-
-    // Helper to process submodules recursively
-    const processSubmodules = async (
-      bundle: ReturnType<typeof createBundleState>,
-      dirPath: string,
-      targetBranch: string,
-      footprintsPath: string,
-      outlinesPath: string,
-      templatesPath: string
-    ) => {
-      const { footprints, outlines, templates, pinnedCommits } = bundle;
-      try {
-        const gitmodulesContent = await this.fetchFileContent(
-          owner,
-          repo,
-          '.gitmodules',
-          targetBranch,
-          host
-        );
-        const submodules = parseGitmodules(gitmodulesContent);
-
-        for (const submodule of submodules) {
-          if (
-            submodule.path.includes(footprintsPath) ||
-            (submodule.path.includes(outlinesPath) &&
-              isFeatureEnabled('outlines')) ||
-            (submodule.path.includes(templatesPath) &&
-              isFeatureEnabled('templates'))
-          ) {
-            const isOutline = submodule.path.includes(outlinesPath);
-            const isTemplate = submodule.path.includes(templatesPath);
-            const currentPath = isOutline
-              ? outlinesPath
-              : isTemplate
-                ? templatesPath
-                : footprintsPath;
-            const currentCollection = isOutline
-              ? outlines
-              : isTemplate
-                ? templates
-                : footprints;
-
-            const relativePath = submodule.path.substring(
-              submodule.path.indexOf(currentPath) + currentPath.length + 1
-            );
-
-            const source = locateSubmodule(
-              { provider: this, owner, repo, host },
-              submodule.url
-            );
-            if (!source) {
-              console.warn(
-                `Skipped submodule ${submodule.path}: the app cannot read its URL`
-              );
-              continue;
-            }
-            const readAt = (ref: string) =>
-              source.provider.fetchFootprintsFromDirectory(
-                source.owner,
-                source.repo,
-                '',
-                ref,
-                isOutline ? ['.js', '.svg'] : ['.js'],
-                source.host
-              );
-            const pinnedCommit = pinnedCommits.get(submodule.path);
-            let submoduleFootprints: GitInjection[] = [];
-            let branchReason =
-              'the listing of its folder gives no pinned commit';
-
-            // Every failure at the pinned commit except a rate limit falls
-            // back to the branches, so that a host that cannot read a commit
-            // still loads the branch. Files of the commit and files of a
-            // branch are never mixed.
-            if (pinnedCommit) {
-              try {
-                submoduleFootprints = await readAt(pinnedCommit);
-                branchReason = `no file loaded at its pinned commit ${pinnedCommit}`;
-              } catch (_e) {
-                if (_e instanceof RateLimitError) throw _e;
-                branchReason =
-                  _e instanceof NotFoundError
-                    ? `its repository has no commit ${pinnedCommit}`
-                    : `the read at its pinned commit ${pinnedCommit} failed with ${_e}`;
-              }
-            }
-
-            let readFrom = '';
-            if (submoduleFootprints.length) {
-              readFrom = `at its pinned commit ${pinnedCommit}`;
-            } else {
-              for (const branch of ['main', 'master']) {
-                try {
-                  submoduleFootprints = await readAt(branch);
-                  readFrom = `from its branch ${branch}, because ${branchReason}`;
-                  break;
-                } catch (_e) {
-                  if (_e instanceof RateLimitError) throw _e;
-                  // The read lists the root of the submodule, which every
-                  // branch has, so only a 404 means that the branch is
-                  // missing.
-                  if (!(_e instanceof NotFoundError) || branch === 'master') {
-                    console.warn(
-                      `Failed to fetch submodule footprints of ${submodule.path}`
-                    );
-                    break;
-                  }
-                }
-              }
-            }
-            if (readFrom) {
-              console.log(
-                `[GitHub] Read submodule ${submodule.path} ${readFrom}`
-              );
-            }
-
-            const prefixedFootprints = submoduleFootprints.map((fp) => ({
-              name: relativePath ? `${relativePath}/${fp.name}` : fp.name,
-              content: fp.content,
-            }));
-            currentCollection.push(...prefixedFootprints);
-          }
-        }
-      } catch (_error) {
-        if (_error instanceof RateLimitError) throw _error;
-        // No .gitmodules found or failed to parse (perfectly fine)
-      }
-    };
 
     // 1. If it's a direct file URL, load it directly
     if (!isRepoRoot) {
@@ -576,8 +236,9 @@ export abstract class BaseGitProvider implements GitProvider {
       }
 
       await processSubmodules(
+        { provider: this, owner, repo, host },
+        locateSubmodule,
         bundle,
-        dirPath,
         branch,
         footprintsPath,
         outlinesPath,
@@ -754,8 +415,9 @@ export abstract class BaseGitProvider implements GitProvider {
       }
 
       await processSubmodules(
+        { provider: this, owner, repo, host },
+        locateSubmodule,
         bundle,
-        configPath,
         targetBranch,
         footprintsPath,
         outlinesPath,
@@ -782,75 +444,6 @@ export abstract class BaseGitProvider implements GitProvider {
       if (_e instanceof RateLimitError) throw _e;
       return await fetchWithBranch('master');
     }
-  }
-
-  /**
-   * Recursively fetches footprint/outline/template files from a directory.
-   * Throws when `dirPath` itself cannot be listed, such as when it or the
-   * branch is missing. A subfolder that cannot be listed is skipped. Adds the
-   * commit of each submodule that a listing names to `pinnedCommits`.
-   */
-  async fetchFootprintsFromDirectory(
-    owner: string,
-    repo: string,
-    dirPath: string,
-    branch: string,
-    allowedExtensions: string[],
-    host: string | undefined,
-    pinnedCommits?: Map<string, string>
-  ): Promise<GitInjection[]> {
-    const result: GitInjection[] = [];
-    const fetchRec = async (p: string) => {
-      try {
-        const items = await this.listDirectory(owner, repo, p, branch, host);
-        for (const item of items) {
-          const itemPath = item.path.startsWith(p)
-            ? item.path
-            : p
-              ? `${p}/${item.path}`
-              : item.path;
-
-          if (item.type === 'file') {
-            const hasAllowedExt = allowedExtensions.some((ext) =>
-              item.name.endsWith(ext)
-            );
-            if (hasAllowedExt) {
-              try {
-                const content = await this.fetchFileContent(
-                  owner,
-                  repo,
-                  itemPath,
-                  branch,
-                  host
-                );
-                const cleanName = dirPath
-                  ? itemPath.slice(dirPath.length + 1).replace(/\.[^/.]+$/, '')
-                  : itemPath.replace(/\.[^/.]+$/, '');
-                console.log(`[GitHub] Loaded footprint: ${cleanName}`);
-                result.push({ name: cleanName, content });
-              } catch (err: unknown) {
-                if (err instanceof RateLimitError) throw err;
-                const error = err as Error;
-                console.warn(
-                  `Failed to fetch file content: ${itemPath}`,
-                  error.stack || error
-                );
-              }
-            }
-          } else if (item.type === 'dir') {
-            await fetchRec(itemPath);
-          } else if (item.type === 'submodule') {
-            pinnedCommits?.set(itemPath, item.commit);
-          }
-        }
-      } catch (_e) {
-        if (_e instanceof RateLimitError) throw _e;
-        // The caller handles a missing folder or branch. Subfolders are skipped.
-        if (p === dirPath) throw _e;
-      }
-    };
-    await fetchRec(dirPath);
-    return result;
   }
 
   /**
