@@ -11,8 +11,7 @@ import React, {
 } from 'react';
 import yaml from 'js-yaml';
 import debounce from 'lodash.debounce';
-import { createJscadWorker } from '../workers/workerFactory';
-import { trackEvent, initAnalytics, trackError } from '../utils/analytics';
+import { trackEvent, initAnalytics } from '../utils/analytics';
 import { reportRejection } from '../utils/reportRejection';
 import { diagnosticCatalog, type DiagnosticCode } from '../diagnostics/catalog';
 import {
@@ -32,7 +31,6 @@ import {
   dispatchConfigs,
   getConfigs,
   pruneConfigBackups,
-  upgradeStoredConfigs,
 } from '../configs/configsStore';
 import { useConfigs } from '../configs/useConfigs';
 import {
@@ -42,15 +40,11 @@ import {
 import {
   clearGeneration,
   connectGeneration,
-  failConverter,
-  finishConversion,
-  getErgogenClient,
+  drawMissingImages,
   getGeneration,
   restartGenerationWorker,
-  saveImageOf,
   setGenerating,
   setResultsVersion as changeResultsVersion,
-  startConversion,
   startGeneration,
 } from '../generation/generationStore';
 import { useGeneration } from '../generation/useGeneration';
@@ -63,18 +57,7 @@ import {
 } from '../routing/routingStore';
 import { useRoutedResults } from '../routing/useRouting';
 import { repositoryParameter } from '../utils/repositoryUrl';
-import {
-  isActiveJscadVersion,
-  type ActiveGeneration,
-} from '../utils/generationSession';
-import type {
-  JscadWorkerRequest,
-  JscadWorkerResponse,
-} from '../workers/jscad.worker.types';
-import {
-  createVersionedWorkerClient,
-  WorkerRequestError,
-} from '../workers/workerClient';
+import type { ActiveGeneration } from '../utils/generationSession';
 import { deleteConfigRoutedPcbs, saveRoutedPcbs } from '../utils/routedStorage';
 
 import { ANALYTICS_DEBOUNCE_DELAY } from './constants';
@@ -203,18 +186,6 @@ type ProcessOptions = {
  * The main React context for managing Ergogen configuration and results.
  */
 const ConfigContext = createContext<ContextProps | null>(null);
-
-type JscadClient = ReturnType<
-  typeof createVersionedWorkerClient<JscadWorkerRequest, JscadWorkerResponse>
->;
-
-/**
- * Handles a request that got no answer. A cancelled request changes nothing,
- * and the crash handler of the client reports a crash once for the worker.
- */
-const ignoreUnanswered = (error: unknown) => {
-  if (!(error instanceof WorkerRequestError)) throw error;
-};
 
 // The setters and clear functions of the context, which change the queue of
 // src/notifications.
@@ -415,10 +386,6 @@ const ConfigContextProvider = ({
 
   const showSettings = usePanels((panels) => panels.showSettings);
 
-  // The client of the STL worker that runs
-  const jscadClientRef = useRef<JscadClient | null>(null);
-  const jscadWorkerFailedRef = useRef<boolean>(false);
-
   const isInitialMountRef = useRef<boolean>(true);
 
   // Effect to prune deleted configs on load
@@ -435,61 +402,6 @@ const ConfigContextProvider = ({
       setError(hashError);
     }
   }, [hashError]);
-
-  /**
-   * Handles the answer of the JSCAD worker for the outputs of a generation.
-   */
-  const handleJscadAnswer = useCallback(
-    (configVersion: number, response: JscadWorkerResponse) => {
-      if (!isActiveJscadVersion(getGeneration(), configVersion)) {
-        return;
-      }
-
-      if (response.type === 'error') {
-        trackError(
-          response.error || 'Unknown worker error',
-          false,
-          'jscad_worker',
-          'STL_CONVERSION_FAILED'
-        );
-        finishConversion(configVersion);
-      } else if (response.results) {
-        finishConversion(configVersion, response.results);
-      }
-    },
-    []
-  );
-
-  const startJscadWorker = useCallback((): JscadClient | null => {
-    const worker = createJscadWorker();
-    if (!worker) {
-      trackError(
-        'The browser cannot start a worker',
-        false,
-        'jscad_worker',
-        'STL_WORKER_FAILED'
-      );
-      return null;
-    }
-    const client: JscadClient = createVersionedWorkerClient(
-      worker,
-      (message) => {
-        client.dispose();
-        jscadClientRef.current = null;
-        jscadWorkerFailedRef.current = true;
-        failConverter();
-        trackError(
-          message || 'Worker crash',
-          false,
-          'jscad_worker',
-          'STL_WORKER_FAILED'
-        );
-      }
-    );
-    jscadWorkerFailedRef.current = false;
-    jscadClientRef.current = client;
-    return client;
-  }, []);
 
   /** Reports a generation that failed. */
   const handleFailed = useCallback(
@@ -508,7 +420,7 @@ const ConfigContextProvider = ({
     [queueGenerationEvent]
   );
 
-  /** Reports the outputs of a generation, and converts their cases to STL. */
+  /** Reports the outputs of a generation. */
   const handleCompleted = useCallback(
     (generation: ActiveGeneration, newResults: Results, duration: number) => {
       queueGenerationEvent(
@@ -562,55 +474,12 @@ const ConfigContextProvider = ({
           err
         );
       }
-
-      if (
-        getSetting('stlPreview') &&
-        newResults.cases &&
-        Object.keys(newResults.cases).length > 0
-      ) {
-        for (const name of Object.keys(newResults.cases)) {
-          const caseObj = newResults.cases[name];
-          if (caseObj?.jscad) {
-            caseObj.stl = undefined;
-          }
-        }
-
-        const jscadClient =
-          jscadClientRef.current ??
-          (jscadWorkerFailedRef.current ? startJscadWorker() : null);
-        if (jscadClient) {
-          const { version } = generation;
-          const conversion = jscadClient.request(
-            { type: 'batch_jscad_to_stl', results: newResults },
-            { configVersion: version }
-          );
-          startConversion(version, conversion.cancel);
-          void conversion.response.then(
-            (answer) => handleJscadAnswer(version, answer),
-            ignoreUnanswered
-          );
-        }
-      }
     },
-    [queueGenerationEvent, startJscadWorker, handleJscadAnswer]
+    [queueGenerationEvent]
   );
 
-  /**
-   * Effect to initialize and terminate workers.
-   */
-  useEffect(() => {
-    const disconnect = connectGeneration();
-
-    if (!jscadClientRef.current) {
-      startJscadWorker();
-    }
-
-    return () => {
-      disconnect();
-      jscadClientRef.current?.dispose();
-      jscadClientRef.current = null;
-    };
-  }, [startJscadWorker]);
+  // Runs the workers until the app unmounts.
+  useEffect(() => connectGeneration(), []);
 
   // Flush pending analytics on unmount and visibility change to hidden
   useEffect(() => {
@@ -921,30 +790,9 @@ const ConfigContextProvider = ({
     processInput,
   ]);
 
-  // Draws in the background the images that an older release did not draw. Each
-  // belongs to its saved configuration, so it is kept also when a shared preview
-  // or no configuration is open by then.
+  // Once the worker runs, draws the images that an older release did not draw.
   useEffect(() => {
-    if (!workerReady) return;
-
-    for (const { id, name, config } of upgradeStoredConfigs()) {
-      if (id === loadGenerationConfigIdRef.current) continue;
-      console.log(`Triggering background preview generation for: ${name}`);
-      const preview = getErgogenClient()?.request(
-        { type: 'generate', inputConfig: config, options: { debug: true } },
-        { requestIdPrefix: `background-preview-${id}-` }
-      );
-      void preview?.response.then((answer) => {
-        if (answer.type === 'error') {
-          console.warn(
-            `Background generation failed for config ${id}:`,
-            answer.error
-          );
-        } else if (answer.results) {
-          saveImageOf(id, answer.results as Results);
-        }
-      }, ignoreUnanswered);
-    }
+    if (workerReady) drawMissingImages(loadGenerationConfigIdRef.current);
   }, [workerReady]);
 
   const contextValue = useMemo(
