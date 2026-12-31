@@ -529,6 +529,29 @@ them, from a clean checkout of `main` that holds this section.
 | The two pull requests of step 4                 | `#743` and `#744` (both cut from `140bb2f`, non-overlapping files; `#743` merged first as `9d673e5` with green `ci.yaml` push [run 52832577890](https://github.com/ceoloide/ergogen-gui/actions/runs/52832577890); `#744` stayed `CLEAN` without updating and merged as `c75e685` with green `ci.yaml` push [run 52836425888](https://github.com/ceoloide/ergogen-gui/actions/runs/52836425888); `pnpm assess:pr 744` was not run before merge — a post-merge run exited 1 with only `PR #744 is closed, not open` and compared against the recorded base `140bb2f`, so it did not check overlap against `#743` on `main` (`9d673e5`)) |
 | Date and reason of a rollback, if there was one | None                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 
+### Evaluation (#706)
+
+On 2026-12-31 (UTC), the owner evaluated the v0.23 trial in #706 and decided to
+keep `strict_required_status_checks_policy` set to `false` (Option A),
+conditioned on closing the deployment browser-test gap in v0.23 (#785):
+canonical `main` deployments must not publish a commit to `gh-pages` unless
+`ci.yaml` (including browser and E2E tests) has passed on that commit.
+
+Measured trial window from the #701 ruleset flip (`140bb2f`,
+`2026-12-30T19:55:46Z`) through #780 (`9562378`, `2026-12-31T22:28:25Z`),
+covering the 28 pull requests in the initial #706 brief through #778
+(`cea5bed5`) plus two subsequent behind-`main` merges (#779 and #780):
+
+| Metric for #706                                      | Result                                                                                                                                                                                                                                                                                               |
+| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Decision and date (UTC)                              | Keep relaxed rule (`strict_required_status_checks_policy: false`), conditioned on #785 in v0.23 (`2026-12-31`)                                                                                                                                                                                       |
+| Pull requests merged after the ruleset flip          | `30` (`28` through `#778`, plus `#779` and `#780`; `32` total since `#738` enabled `ci.yaml` on pushes to `main`)                                                                                                                                                                                    |
+| Completed `ci.yaml` push runs on `main`              | `32 / 32` green (`#778` [run 53044191725](https://github.com/ceoloide/ergogen-gui/actions/runs/53044191725), `#779` [run 53048439756](https://github.com/ceoloide/ergogen-gui/actions/runs/53048439756), `#780` [run 53048537097](https://github.com/ceoloide/ergogen-gui/actions/runs/53048537097)) |
+| Completed `deploy.yaml` push runs on `main`          | `32 / 32` green (`#778` [run 53044191782](https://github.com/ceoloide/ergogen-gui/actions/runs/53044191782), `#779` [run 53048439748](https://github.com/ceoloide/ergogen-gui/actions/runs/53048439748), `#780` [run 53048537093](https://github.com/ceoloide/ergogen-gui/actions/runs/53048537093)) |
+| Post-merge failures, reverts, or fix-forward commits | `0`                                                                                                                                                                                                                                                                                                  |
+| Pull requests merged behind `main`                   | `10 / 30` (`33.3%`): `#744` (2 behind), `#750`, `#751`, `#755`, `#770`, `#773`, `#775`, `#777`, `#779`, `#780` (each 1 behind; `10` update-branch + full CI cycles avoided)                                                                                                                          |
+| Follow-up required in v0.23                          | `#785` — gate canonical `main` deployments in `deploy.yaml` on passing `ci.yaml` (including browser tests)                                                                                                                                                                                           |
+
 To roll back, set `repo`, `id`, `ruleset`, and `snap` as in steps 1 and 2,
 without the `mkdir` line, and restore the snapshot:
 
