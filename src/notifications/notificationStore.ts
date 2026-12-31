@@ -38,6 +38,9 @@ export const notify = (
   options?: NotificationOptions
 ) => update(setMessage(queue, source, message, options));
 
+/** Shows an error to the user, or removes the one on screen with `null`. */
+export const showError = (message: string | null) => notify('error', message);
+
 /** Closes the banner of a source. */
 export const dismiss = (source: NotificationSource) =>
   update(removeSource(queue, source));

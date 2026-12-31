@@ -1,4 +1,3 @@
-import type { Mock } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { render, screen } from '@testing-library/react';
 import { loader } from '@monaco-editor/react';
@@ -9,15 +8,13 @@ import {
   getConfigs,
   resetConfigs,
 } from '../configs/configsStore';
-import { useConfigContext } from '../context/ConfigContext';
+import { disconnectGeneration } from '../generation/generationStore';
+import { resetInjections, setInjections } from '../hooks/injectionStore';
 import { saveStoredConfigs } from '../storage/configStorage';
 import { trackEvent } from '../utils/analytics';
 
-vi.mock('../context/ConfigContext', () => ({
-  useConfigContext: vi.fn(),
-}));
-
-vi.mock('../utils/analytics', () => ({
+vi.mock('../utils/analytics', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../utils/analytics')>()),
   trackEvent: vi.fn(),
   trackError: vi.fn(),
 }));
@@ -27,20 +24,6 @@ const Editor = styled(ConfigEditor)`
   width: 600px;
   height: 200px;
 `;
-
-const setConfigInput = vi.fn((config: string) => {
-  dispatchConfigs({ type: 'setConfigInput', config });
-});
-
-/** Makes the editor read these values from its context when it next renders. */
-const setContext = (values: Record<string, unknown> = {}) => {
-  (useConfigContext as Mock).mockReturnValue({
-    setConfigInput,
-    injectionInput: [],
-    generateNow: vi.fn().mockResolvedValue(undefined),
-    ...values,
-  });
-};
 
 const A = 'points: { a: {} }';
 const B = 'points: { b: {} }';
@@ -83,38 +66,37 @@ describe('ConfigEditor', () => {
       ],
     });
     resetConfigs();
-    setConfigInput.mockClear();
-    setContext();
+    resetInjections();
   });
 
-  afterEach(() => localStorage.clear());
+  afterEach(() => {
+    vi.restoreAllMocks();
+    disconnectGeneration();
+    localStorage.clear();
+  });
 
-  it('uses the latest injectionInput and generateNow in the Monaco Ctrl/Cmd+Enter action after prop updates', async () => {
+  it('generates the text in the editor with the latest injections on Ctrl/Cmd+Enter', async () => {
     // Arrange
-    const initialGenerateNow = vi.fn().mockResolvedValue(undefined);
-    const updatedGenerateNow = vi.fn().mockResolvedValue(undefined);
+    const postMessage = vi.spyOn(Worker.prototype, 'postMessage');
     const updatedInjections = [
       ['footprint', 'custom_sw', 'module.exports = {}'],
     ];
-    setContext({ generateNow: initialGenerateNow });
-    const { rerender } = render(<Editor />);
+    render(<Editor />);
     await typeAfter(A, ' # edited');
-    setContext({
-      generateNow: updatedGenerateNow,
-      injectionInput: updatedInjections,
-    });
-    rerender(<Editor />);
+    setInjections(updatedInjections);
 
     // Act
     await userEvent.keyboard('{ControlOrMeta>}{Enter}{/ControlOrMeta}');
 
     // Assert
     expect(savedTexts()).toEqual([`${A} # edited`, B]);
-    expect(initialGenerateNow).not.toHaveBeenCalled();
-    expect(updatedGenerateNow).toHaveBeenCalledWith(
-      `${A} # edited`,
-      updatedInjections,
-      { pointsonly: false, isManual: true }
+    expect(postMessage).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'generate',
+        requestId: expect.stringMatching(/^ergogen-manual-/),
+        inputConfig: { points: { a: {} } },
+        injectionInput: updatedInjections,
+      })
     );
     expect(trackEvent).toHaveBeenCalledWith('shortcut_used', {
       action: 'generate',
@@ -131,7 +113,6 @@ describe('ConfigEditor', () => {
     await passDebounce();
 
     // Assert
-    expect(setConfigInput).not.toHaveBeenCalled();
     expect(savedTexts()).toEqual([A, B]);
   });
 
@@ -151,7 +132,7 @@ describe('ConfigEditor', () => {
     await passDebounce();
 
     // Assert: stale edit is dropped instead of being flushed into the new preview
-    expect(setConfigInput).toHaveBeenCalledTimes(1);
+    expect(savedTexts()).toEqual([`${A} # one`, B]);
     expect(getConfigs()).toMatchObject({
       isPreview: true,
       configInput: 'points: { shared: {} }',
@@ -169,7 +150,7 @@ describe('ConfigEditor', () => {
     await passDebounce();
 
     // Assert
-    expect(setConfigInput).not.toHaveBeenCalled();
+    expect(savedTexts()).toEqual([A, B]);
     expect(getConfigs()).toMatchObject({
       isPreview: true,
       configInput: 'points: { link2: {} }',

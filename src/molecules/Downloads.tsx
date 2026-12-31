@@ -3,14 +3,14 @@ import { Preview } from '../types/preview';
 import yaml from 'js-yaml';
 import styled from 'styled-components';
 import { useConfigs } from '../configs/useConfigs';
-import { useConfigContext } from '../context/ConfigContext';
+import { useGeneration } from '../generation/useGeneration';
 import type { RoutingState } from '../routing/routingReducer';
 import {
   cancelAutoroute,
   deleteRoutedPcb,
   startAutoroute,
 } from '../routing/routingStore';
-import { useRouting } from '../routing/useRouting';
+import { useRoutedResults, useRouting } from '../routing/useRouting';
 import { Dispatch, SetStateAction } from 'react';
 import type { Settings } from '../settings/settingsRegistry';
 import { useSetting } from '../settings/useSetting';
@@ -132,10 +132,10 @@ type DownloadArr = Array<DownloadObj>;
 
 /**
  * A component that generates and displays a list of downloadable files from the Ergogen results.
- * It processes the results from the ConfigContext and creates DownloadRow components for each output file.
+ * It processes the results of the last generation, with the routed boards, and creates DownloadRow components for each output file.
  *
  * @param {Props} props - The props for the component.
- * @returns {JSX.Element | null} A list of downloads or null if the context is not available.
+ * @returns {JSX.Element} A list of downloads.
  */
 const Downloads = ({
   setPreview,
@@ -143,7 +143,8 @@ const Downloads = ({
   'data-testid': dataTestId,
 }: Props) => {
   const downloads: DownloadArr = [];
-  const configContext = useConfigContext();
+  const rawResults = useGeneration((state) => state.results);
+  const { results, routedExposedNames } = useRoutedResults(rawResults);
   const configInput = useConfigs((state) => state.configInput);
   const [debug] = useSetting('debug');
   const [stlPreview] = useSetting('stlPreview');
@@ -152,9 +153,7 @@ const Downloads = ({
   const [autoroutingSettings] = useSetting('autoroutingSettings');
   const routedPcbs = useRouting((state) => state.routedPcbs);
   const routingJobs = useRouting((state) => state.routingJobs);
-  if (!configContext) return null;
 
-  const { results } = configContext;
   if (results?.demo) {
     downloads.push(
       {
@@ -301,7 +300,7 @@ const Downloads = ({
   } else {
     downloads.push(
       ...routingDownloads(
-        configContext,
+        { results, hasRawResults: rawResults !== null, routedExposedNames },
         { routedPcbs, routingJobs },
         { debug, autoroutingSettings },
         pcbDownload
@@ -379,7 +378,7 @@ const routingDownloads = (
     results,
     hasRawResults,
     routedExposedNames,
-  }: NonNullable<ReturnType<typeof useConfigContext>>,
+  }: ReturnType<typeof useRoutedResults> & { hasRawResults: boolean },
   { routedPcbs, routingJobs }: Pick<RoutingState, 'routedPcbs' | 'routingJobs'>,
   {
     debug,

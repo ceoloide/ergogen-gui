@@ -1,8 +1,5 @@
 import React, {
   createContext,
-  Dispatch,
-  SetStateAction,
-  useCallback,
   useContext,
   useEffect,
   useState,
@@ -10,52 +7,51 @@ import React, {
   useRef,
 } from 'react';
 import { trackEvent, initAnalytics } from '../utils/analytics';
+import {
+  getInjections,
+  loadInjections,
+  setInjections,
+} from '../hooks/injectionStore';
 import { useInjectionConflictResolution } from '../hooks/useInjectionConflictResolution';
 import { useConfigLoader } from '../hooks/useConfigLoader';
+import { useInjections } from '../hooks/useInjections';
+import {
+  createNewConfig,
+  deleteConfig,
+  duplicateConfig,
+  loadPreview,
+  savePreviewConfig,
+  selectConfig,
+  setAutorouting,
+  setConfigInput,
+  showAddressError,
+} from '../hooks/workspaceActions';
 import { messageOf } from '../notifications/notificationQueue';
-import { dismiss, notify } from '../notifications/notificationStore';
+import { dismiss, notify, showError } from '../notifications/notificationStore';
 import { useNotifications } from '../notifications/useNotifications';
 import { usePanels } from '../panels/usePanels';
-import { setSetting } from '../settings/settingsStore';
 import { useSetting } from '../settings/useSetting';
-import type { ConfigsAction } from '../configs/configsReducer';
-import {
-  dispatchConfigs,
-  getConfigs,
-  pruneConfigBackups,
-} from '../configs/configsStore';
+import { pruneConfigBackups } from '../configs/configsStore';
 import { useConfigs } from '../configs/useConfigs';
-import { resetLineage } from '../generation/generationAnalytics';
 import {
   isConverting,
   isGenerating as isGeneratingIn,
 } from '../generation/generationReducer';
 import {
-  clearGeneration,
   connectGeneration,
   generateNow,
-  getGeneration,
   setGenerating,
   updateGenerationInputs,
 } from '../generation/generationStore';
 import { useGeneration } from '../generation/useGeneration';
 import {
   connectRouting,
-  getRouting,
-  loadStoredBoards,
-  resetRouting,
   type AutorouterFactory,
 } from '../routing/routingStore';
 import { useRoutedResults } from '../routing/useRouting';
 import { repositoryParameter } from '../utils/repositoryUrl';
-import { deleteConfigRoutedPcbs, saveRoutedPcbs } from '../utils/routedStorage';
 
 import type { ConflictResolutionStrategy } from '../utils/injections';
-import { valueOrThrow } from '../storage/browserStorage';
-import {
-  readStoredInjections,
-  saveStoredInjections,
-} from '../storage/injectionStorage';
 
 import { Results } from '../types/results';
 
@@ -98,8 +94,6 @@ type Props = {
  * Defines the shape of the data and functions provided by the ConfigContext.
  */
 type ContextProps = {
-  // Each of these changes the configurations of src/configs, and then the
-  // outputs, the routed boards and the analytics that belong to them.
   setConfigInput: (config: string) => void;
   selectConfig: (id: string | null) => void;
   createNewConfig: (content: string, name?: string) => void;
@@ -129,7 +123,7 @@ type ContextProps = {
   /** Maps the name of each routed board to the name that `results` shows it under. */
   routedExposedNames: Record<string, string>;
   isGenerating: boolean;
-  setIsGenerating: Dispatch<SetStateAction<boolean>>;
+  setIsGenerating: typeof setGenerating;
   isJscadConverting: boolean;
   /** An injection from a repository named in the URL that has the name of a saved one. */
   currentConflict: { name: string; type: string } | null;
@@ -147,50 +141,21 @@ const ConfigContext = createContext<ContextProps | null>(null);
 
 // The setters and clear functions of the context, which change the queue of
 // src/notifications.
-const setError = (message: string | null) => notify('error', message);
 const clearError = () => dismiss('error');
 const clearWarning = () => dismiss('deprecationWarning');
 const clearSkippedWarning = () => dismiss('skippedWarning');
 const setInfo = (message: string | null) => notify('info', message);
 const clearInfo = () => dismiss('info');
 
-// The setter of the context that changes the store of src/generation.
-const setIsGenerating: ContextProps['setIsGenerating'] = (update) =>
-  setGenerating(
-    typeof update === 'function'
-      ? update(isGeneratingIn(getGeneration()))
-      : update
-  );
-
-/** Drops the outputs of the last document, and its routed boards. */
-const clearResults = () => {
-  clearGeneration();
-  resetRouting();
+// The same functions for as long as the app runs, because the hooks that get
+// them depend on their identity.
+const conflictResolutionCallbacks = {
+  setInjectionInput: setInjections,
+  setConfigInput,
+  generateNow,
+  getCurrentInjections: () => getInjections() ?? [],
+  setError: showError,
 };
-
-/** Changes the setting, and shows or drops the routed boards. */
-const setAutorouting = (enabled: boolean) => {
-  setSetting('autorouting', enabled);
-  if (enabled) loadStoredBoards();
-  else resetRouting();
-};
-
-/**
- * Shows an error about a repository in the page address that the app cannot
- * load. A generation cannot fix the address, so the message stays on screen
- * until the user closes it.
- */
-const showAddressError = (message: string) =>
-  notify('error', message, { sticky: true });
-
-/** Reports a change of the list of configurations, with their new count. */
-const trackConfigEvent = (
-  name:
-    | 'config_selected'
-    | 'config_created'
-    | 'config_duplicated'
-    | 'config_deleted'
-) => trackEvent(name, { stored_configs_count: getConfigs().configs.length });
 
 /**
  * The provider component for the ConfigContext.
@@ -208,14 +173,9 @@ const ConfigContextProvider = ({
 }: Props) => {
   const configInput = useConfigs((state) => state.configInput);
 
-  const [injectionInput, setInjectionInputState] = useState(() => {
-    const stored = readStoredInjections();
-    return (stored.ok && stored.value) || initialInjectionInput;
-  });
-  // Changes nothing when the browser refuses to store the injections.
-  const setInjectionInput = useCallback((injections: string[][]) => {
-    if (saveStoredInjections(injections).ok) setInjectionInputState(injections);
-  }, []);
+  // Before the first read, and so before the first render of the children.
+  useState(() => loadInjections(initialInjectionInput));
+  const injectionInput = useInjections();
   const notifications = useNotifications();
   const error = messageOf(notifications, 'error');
   const deprecationWarning = messageOf(notifications, 'deprecationWarning');
@@ -261,7 +221,7 @@ const ConfigContextProvider = ({
    */
   useEffect(() => {
     if (hashError) {
-      setError(hashError);
+      showError(hashError);
     }
   }, [hashError]);
 
@@ -328,88 +288,6 @@ const ConfigContextProvider = ({
     sendUsageMetrics,
   ]);
 
-  /**
-   * Applies an action to the configurations, and then what it changes outside
-   * them: the outputs, the lineage of the analytics, and the routed boards.
-   * Throws when the browser refuses to store the configurations.
-   */
-  const changeConfigs = useCallback((action: ConfigsAction) => {
-    const change = dispatchConfigs(action);
-    if (change.shouldResetLineage) resetLineage();
-    if (change.shouldClearResults) clearResults();
-    valueOrThrow(change.stored);
-
-    const { createdId, isSavedPreview, deletedConfig } = change;
-    const { routedPcbs } = getRouting();
-    if (createdId && isSavedPreview && Object.keys(routedPcbs).length) {
-      void saveRoutedPcbs(createdId, routedPcbs);
-    }
-    if (deletedConfig) void deleteConfigRoutedPcbs(deletedConfig.id);
-    return change;
-  }, []);
-
-  const setConfigInput = useCallback(
-    (config: string) => {
-      changeConfigs({ type: 'setConfigInput', config });
-    },
-    [changeConfigs]
-  );
-
-  const selectConfig = useCallback(
-    (id: string | null) => {
-      const { rejection } = changeConfigs({ type: 'selectConfig', id });
-      if (id !== null && !rejection) trackConfigEvent('config_selected');
-    },
-    [changeConfigs]
-  );
-
-  const createNewConfig = useCallback(
-    (config: string, name?: string) => {
-      changeConfigs({ type: 'createNewConfig', config, name });
-      trackConfigEvent('config_created');
-    },
-    [changeConfigs]
-  );
-
-  const duplicateConfig = useCallback(
-    (id: string) => {
-      const { rejection } = changeConfigs({ type: 'duplicateConfig', id });
-      if (!rejection) trackConfigEvent('config_duplicated');
-    },
-    [changeConfigs]
-  );
-
-  const deleteConfig = useCallback(
-    (id: string) => {
-      const { rejection } = changeConfigs({ type: 'deleteConfig', id });
-      if (!rejection) trackConfigEvent('config_deleted');
-    },
-    [changeConfigs]
-  );
-
-  const loadPreview = useCallback(
-    (config: string) => {
-      changeConfigs({ type: 'loadPreview', config });
-    },
-    [changeConfigs]
-  );
-
-  const savePreviewConfig = useCallback(() => {
-    changeConfigs({ type: 'savePreviewConfig' });
-  }, [changeConfigs]);
-
-  // Memoize callbacks for the conflict resolution hook to prevent unnecessary re-renders
-  const conflictResolutionCallbacks = useMemo(
-    () => ({
-      setInjectionInput,
-      setConfigInput,
-      generateNow,
-      getCurrentInjections: () => injectionInput || [],
-      setError,
-    }),
-    [injectionInput, setInjectionInput, setConfigInput]
-  );
-
   // Use the injection conflict resolution hook
   const {
     currentConflict,
@@ -421,7 +299,7 @@ const ConfigContextProvider = ({
   // Use the config loader hook
   const { isLoading: isConfigLoading } = useConfigLoader({
     processInjectionsWithConflictResolution,
-    setError,
+    setError: showError,
     showAddressError,
   });
 
@@ -462,10 +340,10 @@ const ConfigContextProvider = ({
       loadPreview,
       savePreviewConfig,
       injectionInput,
-      setInjectionInput,
+      setInjectionInput: setInjections,
       generateNow,
       error,
-      setError,
+      setError: showError,
       clearError,
       deprecationWarning,
       clearWarning,
@@ -480,22 +358,14 @@ const ConfigContextProvider = ({
       setAutorouting,
       routedExposedNames,
       isGenerating,
-      setIsGenerating,
+      setIsGenerating: setGenerating,
       isJscadConverting,
       currentConflict,
       handleConflictResolution,
       handleConflictCancel,
     }),
     [
-      setConfigInput,
-      selectConfig,
-      createNewConfig,
-      duplicateConfig,
-      deleteConfig,
-      loadPreview,
-      savePreviewConfig,
       injectionInput,
-      setInjectionInput,
       error,
       deprecationWarning,
       skippedWarning,

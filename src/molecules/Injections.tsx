@@ -3,10 +3,14 @@ import { Injection } from '../atoms/InjectionRow';
 import styled from 'styled-components';
 import { theme } from '../theme/theme';
 import { getConfigs } from '../configs/configsStore';
-import { useConfigContext } from '../context/ConfigContext';
+import { generateNow } from '../generation/generationStore';
 import { Dispatch, SetStateAction, useCallback, useRef, useState } from 'react';
 import GrowButton from '../atoms/GrowButton';
+import { getInjections, setInjections } from '../hooks/injectionStore';
 import { useInjectionConflictResolution } from '../hooks/useInjectionConflictResolution';
+import { useInjections } from '../hooks/useInjections';
+import { setConfigInput } from '../hooks/workspaceActions';
+import { showError } from '../notifications/notificationStore';
 import ConflictResolutionDialog from './ConflictResolutionDialog';
 import Title from '../atoms/Title';
 import { classifyInjectionType, trackEvent } from '../utils/analytics';
@@ -90,10 +94,10 @@ type InjectionArr = Array<Injection>;
 
 /**
  * A component that displays and manages lists of custom footprints and templates.
- * It reads injection data from the ConfigContext and provides functionality to add new injections.
+ * It reads the injections of src/hooks and provides functionality to add new injections.
  *
  * @param {Props} props - The props for the component.
- * @returns {JSX.Element | null} The rendered component or null if context is not available.
+ * @returns {JSX.Element} The rendered component.
  */
 const Injections = ({
   setInjectionToEdit,
@@ -114,7 +118,7 @@ const Injections = ({
       node.setAttribute('directory', '');
     }
   }, []);
-  const configContext = useConfigContext();
+  const injectionInput = useInjections();
   const [activeUploadType, setActiveUploadType] = useState<
     'footprint' | 'outline' | 'template'
   >('footprint');
@@ -129,19 +133,13 @@ const Injections = ({
     handleConflictResolution,
     handleConflictCancel,
   } = useInjectionConflictResolution({
-    setInjectionInput: (injections) =>
-      configContext?.setInjectionInput(injections),
-    setConfigInput: (config) => configContext?.setConfigInput(config),
-    generateNow: async (config, injections, options) => {
-      await configContext?.generateNow(config, injections, options);
-    },
-    getCurrentInjections: () => configContext?.injectionInput || [],
-    setError: (error) => configContext?.setError(error),
+    setInjectionInput: setInjections,
+    setConfigInput,
+    generateNow,
+    getCurrentInjections: () => getInjections() ?? [],
+    setError: showError,
   });
 
-  if (!configContext) return null;
-
-  const { injectionInput } = configContext;
   if (
     injectionInput &&
     Array.isArray(injectionInput) &&
@@ -167,7 +165,7 @@ const Injections = ({
    * to open it in the editor.
    */
   const handleNewFootprint = () => {
-    const nextKey = configContext?.injectionInput?.length || 0;
+    const nextKey = injectionInput?.length || 0;
     const newInjection = {
       key: nextKey,
       type: 'footprint',
@@ -184,7 +182,7 @@ const Injections = ({
   };
 
   const handleNewOutline = () => {
-    const nextKey = configContext?.injectionInput?.length || 0;
+    const nextKey = injectionInput?.length || 0;
     const newInjection = {
       key: nextKey,
       type: 'outline',
@@ -200,7 +198,7 @@ const Injections = ({
   };
 
   const handleNewTemplate = () => {
-    const nextKey = configContext?.injectionInput?.length || 0;
+    const nextKey = injectionInput?.length || 0;
     const newInjection = {
       key: nextKey,
       type: 'template',
@@ -290,7 +288,7 @@ const Injections = ({
   };
 
   const reportLoadFailure = reportRejection(
-    configContext.setError,
+    showError,
     'Failed to load the custom libraries'
   );
 
@@ -303,7 +301,7 @@ const Injections = ({
           onResolve={(action, applyToAll) => {
             handleConflictResolution(action, applyToAll).catch(
               reportRejection(
-                configContext.setError,
+                showError,
                 'Failed to resolve the library conflict'
               )
             );

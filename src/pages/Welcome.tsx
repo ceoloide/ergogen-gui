@@ -4,8 +4,10 @@ import styled from 'styled-components';
 import { theme } from '../theme/theme';
 import { pruneConfigBackups } from '../configs/configsStore';
 import { useConfigs } from '../configs/useConfigs';
-import { useConfigContext } from '../context/ConfigContext';
-import { dismiss } from '../notifications/notificationStore';
+import { generateNow, setGenerating } from '../generation/generationStore';
+import { getInjections, setInjections } from '../hooks/injectionStore';
+import { createNewConfig, selectConfig } from '../hooks/workspaceActions';
+import { dismiss, showError } from '../notifications/notificationStore';
 import { ConfigOption } from '../examples';
 import {
   startingConfiguration,
@@ -431,7 +433,6 @@ const Welcome = () => {
   );
   const emptyConfig = startingConfiguration(engineVersion);
   const navigate = useNavigate();
-  const configContext = useConfigContext();
   const configs = useConfigs((state) => state.configs);
   const configInput = useConfigs((state) => state.configInput);
   const [repoInput, setRepoInput] = useState('');
@@ -499,8 +500,6 @@ const Welcome = () => {
   const isMountedRef = useRef(true);
   const importRequestIdRef = useRef(0);
   const hasPendingImportRef = useRef(false);
-  const configContextRef = useRef(configContext);
-  configContextRef.current = configContext;
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -517,7 +516,7 @@ const Welcome = () => {
       isMountedRef.current = false;
       if (hasPendingImportRef.current) {
         hasPendingImportRef.current = false;
-        configContextRef.current?.setIsGenerating(false);
+        setGenerating(false);
       }
       document.removeEventListener('mousedown', handleOutsideClick);
     };
@@ -551,31 +550,26 @@ const Welcome = () => {
     handleConflictCancel: handleConflictCancelBase,
     clearConflicts,
   } = useInjectionConflictResolution({
-    setInjectionInput: (injections) =>
-      configContext?.setInjectionInput(injections),
+    setInjectionInput: setInjections,
     // Defer creating the saved configuration until conflicts are resolved
     // so cancelling the dialog leaves no orphaned config in storage.
-    setConfigInput: (config) => {
-      configContext?.createNewConfig(config);
-    },
+    setConfigInput: createNewConfig,
     generateNow: async (config, injections, options) => {
       hasPendingImportRef.current = false;
-      if (configContext) {
-        if (!config) {
-          configContext.setIsGenerating(false);
-        }
-        await configContext.generateNow(config, injections, options);
+      if (!config) {
+        setGenerating(false);
       }
+      await generateNow(config, injections, options);
     },
-    getCurrentInjections: () => configContext?.injectionInput || [],
+    getCurrentInjections: () => getInjections() ?? [],
     onConflictPause: () => {
       hasPendingImportRef.current = false;
-      configContext?.setIsGenerating(false);
+      setGenerating(false);
     },
     onComplete: async () => {
       setShouldNavigate(true);
     },
-    setError: (error) => configContext?.setError(error),
+    setError: showError,
   });
 
   // Navigate to home when config has been set
@@ -603,66 +597,54 @@ const Welcome = () => {
   }, []);
 
   const handleSelectExample = async (configValue: string) => {
-    if (configContext) {
+    importRequestIdRef.current += 1;
+    clearConflicts();
+    setIsRepoLoading(false);
+    setIsLocalLoading(false);
+    if (hasPendingImportRef.current) {
+      hasPendingImportRef.current = false;
+      setGenerating(false);
+    }
+    // Determine if this is the empty config
+    const isEmptyConfig = configValue === emptyConfig;
+
+    // Find the example name by searching through all examples
+    let exampleName = 'unknown';
+    if (isEmptyConfig) {
+      exampleName = 'empty_configuration';
+    } else {
+      const foundExample = allExamples.find((ex) => ex.value === configValue);
+      if (foundExample) {
+        exampleName = foundExample.label.toLowerCase().replace(/\s+/g, '_');
+      }
+    }
+
+    trackEvent('example_loaded', {
+      example_name: exampleName,
+      is_empty: isEmptyConfig,
+    });
+    createNewConfig(configValue);
+    await generateNow(configValue, getInjections(), { pointsonly: false });
+    setShouldNavigate(true);
+  };
+
+  const handleSelectSavedConfig = async (id: string) => {
+    const cfg = configs.find((c) => c.id === id);
+    if (cfg) {
       importRequestIdRef.current += 1;
       clearConflicts();
       setIsRepoLoading(false);
       setIsLocalLoading(false);
       if (hasPendingImportRef.current) {
         hasPendingImportRef.current = false;
-        configContext.setIsGenerating(false);
+        setGenerating(false);
       }
-      // Determine if this is the empty config
-      const isEmptyConfig = configValue === emptyConfig;
-
-      // Find the example name by searching through all examples
-      let exampleName = 'unknown';
-      if (isEmptyConfig) {
-        exampleName = 'empty_configuration';
-      } else {
-        const foundExample = allExamples.find((ex) => ex.value === configValue);
-        if (foundExample) {
-          exampleName = foundExample.label.toLowerCase().replace(/\s+/g, '_');
-        }
-      }
-
-      trackEvent('example_loaded', {
-        example_name: exampleName,
-        is_empty: isEmptyConfig,
+      selectConfig(id);
+      trackEvent('saved_config_loaded', {
+        stored_configs_count: configs.length,
       });
-      configContext.createNewConfig(configValue);
-      await configContext.generateNow(
-        configValue,
-        configContext.injectionInput,
-        { pointsonly: false }
-      );
+      await generateNow(cfg.config, getInjections(), { pointsonly: false });
       setShouldNavigate(true);
-    }
-  };
-
-  const handleSelectSavedConfig = async (id: string) => {
-    if (configContext) {
-      const cfg = configs.find((c) => c.id === id);
-      if (cfg) {
-        importRequestIdRef.current += 1;
-        clearConflicts();
-        setIsRepoLoading(false);
-        setIsLocalLoading(false);
-        if (hasPendingImportRef.current) {
-          hasPendingImportRef.current = false;
-          configContext.setIsGenerating(false);
-        }
-        configContext.selectConfig(id);
-        trackEvent('saved_config_loaded', {
-          stored_configs_count: configs.length,
-        });
-        await configContext.generateNow(
-          cfg.config,
-          configContext.injectionInput,
-          { pointsonly: false }
-        );
-        setShouldNavigate(true);
-      }
     }
   };
 
@@ -685,10 +667,6 @@ const Welcome = () => {
     resolution: ConflictResolutionStrategy | null = null,
     currentInjections?: string[][]
   ): Promise<void> => {
-    if (!configContext) {
-      throw new Error('Configuration context not available');
-    }
-
     // Convert footprints, outlines, and templates to injection array format
     const injections = mapSeparateToInjectionsArray(
       footprints,
@@ -725,17 +703,16 @@ const Welcome = () => {
     handleConflictCancelBase();
     setIsLocalLoading(false);
     setIsRepoLoading(false);
-    configContext?.setIsGenerating(false);
+    setGenerating(false);
   };
 
   const handleGitProvider = () => {
-    if (!repoInput || !configContext) return;
-    const { setError, setIsGenerating } = configContext;
+    if (!repoInput) return;
     const requestId = ++importRequestIdRef.current;
     clearConflicts();
     setIsLocalLoading(false);
     setIsRepoLoading(true);
-    setIsGenerating(true); // Show progress bar during loading
+    setGenerating(true); // Show progress bar during loading
     dismiss('error');
 
     // Track repository import provider without transmitting raw user URLs
@@ -746,7 +723,7 @@ const Welcome = () => {
     const target = repositoryUrl(provider, repoInput);
     if ('error' in target) {
       hasPendingImportRef.current = false;
-      setError(target.error);
+      showError(target.error);
       trackError(
         target.error,
         false,
@@ -754,7 +731,7 @@ const Welcome = () => {
         'REPOSITORY_LOAD_FAILED'
       );
       setIsRepoLoading(false);
-      setIsGenerating(false);
+      setGenerating(false);
       return;
     }
 
@@ -764,26 +741,24 @@ const Welcome = () => {
         if (!isMountedRef.current || requestId !== importRequestIdRef.current) {
           return;
         }
-        if (configContext) {
-          // Show rate limit warning if present
-          if (result.rateLimitWarning) {
-            setError(result.rateLimitWarning);
-          }
+        // Show rate limit warning if present
+        if (result.rateLimitWarning) {
+          showError(result.rateLimitWarning);
+        }
 
-          try {
-            // Process footprints with conflict resolution before creating config
-            await processInjections(
-              result.footprints,
-              result.outlines,
-              result.templates || [],
-              result.config
-            );
-          } catch (error) {
-            // If footprint processing fails, don't load the config
-            throw new Error(
-              `Failed to process footprints: ${error instanceof Error ? error.message : 'Unknown error'}`
-            );
-          }
+        try {
+          // Process footprints with conflict resolution before creating config
+          await processInjections(
+            result.footprints,
+            result.outlines,
+            result.templates || [],
+            result.config
+          );
+        } catch (error) {
+          // If footprint processing fails, don't load the config
+          throw new Error(
+            `Failed to process footprints: ${error instanceof Error ? error.message : 'Unknown error'}`
+          );
         }
       })
       .catch((e) => {
@@ -797,14 +772,14 @@ const Welcome = () => {
             : provider === 'codeberg'
               ? 'Codeberg'
               : 'Forgejo/Gitea';
-        setError(
+        showError(
           `Failed to load from ${providerName} repository: ${e.message}`
         );
         trackError(e, false, 'repository_load', 'REPOSITORY_LOAD_FAILED');
         dismiss('info');
         // Ensure we reset loading state and don't navigate
         setIsRepoLoading(false);
-        setIsGenerating(false);
+        setGenerating(false);
       })
       .finally(() => {
         if (isMountedRef.current && requestId === importRequestIdRef.current) {
@@ -821,14 +796,11 @@ const Welcome = () => {
 
   // Shared function to process a file
   const processFile = async (file: File) => {
-    if (!configContext) return;
-
-    const { setError, setIsGenerating } = configContext;
     const requestId = ++importRequestIdRef.current;
     clearConflicts();
     setIsRepoLoading(false);
     setIsLocalLoading(true);
-    setIsGenerating(true); // Show progress bar during file loading
+    setGenerating(true); // Show progress bar during file loading
     hasPendingImportRef.current = true;
     dismiss('error');
 
@@ -856,7 +828,7 @@ const Welcome = () => {
         return;
       }
       hasPendingImportRef.current = false;
-      setError(
+      showError(
         `Failed to load local file: ${error instanceof Error ? error.message : 'Unknown error'}`
       );
       trackError(
@@ -868,7 +840,7 @@ const Welcome = () => {
       dismiss('info');
       // Ensure we reset loading state and don't navigate
       setIsLocalLoading(false);
-      setIsGenerating(false);
+      setGenerating(false);
     } finally {
       if (isMountedRef.current && requestId === importRequestIdRef.current) {
         setIsLocalLoading(false);
@@ -934,17 +906,15 @@ const Welcome = () => {
       await processFile(validFile);
     } else if (files.length > 0) {
       // Show error if files were dropped but none were valid
-      if (configContext) {
-        const message =
-          'Invalid file type. Accepted formats: *.yaml, *.json, *.zip, *.ekb';
-        configContext.setError(message);
-        trackError(message, false, 'local_file', 'LOCAL_FILE_LOAD_FAILED');
-      }
+      const message =
+        'Invalid file type. Accepted formats: *.yaml, *.json, *.zip, *.ekb';
+      showError(message);
+      trackError(message, false, 'local_file', 'LOCAL_FILE_LOAD_FAILED');
     }
   };
 
   const reportLoadFailure = reportRejection(
-    configContext?.setError,
+    showError,
     'Failed to load the configuration'
   );
 

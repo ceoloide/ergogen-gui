@@ -1,60 +1,38 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { getConfigs } from '../configs/configsStore';
 import EmptyYAML from '../examples/empty_yaml';
+import { isGenerating } from '../generation/generationReducer';
+import * as generationStore from '../generation/generationStore';
+import { setInjections } from '../hooks/injectionStore';
+import { getNotifications } from '../notifications/notificationStore';
 import { trackError } from '../utils/analytics';
 import { installedEngineVersion } from '../utils/engineRequirements';
 import * as github from '../utils/github';
 import Welcome from './Welcome';
 
-const {
-  createNewConfig,
-  generateNow,
-  setConfigInput,
-  setInjectionInput,
-  setError,
-  setIsGenerating,
-} = vi.hoisted(() => ({
-  createNewConfig: vi.fn(),
-  generateNow: vi.fn(),
-  setConfigInput: vi.fn(),
-  setInjectionInput: vi.fn(),
-  setError: vi.fn(),
-  setIsGenerating: vi.fn(),
-}));
-
-let mockInjections: string[][] = [];
-
-vi.mock('../context/ConfigContext', () => ({
-  useConfigContext: () => ({
-    injectionInput: mockInjections,
-    createNewConfig,
-    generateNow,
-    setConfigInput,
-    setInjectionInput,
-    setError,
-    setIsGenerating,
-  }),
-}));
-
-vi.mock('../utils/analytics', () => ({
+vi.mock('../utils/analytics', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../utils/analytics')>()),
   trackEvent: vi.fn(),
   trackError: vi.fn(),
   classifyFileType: vi.fn(),
 }));
 
+const savedTexts = () => getConfigs().configs.map(({ config }) => config);
+const isBarVisible = () => isGenerating(generationStore.getGeneration());
+
 // The example cards are labelled cards (aria-label), not buttons, so they are
 // found by their accessible name.
 describe('Welcome examples', () => {
+  // Without a worker, a generation would end in an error.
+  beforeEach(() => {
+    vi.spyOn(generationStore, 'generateNow').mockResolvedValue();
+  });
+
   afterEach(() => {
     vi.mocked(installedEngineVersion).mockRestore();
     vi.restoreAllMocks();
-    mockInjections = [];
-    createNewConfig.mockClear();
-    generateNow.mockClear();
-    setConfigInput.mockClear();
-    setInjectionInput.mockClear();
-    setError.mockClear();
-    setIsGenerating.mockClear();
+    localStorage.clear();
   });
 
   it('offers every example on the canonical engine', () => {
@@ -93,9 +71,7 @@ describe('Welcome examples', () => {
     );
 
     // Assert
-    await waitFor(() =>
-      expect(createNewConfig).toHaveBeenCalledWith(EmptyYAML.value)
-    );
+    await waitFor(() => expect(savedTexts()).toEqual([EmptyYAML.value]));
   });
 
   it('reports a dropped file of a type that it cannot load', () => {
@@ -128,15 +104,16 @@ describe('Welcome examples', () => {
     );
 
     // Assert
+    const { generateNow } = generationStore;
     await waitFor(() => expect(generateNow).toHaveBeenCalledTimes(1));
-    const config = generateNow.mock.calls[0]?.[0];
-    expect(createNewConfig).toHaveBeenCalledWith(config);
+    const config = vi.mocked(generateNow).mock.calls[0]?.[0];
+    expect(savedTexts()).toEqual([config]);
     expect(config).toContain('\n  engine: 4.2.1\n');
   });
 
   it('defers creating a config until injection conflicts resolve, leaves no orphaned config on cancel, and resets isGenerating while paused', async () => {
     // Arrange
-    mockInjections = [['footprint', 'shared/switch', 'existing code']];
+    setInjections([['footprint', 'shared/switch', 'existing code']]);
     vi.spyOn(github, 'fetchConfigFromUrl').mockResolvedValueOnce({
       config: 'points: { repo: {} }',
       footprints: [{ name: 'shared/switch', content: 'incoming code' }],
@@ -159,14 +136,14 @@ describe('Welcome examples', () => {
 
     // Assert: conflict dialog opens, config is NOT yet created, loading bar is reset
     expect(await screen.findByText('Footprint Conflict')).toBeInTheDocument();
-    expect(createNewConfig).not.toHaveBeenCalled();
-    expect(setIsGenerating).toHaveBeenLastCalledWith(false);
+    expect(savedTexts()).toEqual([]);
+    expect(isBarVisible()).toBe(false);
 
     // Act: cancel the conflict dialog
     fireEvent.click(screen.getByRole('button', { name: 'Cancel loading' }));
 
     // Assert: still no config created
-    expect(createNewConfig).not.toHaveBeenCalled();
+    expect(savedTexts()).toEqual([]);
   });
 
   it('ignores a stale repository fetch that finishes after the user selects an example', async () => {
@@ -195,7 +172,7 @@ describe('Welcome examples', () => {
     fireEvent.click(
       screen.getByRole('button', { name: 'Start with empty configuration' })
     );
-    await waitFor(() => expect(createNewConfig).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(savedTexts()).toEqual([EmptyYAML.value]));
 
     // Late repo fetch resolves
     resolveFetch({
@@ -208,8 +185,7 @@ describe('Welcome examples', () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
 
     // Assert: stale repo did not overwrite the user's chosen config
-    expect(createNewConfig).toHaveBeenCalledTimes(1);
-    expect(createNewConfig).toHaveBeenCalledWith(EmptyYAML.value);
+    expect(savedTexts()).toEqual([EmptyYAML.value]);
   });
 
   it('resets isGenerating if Welcome unmounts while a repository import is in flight', async () => {
@@ -233,13 +209,13 @@ describe('Welcome examples', () => {
         name: 'Load configuration from repository',
       })
     );
-    expect(setIsGenerating).toHaveBeenLastCalledWith(true);
+    expect(isBarVisible()).toBe(true);
 
     // Act: user navigates away from /new before the fetch settles
     view.unmount();
 
     // Assert: global loading bar is cleared immediately on unmount
-    expect(setIsGenerating).toHaveBeenLastCalledWith(false);
+    expect(isBarVisible()).toBe(false);
 
     // Late fetch settling after unmount does not create a config
     resolveFetch({
@@ -250,12 +226,12 @@ describe('Welcome examples', () => {
       configPath: 'config.yaml',
     });
     await Promise.resolve();
-    expect(createNewConfig).not.toHaveBeenCalled();
+    expect(savedTexts()).toEqual([]);
   });
 
   it('dismisses an open conflict dialog cleanly when the user starts a newer selection', async () => {
     // Arrange
-    mockInjections = [['footprint', 'shared/switch', 'existing code']];
+    setInjections([['footprint', 'shared/switch', 'existing code']]);
     vi.spyOn(github, 'fetchConfigFromUrl').mockResolvedValueOnce({
       config: 'points: { repo: {} }',
       footprints: [{ name: 'shared/switch', content: 'incoming code' }],
@@ -284,8 +260,8 @@ describe('Welcome examples', () => {
     await waitFor(() =>
       expect(screen.queryByText('Footprint Conflict')).not.toBeInTheDocument()
     );
-    expect(createNewConfig).toHaveBeenCalledWith(EmptyYAML.value);
-    expect(setError).not.toHaveBeenCalledWith('Loading cancelled by user');
+    expect(savedTexts()).toEqual([EmptyYAML.value]);
+    expect(getNotifications()).toEqual([]);
   });
 });
 

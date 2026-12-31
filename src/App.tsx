@@ -14,6 +14,13 @@ import {
 } from './context/ConfigContext';
 import { getConfigs } from './configs/configsStore';
 import { useConfigs } from './configs/useConfigs';
+import { isGenerating } from './generation/generationReducer';
+import { generateNow } from './generation/generationStore';
+import { useGeneration } from './generation/useGeneration';
+import { getInjections, setInjections } from './hooks/injectionStore';
+import { useInjections } from './hooks/useInjections';
+import { loadPreview } from './hooks/workspaceActions';
+import { showError } from './notifications/notificationStore';
 import { useRouting } from './routing/useRouting';
 import { setPanels } from './panels/panelStore';
 import { usePanels } from './panels/usePanels';
@@ -307,7 +314,7 @@ function usePwaInstallPrompt(): PwaState {
 }
 
 /**
- * Inner component that has access to the config context.
+ * The page, inside the provider that runs the workers and loads a repository.
  */
 const AppContent = ({
   hasInitialSharedConfig,
@@ -316,7 +323,6 @@ const AppContent = ({
   hasInitialSharedConfig: boolean;
   pendingSharedConfig: ShareableConfig | null;
 }) => {
-  const configContext = useConfigContext();
   const hasConfigInput = useConfigs((state) => state.configInput !== '');
   const location = useLocation();
   const onUpdate = useServiceWorkerUpdate();
@@ -347,15 +353,10 @@ const AppContent = ({
     handleConflictResolution,
     handleConflictCancel,
   } = useInjectionConflictResolution({
-    setInjectionInput: (injections) =>
-      configContext?.setInjectionInput(injections),
-    setConfigInput: (config) => configContext?.loadPreview(config),
-    generateNow: async (config, injections, options) => {
-      if (configContext) {
-        await configContext.generateNow(config, injections, options);
-      }
-    },
-    getCurrentInjections: () => configContext?.injectionInput || [],
+    setInjectionInput: setInjections,
+    setConfigInput: loadPreview,
+    generateNow,
+    getCurrentInjections: () => getInjections() ?? [],
     onComplete: async (_config, injections) => {
       // Store merged result in browser storage to persist.
       // Do not call loadPreview() again here: setConfigInput already loaded
@@ -364,7 +365,7 @@ const AppContent = ({
       const saved = saveStoredInjections(injections);
       if (!saved.ok) throw saved.error.cause;
     },
-    setError: (error) => configContext?.setError(error),
+    setError: showError,
   });
 
   const [sharedConfigToConfirm, setSharedConfigToConfirm] = useState<{
@@ -445,8 +446,6 @@ const AppContent = ({
 
   const loadSharedConfig = useCallback(
     (config: string, injections?: string[][]) => {
-      if (!configContext) return;
-
       if (injections !== undefined && injections.length > 0) {
         processInjectionsWithConflictResolution(injections, config).catch(
           (error) => {
@@ -455,21 +454,19 @@ const AppContent = ({
               false,
               'share_link'
             );
-            configContext.setError(
+            showError(
               `Failed to process injections: ${error instanceof Error ? error.message : 'Unknown error'}`
             );
           }
         );
       } else {
-        configContext.loadPreview(config);
-        configContext
-          .generateNow(config, configContext.injectionInput, {
-            pointsonly: false,
-          })
-          .catch(reportRejection(configContext.setError, 'Failed to generate'));
+        loadPreview(config);
+        generateNow(config, getInjections(), { pointsonly: false }).catch(
+          reportRejection(showError, 'Failed to generate')
+        );
       }
     },
-    [configContext, processInjectionsWithConflictResolution]
+    [processInjectionsWithConflictResolution]
   );
 
   const handleAcceptShare = () => {
@@ -507,11 +504,6 @@ const AppContent = ({
    * This processes the config with conflict resolution after React has rendered.
    */
   useEffect(() => {
-    // Wait for configContext to be available
-    if (!configContext) {
-      return;
-    }
-
     // Use the prop directly - it will be set by the parent App component's useEffect
     if (!pendingSharedConfig) {
       return;
@@ -543,7 +535,7 @@ const AppContent = ({
         pendingSharedConfig.injections
       );
     }
-  }, [configContext, pendingSharedConfig, loadSharedConfig]);
+  }, [pendingSharedConfig, loadSharedConfig]);
 
   /**
    * Effect to handle hash fragment changes when navigating to shared configurations.
@@ -551,10 +543,6 @@ const AppContent = ({
    * Note: Initial hash loading is now deferred to the effect above for conflict resolution.
    */
   useEffect(() => {
-    if (!configContext) {
-      return;
-    }
-
     const handleHashChange = () => {
       const hashResult = getConfigFromHash();
       if (!hashResult) {
@@ -589,7 +577,7 @@ const AppContent = ({
       } else {
         // Show error message
         reportShareLinkError(hashResult.message);
-        configContext.setError(hashResult.message);
+        showError(hashResult.message);
         // Clear the hash fragment to prevent retrying
         window.history.replaceState(
           null,
@@ -605,17 +593,12 @@ const AppContent = ({
     return () => {
       window.removeEventListener('hashchange', handleHashChange);
     };
-  }, [configContext, loadSharedConfig]);
+  }, [loadSharedConfig]);
 
   const sharedConfigUndecided =
     initialSharedConfigPending ||
     sharedConfigToConfirm !== null ||
     currentConflict !== null;
-
-  const reportConflictFailure = reportRejection(
-    configContext?.setError,
-    'Failed to resolve the library conflict'
-  );
 
   return (
     <>
@@ -643,7 +626,7 @@ const AppContent = ({
       <BulkDownloadPanel />
       <Header onUpdate={onUpdate} />
       <LoadingBar
-        visible={configContext?.isGenerating ?? false}
+        visible={useGeneration(isGenerating)}
         data-testid="loading-bar"
       />
       <Banners />
@@ -670,27 +653,46 @@ const AppContent = ({
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </PageWrapper>
-      {configContext?.currentConflict && (
-        <ConflictResolutionDialog
-          injectionName={configContext.currentConflict.name}
-          injectionType={configContext.currentConflict.type}
-          onResolve={(action, applyToAll) => {
-            configContext
-              .handleConflictResolution(action, applyToAll)
-              .catch(reportConflictFailure);
-          }}
-          onCancel={configContext.handleConflictCancel}
-          data-testid="conflict-resolution-dialog"
-        />
-      )}
+      <RepositoryConflictPanel />
     </>
+  );
+};
+
+const reportConflictFailure = reportRejection(
+  showError,
+  'Failed to resolve the library conflict'
+);
+
+/**
+ * Asks what to do with an injection of the repository in the page address that
+ * has the name of a saved one. The provider loads that repository and holds the
+ * conflict, so this is the only component that reads the context.
+ */
+const RepositoryConflictPanel = () => {
+  const configContext = useConfigContext();
+  if (!configContext?.currentConflict) return null;
+  const { currentConflict, handleConflictResolution, handleConflictCancel } =
+    configContext;
+
+  return (
+    <ConflictResolutionDialog
+      injectionName={currentConflict.name}
+      injectionType={currentConflict.type}
+      onResolve={(action, applyToAll) => {
+        handleConflictResolution(action, applyToAll).catch(
+          reportConflictFailure
+        );
+      }}
+      onCancel={handleConflictCancel}
+      data-testid="conflict-resolution-dialog"
+    />
   );
 };
 
 // Each of these reads its panel itself, so that opening it does not render
 // AppContent, and with it the whole page, again.
 const BulkDownloadPanel = () => {
-  const configContext = useConfigContext();
+  const injections = useInjections();
   const configs = useConfigs((state) => state.configs);
   const activeConfigId = useConfigs((state) => state.activeConfigId);
   const isPreview = useConfigs((state) => state.isPreview);
@@ -700,13 +702,13 @@ const BulkDownloadPanel = () => {
   const [autorouting] = useSetting('autorouting');
   const [autoroutingSettings] = useSetting('autoroutingSettings');
   const routedPcbs = useRouting((state) => state.routedPcbs);
-  if (!configContext || !isOpen) return null;
+  if (!isOpen) return null;
 
   return (
     <BulkDownloadDialog
       isOpen
       configs={configs}
-      injections={configContext.injectionInput}
+      injections={injections}
       debug={debug}
       stlPreview={stlPreview}
       autorouting={autorouting}

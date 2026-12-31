@@ -4,7 +4,9 @@ import { act, render, screen, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import Ergogen from './Ergogen';
 import { updateRealtimeConfigInput } from './configs/configsStore';
-import { useConfigContext } from './context/ConfigContext';
+import * as generationStore from './generation/generationStore';
+import { setInjections } from './hooks/injectionStore';
+import { getNotifications } from './notifications/notificationStore';
 import { saveStoredConfigs } from './storage/configStorage';
 import { setPanels } from './panels/panelStore';
 import {
@@ -16,10 +18,7 @@ import { getSetting, setSetting } from './settings/settingsStore';
 import { useHotkeys } from 'react-hotkeys-hook';
 import { DEFAULT_AUTOROUTING_SETTINGS } from './utils/jlcpcbRules';
 import { BOARD, createFakeAutorouter } from '../tests/fakeAutorouter';
-
-vi.mock('./context/ConfigContext', () => ({
-  useConfigContext: vi.fn(),
-}));
+import { showGeneration } from '../tests/fakeGeneration';
 
 vi.mock('react-router-dom', () => ({
   useNavigate: () => vi.fn(),
@@ -150,24 +149,20 @@ const saveConfig = () =>
     ],
   });
 
-// The configurations and the settings are real, and a test can store them.
+// The configurations, the injections and the settings are real, and a test can
+// store them.
 beforeEach(() => {
   saveConfig();
+  setInjections([]);
 });
-afterEach(() => localStorage.clear());
+afterEach(() => {
+  vi.restoreAllMocks();
+  localStorage.clear();
+});
 
 describe('Ergogen Subheader Buttons', () => {
-  const mockContextValue = {
-    results: null,
-    injectionInput: [],
-    isGenerating: false,
-    isJscadConverting: false,
-    generateNow: vi.fn().mockResolvedValue(undefined),
-  };
-
   beforeEach(() => {
     vi.clearAllMocks();
-    (useConfigContext as Mock).mockReturnValue(mockContextValue);
   });
 
   it('renders mobile share button and triggers share logic on click when showConfig is true', () => {
@@ -192,8 +187,7 @@ describe('Ergogen Subheader Buttons', () => {
 
   it('renders mobile archive button and triggers download archive logic on click when showConfig is false', () => {
     setPanels({ showConfig: false });
-    (useConfigContext as Mock).mockReturnValue({
-      ...mockContextValue,
+    showGeneration({
       results: { canonical: 'canonical_yaml' },
     });
     render(<Ergogen />);
@@ -212,10 +206,6 @@ describe('Ergogen Subheader Buttons', () => {
 });
 
 describe('Ergogen panels', () => {
-  beforeEach(() => {
-    (useConfigContext as Mock).mockReturnValue({ results: null });
-  });
-
   it('gives a chosen output the room of the downloads when the outputs replace the configuration', () => {
     // Arrange
     render(<Ergogen />);
@@ -251,8 +241,6 @@ describe('Ergogen panels', () => {
 });
 
 describe('Ergogen failures of work that a button starts', () => {
-  const setError = vi.fn();
-
   beforeEach(() => {
     vi.clearAllMocks();
   });
@@ -261,11 +249,7 @@ describe('Ergogen failures of work that a button starts', () => {
     // Arrange
     mockCreateZip.mockRejectedValueOnce(new Error('Out of memory'));
     setPanels({ showConfig: false });
-    (useConfigContext as Mock).mockReturnValue({
-      injectionInput: [],
-      results: { canonical: 'canonical_yaml' },
-      setError,
-    });
+    showGeneration({ results: { canonical: 'canonical_yaml' } });
     render(<Ergogen />);
 
     // Act
@@ -275,20 +259,20 @@ describe('Ergogen failures of work that a button starts', () => {
 
     // Assert
     await vi.waitFor(() =>
-      expect(setError).toHaveBeenCalledWith(
-        'Failed to create the archive: Out of memory'
-      )
+      expect(getNotifications()).toMatchObject([
+        {
+          source: 'error',
+          message: 'Failed to create the archive: Out of memory',
+        },
+      ])
     );
   });
 
   it('shows an error when a generation cannot start', async () => {
     // Arrange
-    (useConfigContext as Mock).mockReturnValue({
-      injectionInput: [],
-      results: null,
-      generateNow: vi.fn().mockRejectedValue(new Error('Invalid request')),
-      setError,
-    });
+    vi.spyOn(generationStore, 'generateNow').mockRejectedValue(
+      new Error('Invalid request')
+    );
     render(<Ergogen />);
     const [generateButton] = screen.getAllByRole('button', {
       name: 'Generate configuration',
@@ -300,22 +284,14 @@ describe('Ergogen failures of work that a button starts', () => {
 
     // Assert
     await vi.waitFor(() =>
-      expect(setError).toHaveBeenCalledWith(
-        'Failed to generate: Invalid request'
-      )
+      expect(getNotifications()).toMatchObject([
+        { source: 'error', message: 'Failed to generate: Invalid request' },
+      ])
     );
   });
 });
 
 describe('Ergogen preview_loaded tracking', () => {
-  const baseContext = {
-    results: null as Record<string, unknown> | null,
-    injectionInput: [],
-    isGenerating: false,
-    isJscadConverting: false,
-    generateNow: vi.fn().mockResolvedValue(undefined),
-  };
-
   const countPreviewLoadedCalls = () =>
     mockTrackEvent.mock.calls.filter(([name]) => name === 'preview_loaded')
       .length;
@@ -326,12 +302,10 @@ describe('Ergogen preview_loaded tracking', () => {
 
   it('fires preview_loaded once when results first become available', () => {
     // Arrange
-    (useConfigContext as Mock).mockReturnValue(baseContext);
     const { rerender } = render(<Ergogen />);
 
     // Act
-    (useConfigContext as Mock).mockReturnValue({
-      ...baseContext,
+    showGeneration({
       results: { demo: { svg: '<svg />' } },
     });
     rerender(<Ergogen />);
@@ -346,8 +320,7 @@ describe('Ergogen preview_loaded tracking', () => {
 
   it('does not re-fire preview_loaded when results regenerate for the same preview', () => {
     // Arrange
-    (useConfigContext as Mock).mockReturnValue({
-      ...baseContext,
+    showGeneration({
       results: { demo: { svg: '<svg />' } },
     });
     const { rerender } = render(<Ergogen />);
@@ -356,8 +329,7 @@ describe('Ergogen preview_loaded tracking', () => {
     // Act: simulate several auto-generation / STL completion cycles, each
     // producing a new results object for the unchanged preview.
     for (let i = 0; i < 3; i++) {
-      (useConfigContext as Mock).mockReturnValue({
-        ...baseContext,
+      showGeneration({
         results: { demo: { svg: `<svg data-run="${i}" />` } },
       });
       rerender(<Ergogen />);
@@ -369,8 +341,7 @@ describe('Ergogen preview_loaded tracking', () => {
 
   it('fires preview_loaded again after results are cleared, e.g. when switching configs', () => {
     // Arrange: a config is loaded and its preview has been tracked.
-    (useConfigContext as Mock).mockReturnValue({
-      ...baseContext,
+    showGeneration({
       results: { demo: { svg: '<svg />' } },
     });
     const { rerender } = render(<Ergogen />);
@@ -378,13 +349,11 @@ describe('Ergogen preview_loaded tracking', () => {
 
     // Act: selecting, creating or duplicating a config clears the results
     // before the new config generates, while Ergogen stays mounted.
-    (useConfigContext as Mock).mockReturnValue({
-      ...baseContext,
+    showGeneration({
       results: null,
     });
     rerender(<Ergogen />);
-    (useConfigContext as Mock).mockReturnValue({
-      ...baseContext,
+    showGeneration({
       results: { demo: { svg: '<svg data-config="2" />' } },
     });
     rerender(<Ergogen />);
@@ -395,17 +364,8 @@ describe('Ergogen preview_loaded tracking', () => {
 });
 
 describe('Ergogen Privacy settings', () => {
-  const settingsContext = {
-    results: null,
-    injectionInput: [],
-    isGenerating: false,
-    isJscadConverting: false,
-    generateNow: vi.fn().mockResolvedValue(undefined),
-  };
-
   beforeEach(() => {
     vi.clearAllMocks();
-    (useConfigContext as Mock).mockReturnValue(settingsContext);
     setPanels({ showSettings: true });
   });
 
@@ -473,30 +433,25 @@ describe('Ergogen Privacy settings', () => {
 });
 
 describe('Ergogen realtime editor input, shortcut gating, and pure preview resolution', () => {
-  const realtimeContext = {
-    results: { demo: { svg: '<svg>demo</svg>' } } as Record<string, unknown>,
-    resultsVersion: 1,
-    injectionInput: [],
-    isGenerating: false,
-    isJscadConverting: false,
-    generateNow: vi.fn().mockResolvedValue(undefined),
-  };
+  const demoResults = { demo: { svg: '<svg>demo</svg>' } };
 
   beforeEach(() => {
     vi.clearAllMocks();
-    (useConfigContext as Mock).mockReturnValue(realtimeContext);
+    showGeneration({ results: demoResults });
   });
 
   it('uses the text in the editor for generate button, hotkey, archive download, and share', () => {
+    const generateNow = vi
+      .spyOn(generationStore, 'generateNow')
+      .mockResolvedValue();
     updateRealtimeConfigInput('points: { realtime: {} }');
     render(<Ergogen />);
 
     fireEvent.click(screen.getByTestId('generate-button'));
-    expect(realtimeContext.generateNow).toHaveBeenCalledWith(
-      'points: { realtime: {} }',
-      [],
-      { pointsonly: false, isManual: true }
-    );
+    expect(generateNow).toHaveBeenCalledWith('points: { realtime: {} }', [], {
+      pointsonly: false,
+      isManual: true,
+    });
 
     const hotkeyCall = (useHotkeys as Mock).mock.calls.at(-1);
     const [hotkeyCallback, hotkeyOptions] = [hotkeyCall?.[1], hotkeyCall?.[2]];
@@ -518,24 +473,23 @@ describe('Ergogen realtime editor input, shortcut gating, and pure preview resol
     ).toBe(false);
 
     // Hotkey outside Monaco fires with realtime input
-    realtimeContext.generateNow.mockClear();
+    generateNow.mockClear();
     hotkeyCallback(
       { target: document.body } as unknown as KeyboardEvent,
       {} as never
     );
-    expect(realtimeContext.generateNow).toHaveBeenCalledWith(
-      'points: { realtime: {} }',
-      [],
-      { pointsonly: false, isManual: true }
-    );
+    expect(generateNow).toHaveBeenCalledWith('points: { realtime: {} }', [], {
+      pointsonly: false,
+      isManual: true,
+    });
 
     // Hotkey inside Monaco does not double-fire
-    realtimeContext.generateNow.mockClear();
+    generateNow.mockClear();
     hotkeyCallback(
       { target: editorTextarea } as unknown as KeyboardEvent,
       {} as never
     );
-    expect(realtimeContext.generateNow).not.toHaveBeenCalled();
+    expect(generateNow).not.toHaveBeenCalled();
 
     // Archive and Share both use realtime input
     act(() => setPanels({ showConfig: false }));
@@ -546,7 +500,7 @@ describe('Ergogen realtime editor input, shortcut gating, and pure preview resol
     assert(downloadButton);
     fireEvent.click(downloadButton);
     expect(mockCreateZip).toHaveBeenCalledWith(
-      realtimeContext.results,
+      demoResults,
       'points: { realtime: {} }',
       [],
       false,
@@ -566,8 +520,7 @@ describe('Ergogen realtime editor input, shortcut gating, and pure preview resol
   });
 
   it('resolves missing preview keys back to demo.svg without mutating selected preview state across renders', () => {
-    (useConfigContext as Mock).mockReturnValue({
-      ...realtimeContext,
+    showGeneration({
       results: {
         demo: { svg: '<svg>demo</svg>' },
         outlines: { removed: { svg: '<svg>custom</svg>' } },
@@ -583,8 +536,7 @@ describe('Ergogen realtime editor input, shortcut gating, and pure preview resol
     );
 
     // Temporary edit removes the custom outline -> falls back to demo.svg
-    (useConfigContext as Mock).mockReturnValue({
-      ...realtimeContext,
+    showGeneration({
       results: {
         demo: { svg: '<svg>demo</svg>' },
       },
@@ -597,8 +549,7 @@ describe('Ergogen realtime editor input, shortcut gating, and pure preview resol
     );
 
     // Restoring the outline shows outlines.removed.svg again because state wasn't mutated
-    (useConfigContext as Mock).mockReturnValue({
-      ...realtimeContext,
+    showGeneration({
       results: {
         demo: { svg: '<svg>demo</svg>' },
         outlines: { removed: { svg: '<svg>custom</svg>' } },
@@ -615,15 +566,6 @@ describe('Ergogen realtime editor input, shortcut gating, and pure preview resol
 
 describe('Ergogen autorouting', () => {
   const ROUTED_BOARD = '(kicad_pcb (version 20240108) (segment))';
-  const autoroutingContext = {
-    results: null as Record<string, unknown> | null,
-    resultsVersion: 1,
-    injectionInput: [],
-    isGenerating: false,
-    isJscadConverting: false,
-    setAutorouting: vi.fn(),
-    generateNow: vi.fn().mockResolvedValue(undefined),
-  };
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -631,30 +573,29 @@ describe('Ergogen autorouting', () => {
 
   it('offers autorouting as an experimental setting, off, without its rules', () => {
     // Arrange
-    (useConfigContext as Mock).mockReturnValue(autoroutingContext);
     setPanels({ showSettings: true });
     render(<Ergogen />);
-
-    // Act
-    fireEvent.click(
-      screen.getByRole('checkbox', {
-        name: 'Enable autorouting (experimental)',
-      })
-    );
-
-    // Assert
+    const checkbox = screen.getByRole('checkbox', {
+      name: 'Enable autorouting (experimental)',
+    });
     expect(
       screen.getByRole('heading', { name: 'Experimental' })
     ).toBeInTheDocument();
-    expect(autoroutingContext.setAutorouting).toHaveBeenCalledWith(true);
+    expect(checkbox).not.toBeChecked();
     expect(
       screen.queryByRole('button', { name: 'Reset to JLCPCB Defaults' })
     ).not.toBeInTheDocument();
+
+    // Act
+    fireEvent.click(checkbox);
+
+    // Assert
+    expect(checkbox).toBeChecked();
+    expect(getSetting('autorouting')).toBe(true);
   });
 
   it('shows the autorouting rules while autorouting is on, and resets them', () => {
     // Arrange
-    (useConfigContext as Mock).mockReturnValue(autoroutingContext);
     setSetting('autorouting', true);
     setSetting('autoroutingSettings', {
       ...DEFAULT_AUTOROUTING_SETTINGS,
@@ -686,7 +627,6 @@ describe('Ergogen autorouting', () => {
 
   it('says where PCBs come from while Auto-generate PCB & 3D is off', () => {
     // Act
-    (useConfigContext as Mock).mockReturnValue(autoroutingContext);
     setSetting('autorouting', true);
     setSetting('autoGen3D', false);
     setPanels({ showSettings: true });
@@ -701,8 +641,7 @@ describe('Ergogen autorouting', () => {
   it('keeps the archive available while a board routes, with the routed boards in it', () => {
     // Arrange
     const results = { pcbs: { board: 'pcb', board_routed: ROUTED_BOARD } };
-    (useConfigContext as Mock).mockReturnValue({
-      ...autoroutingContext,
+    showGeneration({
       results,
     });
     setSetting('autorouting', true);
@@ -742,8 +681,7 @@ describe('Ergogen autorouting', () => {
     (button, extension, routedResults) => {
       // Arrange
       setSetting('autorouting', true);
-      (useConfigContext as Mock).mockReturnValue({
-        ...autoroutingContext,
+      showGeneration({
         results: { demo: { svg: '<svg>demo</svg>' }, ...routedResults },
       });
       const { rerender } = render(<Ergogen />);
@@ -754,8 +692,7 @@ describe('Ergogen autorouting', () => {
       expect(previewed).not.toHaveTextContent('demo');
 
       // Act
-      (useConfigContext as Mock).mockReturnValue({
-        ...autoroutingContext,
+      showGeneration({
         results: { demo: { svg: '<svg>demo</svg>' }, pcbs: {} },
         resultsVersion: 2,
       });
@@ -771,8 +708,7 @@ describe('Ergogen autorouting', () => {
   it('shows the new routed board in an open preview after it routes again', () => {
     // Arrange
     setSetting('autorouting', true);
-    (useConfigContext as Mock).mockReturnValue({
-      ...autoroutingContext,
+    showGeneration({
       results: { pcbs: { board_routed: ROUTED_BOARD } },
     });
     const { rerender } = render(<Ergogen />);
@@ -781,8 +717,7 @@ describe('Ergogen autorouting', () => {
     );
 
     // Act
-    (useConfigContext as Mock).mockReturnValue({
-      ...autoroutingContext,
+    showGeneration({
       results: { pcbs: { board_routed: '(kicad_pcb (rerouted))' } },
     });
     rerender(<Ergogen />);

@@ -20,9 +20,16 @@ import { Preview } from './types/preview';
 
 import { getConfigs } from './configs/configsStore';
 import { useLatestConfigInput } from './configs/useConfigs';
-import { useConfigContext } from './context/ConfigContext';
+import { isGenerating } from './generation/generationReducer';
+import { generateNow } from './generation/generationStore';
+import { useGeneration } from './generation/useGeneration';
+import { getInjections, setInjections } from './hooks/injectionStore';
+import { useInjections } from './hooks/useInjections';
+import { setAutorouting } from './hooks/workspaceActions';
+import { showError } from './notifications/notificationStore';
 import { setPanels } from './panels/panelStore';
 import { usePanels } from './panels/usePanels';
+import { useRoutedResults } from './routing/useRouting';
 import { useSetting } from './settings/useSetting';
 import { previewKind, resolvePreview } from './utils/preview';
 import { isMacOS } from './utils/platform';
@@ -297,7 +304,7 @@ const FlexContainer = styled.div`
  * It orchestrates the layout, state management, and interaction between the config editor,
  * previews, download lists, and settings panels.
  *
- * @returns {JSX.Element | null} The rendered Ergogen application UI, or null if the config context is not available.
+ * @returns {JSX.Element} The rendered Ergogen application UI.
  */
 type ErgogenProps = {
   pwaState?: PwaState;
@@ -350,11 +357,11 @@ const Ergogen = ({ pwaState }: ErgogenProps) => {
   const [showMobileEditor, setShowMobileEditor] = useState(false);
   const [isMobile, setIsMobile] = useState(window.innerWidth <= 639);
 
-  /**
-   * State for the selected example from the dropdown menu.
-   * @type {ConfigOption | null}
-   */
-  const configContext = useConfigContext();
+  const { results } = useRoutedResults(useGeneration((state) => state.results));
+  const resultsVersion = useGeneration((state) => state.resultsVersion);
+  // A conversion of the cases also counts as generating.
+  const isBusy = useGeneration(isGenerating);
+  const injectionInput = useInjections();
   const showSettings = usePanels((panels) => panels.showSettings);
   const showConfig = usePanels((panels) => panels.showConfig);
   const showDownloads = usePanels((panels) => panels.showDownloads);
@@ -388,16 +395,11 @@ const Ergogen = ({ pwaState }: ErgogenProps) => {
       if ((event?.target as Element | null)?.closest?.('.monaco-editor')) {
         return;
       }
-      if (configContext) {
-        trackEvent('shortcut_used', { action: 'generate' });
-        configContext
-          .generateNow(
-            getConfigs().realtimeConfigInput,
-            configContext.injectionInput,
-            { pointsonly: false, isManual: true }
-          )
-          .catch(reportRejection(configContext.setError, 'Failed to generate'));
-      }
+      trackEvent('shortcut_used', { action: 'generate' });
+      generateNow(getConfigs().realtimeConfigInput, getInjections(), {
+        pointsonly: false,
+        isManual: true,
+      }).catch(reportRejection(showError, 'Failed to generate'));
     },
     {
       enableOnFormTags: true,
@@ -409,7 +411,7 @@ const Ergogen = ({ pwaState }: ErgogenProps) => {
 
   /**
    * Effect to handle changes to the injection being edited.
-   * It updates the main injection list in the context when an injection is created or modified.
+   * It updates the main injection list when an injection is created or modified.
    */
   useEffect(() => {
     if (injectionToEdit.key === -1) return;
@@ -421,8 +423,8 @@ const Ergogen = ({ pwaState }: ErgogenProps) => {
       injectionToEdit.content,
     ];
     let injections: string[][] = [];
-    if (Array.isArray(configContext?.injectionInput)) {
-      injections = [...configContext.injectionInput];
+    if (Array.isArray(injectionInput)) {
+      injections = [...injectionInput];
     }
     const nextIndex = injections.length;
     if (nextIndex === 0 || nextIndex === injectionToEdit.key) {
@@ -450,8 +452,8 @@ const Ergogen = ({ pwaState }: ErgogenProps) => {
         }
       });
     }
-    configContext?.setInjectionInput(injections);
-  }, [configContext, injectionToEdit]);
+    setInjections(injections);
+  }, [injectionInput, injectionToEdit]);
 
   // Track preview changes.
   // `results` is replaced on every (auto-)generation and STL conversion, so we
@@ -462,14 +464,14 @@ const Ergogen = ({ pwaState }: ErgogenProps) => {
   // track the first preview of the newly loaded config.
   const latestConfigInput = useLatestConfigInput();
   const resolvedPreview = resolvePreview(
-    configContext?.results,
+    results,
     preview.key,
     preview.extension,
     latestConfigInput
   );
 
   const lastTrackedPreviewRef = useRef<string | null>(null);
-  const hasResults = Boolean(configContext?.results);
+  const hasResults = Boolean(results);
   useEffect(() => {
     if (!hasResults) {
       lastTrackedPreviewRef.current = null;
@@ -484,8 +486,6 @@ const Ergogen = ({ pwaState }: ErgogenProps) => {
       preview_kind: previewKind(resolvedPreview.key),
     });
   }, [resolvedPreview.key, resolvedPreview.extension, hasResults]);
-
-  if (!configContext) return null;
 
   /**
    * Handles changes to the name input field for the injection being edited.
@@ -504,14 +504,14 @@ const Ergogen = ({ pwaState }: ErgogenProps) => {
    * @param {Injection} injectionToDelete - The injection object to be deleted.
    */
   const handleDeleteInjection = (injectionToDelete: Injection) => {
-    if (!Array.isArray(configContext?.injectionInput)) return;
+    if (!Array.isArray(injectionInput)) return;
     trackEvent('injection_deleted', {
       injection_type: classifyInjectionType(injectionToDelete.type),
     });
-    const injections = [...configContext.injectionInput].filter((e, i) => {
+    const injections = [...injectionInput].filter((e, i) => {
       return i !== injectionToDelete.key;
     });
-    configContext.setInjectionInput(injections);
+    setInjections(injections);
     // Reset or re-index the currently edited injection if it was affected by the deletion.
     if (injectionToEdit.key === injectionToDelete.key) {
       const emptyInjection = { key: -1, type: '', name: '', content: '' };
@@ -551,8 +551,8 @@ const Ergogen = ({ pwaState }: ErgogenProps) => {
     }
 
     trackEvent('share_button_clicked', {
-      has_injections: !!configContext.injectionInput?.length,
-      injections_count: configContext.injectionInput?.length || 0,
+      has_injections: !!injectionInput?.length,
+      injections_count: injectionInput?.length || 0,
       source: 'subheader',
     });
 
@@ -560,38 +560,29 @@ const Ergogen = ({ pwaState }: ErgogenProps) => {
   };
 
   const handleDownloadArchive = () => {
-    if (
-      !configContext.results ||
-      !latestConfigInput ||
-      configContext.isGenerating ||
-      configContext.isJscadConverting
-    ) {
+    if (!results || !latestConfigInput || isBusy) {
       return;
     }
     trackEvent('archive_single_downloaded', {
-      has_injections: !!configContext.injectionInput?.length,
-      injections_count: configContext.injectionInput?.length || 0,
+      has_injections: !!injectionInput?.length,
+      injections_count: injectionInput?.length || 0,
       stored_configs_count: getConfigs().configs.length,
       source: 'subheader',
     });
     createZip(
-      configContext.results,
+      results,
       latestConfigInput,
-      configContext.injectionInput,
+      injectionInput,
       debug,
       stlPreview
-    ).catch(
-      reportRejection(configContext.setError, 'Failed to create the archive')
-    );
+    ).catch(reportRejection(showError, 'Failed to create the archive'));
   };
 
   const handleGenerate = () => {
-    configContext
-      .generateNow(latestConfigInput, configContext.injectionInput, {
-        pointsonly: false,
-        isManual: true,
-      })
-      .catch(reportRejection(configContext.setError, 'Failed to generate'));
+    generateNow(latestConfigInput, injectionInput, {
+      pointsonly: false,
+      isManual: true,
+    }).catch(reportRejection(showError, 'Failed to generate'));
   };
 
   return (
@@ -599,7 +590,7 @@ const Ergogen = ({ pwaState }: ErgogenProps) => {
       {showShareDialog && (
         <ShareDialog
           config={latestConfigInput}
-          injections={configContext.injectionInput || []}
+          injections={injectionInput || []}
           onClose={() => setShowShareDialog(false)}
         />
       )}
@@ -653,10 +644,7 @@ const Ergogen = ({ pwaState }: ErgogenProps) => {
               <>
                 <SubHeaderResponsiveIconButton
                   onClick={handleDownloadArchive}
-                  disabled={
-                    configContext.isGenerating ||
-                    configContext.isJscadConverting
-                  }
+                  disabled={isBusy}
                   aria-label="Download archive of all generated files"
                   data-testid="mobile-download-outputs-button"
                 >
@@ -730,7 +718,7 @@ const Ergogen = ({ pwaState }: ErgogenProps) => {
                       <StyledFilePreview
                         data-testid={`${resolvedPreview.key}-file-preview`}
                         previewExtension={resolvedPreview.extension}
-                        previewKey={`${resolvedPreview.key}-${configContext.resultsVersion}`}
+                        previewKey={`${resolvedPreview.key}-${resultsVersion}`}
                         previewContent={resolvedPreview.content}
                       />
                     </NestedRightPane>
@@ -755,7 +743,7 @@ const Ergogen = ({ pwaState }: ErgogenProps) => {
                     <StyledFilePreview
                       data-testid={`${resolvedPreview.key}-file-preview`}
                       previewExtension={resolvedPreview.extension}
-                      previewKey={`${resolvedPreview.key}-${configContext.resultsVersion}`}
+                      previewKey={`${resolvedPreview.key}-${resultsVersion}`}
                       previewContent={resolvedPreview.content}
                     />
                   </NestedRightPane>
@@ -840,7 +828,7 @@ const Ergogen = ({ pwaState }: ErgogenProps) => {
                         description={
                           'Route the tracks of a KiCad 8 PCB in your browser, on demand, with the Autoroute button of the PCB in Outputs.'
                         }
-                        setSelected={configContext.setAutorouting}
+                        setSelected={setAutorouting}
                         checked={autorouting}
                         aria-label="Enable autorouting (experimental)"
                       />

@@ -4,9 +4,19 @@ import styled from 'styled-components';
 import { documentName } from '../configs/configsReducer';
 import { getConfigs, renameConfig } from '../configs/configsStore';
 import { useConfigs, useLatestConfigInput } from '../configs/useConfigs';
-import { useConfigContext } from '../context/ConfigContext';
+import { isGenerating } from '../generation/generationReducer';
+import { useGeneration } from '../generation/useGeneration';
+import { useInjections } from '../hooks/useInjections';
+import {
+  deleteConfig,
+  duplicateConfig,
+  savePreviewConfig,
+  selectConfig,
+} from '../hooks/workspaceActions';
+import { showError } from '../notifications/notificationStore';
 import { setPanels } from '../panels/panelStore';
 import { usePanels } from '../panels/usePanels';
+import { useRoutedResults } from '../routing/useRouting';
 import { getSetting } from '../settings/settingsStore';
 import { getErgogenVersionInfo } from '../utils/version';
 import { DevChip } from '../atoms/DevChip';
@@ -184,7 +194,10 @@ type HeaderProps = {
 };
 
 const Header = ({ onUpdate }: HeaderProps): JSX.Element => {
-  const configContext = useConfigContext();
+  const { results } = useRoutedResults(useGeneration((state) => state.results));
+  // A conversion of the cases also counts as generating.
+  const isBusy = useGeneration(isGenerating);
+  const injectionInput = useInjections();
   const showSettings = usePanels((panels) => panels.showSettings);
   const showSideNav = usePanels((panels) => panels.showSideNav);
   const navigate = useNavigate();
@@ -194,8 +207,6 @@ const Header = ({ onUpdate }: HeaderProps): JSX.Element => {
   const isPreview = useConfigs((state) => state.isPreview);
   const hasConfigInput = useConfigs((state) => state.configInput !== '');
   const latestConfigInput = useLatestConfigInput();
-  const { duplicateConfig, deleteConfig, savePreviewConfig } =
-    configContext || {};
 
   const [showShareDialog, setShowShareDialog] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
@@ -238,14 +249,14 @@ const Header = ({ onUpdate }: HeaderProps): JSX.Element => {
 
   const handleDuplicate = (e: React.MouseEvent) => {
     e.stopPropagation();
-    if (duplicateConfig && activeConfigId) {
+    if (activeConfigId) {
       duplicateConfig(activeConfigId);
     }
   };
 
   const handleDelete = (e: React.MouseEvent) => {
     e.stopPropagation();
-    if (activeConfigId && activeConfigName && deleteConfig) {
+    if (activeConfigId && activeConfigName) {
       if (
         window.confirm(`Are you sure you want to delete "${activeConfigName}"?`)
       ) {
@@ -264,34 +275,27 @@ const Header = ({ onUpdate }: HeaderProps): JSX.Element => {
 
   const handleNewClick = () => {
     setPanels({ showSettings: false });
-    configContext?.selectConfig(null);
+    selectConfig(null);
     void navigate('/new');
   };
 
   const handleDownloadArchive = () => {
-    if (
-      !configContext?.results ||
-      !latestConfigInput ||
-      configContext?.isGenerating ||
-      configContext?.isJscadConverting
-    ) {
+    if (!results || !latestConfigInput || isBusy) {
       return;
     }
     trackEvent('archive_single_downloaded', {
-      has_injections: !!configContext.injectionInput?.length,
-      injections_count: configContext.injectionInput?.length || 0,
+      has_injections: !!injectionInput?.length,
+      injections_count: injectionInput?.length || 0,
       stored_configs_count: getConfigs().configs.length,
       source: 'header',
     });
     createZip(
-      configContext.results,
+      results,
       latestConfigInput,
-      configContext.injectionInput,
+      injectionInput,
       getSetting('debug'),
       getSetting('stlPreview')
-    ).catch(
-      reportRejection(configContext.setError, 'Failed to create the archive')
-    );
+    ).catch(reportRejection(showError, 'Failed to create the archive'));
   };
 
   /**
@@ -300,13 +304,13 @@ const Header = ({ onUpdate }: HeaderProps): JSX.Element => {
    * Non-footprint injections (templates, etc.) are always included.
    */
   const handleShare = () => {
-    if (!configContext || !latestConfigInput) {
+    if (!latestConfigInput) {
       return;
     }
 
     trackEvent('share_button_clicked', {
-      has_injections: !!configContext.injectionInput?.length,
-      injections_count: configContext.injectionInput?.length || 0,
+      has_injections: !!injectionInput?.length,
+      injections_count: injectionInput?.length || 0,
       source: 'header',
     });
 
@@ -327,7 +331,7 @@ const Header = ({ onUpdate }: HeaderProps): JSX.Element => {
       {showShareDialog && (
         <ShareDialog
           config={latestConfigInput}
-          injections={configContext?.injectionInput || []}
+          injections={injectionInput || []}
           onClose={() => setShowShareDialog(false)}
           data-testid="share-dialog"
         />
@@ -422,7 +426,7 @@ const Header = ({ onUpdate }: HeaderProps): JSX.Element => {
                       <HeaderActionIconBtn
                         onClick={(e) => {
                           e.stopPropagation();
-                          savePreviewConfig?.();
+                          savePreviewConfig();
                         }}
                         aria-label="Save preview configuration"
                         data-testid="header-save-preview-btn"
@@ -489,10 +493,7 @@ const Header = ({ onUpdate }: HeaderProps): JSX.Element => {
               </AccentIconButton>
               <ArchiveIconButton
                 onClick={handleDownloadArchive}
-                disabled={
-                  configContext?.isGenerating ||
-                  configContext?.isJscadConverting
-                }
+                disabled={isBusy}
                 aria-label="Download archive of all generated files"
                 data-testid="header-download-outputs-button"
               >

@@ -6,7 +6,8 @@ import { trackError } from './analytics';
  * starts and nothing awaits. It shows the user what failed, and reports the
  * error under the location that the app gives to an uncaught rejection.
  *
- * @param setError - Shows a message, usually `setError` from ConfigContext.
+ * @param setError - Shows a message, usually `showError` from
+ *   src/notifications.
  * @param failure - What failed, such as `Failed to generate`.
  */
 export const reportRejection =

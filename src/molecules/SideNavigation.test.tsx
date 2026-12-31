@@ -1,19 +1,13 @@
-import { assert, type Mock } from 'vitest';
+import { assert } from 'vitest';
 import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
 import SideNavigation from './SideNavigation';
-import { useConfigContext } from '../context/ConfigContext';
 import { dispatchConfigs, getConfigs } from '../configs/configsStore';
 import { getPanels } from '../panels/panelStore';
 import { saveStoredConfigs, type SavedConfig } from '../storage/configStorage';
 import guiPkg from '../../package.json';
 import { GUI_VERSION } from '../utils/guiVersion';
 import { getSemverFromErgogenVersion } from '../utils/version';
-
-// Mock ConfigContext
-vi.mock('../context/ConfigContext', () => ({
-  useConfigContext: vi.fn(),
-}));
 
 const mockNavigate = vi.fn();
 vi.mock('react-router-dom', () => ({
@@ -46,19 +40,11 @@ describe('SideNavigation', () => {
   const saveConfigs = (configs: SavedConfig[]) =>
     saveStoredConfigs({ version: 2, activeConfigId: '1', configs });
 
-  const mockContextValue = {
-    selectConfig: vi.fn(),
-    duplicateConfig: vi.fn(),
-    deleteConfig: vi.fn(),
-    injectionInput: [],
-    setInjectionInput: vi.fn(),
-    setError: vi.fn(),
-  };
+  const savedNames = () => getConfigs().configs.map(({ name }) => name);
 
   beforeEach(() => {
     vi.clearAllMocks();
     saveConfigs(mockConfigs);
-    (useConfigContext as Mock).mockReturnValue(mockContextValue);
     window.confirm = vi.fn().mockReturnValue(true);
   });
 
@@ -102,6 +88,7 @@ describe('SideNavigation', () => {
     const newBtn = screen.getByRole('button', { name: /^new$/i });
     fireEvent.click(newBtn);
 
+    expect(getConfigs().activeConfigId).toBeNull();
     expect(mockNavigate).toHaveBeenCalledWith('/new');
   });
 
@@ -118,7 +105,7 @@ describe('SideNavigation', () => {
     const configItem = screen.getByText('Ergonomic Board');
     fireEvent.click(configItem);
 
-    expect(mockContextValue.selectConfig).toHaveBeenCalledWith('2');
+    expect(getConfigs().activeConfigId).toBe('2');
   });
 
   it('shows inline renaming and updates config name', async () => {
@@ -143,7 +130,11 @@ describe('SideNavigation', () => {
     assert(dupBtn);
     fireEvent.click(dupBtn);
 
-    expect(mockContextValue.duplicateConfig).toHaveBeenCalledWith('1');
+    expect(savedNames()).toEqual([
+      'Keyboard Alpha',
+      'Ergonomic Board',
+      'Keyboard Alpha (Copy)',
+    ]);
   });
 
   it('deletes a configuration with confirmation', () => {
@@ -155,7 +146,7 @@ describe('SideNavigation', () => {
     expect(window.confirm).toHaveBeenCalledWith(
       expect.stringContaining('Keyboard Alpha')
     );
-    expect(mockContextValue.deleteConfig).toHaveBeenCalledWith('1');
+    expect(savedNames()).toEqual(['Ergonomic Board']);
   });
 
   it('sorts configurations by updatedAt desc, then createdAt desc, then name asc', () => {
@@ -344,7 +335,7 @@ describe('SideNavigation', () => {
     );
 
     // Assert
-    expect(mockContextValue.deleteConfig).toHaveBeenCalledWith('1');
+    expect(savedNames()).toEqual(['Ergonomic Board']);
     expect(mockNavigate).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
   });

@@ -47,7 +47,7 @@ const registry = {
   autoGen3D: legacySwitch('autoGen3D', true),
   kicanvasPreview: legacySwitch('kicanvasPreview', true),
   stlPreview: legacySwitch('stlPreview', true),
-  /** Change it with `setAutorouting` of ConfigContext, which also stops the router. */
+  /** Change it with `setAutorouting` of src/hooks, which also stops the router. */
   autorouting: legacySwitch('autorouting', false),
   /** Consent, whose stored places and default src/utils/analytics.ts resolves. */
   sendUsageMetrics: {

@@ -104,7 +104,7 @@ const store = ({ configs, activeConfigId }: ConfigsState) =>
 /**
  * Applies an action, stores the result, and keeps a copy of a deleted
  * configuration. The caller must do the rest of the returned change. A component
- * calls the functions of ConfigContext instead, which do that.
+ * calls the functions of src/hooks/workspaceActions.ts instead, which do that.
  */
 export const dispatchConfigs = (action: ConfigsAction): ConfigsChange => {
   const current = getLoaded();
