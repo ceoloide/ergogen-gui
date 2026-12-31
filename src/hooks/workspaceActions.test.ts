@@ -150,34 +150,50 @@ describe('workspaceActions', () => {
     ]);
   });
 
-  it('keeps the routed boards of a preview with the configuration that saves it', async () => {
-    loadPreview('shared text');
-    await routeBoard();
+  it.each([
+    ['save', savePreviewConfig, 'shared text'],
+    ['edit', () => setConfigInput('edited text'), 'edited text'],
+  ])(
+    'keeps the routed boards of a preview with the configuration that its %s creates',
+    async (_, saveIt, text) => {
+      loadPreview('shared text');
+      await routeBoard();
 
-    savePreviewConfig();
+      saveIt();
 
-    const { activeConfigId, isPreview, configInput } = getConfigs();
-    expect({ isPreview, configInput }).toEqual({
-      isPreview: false,
-      configInput: 'shared text',
-    });
-    expect(routedNames()).toEqual(['board_routed']);
-    await vi.waitFor(async () =>
-      expect(await storedBoards(activeConfigId ?? '')).toEqual(['board_routed'])
-    );
-  });
+      const { activeConfigId, isPreview, configInput } = getConfigs();
+      expect({ isPreview, configInput }).toEqual({
+        isPreview: false,
+        configInput: text,
+      });
+      expect(routedNames()).toEqual(['board_routed']);
+      await vi.waitFor(async () =>
+        expect(await storedBoards(activeConfigId ?? '')).toEqual([
+          'board_routed',
+        ])
+      );
+    }
+  );
 
-  it('deletes the stored boards of a deleted configuration', async () => {
-    await routeBoard();
-    await vi.waitFor(async () =>
-      expect(await storedBoards('a')).toEqual(['board_routed'])
-    );
+  it.each<[string, () => void]>([
+    ['it is open', () => {}],
+    ['another one is open', () => selectConfig('b')],
+    ['a shared preview is open', () => loadPreview('shared text')],
+  ])(
+    'deletes the stored boards of a deleted configuration while %s',
+    async (_, open) => {
+      await routeBoard();
+      await vi.waitFor(async () =>
+        expect(await storedBoards('a')).toEqual(['board_routed'])
+      );
+      open();
 
-    deleteConfig('a');
+      deleteConfig('a');
 
-    expect(ids()).toEqual(['b']);
-    await vi.waitFor(async () => expect(await storedBoards('a')).toEqual([]));
-  });
+      expect(ids()).toEqual(['b']);
+      await vi.waitFor(async () => expect(await storedBoards('a')).toEqual([]));
+    }
+  );
 
   it('opens the document and then throws when the browser refuses to store it', () => {
     getConfigs();

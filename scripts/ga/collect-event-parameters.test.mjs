@@ -5,7 +5,7 @@ import {
   collectEventParameters,
 } from './collect-event-parameters.mjs';
 
-const CONTEXT_FILE = 'src/context/ConfigContext.tsx';
+const SETTINGS_FILE = 'src/hooks/useAppLifecycle.ts';
 const ANALYTICS_FILE = 'src/generation/generationAnalytics.ts';
 
 const scan = (text, relativeFile = 'src/example.tsx') =>
@@ -82,12 +82,12 @@ describe('collectFromSource', () => {
     `;
 
     // Act
-    const { calls, unresolved } = scan(text, CONTEXT_FILE);
+    const { calls, unresolved } = scan(text, SETTINGS_FILE);
 
     // Assert
     expect(calls[0].keys).toEqual(['debug']);
     expect(unresolved).toEqual([
-      `${CONTEXT_FILE}: trackEvent('probe', reportedSettings)`,
+      `${SETTINGS_FILE}: trackEvent('probe', reportedSettings)`,
     ]);
   });
 });

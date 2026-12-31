@@ -627,11 +627,49 @@ const journeyRules = {
   },
 };
 
+const noSetStateActionTypes = {
+  meta: {
+    type: 'problem',
+    docs: {
+      description:
+        'Forbid SetStateAction, also inside Dispatch, in the types that a module declares or exports. A type inside a function body is local, so it may use it.',
+    },
+    schema: [],
+  },
+  create(context) {
+    const localNames = new Set(['SetStateAction']);
+    return {
+      ImportSpecifier(node) {
+        if (node.imported.name === 'SetStateAction') {
+          localNames.add(node.local.name);
+        }
+      },
+      TSTypeReference(node) {
+        const { typeName } = node;
+        const isSetStateAction =
+          typeName.type === 'TSQualifiedName'
+            ? typeName.right.name === 'SetStateAction'
+            : localNames.has(typeName.name);
+        const isLocal = context.sourceCode
+          .getAncestors(node)
+          .some(({ type }) => type === 'BlockStatement');
+        if (!isSetStateAction || isLocal) return;
+        context.report({
+          node,
+          message:
+            'Do not declare or export a type with SetStateAction, which ties the callers to useState. Type the setter by the value it takes, such as "(preview: Preview) => void".',
+        });
+      },
+    };
+  },
+};
+
 export const ergogenPlugin = {
   rules: {
     'no-css-imports': noCssImports,
     'no-hardcoded-hex-colors': noHardcodedHexColors,
     'no-inline-eslint-config': noInlineEslintConfig,
+    'no-set-state-action-types': noSetStateActionTypes,
     'no-skipped-or-focused-tests': noSkippedOrFocusedTests,
     'require-suppression-reason': requireSuppressionReason,
     'styled-transient-props': styledTransientProps,

@@ -1,12 +1,4 @@
-import {
-  memo,
-  useEffect,
-  useRef,
-  useState,
-  ChangeEvent,
-  SetStateAction,
-  Dispatch,
-} from 'react';
+import { memo, useEffect, useRef, useState, ChangeEvent } from 'react';
 import styled from 'styled-components';
 import { useHotkeys } from 'react-hotkeys-hook';
 
@@ -332,7 +324,7 @@ const Ergogen = ({ pwaState }: ErgogenProps) => {
    * Wrapper function to set preview and hide downloads panel.
    * Only hides downloads panel on mobile (when showConfig is false).
    */
-  const handleSetPreview: Dispatch<SetStateAction<Preview>> = (newPreview) => {
+  const handleSetPreview = (newPreview: Preview) => {
     setPreviewKey(newPreview);
     if (!showConfig) {
       setPanels({ showDownloads: false });

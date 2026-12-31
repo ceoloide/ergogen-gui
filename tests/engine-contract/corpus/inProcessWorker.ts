@@ -81,7 +81,7 @@ const runWorkerRequest = (request: WorkerRequest): Promise<WorkerResponse> => {
   return result;
 };
 
-// Like ConfigContext `runGeneration`, parse YAML on the main thread and post
+// Like `startGeneration` of src/generation, parse YAML on the main thread and post
 // the raw text instead when parsing fails, so the engine reports the error.
 const parseLikeTheApp = (configText: string): string | object => {
   try {
