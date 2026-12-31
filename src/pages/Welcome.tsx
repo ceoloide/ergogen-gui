@@ -1,7 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import styled from 'styled-components';
-import { theme } from '../theme/theme';
 import { pruneConfigBackups } from '../configs/configsStore';
 import { useConfigs } from '../configs/useConfigs';
 import { generateNow, setGenerating } from '../generation/generationStore';
@@ -24,401 +22,20 @@ import ConflictResolutionDialog from '../molecules/ConflictResolutionDialog';
 import { trackError, trackEvent, classifyFileType } from '../utils/analytics';
 import { reportRejection } from '../utils/reportRejection';
 import { useInjectionConflictResolution } from '../hooks/useInjectionConflictResolution';
-import GithubIcon from '../atoms/GithubIcon';
-import CodebergIcon from '../atoms/CodebergIcon';
-import ForgejoIcon from '../atoms/ForgejoIcon';
-
-const Spinner = styled.div`
-  border: 3px solid rgba(255, 255, 255, 0.3);
-  border-radius: 50%;
-  border-top: 3px solid ${theme.colors.accent};
-  width: 1.2rem;
-  height: 1.2rem;
-  animation: spin 1s linear infinite;
-  display: inline-block;
-  vertical-align: middle;
-  margin-right: 0.5rem;
-
-  @keyframes spin {
-    0% {
-      transform: rotate(0deg);
-    }
-    100% {
-      transform: rotate(360deg);
-    }
-  }
-`;
-
-const WelcomePageWrapper = styled.div<{ $isDragging?: boolean }>`
-  background-color: ${theme.colors.background};
-  color: ${theme.colors.white};
-  flex-grow: 1;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  position: relative;
-  transition: border-color 0.2s ease;
-
-  ${(props) =>
-    props.$isDragging &&
-    `
-    border: 3px dashed ${theme.colors.accent};
-    border-radius: 8px;
-  `}
-`;
-
-const DropOverlay = styled.div<{ $isVisible: boolean }>`
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background-color: rgba(0, 0, 0, 0.5);
-  display: ${(props) => (props.$isVisible ? 'flex' : 'none')};
-  align-items: center;
-  justify-content: center;
-  z-index: 999;
-  pointer-events: none;
-`;
-
-const DropMessage = styled.div`
-  background-color: ${theme.colors.backgroundLight};
-  border: 3px dashed ${theme.colors.accent};
-  border-radius: 8px;
-  padding: 2rem;
-  font-size: ${theme.fontSizes.h3};
-  color: ${theme.colors.text};
-  text-align: center;
-`;
-
-const WelcomeContainer = styled.div`
-  padding: 2rem;
-  max-width: 1200px;
-  margin: 0 auto;
-  width: 100%;
-
-  @media (max-width: 640px) {
-    padding: 1rem 0.5rem;
-  }
-`;
-
-const Header = styled.h1`
-  font-size: ${theme.fontSizes.h1};
-  text-align: center;
-  margin-bottom: 1rem;
-`;
-
-const SubHeader = styled.p`
-  font-size: ${theme.fontSizes.lg};
-  text-align: center;
-  margin-bottom: 3rem;
-  color: ${theme.colors.textDark};
-`;
-
-const OptionsContainer = styled.div`
-  display: flex;
-  gap: 2rem;
-  margin-bottom: 3rem;
-  justify-content: center;
-  flex-wrap: wrap;
-
-  @media (max-width: 900px) {
-    flex-direction: column;
-    gap: 1.5rem;
-  }
-`;
-
-const OptionBox = styled.div`
-  background-color: ${theme.colors.backgroundLight};
-  padding: 2rem;
-  border-radius: 8px;
-  border: 1px solid ${theme.colors.border};
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-
-  @media (max-width: 900px) {
-    width: 100%;
-    padding: 1.5rem 1rem;
-  }
-
-  @media (min-width: 901px) {
-    max-width: 350px;
-  }
-
-  h2 {
-    margin-top: 0;
-    margin-bottom: 1rem;
-  }
-
-  p {
-    color: ${theme.colors.textDarker};
-    margin-bottom: 1.5rem;
-    flex-grow: 1;
-  }
-`;
-
-const RepoInputContainer = styled.div`
-  display: flex;
-  gap: 0.5rem;
-  width: 100%;
-  min-width: 0;
-
-  button {
-    flex-shrink: 0;
-  }
-`;
-
-const UnifiedInputGroup = styled.div`
-  display: flex;
-  align-items: stretch;
-  flex: 1;
-  min-width: 0;
-  background-color: ${theme.colors.backgroundLighter};
-  border: 1px solid ${theme.colors.border};
-  border-radius: 6px;
-  box-sizing: border-box;
-  transition: border-color 0.15s ease-in-out;
-
-  &:focus-within {
-    border-color: ${theme.colors.accent};
-  }
-`;
-
-const CustomDropdownContainer = styled.div`
-  position: relative;
-  display: flex;
-  align-items: center;
-  flex-shrink: 0;
-  user-select: none;
-`;
-
-const DropdownTrigger = styled.button`
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
-  background: transparent;
-  border: none;
-  padding: 0 0.5rem 0 0.75rem;
-  cursor: pointer;
-  height: 100%;
-  color: ${theme.colors.white};
-
-  transition: background-color 0.15s ease-in-out;
-  border-top-left-radius: 5px;
-  border-bottom-left-radius: 5px;
-
-  &:hover {
-    background-color: ${theme.colors.buttonHover};
-  }
-
-  &:disabled {
-    cursor: not-allowed;
-    opacity: 0.5;
-  }
-
-  svg {
-    width: 18px;
-    height: 18px;
-    display: block;
-  }
-
-  .material-symbols-outlined {
-    font-size: 18px;
-    color: ${theme.colors.textDarker};
-    display: block;
-    margin-right: -0.15rem;
-  }
-`;
-
-const DropdownDivider = styled.div`
-  width: 1px;
-  background-color: ${theme.colors.border};
-  margin: 0.75rem 0;
-  flex-shrink: 0;
-`;
-
-const UnifiedInput = styled.input`
-  flex: 1;
-  min-width: 0;
-  background: transparent;
-  border: none;
-  padding: 1rem 1rem 1rem 0.5rem;
-  color: ${theme.colors.text};
-  font-family: ${theme.fonts.body};
-  font-size: ${theme.fontSizes.base};
-  outline: none;
-
-  &::selection {
-    background-color: ${theme.colors.accent};
-    color: ${theme.colors.white};
-  }
-
-  &:disabled {
-    cursor: not-allowed;
-    opacity: 0.5;
-  }
-`;
-
-const DropdownMenu = styled.div`
-  position: absolute;
-  top: 105%;
-  left: 0;
-  background-color: ${theme.colors.backgroundLight};
-  border: 1px solid ${theme.colors.border};
-  border-radius: 6px;
-  padding: 0.25rem 0;
-  min-width: 130px;
-  z-index: 105;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
-`;
-
-const DropdownItem = styled.div<{ $active?: boolean }>`
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.6rem 0.75rem;
-  font-size: ${theme.fontSizes.bodySmall || '13px'};
-  color: ${({ $active }) =>
-    $active ? theme.colors.white : theme.colors.textDark};
-  background-color: ${({ $active }) =>
-    $active ? theme.colors.accent : 'transparent'};
-  cursor: pointer;
-
-  &:hover,
-  &:focus-visible {
-    background-color: ${({ $active }) =>
-      $active ? theme.colors.accent : theme.colors.backgroundLighter};
-    color: ${theme.colors.white};
-  }
-
-  svg {
-    width: 16px;
-    height: 16px;
-    color: currentColor;
-    display: block;
-  }
-`;
-
-const LoadButton = styled(Button)`
-  aspect-ratio: 1 / 1;
-  padding: 1rem;
-  box-sizing: border-box;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  border-radius: 0 5px 5px 0;
-  height: 100%;
-
-  &:active {
-    transform: none;
-    outline: none;
-  }
-
-  svg,
-  .material-symbols-outlined {
-    display: block;
-    font-size: 18px;
-  }
-
-  ${Spinner} {
-    margin-right: 0;
-  }
-`;
-
-const HiddenFileInput = styled.input`
-  display: none;
-`;
-
-const ExamplesGrid = styled.div`
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
-  gap: 1.5rem;
-`;
-
-const ExampleCard = styled.div`
-  background-color: ${theme.colors.backgroundLight};
-  border-radius: 8px;
-  border: 1px solid ${theme.colors.border};
-  cursor: pointer;
-  transition:
-    transform 0.2s,
-    box-shadow 0.2s;
-  overflow: hidden;
-
-  &:hover {
-    transform: translateY(-5px);
-    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
-  }
-`;
-
-const ExampleImage = styled.img`
-  width: 100%;
-  height: 150px;
-  object-fit: contain;
-  padding: 8px;
-  box-sizing: border-box;
-  background-color: ${theme.colors.backgroundLighter};
-`;
-
-const ExampleName = styled.div`
-  padding: 1rem;
-  font-weight: ${theme.fontWeights.semiBold};
-  text-align: center;
-`;
-
-const ExampleSvgWrapper = styled.div`
-  width: 100%;
-  height: 150px;
-  padding: 8px;
-  box-sizing: border-box;
-  background-color: ${theme.colors.backgroundLighter};
-  display: flex;
-  align-items: center;
-  justify-content: center;
-
-  svg {
-    max-width: 100%;
-    max-height: 100%;
-    object-fit: contain;
-  }
-`;
-
-const FallbackIconContainer = styled.div`
-  width: 100%;
-  height: 150px;
-  box-sizing: border-box;
-  background-color: ${theme.colors.backgroundLighter};
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: ${theme.colors.textDarker};
-
-  .material-symbols-outlined {
-    font-size: 4rem;
-  }
-`;
-
-/** The providers of the menu `Repository provider source`, in its order. */
-const providerOptions: {
-  value: RepositoryProvider;
-  name: string;
-  Icon: React.ComponentType;
-}[] = [
-  { value: 'github', name: 'GitHub', Icon: GithubIcon },
-  { value: 'codeberg', name: 'Codeberg', Icon: CodebergIcon },
-  { value: 'forgejo', name: 'Forgejo', Icon: ForgejoIcon },
-];
-
-/**
- * A ref that focuses its element when the element mounts. It stays outside the
- * component because React calls a ref again when its identity changes.
- */
-const focusOnMount = (element: HTMLElement | null) => element?.focus();
+import WelcomeConfigurationCards from './WelcomeConfigurationCards';
+import WelcomeRepositoryOption from './WelcomeRepositoryOption';
+import {
+  DropMessage,
+  DropOverlay,
+  Header,
+  HiddenFileInput,
+  OptionBox,
+  OptionsContainer,
+  Spinner,
+  SubHeader,
+  WelcomeContainer,
+  WelcomePageWrapper,
+} from './Welcome.styles';
 
 const Welcome = () => {
   // Flatten the examples this build's engine can generate into a single list,
@@ -443,59 +60,7 @@ const Welcome = () => {
   const [shouldNavigate, setShouldNavigate] = useState(false);
 
   const dropdownRef = useRef<HTMLDivElement>(null);
-  const dropdownTriggerRef = useRef<HTMLButtonElement>(null);
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
-  const { name: selectedProviderName, Icon: SelectedProviderIcon } =
-    providerOptions.find(({ value }) => value === provider)!;
-
-  const closeDropdown = () => {
-    dropdownTriggerRef.current?.focus();
-    setIsDropdownOpen(false);
-  };
-
-  const chooseProvider = (value: RepositoryProvider) => {
-    setProvider(value);
-    closeDropdown();
-  };
-
-  const handleTriggerKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-      e.preventDefault();
-      setIsDropdownOpen(true);
-    }
-  };
-
-  const handleOptionKeyDown = (
-    e: React.KeyboardEvent<HTMLElement>,
-    value: RepositoryProvider
-  ) => {
-    // The browser then moves the focus from the trigger to the next control.
-    if (e.key === 'Tab') {
-      closeDropdown();
-      return;
-    }
-    const { previousElementSibling, nextElementSibling } = e.currentTarget;
-    switch (e.key) {
-      case 'ArrowDown':
-        (nextElementSibling as HTMLElement | null)?.focus();
-        break;
-      case 'ArrowUp':
-        (previousElementSibling as HTMLElement | null)?.focus();
-        break;
-      case 'Enter':
-      case ' ':
-        chooseProvider(value);
-        break;
-      case 'Escape':
-        closeDropdown();
-        break;
-      default:
-        return;
-    }
-    // Keeps the page from scrolling, and the key from pressing the trigger,
-    // which now has the focus.
-    e.preventDefault();
-  };
 
   const isMountedRef = useRef(true);
   const importRequestIdRef = useRef(0);
@@ -523,24 +88,6 @@ const Welcome = () => {
   }, []);
 
   const [isDragging, setIsDragging] = useState(false);
-
-  const handleRepoInputChange = (val: string) => {
-    setRepoInput(val);
-    if (val.includes('github.com/')) {
-      setProvider('github');
-    } else if (val.includes('codeberg.org/')) {
-      setProvider('codeberg');
-    } else if (val.startsWith('http://') || val.startsWith('https://')) {
-      setProvider('forgejo');
-    } else if (
-      val.includes('/') &&
-      !val.includes('github.com/') &&
-      !val.includes('codeberg.org/') &&
-      val.split('/')[0]?.includes('.')
-    ) {
-      setProvider('forgejo');
-    }
-  };
 
   // Use the injection conflict resolution hook
   const {
@@ -999,168 +546,30 @@ const Welcome = () => {
               )}
             </Button>
           </OptionBox>
-          <OptionBox>
-            <h2>From Repo</h2>
-            <p>
-              Link to a YAML config file on a Git provider (e.g. GitHub,
-              Codeberg, Forgejo), or simply a repository name like
-              &quot;user/repo&quot;.
-            </p>
-            <RepoInputContainer>
-              <UnifiedInputGroup>
-                <CustomDropdownContainer ref={dropdownRef}>
-                  <DropdownTrigger
-                    ref={dropdownTriggerRef}
-                    type="button"
-                    onClick={() => setIsDropdownOpen(!isDropdownOpen)}
-                    onKeyDown={handleTriggerKeyDown}
-                    disabled={isLoading}
-                    aria-label={`Repository provider source: ${selectedProviderName}`}
-                    aria-haspopup="listbox"
-                    aria-expanded={isDropdownOpen}
-                  >
-                    <SelectedProviderIcon />
-                    <span className="material-symbols-outlined">
-                      arrow_drop_down
-                    </span>
-                  </DropdownTrigger>
-                  {isDropdownOpen && (
-                    <DropdownMenu
-                      role="listbox"
-                      aria-label="Repository provider source"
-                    >
-                      {providerOptions.map(({ value, name, Icon }) => (
-                        <DropdownItem
-                          key={value}
-                          ref={value === provider ? focusOnMount : undefined}
-                          role="option"
-                          aria-selected={value === provider}
-                          tabIndex={-1}
-                          $active={value === provider}
-                          onClick={() => chooseProvider(value)}
-                          onKeyDown={(e) => handleOptionKeyDown(e, value)}
-                        >
-                          <Icon />
-                          {name}
-                        </DropdownItem>
-                      ))}
-                    </DropdownMenu>
-                  )}
-                </CustomDropdownContainer>
-                <DropdownDivider />
-                <UnifiedInput
-                  placeholder={
-                    provider === 'forgejo' ? 'host/user/repo' : 'user/repo'
-                  }
-                  value={repoInput}
-                  onChange={(e) => handleRepoInputChange(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (
-                      e.key === 'Enter' &&
-                      !isLoading &&
-                      repoInput.trim() !== ''
-                    ) {
-                      e.preventDefault();
-                      handleGitProvider();
-                    }
-                  }}
-                  disabled={isLoading}
-                  aria-label="Repository URL or path"
-                  data-testid="repo-input"
-                />
-                <LoadButton
-                  onClick={handleGitProvider}
-                  disabled={isLoading || !repoInput}
-                  aria-label="Load configuration from repository"
-                  data-testid="repo-load-button"
-                >
-                  {isRepoLoading ? (
-                    <Spinner />
-                  ) : (
-                    <span
-                      className="material-symbols-outlined"
-                      style={{ display: 'block' }}
-                    >
-                      cloud_download
-                    </span>
-                  )}
-                </LoadButton>
-              </UnifiedInputGroup>
-            </RepoInputContainer>
-          </OptionBox>
+          <WelcomeRepositoryOption
+            provider={provider}
+            onProviderChange={setProvider}
+            repoInput={repoInput}
+            onRepoInputChange={setRepoInput}
+            dropdownRef={dropdownRef}
+            isDropdownOpen={isDropdownOpen}
+            onDropdownOpenChange={setIsDropdownOpen}
+            isLoading={isLoading}
+            isRepoLoading={isRepoLoading}
+            onLoad={handleGitProvider}
+          />
         </OptionsContainer>
 
-        {latestConfigs.length > 0 && (
-          <>
-            <h2
-              style={{
-                textAlign: 'center',
-                marginBottom: '2rem',
-                fontSize: theme.fontSizes.h2,
-              }}
-            >
-              Pick up where you left
-            </h2>
-            <ExamplesGrid style={{ marginBottom: '3rem' }}>
-              {latestConfigs.map((cfg) => (
-                <ExampleCard
-                  key={cfg.id}
-                  onClick={() => {
-                    handleSelectSavedConfig(cfg.id).catch(reportLoadFailure);
-                  }}
-                  aria-label={`Load ${cfg.name} configuration`}
-                  data-testid={`saved-config-${cfg.name.toLowerCase().replace(/\s+/g, '-')}`}
-                >
-                  {cfg.previewSvg ? (
-                    <ExampleSvgWrapper
-                      dangerouslySetInnerHTML={{ __html: cfg.previewSvg }}
-                    />
-                  ) : (
-                    <FallbackIconContainer>
-                      <span className="material-symbols-outlined">
-                        keyboard_off
-                      </span>
-                    </FallbackIconContainer>
-                  )}
-                  <ExampleName>{cfg.name}</ExampleName>
-                </ExampleCard>
-              ))}
-            </ExamplesGrid>
-          </>
-        )}
-
-        {allExamples.length > 0 && (
-          <>
-            <h2
-              style={{
-                textAlign: 'center',
-                marginBottom: '2rem',
-                fontSize: theme.fontSizes.h2,
-              }}
-            >
-              Or start from an example
-            </h2>
-
-            <ExamplesGrid>
-              {allExamples.map((example) => (
-                <ExampleCard
-                  key={example.label}
-                  onClick={() => {
-                    handleSelectExample(example.value).catch(reportLoadFailure);
-                  }}
-                  aria-label={`Load ${example.label} example`}
-                  data-testid={`example-${example.label.toLowerCase().replace(/\s+/g, '-')}`}
-                >
-                  <ExampleImage
-                    src={`${import.meta.env.BASE_URL}images/previews/${example.label.toLowerCase().replace(/[\s()]/g, '_')}.svg`}
-                    alt={`${example.label} preview`}
-                  />
-                  <ExampleName>{example.label}</ExampleName>
-                </ExampleCard>
-              ))}
-            </ExamplesGrid>
-          </>
-        )}
+        <WelcomeConfigurationCards
+          latestConfigs={latestConfigs}
+          onSelectSavedConfig={(id) => {
+            handleSelectSavedConfig(id).catch(reportLoadFailure);
+          }}
+          examples={allExamples}
+          onSelectExample={(configValue) => {
+            handleSelectExample(configValue).catch(reportLoadFailure);
+          }}
+        />
       </WelcomeContainer>
     </WelcomePageWrapper>
   );
