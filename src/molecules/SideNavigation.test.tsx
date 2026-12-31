@@ -3,6 +3,7 @@ import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
 import SideNavigation from './SideNavigation';
 import { useConfigContext } from '../context/ConfigContext';
+import { getPanels } from '../panels/panelStore';
 import guiPkg from '../../package.json';
 import { GUI_VERSION } from '../utils/guiVersion';
 import { getSemverFromErgogenVersion } from '../utils/version';
@@ -48,7 +49,6 @@ describe('SideNavigation', () => {
     renameConfig: vi.fn().mockReturnValue(true),
     duplicateConfig: vi.fn(),
     deleteConfig: vi.fn(),
-    setIsBulkDownloadOpen: vi.fn(),
     injectionInput: [],
     setInjectionInput: vi.fn(),
     setError: vi.fn(),
@@ -108,7 +108,7 @@ describe('SideNavigation', () => {
     const downloadBtn = screen.getByRole('button', { name: /download all/i });
     fireEvent.click(downloadBtn);
 
-    expect(mockContextValue.setIsBulkDownloadOpen).toHaveBeenCalledWith(true);
+    expect(getPanels().isBulkDownloadOpen).toBe(true);
   });
 
   it('selects configuration when clicking on its name', () => {

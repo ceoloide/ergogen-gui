@@ -37,6 +37,7 @@ import {
   notify,
 } from '../notifications/notificationStore';
 import { useNotifications } from '../notifications/useNotifications';
+import { usePanels } from '../panels/usePanels';
 import { repositoryParameter } from '../utils/repositoryUrl';
 import type {
   WorkerRequest as ErgogenWorkerRequest,
@@ -290,16 +291,6 @@ type ContextProps = {
   hasRawResults: boolean;
   resultsVersion: number;
   setResultsVersion: Dispatch<SetStateAction<number>>;
-  showSettings: boolean;
-  setShowSettings: Dispatch<SetStateAction<boolean>>;
-  isBulkDownloadOpen: boolean;
-  setIsBulkDownloadOpen: Dispatch<SetStateAction<boolean>>;
-  showSideNav: boolean;
-  setShowSideNav: Dispatch<SetStateAction<boolean>>;
-  showConfig: boolean;
-  setShowConfig: Dispatch<SetStateAction<boolean>>;
-  showDownloads: boolean;
-  setShowDownloads: Dispatch<SetStateAction<boolean>>;
   debug: boolean;
   setDebug: Dispatch<SetStateAction<boolean>>;
   autoGen: boolean;
@@ -1183,11 +1174,7 @@ const ConfigContextProvider = ({
     initAnalytics();
   }, [sendUsageMetrics]);
 
-  const [showSettings, setShowSettings] = useState<boolean>(false);
-  const [isBulkDownloadOpen, setIsBulkDownloadOpen] = useState<boolean>(false);
-  const [showSideNav, setShowSideNav] = useState<boolean>(false);
-  const [showConfig, setShowConfig] = useState<boolean>(true);
-  const [showDownloads, setShowDownloads] = useState<boolean>(true);
+  const showSettings = usePanels((panels) => panels.showSettings);
   const [isGenerating, setIsGenerating] = useState<boolean>(false);
   const [workerReady, setWorkerReady] = useState<boolean>(false);
 
@@ -2294,16 +2281,6 @@ const ConfigContextProvider = ({
       hasRawResults: rawResults !== null,
       resultsVersion,
       setResultsVersion,
-      showSettings,
-      setShowSettings,
-      isBulkDownloadOpen,
-      setIsBulkDownloadOpen,
-      showSideNav,
-      setShowSideNav,
-      showConfig,
-      setShowConfig,
-      showDownloads,
-      setShowDownloads,
       debug,
       setDebug,
       autoGen,
@@ -2354,7 +2331,6 @@ const ConfigContextProvider = ({
       renameConfig,
       duplicateConfig,
       deleteConfig,
-      isBulkDownloadOpen,
       loadPreview,
       savePreviewConfig,
       handlePruneDeletedConfigs,
@@ -2370,14 +2346,6 @@ const ConfigContextProvider = ({
       rawResults,
       resultsVersion,
       setResultsVersion,
-      showSettings,
-      setShowSettings,
-      showSideNav,
-      setShowSideNav,
-      showConfig,
-      setShowConfig,
-      showDownloads,
-      setShowDownloads,
       debug,
       setDebug,
       autoGen,

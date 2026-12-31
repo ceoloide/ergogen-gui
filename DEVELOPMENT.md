@@ -624,12 +624,16 @@ logic, `src/workers` holds Web Workers, and `src/theme/theme.ts` defines theme
 tokens. `src/notifications` holds the messages that the banners show, in a store
 outside React. Show one with `notify` from
 `src/notifications/notificationStore.ts`, and read them with `useNotifications`.
+`src/panels` holds which panels are open, also in a store outside React. Open or
+close one with `setPanels` from `src/panels/panelStore.ts`, and read one with
+`usePanels((panels) => panels.showSettings)`, so that a component renders again
+only when that panel changes.
 `src/diagnostics` gives each error that the app reports a code. The
 [diagnostics page](docs/diagnostics.md) lists the codes and how to add one.
 
 ESLint enforces the layer order `types`, `theme`, `diagnostics`, `storage`,
-`utils`, `workers`, `notifications`, `hooks`, `context`, `atoms`, `molecules`,
-`organisms`, and `pages`.
+`utils`, `workers`, `notifications`, `panels`, `hooks`, `context`, `atoms`,
+`molecules`, `organisms`, and `pages`.
 `import/no-restricted-paths` checks that a folder in `src` imports only from the
 folders before it. When code in two layers needs the same thing, move it to the
 earlier layer, such as a shared type to `src/types`. `LAYER_EXCEPTIONS` in

@@ -12,6 +12,8 @@ import {
   ConfigContextProvider,
   useConfigContext,
 } from './context/ConfigContext';
+import { setPanels } from './panels/panelStore';
+import { usePanels } from './panels/usePanels';
 import { getConfigFromHash, type ShareableConfig } from './utils/share';
 import ConflictResolutionDialog from './molecules/ConflictResolutionDialog';
 import { useInjectionConflictResolution } from './hooks/useInjectionConflictResolution';
@@ -639,33 +641,14 @@ const AppContent = ({
           data-testid="conflict-dialog"
         />
       )}
-      {configContext?.isBulkDownloadOpen && (
-        <BulkDownloadDialog
-          isOpen={configContext.isBulkDownloadOpen}
-          configs={configContext.configs}
-          injections={configContext.injectionInput}
-          debug={configContext.debug}
-          stlPreview={configContext.stlPreview}
-          autorouting={configContext.autorouting}
-          isPreview={configContext.isPreview}
-          activeConfigId={configContext.activeConfigId ?? undefined}
-          routedPcbs={configContext.routedPcbs}
-          autoroutingSettings={configContext.autoroutingSettings}
-          onClose={() => configContext.setIsBulkDownloadOpen(false)}
-          data-testid="bulk-download-dialog"
-        />
-      )}
+      <BulkDownloadPanel />
       <Header onUpdate={onUpdate} />
       <LoadingBar
         visible={configContext?.isGenerating ?? false}
         data-testid="loading-bar"
       />
       <Banners />
-      <SideNavigation
-        isOpen={configContext?.showSideNav ?? false}
-        onClose={() => configContext?.setShowSideNav(false)}
-        data-testid="side-navigation"
-      />
+      <SideNavigationPanel />
       <PageWrapper>
         <Routes>
           <Route
@@ -704,6 +687,39 @@ const AppContent = ({
     </>
   );
 };
+
+// Each of these reads its panel itself, so that opening it does not render
+// AppContent, and with it the whole page, again.
+const BulkDownloadPanel = () => {
+  const configContext = useConfigContext();
+  const isOpen = usePanels((panels) => panels.isBulkDownloadOpen);
+  if (!configContext || !isOpen) return null;
+
+  return (
+    <BulkDownloadDialog
+      isOpen
+      configs={configContext.configs}
+      injections={configContext.injectionInput}
+      debug={configContext.debug}
+      stlPreview={configContext.stlPreview}
+      autorouting={configContext.autorouting}
+      isPreview={configContext.isPreview}
+      activeConfigId={configContext.activeConfigId ?? undefined}
+      routedPcbs={configContext.routedPcbs}
+      autoroutingSettings={configContext.autoroutingSettings}
+      onClose={() => setPanels({ isBulkDownloadOpen: false })}
+      data-testid="bulk-download-dialog"
+    />
+  );
+};
+
+const SideNavigationPanel = () => (
+  <SideNavigation
+    isOpen={usePanels((panels) => panels.showSideNav)}
+    onClose={() => setPanels({ showSideNav: false })}
+    data-testid="side-navigation"
+  />
+);
 
 const PageWrapper = styled.div`
   flex-grow: 1;

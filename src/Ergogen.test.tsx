@@ -1,9 +1,10 @@
 import { assert, type Mock } from 'vitest';
 import React from 'react';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { act, render, screen, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import Ergogen from './Ergogen';
 import { useConfigContext } from './context/ConfigContext';
+import { setPanels } from './panels/panelStore';
 import { useHotkeys } from 'react-hotkeys-hook';
 import { DEFAULT_AUTOROUTING_SETTINGS } from './utils/jlcpcbRules';
 
@@ -136,14 +137,6 @@ describe('Ergogen Subheader Buttons', () => {
     stlPreview: false,
     isGenerating: false,
     isJscadConverting: false,
-    showSettings: false,
-    showSideNav: false,
-    showConfig: true,
-    showDownloads: false,
-    setShowSettings: vi.fn(),
-    setShowSideNav: vi.fn(),
-    setShowConfig: vi.fn(),
-    setShowDownloads: vi.fn(),
     generateNow: vi.fn().mockResolvedValue(undefined),
   };
 
@@ -173,9 +166,9 @@ describe('Ergogen Subheader Buttons', () => {
   });
 
   it('renders mobile archive button and triggers download archive logic on click when showConfig is false', () => {
+    setPanels({ showConfig: false });
     (useConfigContext as Mock).mockReturnValue({
       ...mockContextValue,
-      showConfig: false,
       results: { canonical: 'canonical_yaml' },
     });
     render(<Ergogen />);
@@ -193,6 +186,45 @@ describe('Ergogen Subheader Buttons', () => {
   });
 });
 
+describe('Ergogen panels', () => {
+  beforeEach(() => {
+    (useConfigContext as Mock).mockReturnValue({ results: null });
+  });
+
+  it('gives a chosen output the room of the downloads when the outputs replace the configuration', () => {
+    // Arrange
+    render(<Ergogen />);
+    // Only the phone layout shows this button, so CSS hides it here.
+    fireEvent.click(screen.getByLabelText('Show outputs panel'));
+
+    // Act
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Select Custom Preview' })
+    );
+
+    // Assert
+    expect(screen.getByLabelText('Show downloads panel')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Select Custom Preview' })
+    ).not.toBeInTheDocument();
+  });
+
+  it('keeps the downloads beside a chosen output while the configuration shows', () => {
+    // Arrange
+    render(<Ergogen />);
+
+    // Act
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Select Custom Preview' })
+    );
+
+    // Assert
+    expect(
+      screen.getByRole('button', { name: 'Select Custom Preview' })
+    ).toBeInTheDocument();
+  });
+});
+
 describe('Ergogen failures of work that a button starts', () => {
   const setError = vi.fn();
 
@@ -203,11 +235,11 @@ describe('Ergogen failures of work that a button starts', () => {
   it('shows an error when the archive cannot be created', async () => {
     // Arrange
     mockCreateZip.mockRejectedValueOnce(new Error('Out of memory'));
+    setPanels({ showConfig: false });
     (useConfigContext as Mock).mockReturnValue({
       configInput: 'points: {}',
       injectionInput: [],
       results: { canonical: 'canonical_yaml' },
-      showConfig: false,
       setError,
     });
     render(<Ergogen />);
@@ -231,7 +263,6 @@ describe('Ergogen failures of work that a button starts', () => {
       configInput: 'points: {}',
       injectionInput: [],
       results: null,
-      showConfig: true,
       generateNow: vi.fn().mockRejectedValue(new Error('Invalid request')),
       setError,
     });
@@ -266,14 +297,6 @@ describe('Ergogen preview_loaded tracking', () => {
     stlPreview: false,
     isGenerating: false,
     isJscadConverting: false,
-    showSettings: false,
-    showSideNav: false,
-    showConfig: true,
-    showDownloads: false,
-    setShowSettings: vi.fn(),
-    setShowSideNav: vi.fn(),
-    setShowConfig: vi.fn(),
-    setShowDownloads: vi.fn(),
     generateNow: vi.fn().mockResolvedValue(undefined),
   };
 
@@ -370,22 +393,15 @@ describe('Ergogen Privacy settings', () => {
     stlPreview: false,
     isGenerating: false,
     isJscadConverting: false,
-    showSettings: true,
-    showSideNav: false,
-    showConfig: true,
-    showDownloads: false,
     sendUsageMetrics: true,
     setSendUsageMetrics: vi.fn(),
-    setShowSettings: vi.fn(),
-    setShowSideNav: vi.fn(),
-    setShowConfig: vi.fn(),
-    setShowDownloads: vi.fn(),
     generateNow: vi.fn().mockResolvedValue(undefined),
   };
 
   beforeEach(() => {
     vi.clearAllMocks();
     (useConfigContext as Mock).mockReturnValue(settingsContext);
+    setPanels({ showSettings: true });
   });
 
   afterEach(() => {
@@ -465,14 +481,6 @@ describe('Ergogen realtime editor input, shortcut gating, and pure preview resol
     stlPreview: false,
     isGenerating: false,
     isJscadConverting: false,
-    showSettings: false,
-    showSideNav: false,
-    showConfig: true,
-    showDownloads: true,
-    setShowSettings: vi.fn(),
-    setShowSideNav: vi.fn(),
-    setShowConfig: vi.fn(),
-    setShowDownloads: vi.fn(),
     generateNow: vi.fn().mockResolvedValue(undefined),
   };
 
@@ -531,10 +539,7 @@ describe('Ergogen realtime editor input, shortcut gating, and pure preview resol
     expect(realtimeContext.generateNow).not.toHaveBeenCalled();
 
     // Archive and Share both use realtime input
-    (useConfigContext as Mock).mockReturnValue({
-      ...realtimeContext,
-      showConfig: false,
-    });
+    act(() => setPanels({ showConfig: false }));
     render(<Ergogen />);
     const [downloadButton] = screen.getAllByTestId(
       'mobile-download-outputs-button'
@@ -549,10 +554,7 @@ describe('Ergogen realtime editor input, shortcut gating, and pure preview resol
       false
     );
 
-    (useConfigContext as Mock).mockReturnValue({
-      ...realtimeContext,
-      showConfig: true,
-    });
+    act(() => setPanels({ showConfig: true }));
     render(<Ergogen />);
     const [shareButton] = screen.getAllByTestId('mobile-share-button');
     assert(shareButton);
@@ -629,10 +631,6 @@ describe('Ergogen autorouting', () => {
     isGenerating: false,
     isJscadConverting: false,
     isRouting: false,
-    showSettings: true,
-    showSideNav: false,
-    showConfig: true,
-    showDownloads: true,
     sendUsageMetrics: true,
     autorouting: false,
     autoroutingSettings: DEFAULT_AUTOROUTING_SETTINGS,
@@ -640,10 +638,6 @@ describe('Ergogen autorouting', () => {
     setAutoroutingSettings: vi.fn(),
     resetAutoroutingSettings: vi.fn(),
     setSendUsageMetrics: vi.fn(),
-    setShowSettings: vi.fn(),
-    setShowSideNav: vi.fn(),
-    setShowConfig: vi.fn(),
-    setShowDownloads: vi.fn(),
     generateNow: vi.fn().mockResolvedValue(undefined),
   };
 
@@ -654,6 +648,7 @@ describe('Ergogen autorouting', () => {
   it('offers autorouting as an experimental setting, off, without its rules', () => {
     // Arrange
     (useConfigContext as Mock).mockReturnValue(autoroutingContext);
+    setPanels({ showSettings: true });
     render(<Ergogen />);
 
     // Act
@@ -679,6 +674,7 @@ describe('Ergogen autorouting', () => {
       ...autoroutingContext,
       autorouting: true,
     });
+    setPanels({ showSettings: true });
     render(<Ergogen />);
 
     // Act
@@ -706,6 +702,7 @@ describe('Ergogen autorouting', () => {
       autorouting: true,
       autoGen3D: false,
     });
+    setPanels({ showSettings: true });
     render(<Ergogen />);
 
     // Assert
@@ -719,12 +716,11 @@ describe('Ergogen autorouting', () => {
     const results = { pcbs: { board: 'pcb', board_routed: ROUTED_BOARD } };
     (useConfigContext as Mock).mockReturnValue({
       ...autoroutingContext,
-      showSettings: false,
-      showConfig: false,
       autorouting: true,
       isRouting: true,
       results,
     });
+    setPanels({ showConfig: false });
     render(<Ergogen />);
     // Only the phone layout shows this button, so CSS hides it here.
     const archive = screen.getByLabelText(
@@ -758,7 +754,6 @@ describe('Ergogen autorouting', () => {
       // Arrange
       const context = {
         ...autoroutingContext,
-        showSettings: false,
         autorouting: true,
       };
       (useConfigContext as Mock).mockReturnValue({
@@ -791,7 +786,6 @@ describe('Ergogen autorouting', () => {
     // Arrange
     const context = {
       ...autoroutingContext,
-      showSettings: false,
       autorouting: true,
     };
     (useConfigContext as Mock).mockReturnValue({

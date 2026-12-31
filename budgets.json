@@ -24,7 +24,7 @@
     "message": "Check the shape with a type guard that returns `value is T`, and use the narrowed value."
   },
   "by_test_id": {
-    "ceiling": 172,
+    "ceiling": 167,
     "message": "Query by role, label, or text instead, such as getByRole('button', { name: 'Save' }), and give the element an accessible name if it lacks one."
   },
   "data_testid_attributes": {
