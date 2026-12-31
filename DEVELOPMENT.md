@@ -1729,7 +1729,7 @@ follows:
 switch calls it again when toggled. Analytics follow these rules:
 
 - **No tag ID disables analytics.** Without `VITE_GTAG_ID`, the app never loads
-  the analytics script, and minification removes the loader. `src/Ergogen.tsx`
+  the analytics script, and minification removes the loader. `src/ErgogenSettings.tsx`
   then shows **Send Usage Metrics** off and disabled with an explanation,
   regardless of stored consent.
 - **Consent resolution.** The app uses the first match among these sources:

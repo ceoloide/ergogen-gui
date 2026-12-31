@@ -1,12 +1,9 @@
-import { memo, useEffect, useRef, useState, ChangeEvent } from 'react';
-import styled from 'styled-components';
+import { useEffect, useRef, useState, ChangeEvent } from 'react';
 import { useHotkeys } from 'react-hotkeys-hook';
 
-import ConfigEditor from './molecules/ConfigEditor';
 import InjectionEditor from './molecules/InjectionEditor';
 import Downloads from './molecules/Downloads';
 import Injections from './molecules/Injections';
-import FilePreview from './molecules/FilePreview';
 import ResizablePanel from './molecules/ResizablePanel';
 import { Preview } from './types/preview';
 
@@ -17,7 +14,6 @@ import { generateNow } from './generation/generationStore';
 import { useGeneration } from './generation/useGeneration';
 import { getInjections, setInjections } from './hooks/injectionStore';
 import { useInjections } from './hooks/useInjections';
-import { setAutorouting } from './hooks/workspaceActions';
 import { showError } from './notifications/notificationStore';
 import { setPanels } from './panels/panelStore';
 import { usePanels } from './panels/usePanels';
@@ -27,39 +23,35 @@ import { previewKind, resolvePreview } from './utils/preview';
 import { isMacOS } from './utils/platform';
 import Input from './atoms/Input';
 import { Injection } from './atoms/InjectionRow';
-import GenOption from './atoms/GenOption';
 import OutlineIconButton from './atoms/OutlineIconButton';
 import GrowButton from './atoms/GrowButton';
 import Title from './atoms/Title';
-import { theme } from './theme/theme';
-import { SettingsCard, SettingsGroupTitle } from './atoms/SettingsLayout';
-import OfflineOption from './atoms/OfflineOption';
 import type { PwaState } from './App';
 
 import { classifyInjectionType, trackEvent } from './utils/analytics';
-import { DEFAULT_AUTOROUTING_SETTINGS } from './utils/jlcpcbRules';
 import { reportRejection } from './utils/reportRejection';
 import ShareDialog from './molecules/ShareDialog';
-import AutoroutingSettingsPanel from './molecules/AutoroutingSettingsPanel';
 import { createZip } from './utils/zip';
-
-// Shortcut key sub-label styled component
-const ShortcutKey = styled.span`
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background: ${theme.colors.accentSecondary};
-  border-radius: 6px;
-  padding: 0 0.5em;
-  margin-left: 1em;
-  font-family: ${theme.fonts.body};
-  font-size: ${theme.fontSizes.bodySmall};
-  height: 1.7em;
-  min-width: 2.2em;
-  color: ${theme.colors.white};
-  box-sizing: border-box;
-  user-select: none;
-`;
+import ErgogenSettings from './ErgogenSettings';
+import {
+  ButtonContainer,
+  EditorContainer,
+  ErgogenWrapper,
+  FlexContainer,
+  GenerateIconButton,
+  MobileCloseButton,
+  MobileEditorHeader,
+  NestedRightPane,
+  RightPane,
+  ScrollablePanelContainer,
+  SettingsPaneContainer,
+  ShortcutKey,
+  Spacer,
+  StyledConfigEditor,
+  StyledFilePreview,
+  SubHeaderContainer,
+  SubHeaderResponsiveIconButton,
+} from './Ergogen.styles';
 
 // Utility to get the correct shortcut for the user's OS
 function getShortcutLabel() {
@@ -69,227 +61,6 @@ function getShortcutLabel() {
     </>
   );
 }
-
-/**
- * A container for a sub-header, designed to be displayed on smaller screens.
- */
-const SubHeaderContainer = styled.div`
-  width: 100%;
-  height: 3em;
-  display: none;
-  align-items: center;
-  border-bottom: 1px solid ${theme.colors.border};
-  flex-direction: row;
-  gap: 10px;
-  padding: 0 1rem;
-  flex-shrink: 0;
-
-  @media (max-width: 639px) {
-    display: flex;
-    padding: 0 0.5rem;
-  }
-`;
-
-/**
- * A spacer component that grows to fill available space in a flex container.
- */
-const Spacer = styled.div`
-  flex-grow: 1;
-`;
-
-const SubHeaderResponsiveIconButton = styled(OutlineIconButton)`
-  display: none;
-
-  @media (max-width: 475px) {
-    display: flex;
-  }
-`;
-
-/**
- * A styled button with a green background, used for primary actions on mobile.
- */
-const GenerateIconButton = styled.button`
-  background-color: ${theme.colors.accentSecondary};
-  transition: background-color 0.15s ease-in-out;
-  border: none;
-  border-radius: 6px;
-  color: white;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  text-decoration: none;
-  cursor: pointer;
-  height: 34px;
-  font-family: ${theme.fonts.body};
-  padding: 8px 12px !important;
-
-  .material-symbols-outlined {
-    font-size: ${theme.fontSizes.iconMedium} !important;
-  }
-
-  &:hover {
-    background-color: ${theme.colors.accentDark};
-  }
-`;
-
-/**
- * A container for editor components, ensuring it fills available space.
- */
-const EditorContainer = styled.div`
-  position: relative;
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-  flex-grow: 1;
-`;
-
-/**
- * A container for action buttons, hidden on smaller screens.
- */
-const ButtonContainer = styled.div`
-  display: flex;
-  gap: 10px;
-  align-items: stretch;
-  padding: 10px;
-
-  @media (max-width: 639px) {
-    display: none;
-  }
-`;
-
-/**
- * The main wrapper for the entire Ergogen application UI.
- */
-const ErgogenWrapper = styled.div`
-  display: flex;
-  flex-direction: column;
-  flex-grow: 1;
-  height: 100%;
-  overflow: hidden;
-  padding: 0;
-`;
-
-/**
- * A styled version of the FilePreview component.
- */
-const StyledFilePreview = styled(FilePreview)`
-  height: 100%;
-`;
-
-const ScrollablePanelContainer = styled.div`
-  height: 100%;
-  overflow-y: auto;
-`;
-
-/**
- * A styled version of the ConfigEditor component. The memo keeps the editor
- * from rendering again when a panel beside it opens or closes.
- */
-const StyledConfigEditor = memo(styled(ConfigEditor)`
-  position: relative;
-  flex-grow: 1;
-  min-height: 0;
-`);
-
-const OptionContainer = styled.div`
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  width: 100%;
-`;
-
-const SettingsPaneContainer = styled.div`
-  height: 100%;
-  overflow-y: auto;
-  padding: 0.5rem;
-
-  @media (min-width: 640px) {
-    padding: 1rem;
-  }
-`;
-
-const OptionHint = styled.p`
-  margin: 0;
-  padding: 0 1rem 0.75rem;
-  color: ${theme.colors.textDarker};
-  font-size: ${theme.fontSizes.sm};
-  line-height: 1.4;
-`;
-
-const MobileEditorHeader = styled.div`
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-
-  @media (min-width: 640px) {
-    display: none;
-  }
-`;
-
-const MobileCloseButton = styled.button`
-  background: none;
-  border: none;
-  color: ${theme.colors.textDark};
-  cursor: pointer;
-  padding: 0.5rem;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 4px;
-  transition:
-    background-color 0.15s ease-in-out,
-    color 0.15s ease-in-out;
-
-  .material-symbols-outlined {
-    font-size: ${theme.fontSizes.iconLarge};
-  }
-
-  &:hover {
-    background-color: ${theme.colors.buttonHover};
-    color: ${theme.colors.text};
-  }
-
-  @media (min-width: 640px) {
-    display: none;
-  }
-`;
-
-/**
- * A container for the right pane that takes remaining space.
- */
-const RightPane = styled.div<{ $fullWidth?: boolean }>`
-  position: relative;
-  flex: 1;
-  min-width: 0;
-  height: 100%;
-  display: flex;
-  flex-direction: row;
-
-  @media (max-width: 639px) {
-    width: ${(props) => (props.$fullWidth ? '100%' : 'auto')};
-  }
-`;
-
-/**
- * A container for nested right pane content.
- */
-const NestedRightPane = styled.div`
-  position: relative;
-  flex: 1;
-  min-width: 0;
-  height: 100%;
-`;
-
-/**
- * A flex container that allows its children to wrap and grow.
- */
-const FlexContainer = styled.div`
-  display: flex;
-  height: 100%;
-  min-height: 0;
-  width: 100%;
-`;
 
 /**
  * The main component of the Ergogen application.
@@ -357,20 +128,8 @@ const Ergogen = ({ pwaState }: ErgogenProps) => {
   const showSettings = usePanels((panels) => panels.showSettings);
   const showConfig = usePanels((panels) => panels.showConfig);
   const showDownloads = usePanels((panels) => panels.showDownloads);
-  const [debug, setDebug] = useSetting('debug');
-  const [autoGen, setAutoGen] = useSetting('autoGen');
-  const [autoGen3D, setAutoGen3D] = useSetting('autoGen3D');
-  const [kicanvasPreview, setKicanvasPreview] = useSetting('kicanvasPreview');
-  const [stlPreview, setStlPreview] = useSetting('stlPreview');
-  const [autorouting] = useSetting('autorouting');
-  const [autoroutingSettings, setAutoroutingSettings] = useSetting(
-    'autoroutingSettings'
-  );
-  const [sendUsageMetrics, setSendUsageMetrics] =
-    useSetting('sendUsageMetrics');
-  // Without a build-time GA4 tag ID, analytics never loads, so the Privacy
-  // switch would only suggest collection that cannot happen.
-  const hasAnalyticsTagId = Boolean(import.meta.env.VITE_GTAG_ID);
+  const [debug] = useSetting('debug');
+  const [stlPreview] = useSetting('stlPreview');
 
   // Track screen size changes
   useEffect(() => {
@@ -755,123 +514,7 @@ const Ergogen = ({ pwaState }: ErgogenProps) => {
                 }}
               >
                 <SettingsPaneContainer>
-                  <OptionContainer>
-                    <SettingsGroupTitle>General</SettingsGroupTitle>
-                    <SettingsCard>
-                      <GenOption
-                        optionId={'autogen'}
-                        label={'Auto-generate'}
-                        description={
-                          'Automatically generate new outputs and update previews on changes.'
-                        }
-                        setSelected={setAutoGen}
-                        checked={autoGen}
-                        aria-label="Enable auto-generate"
-                      />
-                      <GenOption
-                        optionId={'autogen3d'}
-                        label={'Auto-generate PCB & 3D'}
-                        description={
-                          'Build 3D models and PCB files during generation (can be slow).'
-                        }
-                        setSelected={setAutoGen3D}
-                        checked={autoGen3D}
-                        aria-label="Enable auto-generate PCB and 3D (slow)"
-                      />
-                      <GenOption
-                        optionId={'debug'}
-                        label={'Debug'}
-                        description={'Include debug files in the outputs.'}
-                        setSelected={setDebug}
-                        checked={debug}
-                        aria-label="Enable debug mode"
-                      />
-                    </SettingsCard>
-
-                    <SettingsGroupTitle>
-                      Previews (Experimental)
-                    </SettingsGroupTitle>
-                    <SettingsCard>
-                      <GenOption
-                        optionId={'kicanvasPreview'}
-                        label={'KiCad Preview'}
-                        description={
-                          'Render interactive PCB layouts using KiCanvas.'
-                        }
-                        setSelected={setKicanvasPreview}
-                        checked={kicanvasPreview}
-                        aria-label="Enable KiCad preview (experimental)"
-                      />
-                      <GenOption
-                        optionId={'stlPreview'}
-                        label={'STL Preview'}
-                        description={'Render 3D preview of generated cases.'}
-                        setSelected={setStlPreview}
-                        checked={stlPreview}
-                        aria-label="Enable STL preview (experimental)"
-                      />
-                    </SettingsCard>
-
-                    <SettingsGroupTitle>Experimental</SettingsGroupTitle>
-                    <SettingsCard>
-                      <GenOption
-                        optionId={'autorouting'}
-                        label={'Autorouting'}
-                        description={
-                          'Route the tracks of a KiCad 8 PCB in your browser, on demand, with the Autoroute button of the PCB in Outputs.'
-                        }
-                        setSelected={setAutorouting}
-                        checked={autorouting}
-                        aria-label="Enable autorouting (experimental)"
-                      />
-                      {autorouting && !autoGen3D && (
-                        <OptionHint>
-                          With Auto-generate PCB &amp; 3D off, PCBs to route
-                          come only from Generate.
-                        </OptionHint>
-                      )}
-                    </SettingsCard>
-                    {autorouting && (
-                      <AutoroutingSettingsPanel
-                        settings={autoroutingSettings}
-                        onChange={setAutoroutingSettings}
-                        onReset={() =>
-                          setAutoroutingSettings(DEFAULT_AUTOROUTING_SETTINGS)
-                        }
-                      />
-                    )}
-
-                    <SettingsGroupTitle>Privacy</SettingsGroupTitle>
-                    <SettingsCard>
-                      <GenOption
-                        optionId={'sendUsageMetrics'}
-                        label={'Send Usage Metrics'}
-                        description={
-                          hasAnalyticsTagId
-                            ? 'Help improve Ergogen Web UI by sharing usage statistics and telemetry. Your configs are not sent.'
-                            : 'Unavailable: this copy of Ergogen Web UI was built without an analytics tag ID, so no usage statistics are sent.'
-                        }
-                        setSelected={setSendUsageMetrics}
-                        checked={hasAnalyticsTagId && sendUsageMetrics}
-                        disabled={!hasAnalyticsTagId}
-                        aria-label="Send usage metrics"
-                      />
-                    </SettingsCard>
-
-                    {pwaState && (
-                      <>
-                        <SettingsGroupTitle>Offline</SettingsGroupTitle>
-                        <SettingsCard>
-                          <OfflineOption
-                            isAvailable={pwaState.isAvailable}
-                            isInstalled={pwaState.isInstalled}
-                            isInstalling={pwaState.isInstalling}
-                            onInstall={pwaState.onInstall}
-                          />
-                        </SettingsCard>
-                      </>
-                    )}
-                  </OptionContainer>
+                  <ErgogenSettings pwaState={pwaState} />
                   <Injections
                     setInjectionToEdit={setInjectionToEdit}
                     deleteInjection={handleDeleteInjection}
