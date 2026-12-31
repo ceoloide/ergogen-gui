@@ -646,6 +646,14 @@ which is up to date as soon as an action returns. A component changes the state
 with the functions of `ConfigContext`, such as `selectConfig`, which also clear
 the outputs and keep the routed boards. Only `renameConfig` and
 `updateRealtimeConfigInput`, which affect nothing else, come from the store.
+`src/generation` holds the current [generation](#generation) and its results, in
+a store outside React. `src/generation/generationReducer.ts` is a pure reducer
+with every transition, and `src/generation/generationStore.ts` runs the Ergogen
+worker, sends it each request, drops late answers, and shows the messages. Read
+a part of the state with `useGeneration(({ results }) => results)`, or outside a
+render with `getGeneration()`. `ConfigContext` still decides when to generate,
+runs the STL worker, and reports the analytics, so a component calls its
+`generateNow`.
 `src/routing` holds the routed boards and the queue of the
 [autorouter](#autorouter), in a store outside React.
 `src/routing/routingReducer.ts` is a pure reducer with every transition, and
@@ -661,7 +669,8 @@ off, and saves or deletes the stored boards with their configuration.
 
 ESLint enforces the layer order `types`, `theme`, `diagnostics`, `storage`,
 `utils`, `workers`, `notifications`, `settings`, `panels`, `configs`,
-`routing`, `hooks`, `context`, `atoms`, `molecules`, `organisms`, and `pages`.
+`generation`, `routing`, `hooks`, `context`, `atoms`, `molecules`, `organisms`,
+and `pages`.
 `import/no-restricted-paths` checks that a folder in `src` imports only from the
 folders before it. When code in two layers needs the same thing, move it to the
 earlier layer, such as a shared type to `src/types`. `LAYER_EXCEPTIONS` in
@@ -736,9 +745,8 @@ Configuration generation and preview updates work as follows:
   into 3D previews and STL files. `src/workers/workerFactory.ts` creates these
   workers and the autorouter worker (see [Autorouter](#autorouter)) so tests
   can mock `Worker`.
-- `src/context/ConfigContext.tsx` matches worker replies to the active
-  generation with `src/utils/generationSession.ts`, by request ID for
-  `ergogen.worker.ts` and by `configVersion` for `jscad.worker.ts`. It drops
+- `src/generation` matches worker replies to the active generation, by request
+  for `ergogen.worker.ts` and by `configVersion` for `jscad.worker.ts`. It drops
   late replies from older requests or other configurations. Background preview
   replies carry a `background-preview-<configId>` request ID and update only
   their own saved configuration.
@@ -748,7 +756,7 @@ Configuration generation and preview updates work as follows:
   results, so a duplicate request cannot clear a finished STL conversion. During
   render, `resolvePreview` in `src/utils/preview.ts` selects the active preview
   payload and uses `demo.svg` when the selected output is absent.
-- When `ergogen.worker.ts` fails to load or start, `ConfigContext` terminates it
+- When `ergogen.worker.ts` fails to load or start, `src/generation` terminates it
   and shows the error. Auto-generation leaves the error in place, and the next
   **Generate**, or any other `generateNow` call, starts a new worker.
 - Ergogen keeps injected footprints, templates, and outlines in a module-level

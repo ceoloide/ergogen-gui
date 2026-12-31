@@ -21,6 +21,7 @@ const LAYER_ORDER = [
   'settings',
   'panels',
   'configs',
+  'generation',
   'routing',
   'hooks',
   'context',

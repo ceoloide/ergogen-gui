@@ -5,25 +5,14 @@ export interface ActiveGeneration {
   isManual: boolean;
 }
 
-interface GenerationSessionState {
-  version: number;
+/** Which generation the answers and the results belong to. */
+export interface GenerationSession {
+  /** The generation that waits for the answer of the Ergogen worker. */
   active: ActiveGeneration | null;
+  /** The generation behind the current results, if none is active since. */
   settledVersion: number | null;
   settledRequestKey: string | null;
-  /**
-   * Stops the wait for the answer that the current generation needs next,
-   * which holds its outputs or their STL files.
-   */
-  cancelRequest: (() => void) | null;
 }
-
-export const createGenerationSession = (): GenerationSessionState => ({
-  version: 0,
-  active: null,
-  settledVersion: null,
-  settledRequestKey: null,
-  cancelRequest: null,
-});
 
 export const buildRequestKey = (
   config: string,
@@ -33,7 +22,7 @@ export const buildRequestKey = (
 ): string => JSON.stringify([config, injections, pointsonly, debug]);
 
 export const shouldSkipRequest = (
-  state: GenerationSessionState,
+  state: GenerationSession,
   requestKey: string,
   skipIfCurrent?: boolean,
   supersededByFullKey?: string
@@ -48,50 +37,8 @@ export const shouldSkipRequest = (
   );
 };
 
-/** Forgets the current generation and stops the wait for its answer. */
-export const failActiveGeneration = (state: GenerationSessionState): void => {
-  state.cancelRequest?.();
-  state.cancelRequest = null;
-  state.active = null;
-  state.settledVersion = null;
-  state.settledRequestKey = null;
-};
-
-export const invalidateSession = (state: GenerationSessionState): void => {
-  failActiveGeneration(state);
-  state.version += 1;
-};
-
-export const beginGeneration = (
-  state: GenerationSessionState,
-  params: Omit<ActiveGeneration, 'version'>
-): ActiveGeneration => {
-  invalidateSession(state);
-  const active: ActiveGeneration = { ...params, version: state.version };
-  state.active = active;
-  return active;
-};
-
-/**
- * Ends the wait for the outputs of `generation`. Returns whether it was still
- * the active one, because a generation that is not must change nothing.
- */
-export const settleGeneration = (
-  state: GenerationSessionState,
-  generation: ActiveGeneration,
-  succeeded: boolean
-): boolean => {
-  if (state.active !== generation) {
-    return false;
-  }
-  state.active = null;
-  state.settledVersion = succeeded ? generation.version : null;
-  state.settledRequestKey = succeeded ? generation.requestKey : null;
-  return true;
-};
-
 export const isActiveJscadVersion = (
-  state: GenerationSessionState,
+  state: GenerationSession,
   configVersion: number
 ): boolean =>
   state.active === null &&

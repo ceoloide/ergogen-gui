@@ -79,6 +79,8 @@ afterEach(resetPanels);
 afterEach(async () => {
   const { disconnectRouting } = await import('./routing/routingStore');
   disconnectRouting();
+  const { disconnectGeneration } = await import('./generation/generationStore');
+  disconnectGeneration();
   const { resetSettings } = await import('./settings/settingsStore');
   resetSettings();
   const { resetConfigs } = await import('./configs/configsStore');
