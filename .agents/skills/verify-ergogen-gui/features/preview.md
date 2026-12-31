@@ -21,7 +21,8 @@ PCB, or as a 3D model.
 - `preview-jscad` shows a case `<name>.jscad` as read-only text. Outputs lists
   it while `STL Preview` is off or `Debug` is on.
 - `preview-stl` shows a case `<name>.stl` as a 3D model while `STL Preview` is
-  on, which is the default.
+  on, which is the default. It frames the model again when the preview changes
+  size, until the user turns, pans, or zooms.
 - `preview-pcb` shows a PCB `<name>.kicad_pcb` in KiCanvas while
   `KiCad Preview` is on, which is the default, for a PCB in the format of
   KiCad 8 or later. It fills the panel, frames the board outline when it loads,
@@ -105,7 +106,9 @@ grows.
 `e2e/stl-preview.spec.ts` checks `preview-stl`: the preview of the STL of a
 case draws the model, and the wheel zooms in on it. With `?debug` in the
 address, the preview shows the orientation of the camera, which a sideways
-drag turns.
+drag turns. It also checks that the model stays framed when the window shrinks,
+and that a view that the user turned, panned, and zoomed stays when the window
+grows.
 
 ## Gotchas
 

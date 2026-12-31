@@ -148,15 +148,26 @@ const DebugDisplay: React.FC = () => {
 };
 
 /**
- * Component to fit camera to the model
+ * Component to fit camera to the model. It does so again each time the canvas
+ * changes size, until the user moves the camera. From then on the view of the
+ * user stays, until another model loads.
  */
 const CameraController: React.FC<{
   geometry: THREE.BufferGeometry | null;
 }> = ({ geometry }) => {
   const { camera, size } = useThree();
+  const controls = useThree(
+    (state) => state.controls as OrbitControlsImpl | null
+  );
+  /** The model whose view the user has moved, if any. */
+  const movedGeometryRef = React.useRef<THREE.BufferGeometry | null>(null);
 
   React.useEffect(() => {
-    if (geometry && geometry.boundingBox) {
+    if (
+      geometry &&
+      geometry.boundingBox &&
+      geometry !== movedGeometryRef.current
+    ) {
       const perspectiveCamera = camera as THREE.PerspectiveCamera;
       const box = geometry.boundingBox;
       const boxSize = box.getSize(new THREE.Vector3());
@@ -172,13 +183,10 @@ const CameraController: React.FC<{
         .applyEuler(customRotation)
         .normalize();
 
-      // Project box size onto camera's view plane
-      const cameraUp = new THREE.Vector3(0, 1, 0).applyEuler(
-        perspectiveCamera.rotation
-      );
-      const cameraRight = new THREE.Vector3(1, 0, 0).applyEuler(
-        perspectiveCamera.rotation
-      );
+      // Project box size onto the view plane of the fitted camera, as the
+      // current one may still have the orientation that the user chose
+      const cameraUp = new THREE.Vector3(0, 1, 0).applyEuler(customRotation);
+      const cameraRight = new THREE.Vector3(1, 0, 0).applyEuler(customRotation);
 
       const projectedWidth =
         Math.abs(boxSize.x * cameraRight.x) +
@@ -203,8 +211,20 @@ const CameraController: React.FC<{
       perspectiveCamera.position.copy(cameraPosition);
       perspectiveCamera.lookAt(boxCenter);
       perspectiveCamera.updateProjectionMatrix();
+
+      if (!controls) return;
+      // Undo a pan, and let the controls take over the fitted camera. This
+      // update can report a change, so listen for those of the user after it.
+      controls.target.copy(boxCenter);
+      controls.update();
+      const keepView = () => {
+        movedGeometryRef.current = geometry;
+      };
+      controls.addEventListener('change', keepView);
+      return () => controls.removeEventListener('change', keepView);
     }
-  }, [geometry, camera, size]);
+    return undefined;
+  }, [geometry, camera, size, controls]);
 
   return null;
 };
