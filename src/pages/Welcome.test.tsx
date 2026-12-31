@@ -12,18 +12,14 @@ const {
   setConfigInput,
   setInjectionInput,
   setError,
-  clearError,
   setIsGenerating,
-  setInfo,
 } = vi.hoisted(() => ({
   createNewConfig: vi.fn(),
   generateNow: vi.fn(),
   setConfigInput: vi.fn(),
   setInjectionInput: vi.fn(),
   setError: vi.fn(),
-  clearError: vi.fn(),
   setIsGenerating: vi.fn(),
-  setInfo: vi.fn(),
 }));
 
 let mockInjections: string[][] = [];
@@ -38,9 +34,7 @@ vi.mock('../context/ConfigContext', () => ({
     setConfigInput,
     setInjectionInput,
     setError,
-    clearError,
     setIsGenerating,
-    setInfo,
   }),
 }));
 
@@ -62,9 +56,7 @@ describe('Welcome examples', () => {
     setConfigInput.mockClear();
     setInjectionInput.mockClear();
     setError.mockClear();
-    clearError.mockClear();
     setIsGenerating.mockClear();
-    setInfo.mockClear();
   });
 
   it('offers every example on the canonical engine', () => {

@@ -1,6 +1,7 @@
-import { expect, vi } from 'vitest';
+import { afterEach, expect, vi } from 'vitest';
 import type { ComponentProps } from 'react';
 import type { LinkProps } from 'react-router-dom';
+import { resetNotifications } from './notifications/notificationStore';
 
 // DOM-only setup. A test file with `@vitest-environment node` has no window,
 // renders nothing, and so does not pay for loading it.
@@ -68,3 +69,6 @@ vi.mock('./workers/workerFactory', () => ({
   createJscadWorker: () => null,
   createAutorouterWorker: () => null,
 }));
+
+// The notification queue is a module, so it outlives the components of a test.
+afterEach(resetNotifications);

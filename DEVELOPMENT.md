@@ -615,13 +615,15 @@ UI components follow atomic design in `src/atoms`, `src/molecules`,
 `src/organisms`, and `src/pages`. `src/context/ConfigContext.tsx` holds global
 state, `src/storage` reads and writes `localStorage`, `src/utils` holds pure
 logic, `src/workers` holds Web Workers, and `src/theme/theme.ts` defines theme
-tokens.
+tokens. `src/notifications` holds the messages that the banners show, in a store
+outside React. Show one with `notify` from
+`src/notifications/notificationStore.ts`, and read them with `useNotifications`.
 `src/diagnostics` gives each error that the app reports a code. The
 [diagnostics page](docs/diagnostics.md) lists the codes and how to add one.
 
 ESLint enforces the layer order `types`, `theme`, `diagnostics`, `storage`,
-`utils`, `workers`, `hooks`, `context`, `atoms`, `molecules`, `organisms`, and
-`pages`.
+`utils`, `workers`, `notifications`, `hooks`, `context`, `atoms`, `molecules`,
+`organisms`, and `pages`.
 `import/no-restricted-paths` checks that a folder in `src` imports only from the
 folders before it. When code in two layers needs the same thing, move it to the
 earlier layer, such as a shared type to `src/types`. `LAYER_EXCEPTIONS` in
