@@ -40,8 +40,10 @@ jobs:
     steps:
       # HEAD is the merge commit that GitHub makes of the pull request and
       # the tip of its base branch. The gallery checks out HEAD^1, that tip, as
-      # the base. Both builds count the commits of the full history for the
-      # version of the app (see scripts/ci/gui-version.mts).
+      # the base. The build of this checkout counts the commits of the full
+      # history for the version of the app (see scripts/ci/gui-version.mts), and
+      # the build of the base shows the same version, unless package.json has
+      # another version there.
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:

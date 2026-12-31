@@ -415,6 +415,17 @@ describe('HC-013a deployment policy', () => {
     expect(journey?.env).toBeUndefined();
   });
 
+  it('names VERIFY_GUI_VERSION nowhere, so that no workflow chooses the version of a build', () => {
+    // Arrange
+    const folder = resolve(projectRoot, '.github/workflows');
+    // Act
+    const naming = readdirSync(folder).filter((file) =>
+      readFileSync(resolve(folder, file), 'utf8').includes('VERIFY_GUI_VERSION')
+    );
+    // Assert
+    expect(naming).toEqual([]);
+  });
+
   it('requires the reviewed publish guards and successful build dependency', () => {
     // Assert
     expect(deploy.needs).toBe('build');

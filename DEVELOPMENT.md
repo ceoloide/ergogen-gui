@@ -1966,6 +1966,17 @@ outside `reports/verify` and `reports/gallery` of this checkout. The
 [gallery section of the verify skill](.agents/skills/verify-ergogen-gui/SKILL.md#gallery)
 says how to make and read the gallery.
 
+The gallery builds the base with the [version](#version) that this checkout
+shows, so a different number of commits marks no step. It does so only when
+`version` in `package.json` is the same on both sides, so the gallery of a
+release pull request still shows the new version beside the old one. With
+`--base-proof`, the pictures of the base keep the version that they were taken
+with. A base from before the variable `VERIFY_GUI_VERSION`, which passes the
+version, ignores it and shows its own version: the gallery then marks those
+steps, and nothing fails. The gallery cannot prove a change to how
+the version is counted, because both sides show the count of this checkout;
+`tests/gui-version.test.ts` proves it.
+
 `reports/gallery/timings.json` holds the timings of each run of both sides, and
 the time to check the dependencies of the base, set up its worktree, and write
 the gallery. In CI, it is in the artifact of the gallery.

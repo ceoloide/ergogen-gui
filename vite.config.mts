@@ -56,10 +56,27 @@ export const monacoFiles = () =>
     ],
   });
 
+/**
+ * The version that `pnpm verify --gallery` gives to the builds of its base, or
+ * undefined for every other build. It reads process.env, which holds no
+ * variable of a .env file, and only in a run of `pnpm verify`, which sets
+ * VERIFY_BUILD_ID.
+ */
+function galleryVersion(): string | undefined {
+  const { VERIFY_BUILD_ID, VERIFY_GUI_VERSION } = process.env;
+  if (!VERIFY_BUILD_ID || VERIFY_GUI_VERSION === undefined) return undefined;
+  if (!/^\d+\.\d+\.\d+$/.test(VERIFY_GUI_VERSION)) {
+    throw new Error(
+      `VERIFY_GUI_VERSION must be three numbers separated by dots, got "${VERIFY_GUI_VERSION}"`
+    );
+  }
+  return VERIFY_GUI_VERSION;
+}
+
 /** Gives the app its own version. vitest.config.mts gives it to the tests. */
 export const guiVersionDefine = () => ({
   'import.meta.env.VITE_GUI_VERSION': JSON.stringify(
-    readGuiVersion(import.meta.dirname)
+    galleryVersion() ?? readGuiVersion(import.meta.dirname)
   ),
 });
 

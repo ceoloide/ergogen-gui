@@ -60,6 +60,9 @@ const commitAll = (root: string, message: string) => {
 const addJourney = (root: string, feature: string) =>
   writeFileSync(join(root, 'e2e', 'journeys', `${feature}.journey.ts`), '');
 
+const writeVersion = (root: string, version: string) =>
+  writeFileSync(join(root, 'package.json'), JSON.stringify({ version }));
+
 /** A Playwright configuration that runs the size that VERIFY_SIZE names. */
 const writeConfigWithSizes = (root: string) => {
   mkdirSync(join(root, 'scripts', 'verify'), { recursive: true });
@@ -71,8 +74,8 @@ const writeConfigWithSizes = (root: string) => {
 
 /**
  * A repository on the branch main with one commit, a journey file for each
- * feature, a Playwright configuration that runs each size, and a package in
- * node_modules.
+ * feature, a Playwright configuration that runs each size, a package in
+ * node_modules, and the version 0.1.0.
  */
 function fakeRepository(features: string[]) {
   const root = mkdtempSync(join(tmpdir(), 'verify-test-'));
@@ -85,6 +88,7 @@ function fakeRepository(features: string[]) {
   writeFileSync(join(root, 'e2e', 'journeys', 'journey.ts'), '');
   for (const feature of features) addJourney(root, feature);
   writeConfigWithSizes(root);
+  writeVersion(root, '0.1.0');
   return { root, commit: commitAll(root, 'journeys') };
 }
 
@@ -202,6 +206,13 @@ describe('pnpm verify', () => {
     runs.map((run) => [
       run.root === root ? 'this checkout' : 'base',
       run.env.VERIFY_SIZE,
+    ]);
+
+  // Where each run ran, and the version that it gives to its builds.
+  const runVersions = () =>
+    runs.map((run) => [
+      run.root === root ? 'this checkout' : 'base',
+      run.env.VERIFY_GUI_VERSION,
     ]);
 
   const galleryPage = () => join(root, 'reports', 'gallery', 'index.html');
@@ -589,6 +600,10 @@ describe('pnpm verify', () => {
       ['this checkout', 'desktop'],
       ['this checkout', 'phone'],
     ]);
+    expect(runVersions()).toEqual([
+      ['this checkout', undefined],
+      ['this checkout', undefined],
+    ]);
     expect(existsSync(galleryPage())).toBe(true);
     expect(printed.slice(-5)).toEqual([
       'generate, Desktop, 1280 × 720: 1 of 1 steps marked.',
@@ -887,6 +902,50 @@ describe('pnpm verify', () => {
     expect(readFileSync(galleryPage(), 'utf8')).toContain(
       'The base has no proof for this feature at this size.'
     );
+  });
+
+  it('builds only the base with the version that this checkout shows', async () => {
+    // Arrange: a change to the web app, which raises the version that this
+    // checkout shows above that of the base
+    mkdirSync(join(root, 'src'));
+    writeFileSync(join(root, 'src', 'App.tsx'), '');
+    commitAll(root, 'change the web app');
+
+    // Act
+    const status = await main(
+      ['--gallery', '--base', commit],
+      context(0, picturesByCheckout)
+    );
+
+    // Assert
+    expect(status).toBe(0);
+    expect(runVersions()).toEqual([
+      ['this checkout', undefined],
+      ['this checkout', undefined],
+      ['base', '0.1.1'],
+      ['base', '0.1.1'],
+    ]);
+  });
+
+  it('leaves the base its own version when package.json has another version there', async () => {
+    // Arrange
+    writeVersion(root, '0.2.0');
+    commitAll(root, 'release');
+
+    // Act
+    const status = await main(
+      ['--gallery', '--base', commit],
+      context(0, picturesByCheckout)
+    );
+
+    // Assert
+    expect(status).toBe(0);
+    expect(runVersions()).toEqual([
+      ['this checkout', undefined],
+      ['this checkout', undefined],
+      ['base', undefined],
+      ['base', undefined],
+    ]);
   });
 
   it('removes the worktree and writes no gallery when the run stops in the base', async () => {

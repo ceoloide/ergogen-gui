@@ -55,12 +55,14 @@
 // temporary folder of the system, runs the same journeys there at each size
 // with the dependencies of this checkout, and removes the worktree, also when
 // the run fails or stops. A base from before the phone size runs only at the
-// desktop size. It stops with exit status 2 before any run when the base has
-// other dependencies than this checkout. --base-proof takes the proof of the
-// base from a folder instead, such as a copy of reports/verify/ from a run of
-// the base, and runs no base. It stops with exit status 2 when that folder
-// overlaps reports/verify/ or reports/gallery/, which the run replaces, or
-// holds a link at any depth into one.
+// desktop size. The base builds with the version that this checkout shows, so
+// that a different number of commits marks no step, unless package.json has
+// another version there. It stops with exit status 2 before any run when the
+// base has other dependencies than this checkout. --base-proof takes the proof
+// of the base from a folder instead, such as a copy of reports/verify/ from a
+// run of the base, and runs no base. It stops with exit status 2 when that
+// folder overlaps reports/verify/ or reports/gallery/, which the run replaces,
+// or holds a link at any depth into one.
 //
 // --renders counts how often React renders each component while a user types
 // 20 characters in the editor, and until the generation after it ends. It
@@ -108,6 +110,7 @@ import {
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { chromium } from '@playwright/test';
+import { readGuiVersion } from '../ci/gui-version.mts';
 import {
   GALLERY_PATH,
   isMarked,
@@ -161,7 +164,13 @@ export const DEPENDENCY_INPUTS = [
 
 /** Where the gallery takes the proof of the base from. */
 type Base =
-  | { ref: string; commit: string; dependencyCheckMs: number }
+  | {
+      ref: string;
+      commit: string;
+      dependencyCheckMs: number;
+      /** The version that its builds show instead of their own. */
+      guiVersion: string | undefined;
+    }
   | { proofDir: string };
 
 /**
@@ -219,7 +228,11 @@ const runPlaywright: RunPlaywright = ({ root, env, log }) =>
     const child = spawn(
       'pnpm',
       ['exec', 'playwright', 'test', '--config', CONFIG_PATH],
-      { cwd: root, env: { ...process.env, ...env } }
+      // Only `env` gives a run the version of its builds, not the shell.
+      {
+        cwd: root,
+        env: { ...process.env, VERIFY_GUI_VERSION: undefined, ...env },
+      }
     );
     child.stdout.on('data', (chunk) => {
       process.stdout.write(chunk);
@@ -274,7 +287,8 @@ function missingResult(
 /**
  * Runs the journeys of the features and returns the exit status. `tagged` says
  * that the app at `url` can have an analytics tag. Its requests to analytics
- * are blocked, and a journey fails only when one is not.
+ * are blocked, and a journey fails only when one is not. The builds show
+ * `guiVersion` instead of the version that they compute.
  */
 export async function verify(
   chosen: string[],
@@ -284,11 +298,13 @@ export async function verify(
     tagged = false,
     size = 'desktop',
     builds,
+    guiVersion,
   }: {
     url?: string | undefined;
     tagged?: boolean;
     size?: Size;
     builds?: SideBuilds;
+    guiVersion?: string | undefined;
   } = {}
 ): Promise<number> {
   const { root, print } = context;
@@ -323,6 +339,7 @@ export async function verify(
               VERIFY_NEXT_BUILD_ID: builds.nextBuildId,
               VERIFY_BUILDS_DIR: builds.buildsDir,
             }),
+        ...(guiVersion === undefined ? {} : { VERIFY_GUI_VERSION: guiVersion }),
         VERIFY_FEATURES: chosen.join(','),
         VERIFY_SIZE: size,
         ...(url === undefined ? {} : { VERIFY_URL: url }),
@@ -498,11 +515,12 @@ async function gallery(
       } satisfies GalleryTimings);
       return galleries;
     };
-    const runBase = (
-      ref: string,
-      commit: string,
-      dependencyCheckMs: number
-    ) => {
+    const runBase = ({
+      ref,
+      commit,
+      dependencyCheckMs,
+      guiVersion,
+    }: Exclude<Base, { proofDir: string }>) => {
       const setupStarted = Date.now();
       return withCheckout(root, commit, async (checkout) => {
         const worktreeSetupMs = Date.now() - setupStarted;
@@ -515,7 +533,7 @@ async function gallery(
             await verify(
               shared,
               { ...context, root: checkout, print: () => {} },
-              { size, builds }
+              { size, builds, guiVersion }
             );
           }
         });
@@ -532,7 +550,7 @@ async function gallery(
       galleries =
         'proofDir' in base
           ? write(base.proofDir, relative(root, base.proofDir))
-          : await runBase(base.ref, base.commit, base.dependencyCheckMs);
+          : await runBase(base);
     }
     if (!galleries) {
       print('The run stopped before the gallery.');
@@ -603,6 +621,18 @@ function overlaps(
   );
 }
 
+// The version that this checkout shows, for the builds of the base, or undefined
+// when package.json has another version there, as for a release.
+function versionForBase(root: string, commit: string): string | undefined {
+  const versionIn = (packageJson: string) =>
+    (JSON.parse(packageJson) as { version?: unknown }).version;
+  const here = readFileSync(join(root, 'package.json'), 'utf8');
+  const there = git(root, 'show', `${commit}:package.json`);
+  return versionIn(here) === versionIn(there)
+    ? readGuiVersion(root)
+    : undefined;
+}
+
 // The base that the options name, or an error message.
 function chooseBase(
   root: string,
@@ -650,7 +680,9 @@ function chooseBase(
       ` Run pnpm verify in a checkout of the base, and pass its reports/verify folder with --base-proof.`
     );
   }
-  return { ref: name, commit, dependencyCheckMs: Date.now() - checkStarted };
+  const dependencyCheckMs = Date.now() - checkStarted;
+  const guiVersion = versionForBase(root, commit);
+  return { ref: name, commit, dependencyCheckMs, guiVersion };
 }
 
 // Why the features cannot run against the URL of --url, or null.
