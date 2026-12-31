@@ -7,7 +7,7 @@ import {
   resetConfigs,
 } from '../configs/configsStore';
 import { getNotifications, notify } from '../notifications/notificationStore';
-import { setSetting } from '../settings/settingsStore';
+import { getSetting, setSetting } from '../settings/settingsStore';
 import * as analytics from '../utils/analytics';
 import * as workerFactory from '../workers/workerFactory';
 import { isConverting, isGenerating } from './generationReducer';
@@ -15,14 +15,15 @@ import {
   clearGeneration,
   connectGeneration,
   disconnectGeneration,
-  drawMissingImages,
+  generateNow,
   getGeneration,
-  restartGenerationWorker,
+  processInput,
   setGenerating,
   setResultsVersion,
-  startGeneration,
   subscribeToGeneration,
+  updateGenerationInputs,
 } from './generationStore';
+import type { GenerationInputs } from './generationTriggers';
 
 const TEXT = 'points: {}';
 const outputs = {
@@ -40,7 +41,7 @@ const createFakeWorker = () => ({
 const storage = new Map<string, string>();
 let workers: ReturnType<typeof createFakeWorker>[];
 let stlWorkers: ReturnType<typeof createFakeWorker>[];
-type Handlers = Parameters<typeof startGeneration>[3];
+type Handlers = Parameters<typeof connectGeneration>[0];
 let handlers: { [Name in keyof Handlers]: Mock<Handlers[Name]> };
 
 const workerAt = (index: number) => {
@@ -52,15 +53,9 @@ const workerAt = (index: number) => {
 /** Generates, and returns the ID of the request that the worker got. */
 const generate = (
   text = TEXT,
-  options: Partial<Parameters<typeof startGeneration>[2]> = {},
-  injections?: string[][]
+  options: Partial<Parameters<typeof generateNow>[2]> = {}
 ): string => {
-  startGeneration(
-    text,
-    injections,
-    { pointsonly: false, debug: false, ...options },
-    handlers
-  );
+  void generateNow(text, undefined, { pointsonly: false, ...options });
   return workerAt(-1).postMessage.mock.lastCall?.[0].requestId;
 };
 
@@ -86,6 +81,31 @@ const replyWithStl = (configVersion: number, answer: object) => {
   stlWorkerAt(-1).onmessage({ data: { configVersion, ...answer } });
   return settle();
 };
+
+/** Changes the inputs of an app that opened with the configuration `a`. */
+const update = (change: Partial<GenerationInputs> = {}) => {
+  updateGenerationInputs({
+    configInput: 'text of a',
+    injectionInput: undefined,
+    autoGen: true,
+    autoGen3D: true,
+    debug: false,
+    showSettings: false,
+    isConfigLoading: false,
+    generatesOnLoad: false,
+    isWorkerReady: false,
+    ...change,
+  });
+};
+
+const closeSettings = (change: Partial<GenerationInputs> = {}) => {
+  update({ ...change, showSettings: true });
+  update(change);
+};
+
+/** The IDs of the requests that a worker got. */
+const requestIds = (index = -1): string[] =>
+  workerAt(index).postMessage.mock.calls.map(([{ requestId }]) => requestId);
 
 const messages = () =>
   getNotifications().map(({ source, message }) => [source, message]);
@@ -134,10 +154,10 @@ afterEach(() => {
 
 describe('a request', () => {
   it('sends the configuration, and shows its outputs and its warnings', async () => {
-    connectGeneration();
+    setSetting('debug', true);
+    connectGeneration(handlers);
     const requestId = generate(
-      'pcbs: {b: {footprints: {f: {what: ceoloide/x}}}}',
-      { debug: true }
+      'pcbs: {b: {footprints: {f: {what: ceoloide/x}}}}'
     );
     expect(isGenerating(getGeneration())).toBe(true);
 
@@ -174,6 +194,7 @@ describe('a request', () => {
   });
 
   it('is timed without the parse of its text and the save of its image', async () => {
+    getSetting('debug'); // The first read stores the defaults.
     let now = 1000;
     vi.spyOn(performance, 'now').mockImplementation(() => now);
     const { load } = yaml;
@@ -184,7 +205,7 @@ describe('a request', () => {
     vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
       now += 50;
     });
-    connectGeneration();
+    connectGeneration(handlers);
 
     const requestId = generate();
     now += 300;
@@ -199,7 +220,7 @@ describe('a request', () => {
   });
 
   it('names a manual generation, and replaces what the last one reported', () => {
-    connectGeneration();
+    connectGeneration(handlers);
     notify('error', 'old error');
 
     const requestId = generate(TEXT, { isManual: true });
@@ -209,7 +230,7 @@ describe('a request', () => {
   });
 
   it('uses the text in the editor for the saved text of it', () => {
-    connectGeneration();
+    connectGeneration(handlers);
     dispatchConfigs({
       type: 'updateRealtimeConfigInput',
       config: 'units: {typed: 1}',
@@ -226,7 +247,7 @@ describe('a request', () => {
     ['JSON that is not YAML', '{"units": 1, "units": 2}', { units: 2 }],
     ['text that is neither as it is', 'a: b: c', 'a: b: c'],
   ])('sends %s', (_, text, inputConfig) => {
-    connectGeneration();
+    connectGeneration(handlers);
 
     generate(text);
 
@@ -236,14 +257,9 @@ describe('a request', () => {
   });
 
   it('is not sent without a text, or when it repeats the current one', async () => {
-    connectGeneration();
+    connectGeneration(handlers);
     dispatchConfigs({ type: 'selectConfig', id: null });
-    startGeneration(
-      undefined,
-      undefined,
-      { pointsonly: false, debug: false },
-      handlers
-    );
+    void generateNow(undefined, undefined);
     expect(workerAt(0).postMessage).not.toHaveBeenCalled();
 
     const requestId = generate();
@@ -257,7 +273,7 @@ describe('a request', () => {
   });
 
   it('changes nothing with a late answer (G-1)', async () => {
-    connectGeneration();
+    connectGeneration(handlers);
     const first = generate('units: {a: 1}');
     const second = generate('units: {b: 1}');
 
@@ -277,7 +293,7 @@ describe('a request', () => {
   });
 
   it('keeps the last results when it fails or has none', async () => {
-    connectGeneration();
+    connectGeneration(handlers);
     await succeed(generate());
 
     await succeed(generate(), null);
@@ -307,7 +323,7 @@ describe('a request', () => {
   });
 
   it('fails when the browser cannot copy it to the worker', async () => {
-    connectGeneration();
+    connectGeneration(handlers);
     workerAt(0).postMessage.mockImplementationOnce(() => {
       throw new Error('no copy');
     });
@@ -326,7 +342,7 @@ describe('a request', () => {
 
 describe('the image of a configuration (G-6)', () => {
   it('belongs to the configuration that was open at the start', async () => {
-    connectGeneration();
+    connectGeneration(handlers);
     const requestId = generate();
     dispatchConfigs({ type: 'selectConfig', id: 'b' });
 
@@ -339,7 +355,7 @@ describe('the image of a configuration (G-6)', () => {
   });
 
   it('stays when a shared preview generates', async () => {
-    connectGeneration();
+    connectGeneration(handlers);
     dispatchConfigs({ type: 'loadPreview', config: 'shared text' });
 
     await succeed(generate());
@@ -350,7 +366,7 @@ describe('the image of a configuration (G-6)', () => {
 
 describe('the worker', () => {
   it('ends the generation when it crashes, and the next one starts another (G-4)', async () => {
-    connectGeneration();
+    connectGeneration(handlers);
     generate();
     workerAt(0).onerror({ message: '' });
     await settle();
@@ -378,14 +394,9 @@ describe('the worker', () => {
 
   it('reports that the browser cannot start one', () => {
     vi.mocked(workerFactory.createErgogenWorker).mockReturnValue(null);
-    connectGeneration();
+    connectGeneration(handlers);
 
-    startGeneration(
-      TEXT,
-      undefined,
-      { pointsonly: false, debug: false },
-      handlers
-    );
+    void generateNow(TEXT, undefined);
 
     expect(isGenerating(getGeneration())).toBe(false);
     expect(messages()).toEqual([
@@ -400,11 +411,11 @@ describe('the worker', () => {
   });
 
   it('is replaced on a restart, which drops the generation and keeps the results', async () => {
-    connectGeneration();
+    connectGeneration(handlers);
     await succeed(generate());
     generate();
 
-    restartGenerationWorker();
+    closeSettings({ configInput: '' });
     await settle();
 
     expect(workers).toHaveLength(2);
@@ -419,7 +430,7 @@ describe('the worker', () => {
   });
 
   it('stops with the STL worker on a disconnect, which forgets the results', async () => {
-    const disconnect = connectGeneration();
+    const disconnect = connectGeneration(handlers);
     await succeed(generate());
     generate();
 
@@ -440,7 +451,7 @@ describe('the worker', () => {
   it('keeps the worker that a generation started before the connect', () => {
     generate();
 
-    connectGeneration();
+    connectGeneration(handlers);
 
     expect(workers).toHaveLength(1);
   });
@@ -454,7 +465,7 @@ describe('an STL conversion', () => {
 
   /** Generates outputs with cases, and returns the version of them. */
   const convert = async () => {
-    connectGeneration();
+    connectGeneration(handlers);
     await succeed(generate(), caseOutputs());
     return getGeneration().version;
   };
@@ -483,7 +494,7 @@ describe('an STL conversion', () => {
     ['the list of cases is empty', true, { cases: {} }],
   ])('does not start when %s', async (_, stlPreview, results) => {
     setSetting('stlPreview', stlPreview);
-    connectGeneration();
+    connectGeneration(handlers);
 
     await succeed(generate(), results);
 
@@ -507,7 +518,7 @@ describe('an STL conversion', () => {
   });
 
   it('ends without results when the browser cannot copy the cases', async () => {
-    connectGeneration();
+    connectGeneration(handlers);
     stlWorkerAt(0).postMessage.mockImplementationOnce(() => {
       throw new Error('no copy');
     });
@@ -549,7 +560,7 @@ describe('an STL conversion', () => {
   });
 
   it('does not start for outputs that a newer generation replaced (G-1)', async () => {
-    connectGeneration();
+    connectGeneration(handlers);
     let newer = '';
     handlers.onCompleted.mockImplementationOnce(() => {
       newer = generate('units: {newer: 1}');
@@ -607,9 +618,9 @@ describe('an STL conversion', () => {
   });
 
   it('keeps its worker when the Ergogen worker restarts', () => {
-    connectGeneration();
+    connectGeneration(handlers);
 
-    restartGenerationWorker();
+    closeSettings();
 
     expect(stlWorkers).toHaveLength(1);
     expect(stlWorkerAt(0).terminate).not.toHaveBeenCalled();
@@ -617,8 +628,7 @@ describe('an STL conversion', () => {
 });
 
 describe('the images that an older release did not draw', () => {
-  /** Draws the image of `b`, and returns the ID of its request. */
-  const drawImageOfB = (): string => {
+  const openOlderStorage = () => {
     storage.set(
       'ergogen:multi-config',
       (storage.get('ergogen:multi-config') ?? '').replace(
@@ -627,24 +637,37 @@ describe('the images that an older release did not draw', () => {
       )
     );
     vi.spyOn(console, 'log').mockImplementation(() => {});
-    connectGeneration();
-    drawMissingImages('a');
-    expect(workerAt(0).postMessage).toHaveBeenCalledExactlyOnceWith({
+  };
+
+  /**
+   * Opens the app with `a`, which draws the image of `b`, and returns the ID of
+   * the request for it.
+   */
+  const drawImageOfB = (): string => {
+    openOlderStorage();
+    connectGeneration(handlers);
+    update({ generatesOnLoad: true });
+    update({ generatesOnLoad: true, isWorkerReady: true });
+    expect(requestIds()).toEqual([
+      expect.stringMatching(/^ergogen-generate-/),
+      expect.stringMatching(/^background-preview-b-/),
+    ]);
+    expect(workerAt(0).postMessage).toHaveBeenLastCalledWith({
       type: 'generate',
-      requestId: expect.stringMatching(/^background-preview-b-/),
+      requestId: expect.any(String),
       inputConfig: 'text of b',
       options: { debug: true },
     });
-    return workerAt(0).postMessage.mock.lastCall?.[0].requestId;
+    return requestIds()[1] ?? '';
   };
 
   it('are drawn once beside a generation, which they do not change (G-6)', async () => {
     const requestId = drawImageOfB();
-    generate();
     const before = getGeneration();
 
     await succeed(requestId, { ...outputs, cases: { a: { jscad: 'code' } } });
-    drawMissingImages('a');
+    update({ isWorkerReady: false });
+    update({ isWorkerReady: true });
 
     expect(imageOf('a')).toBeUndefined();
     expect(imageOf('b')).toContain('width="284px"');
@@ -677,6 +700,122 @@ describe('the images that an older release did not draw', () => {
     await settle();
 
     expect(imageOf('b')).toBeUndefined();
+  });
+
+  it('wait for the next worker when the last one stopped', () => {
+    openOlderStorage();
+    connectGeneration(handlers);
+    workerAt(0).onerror({ message: '' });
+
+    update({ isWorkerReady: true });
+
+    expect(workerAt(0).postMessage).not.toHaveBeenCalled();
+    expect(storage.get('ergogen:multi-config')).toContain('"version":1');
+  });
+});
+
+describe('a generation that starts on its own', () => {
+  const PAUSE_MS = 300;
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    connectGeneration(handlers);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const edit = (configInput: string) => {
+    dispatchConfigs({ type: 'setConfigInput', config: configInput });
+    update({ configInput });
+  };
+
+  const sentConfigs = () =>
+    workerAt(-1).postMessage.mock.calls.map(([{ inputConfig }]) => inputConfig);
+
+  it('waits for a pause in the edits, and takes the last one', () => {
+    edit('units: {a: 1}');
+    vi.advanceTimersByTime(PAUSE_MS - 1);
+    edit('units: {b: 1}');
+    vi.advanceTimersByTime(PAUSE_MS - 1);
+    expect(sentConfigs()).toEqual([]);
+
+    vi.advanceTimersByTime(1);
+
+    expect(sentConfigs()).toEqual([{ units: { b: 1 } }]);
+  });
+
+  it('generates once when the app opens, also after the pause', () => {
+    update({ generatesOnLoad: true });
+    expect(requestIds()).toHaveLength(1);
+
+    vi.advanceTimersByTime(PAUSE_MS);
+
+    expect(requestIds()).toHaveLength(1);
+  });
+
+  it.each([
+    ['Generate', () => generate('units: {now: 1}'), 1],
+    ['a clear', clearGeneration, 0],
+    ['the settings that open', () => update({ showSettings: true }), 0],
+    ['auto-generation that turns off', () => update({ autoGen: false }), 0],
+  ])('is dropped by %s (G-5)', (_, drop, requestCount) => {
+    update();
+
+    drop();
+    vi.advanceTimersByTime(PAUSE_MS);
+
+    expect(requestIds()).toHaveLength(requestCount);
+  });
+
+  it('is dropped by a disconnect, also for the next connect', () => {
+    update();
+
+    disconnectGeneration();
+    connectGeneration(handlers);
+    vi.advanceTimersByTime(PAUSE_MS);
+
+    expect(workers.flatMap((_, index) => requestIds(index))).toEqual([]);
+  });
+
+  it('starts once with a new worker when the settings close (G-5)', () => {
+    update({ showSettings: true, autoGen3D: false });
+    update({ autoGen3D: false });
+    vi.advanceTimersByTime(PAUSE_MS);
+
+    expect(workers).toHaveLength(2);
+    expect(requestIds(0)).toEqual([]);
+    expect(requestIds(1)).toHaveLength(1);
+  });
+
+  it('leaves the error of a worker that failed to load', () => {
+    update();
+    workerAt(0).onerror({ message: 'no script' });
+
+    vi.advanceTimersByTime(PAUSE_MS);
+
+    expect(workers).toHaveLength(1);
+    expect(messages()).toEqual([['error', 'no script']]);
+  });
+
+  it('shows why it could not start', () => {
+    const failure = new Error('no request');
+    vi.spyOn(performance, 'now').mockImplementation(() => {
+      throw failure;
+    });
+
+    processInput(TEXT, undefined);
+    vi.advanceTimersByTime(PAUSE_MS);
+
+    expect(messages()).toEqual([
+      ['error', expect.stringContaining('Failed to generate')],
+    ]);
+    expect(analytics.trackError).toHaveBeenCalledExactlyOnceWith(
+      failure,
+      false,
+      'unhandled_rejection'
+    );
   });
 });
 

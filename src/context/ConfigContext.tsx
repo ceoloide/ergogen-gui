@@ -10,9 +10,7 @@ import React, {
   useRef,
 } from 'react';
 import yaml from 'js-yaml';
-import debounce from 'lodash.debounce';
 import { trackEvent, initAnalytics } from '../utils/analytics';
-import { reportRejection } from '../utils/reportRejection';
 import { diagnosticCatalog, type DiagnosticCode } from '../diagnostics/catalog';
 import {
   analyzeConfiguration,
@@ -40,12 +38,12 @@ import {
 import {
   clearGeneration,
   connectGeneration,
-  drawMissingImages,
+  generateNow,
   getGeneration,
-  restartGenerationWorker,
+  processInput,
   setGenerating,
   setResultsVersion as changeResultsVersion,
-  startGeneration,
+  updateGenerationInputs,
 } from '../generation/generationStore';
 import { useGeneration } from '../generation/useGeneration';
 import {
@@ -127,20 +125,8 @@ type ContextProps = {
   savePreviewConfig: () => void;
   injectionInput: string[][] | undefined;
   setInjectionInput: (injections: string[][]) => void;
-  processInput: ReturnType<
-    typeof debounce<
-      (
-        textInput: string | undefined,
-        injectionInput: string[][] | undefined,
-        options?: ProcessOptions
-      ) => void
-    >
-  >;
-  generateNow: (
-    textInput: string | undefined,
-    injectionInput: string[][] | undefined,
-    options?: ProcessOptions
-  ) => Promise<void>;
+  processInput: typeof processInput;
+  generateNow: typeof generateNow;
   error: string | null;
   setError: (message: string | null) => void;
   clearError: () => void;
@@ -173,16 +159,6 @@ type ContextProps = {
 };
 
 /**
- * Options for the `processInput` function.
- */
-type ProcessOptions = {
-  pointsonly: boolean;
-  isManual?: boolean;
-  /** Skips the request if it repeats the one behind the current results. */
-  skipIfCurrent?: boolean;
-};
-
-/**
  * The main React context for managing Ergogen configuration and results.
  */
 const ConfigContext = createContext<ContextProps | null>(null);
@@ -209,6 +185,12 @@ const setResultsVersion: ContextProps['setResultsVersion'] = (update) =>
       ? update(getGeneration().resultsVersion)
       : update
   );
+
+/** Drops the outputs of the last document, and its routed boards. */
+const clearResults = () => {
+  clearGeneration();
+  resetRouting();
+};
 
 /** Changes the setting, and shows or drops the routed boards. */
 const setAutorouting = (enabled: boolean) => {
@@ -333,14 +315,7 @@ const ConfigContextProvider = ({
   const resultsVersion = useGeneration((state) => state.resultsVersion);
   const isGenerating = useGeneration(isGeneratingIn);
   const isJscadConverting = useGeneration(isConverting);
-  const workerReady = useGeneration((state) => state.isWorkerReady);
-  const processInputRef = useRef<{ cancel: () => void } | null>(null);
-
-  const clearResults = useCallback(() => {
-    processInputRef.current?.cancel();
-    clearGeneration();
-    resetRouting();
-  }, []);
+  const isWorkerReady = useGeneration((state) => state.isWorkerReady);
 
   const [debug] = useSetting('debug');
   const [autoGen] = useSetting('autoGen');
@@ -479,7 +454,14 @@ const ConfigContextProvider = ({
   );
 
   // Runs the workers until the app unmounts.
-  useEffect(() => connectGeneration(), []);
+  useEffect(
+    () =>
+      connectGeneration({
+        onCompleted: handleCompleted,
+        onFailed: handleFailed,
+      }),
+    [handleCompleted, handleFailed]
+  );
 
   // Flush pending analytics on unmount and visibility change to hidden
   useEffect(() => {
@@ -559,66 +541,6 @@ const ConfigContextProvider = ({
     sendUsageMetrics,
   ]);
 
-  /** Generates with the current settings, and reports the outcome. */
-  const runGeneration = useCallback(
-    async (
-      textInput: string | undefined,
-      injectionInput: string[][] | undefined,
-      options: ProcessOptions = { pointsonly: true }
-    ) =>
-      startGeneration(
-        textInput,
-        injectionInput,
-        { ...options, debug },
-        { onCompleted: handleCompleted, onFailed: handleFailed }
-      ),
-    [debug, handleCompleted, handleFailed]
-  );
-
-  /**
-   * A debounced version of runGeneration for auto-generation. It does not
-   * repeat the request behind the current results. It does not replace a
-   * worker that failed to load, so that error stays until Generate does.
-   */
-  const processInput = useMemo(
-    () =>
-      debounce(
-        (
-          textInput: string | undefined,
-          injectionInput: string[][] | undefined,
-          options: ProcessOptions = { pointsonly: true }
-        ) => {
-          if (!getGeneration().isWorkerReady) {
-            return;
-          }
-          // Caught here, because a debounced call returns the promise of the
-          // run before it.
-          runGeneration(textInput, injectionInput, {
-            ...options,
-            skipIfCurrent: true,
-          }).catch(reportRejection(setError, 'Failed to generate'));
-        },
-        300
-      ),
-    [runGeneration]
-  );
-  processInputRef.current = processInput;
-
-  /**
-   * An immediate version for the "Generate" button that cancels any pending auto-generations.
-   */
-  const generateNow = useCallback(
-    async (
-      textInput: string | undefined,
-      injectionInput: string[][] | undefined,
-      options: ProcessOptions = { pointsonly: true }
-    ) => {
-      processInput.cancel();
-      await runGeneration(textInput, injectionInput, options);
-    },
-    [processInput, runGeneration]
-  );
-
   /**
    * Applies an action to the configurations, and then what it changes outside
    * them: the outputs, the lineage of the analytics, and the routed boards.
@@ -639,7 +561,7 @@ const ConfigContextProvider = ({
       if (deletedConfig) void deleteConfigRoutedPcbs(deletedConfig.id);
       return change;
     },
-    [resetLineage, clearResults]
+    [resetLineage]
   );
 
   const setConfigInput = useCallback(
@@ -701,7 +623,7 @@ const ConfigContextProvider = ({
       getCurrentInjections: () => injectionInput || [],
       setError,
     }),
-    [injectionInput, generateNow, setInjectionInput, setConfigInput]
+    [injectionInput, setInjectionInput, setConfigInput]
   );
 
   // Use the injection conflict resolution hook
@@ -719,81 +641,33 @@ const ConfigContextProvider = ({
     showAddressError,
   });
 
-  // The configuration the load-time generation below is for. Its results set
-  // that configuration's preview, so the background preview pass skips it.
-  const loadGenerationConfigIdRef = useRef<string | null>(null);
-
-  /**
-   * Effect to process the input configuration on the initial load.
-   */
-  useEffect(() => {
-    if (hashError) {
-      return;
-    }
-
-    if (isConfigLoading) {
-      return;
-    }
-
-    // With a repository in the address, the loaded config generates when it
-    // arrives. A generation here would clear the error of a failed load.
-    const queryParameters = new URLSearchParams(window.location.search);
-    if (!repositoryParameter(queryParameters) && configInput) {
-      loadGenerationConfigIdRef.current = getConfigs().activeConfigId;
-      generateNow(configInput, injectionInput, {
-        pointsonly: false,
-      }).catch(reportRejection(setError, 'Failed to generate'));
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- Runs when loading ends; an edit to the config must not run it again.
-  }, [isConfigLoading]);
-
-  // Track previous showSettings value
-  const prevShowSettingsRef = useRef<boolean>(showSettings);
-
-  /**
-   * Effect to handle transition of showSettings from true to false (settings closed).
-   */
-  useEffect(() => {
-    if (prevShowSettingsRef.current && !showSettings) {
-      restartGenerationWorker();
-
-      if (configInput) {
-        generateNow(configInput, injectionInput, {
-          pointsonly: !autoGen3D,
-        }).catch(reportRejection(setError, 'Failed to generate'));
-      }
-    }
-    prevShowSettingsRef.current = showSettings;
-  }, [showSettings, configInput, injectionInput, autoGen3D, generateNow]);
-
-  /**
-   * Effect to process the input configuration whenever it or the auto-generation settings change.
-   */
+  // Keeps the injections, and lets src/generation decide what to generate.
   useEffect(() => {
     if (injectionInput) valueOrThrow(saveStoredInjections(injectionInput));
-    if (autoGen && !showSettings) {
-      processInput(configInput, injectionInput, {
-        pointsonly: !autoGen3D,
-      });
-    } else {
-      processInput.cancel();
-    }
-    return () => {
-      processInput.cancel();
-    };
+    const queryParameters = new URLSearchParams(window.location.search);
+    updateGenerationInputs({
+      configInput,
+      injectionInput,
+      autoGen,
+      autoGen3D,
+      debug,
+      showSettings,
+      isConfigLoading,
+      // A generation would clear the error of a repository that failed to load.
+      generatesOnLoad: !hashError && !repositoryParameter(queryParameters),
+      isWorkerReady,
+    });
   }, [
     configInput,
     injectionInput,
     autoGen,
     autoGen3D,
+    debug,
     showSettings,
-    processInput,
+    isConfigLoading,
+    hashError,
+    isWorkerReady,
   ]);
-
-  // Once the worker runs, draws the images that an older release did not draw.
-  useEffect(() => {
-    if (workerReady) drawMissingImages(loadGenerationConfigIdRef.current);
-  }, [workerReady]);
 
   const contextValue = useMemo(
     () => ({
@@ -841,8 +715,6 @@ const ConfigContextProvider = ({
       savePreviewConfig,
       injectionInput,
       setInjectionInput,
-      processInput,
-      generateNow,
       error,
       deprecationWarning,
       skippedWarning,

@@ -652,8 +652,10 @@ with every transition, and `src/generation/generationStore.ts` runs the Ergogen
 and STL workers, sends them each request, drops late answers, and shows the
 messages. Read a part of the state with
 `useGeneration(({ results }) => results)`, or outside a render with
-`getGeneration()`. `ConfigContext` still decides when to generate and reports
-the analytics, so a component calls its `generateNow`.
+`getGeneration()`. `src/generation/generationTriggers.ts` decides when the app
+generates on its own, in a pure function of the inputs that `ConfigContext`
+passes to `updateGenerationInputs`. `ConfigContext` also reports the analytics.
+A component calls the `generateNow` of the context.
 `src/routing` holds the routed boards and the queue of the
 [autorouter](#autorouter), in a store outside React.
 `src/routing/routingReducer.ts` is a pure reducer with every transition, and
