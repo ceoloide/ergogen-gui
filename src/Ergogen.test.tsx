@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 import Ergogen from './Ergogen';
 import { useConfigContext } from './context/ConfigContext';
 import { setPanels } from './panels/panelStore';
+import { getSetting, setSetting } from './settings/settingsStore';
 import { useHotkeys } from 'react-hotkeys-hook';
 import { DEFAULT_AUTOROUTING_SETTINGS } from './utils/jlcpcbRules';
 
@@ -119,10 +120,14 @@ vi.mock('./utils/share', () => ({
 }));
 
 const mockTrackEvent = vi.fn();
-vi.mock('./utils/analytics', () => ({
+vi.mock('./utils/analytics', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./utils/analytics')>()),
   trackEvent: (...args: any[]) => mockTrackEvent(...args),
   trackError: vi.fn(),
 }));
+
+// The settings are real, and a test can store them.
+afterEach(() => localStorage.clear());
 
 describe('Ergogen Subheader Buttons', () => {
   const mockContextValue = {
@@ -133,8 +138,6 @@ describe('Ergogen Subheader Buttons', () => {
     results: null,
     configInput: 'points: {}',
     injectionInput: [],
-    debug: false,
-    stlPreview: false,
     isGenerating: false,
     isJscadConverting: false,
     generateNow: vi.fn().mockResolvedValue(undefined),
@@ -181,7 +184,7 @@ describe('Ergogen Subheader Buttons', () => {
       'points: {}',
       [],
       false,
-      false
+      true
     );
   });
 });
@@ -293,8 +296,6 @@ describe('Ergogen preview_loaded tracking', () => {
     results: null as Record<string, unknown> | null,
     configInput: 'points: {}',
     injectionInput: [],
-    debug: false,
-    stlPreview: false,
     isGenerating: false,
     isJscadConverting: false,
     generateNow: vi.fn().mockResolvedValue(undefined),
@@ -389,12 +390,8 @@ describe('Ergogen Privacy settings', () => {
     results: null,
     configInput: 'points: {}',
     injectionInput: [],
-    debug: false,
-    stlPreview: false,
     isGenerating: false,
     isJscadConverting: false,
-    sendUsageMetrics: true,
-    setSendUsageMetrics: vi.fn(),
     generateNow: vi.fn().mockResolvedValue(undefined),
   };
 
@@ -423,7 +420,7 @@ describe('Ergogen Privacy settings', () => {
     // Assert
     expect(metricsSwitch).toBeDisabled();
     expect(metricsSwitch).not.toBeChecked();
-    expect(settingsContext.setSendUsageMetrics).not.toHaveBeenCalled();
+    expect(getSetting('sendUsageMetrics')).toBe(true);
     expect(
       screen.getByText(/built without an analytics tag ID/)
     ).toBeInTheDocument();
@@ -438,12 +435,13 @@ describe('Ergogen Privacy settings', () => {
     const metricsSwitch = screen.getByRole('checkbox', {
       name: 'Send usage metrics',
     });
+    expect(metricsSwitch).toBeChecked();
     fireEvent.click(metricsSwitch);
 
     // Assert
     expect(metricsSwitch).toBeEnabled();
-    expect(metricsSwitch).toBeChecked();
-    expect(settingsContext.setSendUsageMetrics).toHaveBeenCalledWith(false);
+    expect(metricsSwitch).not.toBeChecked();
+    expect(getSetting('sendUsageMetrics')).toBe(false);
     expect(
       screen.queryByText(/built without an analytics tag ID/)
     ).not.toBeInTheDocument();
@@ -477,8 +475,6 @@ describe('Ergogen realtime editor input, shortcut gating, and pure preview resol
     configInput: 'points: { debounced: {} }',
     getRealtimeConfigInput: () => 'points: { realtime: {} }',
     injectionInput: [],
-    debug: false,
-    stlPreview: false,
     isGenerating: false,
     isJscadConverting: false,
     generateNow: vi.fn().mockResolvedValue(undefined),
@@ -551,7 +547,7 @@ describe('Ergogen realtime editor input, shortcut gating, and pure preview resol
       'points: { realtime: {} }',
       [],
       false,
-      false
+      true
     );
 
     act(() => setPanels({ showConfig: true }));
@@ -625,19 +621,10 @@ describe('Ergogen autorouting', () => {
     resultsVersion: 1,
     configInput: 'points: {}',
     injectionInput: [],
-    debug: false,
-    stlPreview: false,
-    autoGen3D: true,
     isGenerating: false,
     isJscadConverting: false,
     isRouting: false,
-    sendUsageMetrics: true,
-    autorouting: false,
-    autoroutingSettings: DEFAULT_AUTOROUTING_SETTINGS,
     setAutorouting: vi.fn(),
-    setAutoroutingSettings: vi.fn(),
-    resetAutoroutingSettings: vi.fn(),
-    setSendUsageMetrics: vi.fn(),
     generateNow: vi.fn().mockResolvedValue(undefined),
   };
 
@@ -670,12 +657,15 @@ describe('Ergogen autorouting', () => {
 
   it('shows the autorouting rules while autorouting is on, and resets them', () => {
     // Arrange
-    (useConfigContext as Mock).mockReturnValue({
-      ...autoroutingContext,
-      autorouting: true,
+    (useConfigContext as Mock).mockReturnValue(autoroutingContext);
+    setSetting('autorouting', true);
+    setSetting('autoroutingSettings', {
+      ...DEFAULT_AUTOROUTING_SETTINGS,
+      trackWidthMm: 0.25,
     });
     setPanels({ showSettings: true });
     render(<Ergogen />);
+    expect(screen.getByLabelText('Track width')).toHaveDisplayValue('0.25');
 
     // Act
     fireEvent.click(
@@ -689,7 +679,9 @@ describe('Ergogen autorouting', () => {
       })
     ).toBeChecked();
     expect(screen.getByLabelText('Track width')).toHaveDisplayValue('0.15');
-    expect(autoroutingContext.resetAutoroutingSettings).toHaveBeenCalled();
+    expect(getSetting('autoroutingSettings')).toEqual(
+      DEFAULT_AUTOROUTING_SETTINGS
+    );
     expect(
       screen.queryByText(/PCBs to route come only from Generate/)
     ).not.toBeInTheDocument();
@@ -697,11 +689,9 @@ describe('Ergogen autorouting', () => {
 
   it('says where PCBs come from while Auto-generate PCB & 3D is off', () => {
     // Act
-    (useConfigContext as Mock).mockReturnValue({
-      ...autoroutingContext,
-      autorouting: true,
-      autoGen3D: false,
-    });
+    (useConfigContext as Mock).mockReturnValue(autoroutingContext);
+    setSetting('autorouting', true);
+    setSetting('autoGen3D', false);
     setPanels({ showSettings: true });
     render(<Ergogen />);
 
@@ -716,10 +706,10 @@ describe('Ergogen autorouting', () => {
     const results = { pcbs: { board: 'pcb', board_routed: ROUTED_BOARD } };
     (useConfigContext as Mock).mockReturnValue({
       ...autoroutingContext,
-      autorouting: true,
       isRouting: true,
       results,
     });
+    setSetting('autorouting', true);
     setPanels({ showConfig: false });
     render(<Ergogen />);
     // Only the phone layout shows this button, so CSS hides it here.
@@ -737,7 +727,7 @@ describe('Ergogen autorouting', () => {
       'points: {}',
       [],
       false,
-      false
+      true
     );
   });
 
@@ -752,12 +742,9 @@ describe('Ergogen autorouting', () => {
     'falls back to demo.svg when the previewed routed file is deleted (%s)',
     (button, extension, routedResults) => {
       // Arrange
-      const context = {
-        ...autoroutingContext,
-        autorouting: true,
-      };
+      setSetting('autorouting', true);
       (useConfigContext as Mock).mockReturnValue({
-        ...context,
+        ...autoroutingContext,
         results: { demo: { svg: '<svg>demo</svg>' }, ...routedResults },
       });
       const { rerender } = render(<Ergogen />);
@@ -769,7 +756,7 @@ describe('Ergogen autorouting', () => {
 
       // Act
       (useConfigContext as Mock).mockReturnValue({
-        ...context,
+        ...autoroutingContext,
         results: { demo: { svg: '<svg>demo</svg>' }, pcbs: {} },
         resultsVersion: 2,
       });
@@ -784,12 +771,9 @@ describe('Ergogen autorouting', () => {
 
   it('shows the new routed board in an open preview after it routes again', () => {
     // Arrange
-    const context = {
-      ...autoroutingContext,
-      autorouting: true,
-    };
+    setSetting('autorouting', true);
     (useConfigContext as Mock).mockReturnValue({
-      ...context,
+      ...autoroutingContext,
       results: { pcbs: { board_routed: ROUTED_BOARD } },
     });
     const { rerender } = render(<Ergogen />);
@@ -799,7 +783,7 @@ describe('Ergogen autorouting', () => {
 
     // Act
     (useConfigContext as Mock).mockReturnValue({
-      ...context,
+      ...autoroutingContext,
       results: { pcbs: { board_routed: '(kicad_pcb (rerouted))' } },
     });
     rerender(<Ergogen />);

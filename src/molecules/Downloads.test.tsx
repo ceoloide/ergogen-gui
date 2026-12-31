@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import {
   mergeRoutedPcbs,
@@ -9,6 +9,7 @@ import {
   DEFAULT_AUTOROUTING_SETTINGS,
   serializeAutoroutingSettings,
 } from '../utils/jlcpcbRules';
+import { setSetting } from '../settings/settingsStore';
 
 // Mock the worker factory to prevent worker creation in tests
 vi.mock('../workers/workerFactory', () => ({
@@ -79,46 +80,46 @@ describe('Downloads', () => {
     pcbs: {},
   };
 
+  afterEach(() => localStorage.clear());
+
+  /** A context with `results`. Also changes the settings to the ones given. */
   const createMockContext = (
     debug: boolean,
     stlPreview: boolean,
-    results: any = mockResults
-  ) => ({
-    configInput: '',
-    setConfigInput: vi.fn(),
-    injectionInput: undefined,
-    setInjectionInput: vi.fn(),
-    processInput: vi.fn(),
-    generateNow: vi.fn(),
-    error: null,
-    setError: vi.fn(),
-    clearError: vi.fn(),
-    deprecationWarning: null,
-    clearWarning: vi.fn(),
-    results,
-    hasRawResults: true,
-    resultsVersion: 1,
-    setResultsVersion: vi.fn(),
-    debug,
-    setDebug: vi.fn(),
-    autoGen: false,
-    setAutoGen: vi.fn(),
-    autoGen3D: false,
-    setAutoGen3D: vi.fn(),
-    kicanvasPreview: false,
-    setKicanvasPreview: vi.fn(),
-    stlPreview,
-    setStlPreview: vi.fn(),
-    isGenerating: false,
-    autorouting: false,
-    autoroutingSettings: DEFAULT_AUTOROUTING_SETTINGS,
-    routedPcbs: {},
-    routedExposedNames: {},
-    routingJobs: {},
-    startAutoroute: vi.fn(),
-    cancelAutoroute: vi.fn(),
-    deleteRoutedPcb: vi.fn(),
-  });
+    results: any = mockResults,
+    { kicanvasPreview = false, autorouting = false } = {}
+  ) => {
+    act(() => {
+      setSetting('debug', debug);
+      setSetting('stlPreview', stlPreview);
+      setSetting('kicanvasPreview', kicanvasPreview);
+      setSetting('autorouting', autorouting);
+    });
+    return {
+      configInput: '',
+      setConfigInput: vi.fn(),
+      injectionInput: undefined,
+      setInjectionInput: vi.fn(),
+      processInput: vi.fn(),
+      generateNow: vi.fn(),
+      error: null,
+      setError: vi.fn(),
+      clearError: vi.fn(),
+      deprecationWarning: null,
+      clearWarning: vi.fn(),
+      results,
+      hasRawResults: true,
+      resultsVersion: 1,
+      setResultsVersion: vi.fn(),
+      isGenerating: false,
+      routedPcbs: {},
+      routedExposedNames: {},
+      routingJobs: {},
+      startAutoroute: vi.fn(),
+      cancelAutoroute: vi.fn(),
+      deleteRoutedPcb: vi.fn(),
+    };
+  };
 
   describe('JSCAD filtering based on stlPreview and debug', () => {
     beforeEach(() => {
@@ -288,9 +289,10 @@ describe('Downloads', () => {
         routedPcbs
       );
       return {
-        ...createMockContext(debug, false, results),
-        kicanvasPreview: true,
-        autorouting,
+        ...createMockContext(debug, false, results, {
+          kicanvasPreview: true,
+          autorouting,
+        }),
         routedPcbs,
         routedExposedNames,
         routingJobs,
@@ -614,14 +616,15 @@ describe('Downloads', () => {
         ...routingContext({ pcbs: {}, routedPcbs: { board_routed: entry() } }),
         hasRawResults: false,
       };
-      const view = renderDownloads();
+      renderDownloads();
       expect(screen.queryByRole('button', { name: /out of date/ })).toBeNull();
 
-      mockState.mockContext.autoroutingSettings = {
-        ...DEFAULT_AUTOROUTING_SETTINGS,
-        seed: 123,
-      };
-      view.rerender(<Downloads setPreview={mockSetPreview} previewKey="" />);
+      act(() =>
+        setSetting('autoroutingSettings', {
+          ...DEFAULT_AUTOROUTING_SETTINGS,
+          seed: 123,
+        })
+      );
 
       expect(screen.getByRole('button', { name: /out of date/ })).toBeVisible();
       expect(screen.queryByRole('button', { name: /Refresh/ })).toBeNull();

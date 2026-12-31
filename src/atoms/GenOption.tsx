@@ -1,4 +1,4 @@
-import React, { Dispatch, SetStateAction } from 'react';
+import React from 'react';
 import styled from 'styled-components';
 import { theme } from '../theme/theme';
 
@@ -9,7 +9,7 @@ import { theme } from '../theme/theme';
  * @property {React.ReactNode} label - The content to be displayed as the title for the option.
  * @property {React.ReactNode} [description] - Optional detailed description of the option.
  * @property {boolean} checked - The checked state of the checkbox.
- * @property {Dispatch<SetStateAction<boolean>>} setSelected - A function to update the checked state.
+ * @property {(checked: boolean) => void} setSelected - Called with the new checked state.
  * @property {boolean} [disabled] - Whether the switch is unavailable; the description should explain why.
  * @property {string} [aria-label] - An optional aria-label for the checkbox.
  */
@@ -18,7 +18,7 @@ type Props = {
   label: React.ReactNode;
   description?: React.ReactNode;
   checked: boolean;
-  setSelected: Dispatch<SetStateAction<boolean>>;
+  setSelected: (checked: boolean) => void;
   disabled?: boolean;
   'aria-label'?: string;
 };

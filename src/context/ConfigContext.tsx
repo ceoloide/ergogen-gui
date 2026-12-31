@@ -15,13 +15,7 @@ import {
   createErgogenWorker,
   createJscadWorker,
 } from '../workers/workerFactory';
-import {
-  trackEvent,
-  initAnalytics,
-  getSendUsageMetricsEnabled,
-  setSendUsageMetricsEnabled,
-  trackError,
-} from '../utils/analytics';
+import { trackEvent, initAnalytics, trackError } from '../utils/analytics';
 import { reportRejection } from '../utils/reportRejection';
 import { diagnosticCatalog, type DiagnosticCode } from '../diagnostics/catalog';
 import {
@@ -38,6 +32,8 @@ import {
 } from '../notifications/notificationStore';
 import { useNotifications } from '../notifications/useNotifications';
 import { usePanels } from '../panels/usePanels';
+import { getSetting, setSetting } from '../settings/settingsStore';
+import { useSetting } from '../settings/useSetting';
 import { repositoryParameter } from '../utils/repositoryUrl';
 import type {
   WorkerRequest as ErgogenWorkerRequest,
@@ -83,12 +79,7 @@ import {
   loadRoutedPcbs,
   saveRoutedPcbs,
 } from '../utils/routedStorage';
-import {
-  DEFAULT_AUTOROUTING_SETTINGS,
-  sanitizeAutoroutingSettings,
-  serializeAutoroutingSettings,
-  type AutoroutingSettings,
-} from '../utils/jlcpcbRules';
+import { serializeAutoroutingSettings } from '../utils/jlcpcbRules';
 
 import { ANALYTICS_DEBOUNCE_DELAY } from './constants';
 import {
@@ -98,12 +89,7 @@ import {
   preparePreviewConfig,
 } from '../utils/generationHelpers';
 import type { ConflictResolutionStrategy } from '../utils/injections';
-import {
-  readJson,
-  writeJson,
-  type StorageError,
-  type StorageResult,
-} from '../storage/browserStorage';
+import type { StorageError, StorageResult } from '../storage/browserStorage';
 import {
   migrateConfigStorage,
   readStoredConfigs,
@@ -121,10 +107,6 @@ import {
   readStoredInjections,
   saveStoredInjections,
 } from '../storage/injectionStorage';
-import {
-  LEGACY_SETTING_KEY_PREFIX,
-  SETTINGS_STORAGE_KEY,
-} from '../storage/keys';
 
 import { Results } from '../types/results';
 
@@ -135,6 +117,7 @@ type GenerationEventPayload = Record<
   string | number | boolean | undefined
 >;
 
+/** The settings that analytics reports, never the user's own values. */
 interface AppSettings {
   debug: boolean;
   autoGen: boolean;
@@ -145,74 +128,7 @@ interface AppSettings {
   sendUsageMetrics: boolean;
 }
 
-/**
- * The settings as they are stored. An older release did not store each one.
- * Analytics reports every member of AppSettings, so the autorouting settings,
- * which hold the user's own values, are stored beside them instead.
- */
-interface StoredSettings extends Partial<AppSettings> {
-  autoroutingSettings?: unknown;
-}
-
-/** Consent is not here, because src/utils/analytics.ts resolves its default. */
-const DEFAULT_SETTINGS: Omit<AppSettings, 'sendUsageMetrics'> = {
-  debug: false,
-  autoGen: true,
-  autoGen3D: true,
-  kicanvasPreview: true,
-  stlPreview: true,
-  autorouting: false,
-};
-
 type Autorouter = ReturnType<typeof createAutorouter>;
-
-const getLegacySetting = (name: keyof typeof DEFAULT_SETTINGS): boolean => {
-  const stored = readJson(`${LEGACY_SETTING_KEY_PREFIX}${name}`);
-  return stored.ok && typeof stored.value === 'boolean'
-    ? stored.value
-    : DEFAULT_SETTINGS[name];
-};
-
-const getDefaultSettings = (): AppSettings => ({
-  debug: getLegacySetting('debug'),
-  autoGen: getLegacySetting('autoGen'),
-  autoGen3D: getLegacySetting('autoGen3D'),
-  kicanvasPreview: getLegacySetting('kicanvasPreview'),
-  stlPreview: getLegacySetting('stlPreview'),
-  autorouting: getLegacySetting('autorouting'),
-  sendUsageMetrics: getSendUsageMetricsEnabled(),
-});
-
-/**
- * Drops a setting that is not a boolean, so that its default applies. Keeps
- * each member that it does not know, which a later release may have stored.
- */
-const parseSettings = (value: unknown): StoredSettings | undefined => {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
-    return undefined;
-  }
-  return Object.fromEntries(
-    Object.entries(value).filter(
-      ([name, setting]) =>
-        !Object.hasOwn(DEFAULT_SETTINGS, name) || typeof setting === 'boolean'
-    )
-  );
-};
-
-/**
- * The stored settings, or the defaults. The first visit stores the defaults.
- * Corrupted text stays in storage until the user changes a setting.
- */
-const loadSettings = (): StoredSettings => {
-  const stored = readJson(SETTINGS_STORAGE_KEY);
-  const settings = stored.ok ? parseSettings(stored.value) : undefined;
-  if (settings) return settings;
-  const defaults = getDefaultSettings();
-  if (stored.ok && stored.value === undefined) {
-    writeJson(SETTINGS_STORAGE_KEY, defaults);
-  }
-  return defaults;
-};
 
 declare global {
   interface Window {
@@ -291,21 +207,8 @@ type ContextProps = {
   hasRawResults: boolean;
   resultsVersion: number;
   setResultsVersion: Dispatch<SetStateAction<number>>;
-  debug: boolean;
-  setDebug: Dispatch<SetStateAction<boolean>>;
-  autoGen: boolean;
-  setAutoGen: Dispatch<SetStateAction<boolean>>;
-  autoGen3D: boolean;
-  setAutoGen3D: Dispatch<SetStateAction<boolean>>;
-  kicanvasPreview: boolean;
-  setKicanvasPreview: Dispatch<SetStateAction<boolean>>;
-  stlPreview: boolean;
-  setStlPreview: Dispatch<SetStateAction<boolean>>;
-  autorouting: boolean;
-  setAutorouting: Dispatch<SetStateAction<boolean>>;
-  autoroutingSettings: AutoroutingSettings;
-  setAutoroutingSettings: (settings: AutoroutingSettings) => void;
-  resetAutoroutingSettings: () => void;
+  /** Changes the setting. Turning it off stops every job and hides the routed boards. */
+  setAutorouting: (enabled: boolean) => void;
   /** The routed boards, by the name each was routed under. */
   routedPcbs: Record<string, RoutedEntry>;
   /** Maps the name of each routed board to the name that `results` shows it under. */
@@ -320,8 +223,6 @@ type ContextProps = {
   startAutoroute: (sourceName: string) => void;
   cancelAutoroute: (routedName: string) => void;
   deleteRoutedPcb: (routedName: string) => void;
-  sendUsageMetrics: boolean;
-  setSendUsageMetrics: Dispatch<SetStateAction<boolean>>;
   isGenerating: boolean;
   setIsGenerating: Dispatch<SetStateAction<boolean>>;
   isJscadConverting: boolean;
@@ -727,117 +628,14 @@ const ConfigContextProvider = ({
     setIsJscadConverting(false);
     resetRouting();
   }, [resetRouting]);
-  const [settings, setSettings] = useState(loadSettings);
 
-  const {
-    debug = DEFAULT_SETTINGS.debug,
-    autoGen = DEFAULT_SETTINGS.autoGen,
-    autoGen3D = DEFAULT_SETTINGS.autoGen3D,
-    kicanvasPreview = DEFAULT_SETTINGS.kicanvasPreview,
-    stlPreview = DEFAULT_SETTINGS.stlPreview,
-    autorouting = DEFAULT_SETTINGS.autorouting,
-    autoroutingSettings: storedAutoroutingSettings,
-  } = settings;
-  const stlPreviewRef = useRef<boolean>(stlPreview);
-  stlPreviewRef.current = stlPreview;
-
-  // Consent is resolved by the analytics module (explicit toggle, older
-  // opt-outs, then the web/PWA default). Analytics itself is bootstrapped in
-  // src/index.tsx before React renders; the effect below applies changes.
-  const [sendUsageMetrics, setSendUsageMetricsState] = useState<boolean>(
-    getSendUsageMetricsEnabled
-  );
-
-  const settingsRef = useRef<StoredSettings>(settings);
-  settingsRef.current = settings;
-
-  const autoGenRef = useRef<boolean>(autoGen);
-  autoGenRef.current = autoGen;
-
-  const sendUsageMetricsRef = useRef<boolean>(sendUsageMetrics);
-  sendUsageMetricsRef.current = sendUsageMetrics;
-
-  const updateSettings = useCallback(
-    (updater: (current: StoredSettings) => StoredSettings) => {
-      const next = updater(settingsRef.current);
-      if (!writeJson(SETTINGS_STORAGE_KEY, next).ok) return;
-      settingsRef.current = next;
-      setSettings(next);
-    },
-    []
-  );
-
-  const setDebug = useCallback(
-    (valueOrFunc: SetStateAction<boolean>) => {
-      updateSettings((current) => {
-        const val =
-          typeof valueOrFunc === 'function'
-            ? valueOrFunc(current.debug ?? DEFAULT_SETTINGS.debug)
-            : valueOrFunc;
-        return { ...current, debug: val };
-      });
-    },
-    [updateSettings]
-  );
-
-  const setAutoGen = useCallback(
-    (valueOrFunc: SetStateAction<boolean>) => {
-      updateSettings((current) => {
-        const val =
-          typeof valueOrFunc === 'function'
-            ? valueOrFunc(current.autoGen ?? DEFAULT_SETTINGS.autoGen)
-            : valueOrFunc;
-        return { ...current, autoGen: val };
-      });
-    },
-    [updateSettings]
-  );
-
-  const setAutoGen3D = useCallback(
-    (valueOrFunc: SetStateAction<boolean>) => {
-      updateSettings((current) => {
-        const val =
-          typeof valueOrFunc === 'function'
-            ? valueOrFunc(current.autoGen3D ?? DEFAULT_SETTINGS.autoGen3D)
-            : valueOrFunc;
-        return { ...current, autoGen3D: val };
-      });
-    },
-    [updateSettings]
-  );
-
-  const setKicanvasPreview = useCallback(
-    (valueOrFunc: SetStateAction<boolean>) => {
-      updateSettings((current) => {
-        const val =
-          typeof valueOrFunc === 'function'
-            ? valueOrFunc(
-                current.kicanvasPreview ?? DEFAULT_SETTINGS.kicanvasPreview
-              )
-            : valueOrFunc;
-        return { ...current, kicanvasPreview: val };
-      });
-    },
-    [updateSettings]
-  );
-
-  const setStlPreview = useCallback(
-    (valueOrFunc: SetStateAction<boolean>) => {
-      updateSettings((current) => {
-        const val =
-          typeof valueOrFunc === 'function'
-            ? valueOrFunc(current.stlPreview ?? DEFAULT_SETTINGS.stlPreview)
-            : valueOrFunc;
-        return { ...current, stlPreview: val };
-      });
-    },
-    [updateSettings]
-  );
-
-  const autoroutingSettings = useMemo(
-    () => sanitizeAutoroutingSettings(storedAutoroutingSettings),
-    [storedAutoroutingSettings]
-  );
+  const [debug] = useSetting('debug');
+  const [autoGen] = useSetting('autoGen');
+  const [autoGen3D] = useSetting('autoGen3D');
+  const [kicanvasPreview] = useSetting('kicanvasPreview');
+  const [stlPreview] = useSetting('stlPreview');
+  const [autorouting] = useSetting('autorouting');
+  const [sendUsageMetrics] = useSetting('sendUsageMetrics');
 
   // Reopen the store even if the user reselects the same configuration.
   const routingEpoch = routingEpochRef.current;
@@ -875,37 +673,13 @@ const ConfigContextProvider = ({
     []
   );
 
-  /** Turning autorouting off stops every job and hides the routed boards. */
   const setAutorouting = useCallback(
-    (valueOrFunc: SetStateAction<boolean>) => {
-      const enabled =
-        typeof valueOrFunc === 'function'
-          ? valueOrFunc(
-              settingsRef.current.autorouting ?? DEFAULT_SETTINGS.autorouting
-            )
-          : valueOrFunc;
-      updateSettings((latest) => ({ ...latest, autorouting: enabled }));
+    (enabled: boolean) => {
+      setSetting('autorouting', enabled);
       if (!enabled) resetRouting();
     },
-    [updateSettings, resetRouting]
+    [resetRouting]
   );
-
-  const setAutoroutingSettings = useCallback(
-    (next: AutoroutingSettings) => {
-      updateSettings((current) => ({
-        ...current,
-        autoroutingSettings: sanitizeAutoroutingSettings(next),
-      }));
-    },
-    [updateSettings]
-  );
-
-  const resetAutoroutingSettings = useCallback(() => {
-    updateSettings((current) => ({
-      ...current,
-      autoroutingSettings: { ...DEFAULT_AUTOROUTING_SETTINGS },
-    }));
-  }, [updateSettings]);
 
   const updateRoutingJob = useCallback(
     (routedName: string, change: Partial<RoutingJob>) => {
@@ -1057,7 +831,7 @@ const ConfigContextProvider = ({
    */
   const startAutoroute = useCallback(
     (sourceName: string) => {
-      if (!(settingsRef.current?.autorouting ?? false)) return;
+      if (!getSetting('autorouting')) return;
       const rawPcbs = rawResultsRef.current?.pcbs;
       const sourcePcb = rawPcbs?.[sourceName];
       if (typeof sourcePcb !== 'string') return;
@@ -1068,9 +842,7 @@ const ConfigContextProvider = ({
       if (Object.values(jobs).some((job) => job.sourceName === sourceName)) {
         return;
       }
-      const jobSettings = sanitizeAutoroutingSettings(
-        settingsRef.current?.autoroutingSettings
-      );
+      const jobSettings = getSetting('autoroutingSettings');
       const routedName = computeRoutedName(
         sourceName,
         Object.keys(rawPcbs ?? {}),
@@ -1103,7 +875,7 @@ const ConfigContextProvider = ({
    */
   const cancelAutoroute = useCallback(
     (routedName: string) => {
-      if (!(settingsRef.current?.autorouting ?? false)) return;
+      if (!getSetting('autorouting')) return;
       routingQueueRef.current = routingQueueRef.current.filter(
         (name) => name !== routedName
       );
@@ -1116,7 +888,7 @@ const ConfigContextProvider = ({
   /** Deletes the routed board `routedName`, which frees its name. */
   const deleteRoutedPcb = useCallback(
     (routedName: string) => {
-      if (!(settingsRef.current?.autorouting ?? false)) return;
+      if (!getSetting('autorouting')) return;
       if (!Object.hasOwn(routedPcbsRef.current, routedName)) return;
       const { [routedName]: deleted, ...rest } = routedPcbsRef.current;
       updateRoutedPcbs(rest);
@@ -1143,7 +915,7 @@ const ConfigContextProvider = ({
       immediate: boolean
     ) => {
       cancelPendingGenerationEvent();
-      if (immediate || !autoGenRef.current) {
+      if (immediate || !getSetting('autoGen')) {
         trackEvent(name, payload);
         return;
       }
@@ -1156,20 +928,8 @@ const ConfigContextProvider = ({
     [cancelPendingGenerationEvent]
   );
 
-  const setSendUsageMetrics = useCallback(
-    (valueOrFunc: SetStateAction<boolean>) => {
-      const val =
-        typeof valueOrFunc === 'function'
-          ? valueOrFunc(sendUsageMetricsRef.current)
-          : valueOrFunc;
-      sendUsageMetricsRef.current = val;
-      setSendUsageMetricsEnabled(val);
-      setSendUsageMetricsState(val);
-      updateSettings((current) => ({ ...current, sendUsageMetrics: val }));
-    },
-    [updateSettings]
-  );
-
+  // src/index.tsx starts analytics before React renders. This applies a change
+  // of the consent.
   useEffect(() => {
     initAnalytics();
   }, [sendUsageMetrics]);
@@ -1385,7 +1145,7 @@ const ConfigContextProvider = ({
       let willConvertStl = false;
 
       if (
-        stlPreviewRef.current &&
+        getSetting('stlPreview') &&
         newResults.cases &&
         Object.keys(newResults.cases).length > 0
       ) {
@@ -2281,21 +2041,7 @@ const ConfigContextProvider = ({
       hasRawResults: rawResults !== null,
       resultsVersion,
       setResultsVersion,
-      debug,
-      setDebug,
-      autoGen,
-      setAutoGen,
-      autoGen3D,
-      setAutoGen3D,
-      kicanvasPreview,
-      setKicanvasPreview,
-      stlPreview,
-      setStlPreview,
-      autorouting,
       setAutorouting,
-      autoroutingSettings,
-      setAutoroutingSettings,
-      resetAutoroutingSettings,
       routedPcbs,
       routedExposedNames,
       routingJobs,
@@ -2306,8 +2052,6 @@ const ConfigContextProvider = ({
       startAutoroute,
       cancelAutoroute,
       deleteRoutedPcb,
-      sendUsageMetrics,
-      setSendUsageMetrics,
       isGenerating,
       setIsGenerating,
       isJscadConverting,
@@ -2346,21 +2090,7 @@ const ConfigContextProvider = ({
       rawResults,
       resultsVersion,
       setResultsVersion,
-      debug,
-      setDebug,
-      autoGen,
-      setAutoGen,
-      autoGen3D,
-      setAutoGen3D,
-      kicanvasPreview,
-      setKicanvasPreview,
-      stlPreview,
-      setStlPreview,
-      autorouting,
       setAutorouting,
-      autoroutingSettings,
-      setAutoroutingSettings,
-      resetAutoroutingSettings,
       routedPcbs,
       routedExposedNames,
       routingJobs,
@@ -2370,8 +2100,6 @@ const ConfigContextProvider = ({
       startAutoroute,
       cancelAutoroute,
       deleteRoutedPcb,
-      sendUsageMetrics,
-      setSendUsageMetrics,
       isGenerating,
       setIsGenerating,
       isJscadConverting,

@@ -8,6 +8,7 @@ import { render, waitFor } from '@testing-library/react';
 import { act } from 'react';
 import { useConfigContext } from './ConfigContext';
 import { setPanels } from '../panels/panelStore';
+import { getSetting, setSetting } from '../settings/settingsStore';
 
 // Mock the worker factory to prevent worker creation in tests
 const mockErgogenWorker = {
@@ -1304,7 +1305,7 @@ describe('ConfigContextProvider', () => {
 
       // Act
       act(() => {
-        capturedContext.setDebug(true);
+        setSetting('debug', true);
       });
       act(() => {
         vi.advanceTimersByTime(1000);
@@ -1782,15 +1783,9 @@ describe('ConfigContextProvider', () => {
     });
 
     it('should fire settings_loaded strictly on initial mount and not on subsequent setting changes', () => {
-      let capturedContext: any = null;
-      const TestComponent = () => {
-        capturedContext = useConfigContext();
-        return null;
-      };
-
       render(
         <ConfigContextProvider>
-          <TestComponent />
+          <div />
         </ConfigContextProvider>
       );
 
@@ -1810,7 +1805,7 @@ describe('ConfigContextProvider', () => {
 
       // Now toggle a setting
       act(() => {
-        capturedContext.setDebug(true);
+        setSetting('debug', true);
       });
 
       const updatedSettingsLoadedCalls = (trackEvent as Mock).mock.calls.filter(
@@ -1855,27 +1850,21 @@ describe('ConfigContextProvider', () => {
     it('should record an explicit sendUsageMetrics toggle through the analytics consent API', () => {
       // Arrange
       (setSendUsageMetricsEnabled as Mock).mockClear();
-      let capturedContext: any = null;
-      const TestComponent = () => {
-        capturedContext = useConfigContext();
-        return null;
-      };
-
       render(
         <ConfigContextProvider>
-          <TestComponent />
+          <div />
         </ConfigContextProvider>
       );
-      expect(capturedContext.sendUsageMetrics).toBe(true);
+      expect(getSetting('sendUsageMetrics')).toBe(true);
 
       // Act
       act(() => {
-        capturedContext.setSendUsageMetrics(false);
+        setSetting('sendUsageMetrics', false);
       });
 
       // Assert
       expect(setSendUsageMetricsEnabled).toHaveBeenCalledWith(false);
-      expect(capturedContext.sendUsageMetrics).toBe(false);
+      expect(getSetting('sendUsageMetrics')).toBe(false);
     });
 
     describe('stored settings and injections', () => {
@@ -1905,7 +1894,7 @@ describe('ConfigContextProvider', () => {
         expect(localStorage.getItem('ergogen:injection')).toBe('[]');
 
         act(() => {
-          context.setDebug(true);
+          setSetting('debug', true);
           context.setInjectionInput([footprint]);
         });
 
@@ -1925,12 +1914,12 @@ describe('ConfigContextProvider', () => {
         );
 
         renderProvider();
-        expect(context).toMatchObject({
-          autoGen: false,
-          stlPreview: true,
-          autorouting: false,
-        });
-        act(() => context.setDebug((debug) => !debug));
+        expect({
+          autoGen: getSetting('autoGen'),
+          stlPreview: getSetting('stlPreview'),
+          autorouting: getSetting('autorouting'),
+        }).toEqual({ autoGen: false, stlPreview: true, autorouting: false });
+        act(() => setSetting('debug', true));
 
         expect(JSON.parse(localStorage.getItem('ergogen:settings')!)).toEqual({
           autoGen: false,
@@ -1947,9 +1936,12 @@ describe('ConfigContextProvider', () => {
 
           renderProvider();
 
-          expect(context).toMatchObject({ debug: false, autoGen: false });
+          expect([getSetting('debug'), getSetting('autoGen')]).toEqual([
+            false,
+            false,
+          ]);
           expect(localStorage.getItem('ergogen:settings')).toBe(text);
-          act(() => context.setDebug(true));
+          act(() => setSetting('debug', true));
           expect(localStorage.getItem('ergogen:settings')).toBe(
             '{"debug":true,"autoGen":false,"autoGen3D":true,"kicanvasPreview":true,"stlPreview":true,"autorouting":false,"sendUsageMetrics":true}'
           );
@@ -1963,12 +1955,15 @@ describe('ConfigContextProvider', () => {
           .mockImplementation(() => {
             throw new DOMException('Full', 'QuotaExceededError');
           });
-        act(() => context.setDebug(true));
+        act(() => setSetting('debug', true));
         setItem.mockRestore();
 
-        act(() => context.setAutoGen(false));
+        act(() => setSetting('autoGen', false));
 
-        expect(context).toMatchObject({ debug: false, autoGen: false });
+        expect([getSetting('debug'), getSetting('autoGen')]).toEqual([
+          false,
+          false,
+        ]);
         expect(
           JSON.parse(localStorage.getItem('ergogen:settings')!)
         ).toMatchObject({ debug: false, autoGen: false });
@@ -1977,36 +1972,30 @@ describe('ConfigContextProvider', () => {
 
     it('should preserve prior settings changes across sequential setting updates without stale clobbering', () => {
       // Arrange
-      let capturedContext: any = null;
-      const TestComponent = () => {
-        capturedContext = useConfigContext();
-        return null;
-      };
-
       render(
         <ConfigContextProvider>
-          <TestComponent />
+          <div />
         </ConfigContextProvider>
       );
 
       // Act: toggle debug ON, then toggle sendUsageMetrics OFF and back ON
       act(() => {
-        capturedContext.setDebug(true);
+        setSetting('debug', true);
       });
-      expect(capturedContext.debug).toBe(true);
+      expect(getSetting('debug')).toBe(true);
 
       act(() => {
-        capturedContext.setSendUsageMetrics(false);
+        setSetting('sendUsageMetrics', false);
       });
       (trackEvent as Mock).mockClear();
 
       act(() => {
-        capturedContext.setSendUsageMetrics(true);
+        setSetting('sendUsageMetrics', true);
       });
 
       // Assert: debug remains true and setting_changed reports sendUsageMetrics=true
-      expect(capturedContext.debug).toBe(true);
-      expect(capturedContext.sendUsageMetrics).toBe(true);
+      expect(getSetting('debug')).toBe(true);
+      expect(getSetting('sendUsageMetrics')).toBe(true);
       expect(trackEvent).toHaveBeenCalledWith(
         'setting_changed',
         expect.objectContaining({
@@ -2411,7 +2400,7 @@ describe('ConfigContextProvider', () => {
 
       // Act 1: turn autoGen ON mid-session and trigger 3 quick successes
       act(() => {
-        capturedContext.setAutoGen(true);
+        setSetting('autoGen', true);
       });
       for (let i = 0; i < 3; i++) {
         await act(async () => {
@@ -2445,7 +2434,7 @@ describe('ConfigContextProvider', () => {
       // Act 2: turn autoGen OFF mid-session and trigger 1 manual generation
       (trackEvent as Mock).mockClear();
       act(() => {
-        capturedContext.setAutoGen(false);
+        setSetting('autoGen', false);
       });
       await act(async () => {
         await capturedContext.generateNow('points: { final: {} }', undefined);
@@ -2734,10 +2723,10 @@ pcbs:
       mockJscadWorker.terminate.mockClear();
 
       act(() => {
-        capturedContext.setStlPreview(false);
+        setSetting('stlPreview', false);
       });
       act(() => {
-        capturedContext.setStlPreview(true);
+        setSetting('stlPreview', true);
       });
 
       expect(mockErgogenWorker.terminate).not.toHaveBeenCalled();
@@ -2779,7 +2768,7 @@ pcbs:
         </ConfigContextProvider>
       );
       act(() => {
-        capturedContext.setStlPreview(true);
+        setSetting('stlPreview', true);
       });
       await act(async () => {
         await capturedContext.generateNow('points: { p1: {} }', undefined);
@@ -3237,7 +3226,7 @@ pcbs:
           capturedContext.setConfigInput('points: { c: {} }');
         });
         act(() => {
-          capturedContext.setAutoGen(false);
+          setSetting('autoGen', false);
         });
         act(() => {
           vi.advanceTimersByTime(500);
@@ -3725,7 +3714,7 @@ pcbs:
       await settle();
 
       // Assert
-      expect(current().autorouting).toBe(false);
+      expect(getSetting('autorouting')).toBe(false);
       expect(current().routingJobs).toEqual({});
       expect(autorouter.factory).not.toHaveBeenCalled();
       expect(current().results.pcbs).toEqual({ board: BOARD });
@@ -3736,10 +3725,10 @@ pcbs:
       localStorage.setItem('ergogen:config:autorouting', 'true');
 
       // Act
-      const { current } = renderRouting();
+      renderRouting();
 
       // Assert
-      expect(current().autorouting).toBe(true);
+      expect(getSetting('autorouting')).toBe(true);
     });
 
     it('reports the switch like the other settings, but never the autorouting settings', () => {
@@ -3755,7 +3744,7 @@ pcbs:
         current().setAutorouting(true);
       });
       act(() => {
-        current().setAutoroutingSettings({
+        setSetting('autoroutingSettings', {
           ...DEFAULT_AUTOROUTING_SETTINGS,
           trackWidthMm: 0.25,
         });
@@ -3777,14 +3766,14 @@ pcbs:
 
     it('stores the autorouting settings, sanitized, and resets them to the JLCPCB defaults', () => {
       // Arrange
-      const { current } = renderRouting();
-      expect(current().autoroutingSettings).toEqual(
+      renderRouting();
+      expect(getSetting('autoroutingSettings')).toEqual(
         DEFAULT_AUTOROUTING_SETTINGS
       );
 
       // Act
       act(() => {
-        current().setAutoroutingSettings({
+        setSetting('autoroutingSettings', {
           ...DEFAULT_AUTOROUTING_SETTINGS,
           trackWidthMm: 0.25,
           maxPasses: 5000,
@@ -3792,7 +3781,7 @@ pcbs:
       });
       const stored = JSON.parse(localStorage.getItem('ergogen:settings')!);
       act(() => {
-        current().resetAutoroutingSettings();
+        setSetting('autoroutingSettings', DEFAULT_AUTOROUTING_SETTINGS);
       });
 
       // Assert
@@ -3801,7 +3790,7 @@ pcbs:
         trackWidthMm: 0.25,
         maxPasses: 2000,
       });
-      expect(current().autoroutingSettings).toEqual(
+      expect(getSetting('autoroutingSettings')).toEqual(
         DEFAULT_AUTOROUTING_SETTINGS
       );
     });
@@ -3843,7 +3832,7 @@ pcbs:
       });
       const queued = current().routingJobs.board_routed;
       act(() => {
-        current().setAutoroutingSettings({
+        setSetting('autoroutingSettings', {
           ...DEFAULT_AUTOROUTING_SETTINGS,
           seed: 7,
         });
@@ -4556,7 +4545,7 @@ pcbs:
         </ConfigContextProvider>
       );
       act(() => {
-        contextValue.setAutoGen(false);
+        setSetting('autoGen', false);
         contextValue.createNewConfig('points: { mine: {} }');
       });
       mockErgogenWorker.postMessage.mockClear();
@@ -4600,7 +4589,7 @@ pcbs:
       let secondId = '';
       const secondConfig = 'points: { second: {} }';
       act(() => {
-        contextValue.setAutoGen(false);
+        setSetting('autoGen', false);
         firstId = contextValue.createNewConfig('points: { first: {} }');
         secondId = contextValue.createNewConfig(secondConfig);
       });

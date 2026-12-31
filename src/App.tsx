@@ -14,6 +14,7 @@ import {
 } from './context/ConfigContext';
 import { setPanels } from './panels/panelStore';
 import { usePanels } from './panels/usePanels';
+import { useSetting } from './settings/useSetting';
 import { getConfigFromHash, type ShareableConfig } from './utils/share';
 import ConflictResolutionDialog from './molecules/ConflictResolutionDialog';
 import { useInjectionConflictResolution } from './hooks/useInjectionConflictResolution';
@@ -693,6 +694,10 @@ const AppContent = ({
 const BulkDownloadPanel = () => {
   const configContext = useConfigContext();
   const isOpen = usePanels((panels) => panels.isBulkDownloadOpen);
+  const [debug] = useSetting('debug');
+  const [stlPreview] = useSetting('stlPreview');
+  const [autorouting] = useSetting('autorouting');
+  const [autoroutingSettings] = useSetting('autoroutingSettings');
   if (!configContext || !isOpen) return null;
 
   return (
@@ -700,13 +705,13 @@ const BulkDownloadPanel = () => {
       isOpen
       configs={configContext.configs}
       injections={configContext.injectionInput}
-      debug={configContext.debug}
-      stlPreview={configContext.stlPreview}
-      autorouting={configContext.autorouting}
+      debug={debug}
+      stlPreview={stlPreview}
+      autorouting={autorouting}
       isPreview={configContext.isPreview}
       activeConfigId={configContext.activeConfigId ?? undefined}
       routedPcbs={configContext.routedPcbs}
-      autoroutingSettings={configContext.autoroutingSettings}
+      autoroutingSettings={autoroutingSettings}
       onClose={() => setPanels({ isBulkDownloadOpen: false })}
       data-testid="bulk-download-dialog"
     />
