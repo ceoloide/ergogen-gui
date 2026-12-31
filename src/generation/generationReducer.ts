@@ -167,7 +167,9 @@ export const generationReducer = (
         ? { ...withResults(state, action.results), progress: 'none' }
         : state;
     case 'converterFailed':
-      // The results without STL files stay the current ones (G-4).
+      // The results without STL files stay the current ones. A crash settles
+      // the progress also while Ergogen still runs (G-4), so this does not
+      // check for a conversion.
       return state.progress === 'none' ? state : { ...state, progress: 'none' };
     case 'cancel':
       return cancelled(state);

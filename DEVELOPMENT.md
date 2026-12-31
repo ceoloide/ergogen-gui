@@ -649,11 +649,11 @@ the outputs and keep the routed boards. Only `renameConfig` and
 `src/generation` holds the current [generation](#generation) and its results, in
 a store outside React. `src/generation/generationReducer.ts` is a pure reducer
 with every transition, and `src/generation/generationStore.ts` runs the Ergogen
-worker, sends it each request, drops late answers, and shows the messages. Read
-a part of the state with `useGeneration(({ results }) => results)`, or outside a
-render with `getGeneration()`. `ConfigContext` still decides when to generate,
-runs the STL worker, and reports the analytics, so a component calls its
-`generateNow`.
+and STL workers, sends them each request, drops late answers, and shows the
+messages. Read a part of the state with
+`useGeneration(({ results }) => results)`, or outside a render with
+`getGeneration()`. `ConfigContext` still decides when to generate and reports
+the analytics, so a component calls its `generateNow`.
 `src/routing` holds the routed boards and the queue of the
 [autorouter](#autorouter), in a store outside React.
 `src/routing/routingReducer.ts` is a pure reducer with every transition, and

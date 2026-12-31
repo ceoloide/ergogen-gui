@@ -1,10 +1,15 @@
 import yaml from 'js-yaml';
-import { getConfigs, savePreviewSvg } from '../configs/configsStore';
+import {
+  getConfigs,
+  savePreviewSvg,
+  upgradeStoredConfigs,
+} from '../configs/configsStore';
 import type { DiagnosticCode } from '../diagnostics/catalog';
 import {
   clearGenerationNotifications,
   notify,
 } from '../notifications/notificationStore';
+import { getSetting } from '../settings/settingsStore';
 import type { Results } from '../types/results';
 import { trackError } from '../utils/analytics';
 import {
@@ -22,11 +27,19 @@ import type {
   WorkerRequest as ErgogenWorkerRequest,
   WorkerResponse as ErgogenWorkerResponse,
 } from '../workers/ergogen.worker.types';
+import type {
+  JscadWorkerRequest,
+  JscadWorkerResponse,
+} from '../workers/jscad.worker.types';
 import {
+  createVersionedWorkerClient,
   createWorkerClient,
   WorkerRequestError,
 } from '../workers/workerClient';
-import { createErgogenWorker } from '../workers/workerFactory';
+import {
+  createErgogenWorker,
+  createJscadWorker,
+} from '../workers/workerFactory';
 import {
   generationReducer,
   initialGenerationState,
@@ -36,6 +49,10 @@ import {
 
 type ErgogenClient = ReturnType<
   typeof createWorkerClient<ErgogenWorkerRequest, ErgogenWorkerResponse>
+>;
+
+type JscadClient = ReturnType<
+  typeof createVersionedWorkerClient<JscadWorkerRequest, JscadWorkerResponse>
 >;
 
 interface GenerationOptions {
@@ -62,6 +79,10 @@ const listeners = new Set<() => void>();
 
 /** The client of the worker that runs, if `isWorkerReady`. */
 let client: ErgogenClient | null = null;
+/** The client of the STL worker that runs. */
+let jscadClient: JscadClient | null = null;
+/** Whether the STL worker crashed, so that the next conversion starts another. */
+let hasJscadWorkerCrashed = false;
 /**
  * Stops the wait for the answer that the current generation needs next, which
  * holds its outputs or their STL files.
@@ -137,8 +158,36 @@ const startWorker = (): ErgogenClient | null => {
   return client;
 };
 
-/** The client of the worker that runs, or null before it starts or after it failed. */
-export const getErgogenClient = (): ErgogenClient | null => client;
+const disposeJscadClient = () => {
+  jscadClient?.dispose();
+  jscadClient = null;
+};
+
+/** Starts the STL worker, or reports why it cannot. */
+const startJscadWorker = () => {
+  const worker = createJscadWorker();
+  if (!worker) {
+    trackError(
+      'The browser cannot start a worker',
+      false,
+      'jscad_worker',
+      'STL_WORKER_FAILED'
+    );
+    return;
+  }
+  hasJscadWorkerCrashed = false;
+  jscadClient = createVersionedWorkerClient(worker, (message) => {
+    disposeJscadClient();
+    hasJscadWorkerCrashed = true;
+    dispatch({ type: 'converterFailed' });
+    trackError(
+      message || 'Worker crash',
+      false,
+      'jscad_worker',
+      'STL_WORKER_FAILED'
+    );
+  });
+};
 
 const formatPreviewSvg = (svgContent: unknown): string | undefined => {
   if (!svgContent) return undefined;
@@ -164,8 +213,16 @@ const formatPreviewSvg = (svgContent: unknown): string | undefined => {
   return content;
 };
 
+/**
+ * Handles a request that got no answer. A cancelled request changes nothing,
+ * and the crash handler of the client reports a crash once for the worker.
+ */
+const ignoreUnanswered = (error: unknown) => {
+  if (!(error instanceof WorkerRequestError)) throw error;
+};
+
 /** Keeps the image of a saved configuration, if the results have one. */
-export const saveImageOf = (configId: string, results: Results) => {
+const saveImageOf = (configId: string, results: Results) => {
   const formattedSvg = formatPreviewSvg(
     results.outlines?.preview?.svg || results.demo?.svg
   );
@@ -184,6 +241,46 @@ const parseConfig = (text: string): unknown => {
   } catch {
     return null;
   }
+};
+
+/**
+ * Converts the cases of the outputs of the generation `version` to STL, if the
+ * preview of them is on. Starts another STL worker if the last one crashed.
+ */
+const convertCases = (version: number, results: Results) => {
+  const cases = Object.values(results.cases ?? {});
+  if (cases.length === 0 || !getSetting('stlPreview')) return;
+  for (const caseOutput of cases) {
+    if (caseOutput?.jscad) caseOutput.stl = undefined;
+  }
+
+  if (!jscadClient && hasJscadWorkerCrashed) startJscadWorker();
+  // A generation that is no longer the current one must not replace
+  // `cancelRequest`, which belongs to the one after it.
+  if (!jscadClient || !dispatch({ type: 'convert', version })) return;
+  const { response, cancel } = jscadClient.request(
+    { type: 'batch_jscad_to_stl', results },
+    { configVersion: version }
+  );
+  cancelRequest = cancel;
+
+  const finish = (stlResults?: Results) =>
+    dispatch({ type: 'converted', version, results: stlResults });
+  const fail = (message: string) => {
+    if (!finish()) return;
+    trackError(message, false, 'jscad_worker', 'STL_CONVERSION_FAILED');
+  };
+  void response.then(
+    (answer) => {
+      if (answer.type === 'error') fail(answer.error || 'Unknown worker error');
+      else finish(answer.results);
+    },
+    // The worker cannot take the request, such as when the browser cannot copy
+    // one of its values.
+    (error: unknown) => {
+      if (!(error instanceof WorkerRequestError)) fail(String(error));
+    }
+  );
 };
 
 /** Shows the outputs of a generation, or why it failed. */
@@ -218,6 +315,7 @@ const handleAnswer = (
     saveImageOf(generation.targetConfigId, results);
   }
   onCompleted(generation, results, durationMs);
+  convertCases(generation.version, results);
 };
 
 /**
@@ -313,22 +411,29 @@ export const restartGenerationWorker = () => {
 export const clearGeneration = () => dropGeneration({ type: 'clear' });
 
 /**
- * Shows that the STL worker converts the cases of the generation `version`.
- * `cancel` stops the wait for its answer, once another generation starts.
+ * Draws in the background the images that an older release did not draw, except
+ * the one of `skippedConfigId`. Each belongs to its saved configuration, so it
+ * is kept also when a shared preview or no configuration is open by then.
  */
-export const startConversion = (version: number, cancel: () => void) => {
-  cancelRequest = cancel;
-  dispatch({ type: 'convert', version });
-};
-
-/** Ends the conversion of `version`. Without `results`, it failed. */
-export const finishConversion = (version: number, results?: Results) => {
-  dispatch({ type: 'converted', version, results });
-};
-
-/** Ends any conversion, because the STL worker crashed. */
-export const failConverter = () => {
-  dispatch({ type: 'converterFailed' });
+export const drawMissingImages = (skippedConfigId: string | null) => {
+  for (const { id, name, config } of upgradeStoredConfigs()) {
+    if (id === skippedConfigId) continue;
+    console.log(`Triggering background preview generation for: ${name}`);
+    const preview = client?.request(
+      { type: 'generate', inputConfig: config, options: { debug: true } },
+      { requestIdPrefix: `background-preview-${id}-` }
+    );
+    void preview?.response.then((answer) => {
+      if (answer.type === 'error') {
+        console.warn(
+          `Background generation failed for config ${id}:`,
+          answer.error
+        );
+      } else if (answer.results) {
+        saveImageOf(id, answer.results as Results);
+      }
+    }, ignoreUnanswered);
+  }
 };
 
 /** Shows or hides the progress bar, while a page loads the file to generate. */
@@ -340,14 +445,17 @@ export const setResultsVersion = (resultsVersion: number) => {
   dispatch({ type: 'setResultsVersion', resultsVersion });
 };
 
-/** Terminates the worker, and forgets the generation and its results. */
+/** Terminates the workers, and forgets the generation and its results. */
 export const disconnectGeneration = () => {
   disposeClient();
   dropGeneration({ type: 'reset' });
+  disposeJscadClient();
+  hasJscadWorkerCrashed = false;
 };
 
-/** Starts the worker, which runs until the returned function is called. */
+/** Starts the workers, which run until the returned function is called. */
 export const connectGeneration = () => {
   if (!client) startWorker();
+  if (!jscadClient) startJscadWorker();
   return disconnectGeneration;
 };

@@ -71,7 +71,7 @@ runs at once.
 
 ## `STL_WORKER_FAILED`
 
-`startJscadWorker` in `src/context/ConfigContext.tsx` reports this code
+`startJscadWorker` in `src/generation/generationStore.ts` reports this code
 from the `error` event of the `Worker` that `createJscadWorker` in
 `src/workers/workerFactory.ts` creates. The causes are the same as for
 [`GENERATION_WORKER_FAILED`](#generation_worker_failed). The module that can
@@ -86,14 +86,18 @@ the generation worker, then load a configuration that has a case.
 
 ## `STL_CONVERSION_FAILED`
 
-`src/workers/jscad.worker.ts` gives this code in two ways:
+This code has three sources:
 
-- It posts an `error` message when OpenJSCAD has no convert function or the whole
-  batch fails. `handleJscadWorkerMessage` in `src/context/ConfigContext.tsx` and
-  `compileJscadToStlAbortable` in `src/workers/bulkExport.ts` report it. The
-  second also reports a conversion that takes longer than `WORKER_TIMEOUT_MS`.
-- It prints the block itself when one case fails and converts the other cases.
-  The `Error` line starts with `Failed to convert case` and names the case.
+- `src/workers/jscad.worker.ts` posts an `error` message when OpenJSCAD has no
+  convert function or the whole batch fails. `convertCases` in
+  `src/generation/generationStore.ts` and `compileJscadToStlAbortable` in
+  `src/workers/bulkExport.ts` report it. The second also reports a conversion
+  that takes longer than `WORKER_TIMEOUT_MS`.
+- The worker prints the block itself when one case fails and converts the other
+  cases. The `Error` line starts with `Failed to convert case` and names the
+  case.
+- `convertCases` also reports a request that the browser cannot send to the
+  worker, such as when it cannot copy one of the values.
 
 To reproduce the error, generate the case with **STL Preview** on. Then download
 its `.jscad` output and run it in OpenJSCAD to see whether the source or the

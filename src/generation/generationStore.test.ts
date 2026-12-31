@@ -7,6 +7,7 @@ import {
   resetConfigs,
 } from '../configs/configsStore';
 import { getNotifications, notify } from '../notifications/notificationStore';
+import { setSetting } from '../settings/settingsStore';
 import * as analytics from '../utils/analytics';
 import * as workerFactory from '../workers/workerFactory';
 import { isConverting, isGenerating } from './generationReducer';
@@ -14,14 +15,11 @@ import {
   clearGeneration,
   connectGeneration,
   disconnectGeneration,
-  failConverter,
-  finishConversion,
-  getErgogenClient,
+  drawMissingImages,
   getGeneration,
   restartGenerationWorker,
   setGenerating,
   setResultsVersion,
-  startConversion,
   startGeneration,
   subscribeToGeneration,
 } from './generationStore';
@@ -41,6 +39,7 @@ const createFakeWorker = () => ({
 
 const storage = new Map<string, string>();
 let workers: ReturnType<typeof createFakeWorker>[];
+let stlWorkers: ReturnType<typeof createFakeWorker>[];
 type Handlers = Parameters<typeof startGeneration>[3];
 let handlers: { [Name in keyof Handlers]: Mock<Handlers[Name]> };
 
@@ -76,6 +75,18 @@ const reply = (requestId: string, answer: object) => {
 const succeed = (requestId: string, results: unknown = outputs) =>
   reply(requestId, { type: 'success', warnings: [], results });
 
+const stlWorkerAt = (index: number) => {
+  const worker = stlWorkers.at(index);
+  assert(worker, 'The store created no such STL worker');
+  return worker;
+};
+
+/** Answers the conversion of the generation `configVersion`. */
+const replyWithStl = (configVersion: number, answer: object) => {
+  stlWorkerAt(-1).onmessage({ data: { configVersion, ...answer } });
+  return settle();
+};
+
 const messages = () =>
   getNotifications().map(({ source, message }) => [source, message]);
 
@@ -84,11 +95,17 @@ const imageOf = (id: string) =>
 
 beforeEach(() => {
   workers = [];
+  stlWorkers = [];
   handlers = { onCompleted: vi.fn(), onFailed: vi.fn() };
   vi.spyOn(analytics, 'trackError').mockImplementation(() => {});
   vi.spyOn(workerFactory, 'createErgogenWorker').mockImplementation(() => {
     const worker = createFakeWorker();
     workers.push(worker);
+    return worker as unknown as Worker;
+  });
+  vi.spyOn(workerFactory, 'createJscadWorker').mockImplementation(() => {
+    const worker = createFakeWorker();
+    stlWorkers.push(worker);
     return worker as unknown as Worker;
   });
   vi.stubGlobal('localStorage', {
@@ -343,7 +360,6 @@ describe('the worker', () => {
       active: null,
       progress: 'none',
     });
-    expect(getErgogenClient()).toBeNull();
     expect(workerAt(0).terminate).toHaveBeenCalledTimes(1);
     expect(messages()).toEqual([['error', 'Ergogen worker error']]);
     expect(analytics.trackError).toHaveBeenCalledExactlyOnceWith(
@@ -402,7 +418,7 @@ describe('the worker', () => {
     expect(messages()).toEqual([]);
   });
 
-  it('stops on a disconnect, which forgets the results', async () => {
+  it('stops with the STL worker on a disconnect, which forgets the results', async () => {
     const disconnect = connectGeneration();
     await succeed(generate());
     generate();
@@ -411,6 +427,7 @@ describe('the worker', () => {
     await settle();
 
     expect(workerAt(0).terminate).toHaveBeenCalledTimes(1);
+    expect(stlWorkerAt(0).terminate).toHaveBeenCalledTimes(1);
     expect(getGeneration()).toMatchObject({
       isWorkerReady: false,
       active: null,
@@ -430,28 +447,84 @@ describe('the worker', () => {
 });
 
 describe('an STL conversion', () => {
-  /** Generates, and starts the conversion of the outputs. */
+  const caseOutputs = () => ({
+    cases: { a: { jscad: 'code', stl: 'old' }, b: { stl: 'kept' } },
+  });
+  const stlOutputs = { cases: { a: { jscad: 'code', stl: 'solid' } } };
+
+  /** Generates outputs with cases, and returns the version of them. */
   const convert = async () => {
     connectGeneration();
-    await succeed(generate());
-    const { version } = getGeneration();
-    const cancel = vi.fn();
-    startConversion(version, cancel);
-    return { version, cancel };
+    await succeed(generate(), caseOutputs());
+    return getGeneration().version;
   };
 
-  it('replaces the results when it ends', async () => {
-    const { version } = await convert();
+  it('sends the cases without their old STL, and shows the answer', async () => {
+    const version = await convert();
+
     expect(isConverting(getGeneration())).toBe(true);
-    const stlOutputs = { cases: {} };
+    expect(stlWorkerAt(0).postMessage).toHaveBeenCalledExactlyOnceWith({
+      type: 'batch_jscad_to_stl',
+      results: { cases: { a: { jscad: 'code' }, b: { stl: 'kept' } } },
+      configVersion: version,
+    });
 
-    finishConversion(version, stlOutputs);
-
+    await replyWithStl(version, { type: 'success', results: stlOutputs });
     expect(getGeneration()).toMatchObject({
       results: stlOutputs,
       resultsVersion: 2,
       progress: 'none',
     });
+  });
+
+  it.each([
+    ['the preview is off', false, caseOutputs()],
+    ['the outputs have no cases', true, outputs],
+    ['the list of cases is empty', true, { cases: {} }],
+  ])('does not start when %s', async (_, stlPreview, results) => {
+    setSetting('stlPreview', stlPreview);
+    connectGeneration();
+
+    await succeed(generate(), results);
+
+    expect(stlWorkerAt(0).postMessage).not.toHaveBeenCalled();
+    expect(isGenerating(getGeneration())).toBe(false);
+  });
+
+  it('ends without results when it fails', async () => {
+    const version = await convert();
+    const before = getGeneration();
+
+    await replyWithStl(version, { type: 'error', error: 'out of memory' });
+
+    expect(getGeneration()).toEqual({ ...before, progress: 'none' });
+    expect(analytics.trackError).toHaveBeenCalledExactlyOnceWith(
+      'out of memory',
+      false,
+      'jscad_worker',
+      'STL_CONVERSION_FAILED'
+    );
+  });
+
+  it('ends without results when the browser cannot copy the cases', async () => {
+    connectGeneration();
+    stlWorkerAt(0).postMessage.mockImplementationOnce(() => {
+      throw new Error('no copy');
+    });
+
+    await succeed(generate(), caseOutputs());
+
+    expect(getGeneration()).toMatchObject({
+      results: { cases: { a: { jscad: 'code' } } },
+      resultsVersion: 1,
+      progress: 'none',
+    });
+    expect(analytics.trackError).toHaveBeenCalledExactlyOnceWith(
+      'Error: no copy',
+      false,
+      'jscad_worker',
+      'STL_CONVERSION_FAILED'
+    );
   });
 
   it.each([
@@ -461,32 +534,149 @@ describe('an STL conversion', () => {
       'a crash of the Ergogen worker',
       () => workerAt(0).onerror({ message: '' }),
     ],
-  ])(
-    'is cancelled once by %s, and its late answer ignored (G-2)',
-    async (_, end) => {
-      const { version, cancel } = await convert();
+  ])('is dropped by %s, with its late answer (G-2)', async (_, end) => {
+    const version = await convert();
 
-      end();
-      const before = getGeneration();
-      finishConversion(version, { cases: {} });
-      clearGeneration();
+    end();
+    const before = getGeneration();
+    vi.mocked(analytics.trackError).mockClear();
+    await replyWithStl(version, { type: 'success', results: stlOutputs });
+    await replyWithStl(version, { type: 'error', error: 'late' });
 
-      expect(cancel).toHaveBeenCalledTimes(1);
-      expect(isConverting(before)).toBe(false);
-      expect(before.results).not.toEqual({ cases: {} });
-      expect(getGeneration().resultsVersion).toBe(1);
-    }
-  );
+    expect(isConverting(before)).toBe(false);
+    expect(getGeneration()).toBe(before);
+    expect(analytics.trackError).not.toHaveBeenCalled();
+  });
 
-  it('ends when the STL worker crashes', async () => {
-    await convert();
-
-    failConverter();
-
-    expect(getGeneration()).toMatchObject({
-      progress: 'none',
-      results: outputs,
+  it('does not start for outputs that a newer generation replaced (G-1)', async () => {
+    connectGeneration();
+    let newer = '';
+    handlers.onCompleted.mockImplementationOnce(() => {
+      newer = generate('units: {newer: 1}');
     });
+
+    await succeed(generate(), caseOutputs());
+    expect(stlWorkerAt(0).postMessage).not.toHaveBeenCalled();
+    expect(isGenerating(getGeneration())).toBe(true);
+
+    await succeed(newer);
+    expect(getGeneration()).toMatchObject({
+      results: outputs,
+      progress: 'none',
+    });
+  });
+
+  it('ends when the STL worker crashes, and the next one starts another (G-4)', async () => {
+    await convert();
+    const before = getGeneration();
+    stlWorkerAt(0).onerror({ message: '' });
+    await settle();
+
+    expect(getGeneration()).toEqual({ ...before, progress: 'none' });
+    expect(stlWorkerAt(0).terminate).toHaveBeenCalledTimes(1);
+    expect(analytics.trackError).toHaveBeenCalledExactlyOnceWith(
+      'Worker crash',
+      false,
+      'jscad_worker',
+      'STL_WORKER_FAILED'
+    );
+    expect(stlWorkers).toHaveLength(1);
+
+    await succeed(generate(), caseOutputs());
+    expect(stlWorkers).toHaveLength(2);
+    await replyWithStl(getGeneration().version, {
+      type: 'success',
+      results: stlOutputs,
+    });
+    expect(getGeneration().results).toEqual(stlOutputs);
+  });
+
+  it('is left out when the browser cannot start its worker, which is reported once', async () => {
+    vi.mocked(workerFactory.createJscadWorker).mockReturnValue(null);
+
+    await convert();
+    await succeed(generate(), caseOutputs());
+
+    expect(isGenerating(getGeneration())).toBe(false);
+    expect(analytics.trackError).toHaveBeenCalledExactlyOnceWith(
+      'The browser cannot start a worker',
+      false,
+      'jscad_worker',
+      'STL_WORKER_FAILED'
+    );
+  });
+
+  it('keeps its worker when the Ergogen worker restarts', () => {
+    connectGeneration();
+
+    restartGenerationWorker();
+
+    expect(stlWorkers).toHaveLength(1);
+    expect(stlWorkerAt(0).terminate).not.toHaveBeenCalled();
+  });
+});
+
+describe('the images that an older release did not draw', () => {
+  /** Draws the image of `b`, and returns the ID of its request. */
+  const drawImageOfB = (): string => {
+    storage.set(
+      'ergogen:multi-config',
+      (storage.get('ergogen:multi-config') ?? '').replace(
+        '"version":2',
+        '"version":1'
+      )
+    );
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    connectGeneration();
+    drawMissingImages('a');
+    expect(workerAt(0).postMessage).toHaveBeenCalledExactlyOnceWith({
+      type: 'generate',
+      requestId: expect.stringMatching(/^background-preview-b-/),
+      inputConfig: 'text of b',
+      options: { debug: true },
+    });
+    return workerAt(0).postMessage.mock.lastCall?.[0].requestId;
+  };
+
+  it('are drawn once beside a generation, which they do not change (G-6)', async () => {
+    const requestId = drawImageOfB();
+    generate();
+    const before = getGeneration();
+
+    await succeed(requestId, { ...outputs, cases: { a: { jscad: 'code' } } });
+    drawMissingImages('a');
+
+    expect(imageOf('a')).toBeUndefined();
+    expect(imageOf('b')).toContain('width="284px"');
+    expect(getGeneration()).toBe(before);
+    expect(stlWorkerAt(0).postMessage).not.toHaveBeenCalled();
+    expect(workerAt(0).postMessage).toHaveBeenCalledTimes(2);
+  });
+
+  it('stay missing when they fail, which the user does not see', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const requestId = drawImageOfB();
+    const before = getGeneration();
+
+    await reply(requestId, { type: 'error', error: 'bad key' });
+
+    expect(warn).toHaveBeenCalledExactlyOnceWith(
+      'Background generation failed for config b:',
+      'bad key'
+    );
+    expect(imageOf('b')).toBeUndefined();
+    expect(getGeneration()).toBe(before);
+    expect(messages()).toEqual([]);
+    expect(analytics.trackError).not.toHaveBeenCalled();
+  });
+
+  it('stay missing when the worker stops first', async () => {
+    drawImageOfB();
+
+    disconnectGeneration();
+    await settle();
+
+    expect(imageOf('b')).toBeUndefined();
   });
 });
 
