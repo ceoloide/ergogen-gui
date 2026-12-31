@@ -719,9 +719,11 @@ Do not edit the copy. The app changes KiCanvas only from outside it:
   `<kicanvas-embed>` transparent. A page style overrides the `:host` rule of
   the element, which KiCanvas sets to aqua.
 - `src/atoms/PcbPreview.tsx` calls `zoom_to_board()` of the board viewer when
-  KiCanvas has loaded a board, unless the Edge.Cuts outline is empty or larger
-  than a KiCad board can be. `e2e/pcb-preview.spec.ts` reads the camera of the
-  viewer, so an update that breaks this fails the browser tests.
+  KiCanvas has loaded a board, or `zoom_to_page()` when the Edge.Cuts outline
+  is empty or larger than a KiCad board can be. It does so again each time the
+  canvas changes size, until the user moves the camera.
+  `e2e/pcb-preview.spec.ts` reads the camera of the viewer, so an update that
+  breaks this fails the browser tests.
 
 To update KiCanvas:
 
