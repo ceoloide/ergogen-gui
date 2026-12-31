@@ -124,15 +124,20 @@ test('previews the output that the user chooses in Outputs', async ({
   await journey.step('Choose points.yaml in Outputs', async () => {
     await openOutputs(page);
     await page.getByText('points.yaml', { exact: true }).click();
-    const preview = page
-      .getByLabel(/^YAML preview for points/)
-      .getByRole('code');
+    const panel = page.getByLabel(/^YAML preview for points/);
+    const preview = panel.getByRole('code');
     // The first point of the matrix, which Ergogen names after the zone, the
     // column, and the row of the pasted configuration.
     await expect(preview).toContainText('matrix_left_bottom:');
     journey.observe(
       'pointsPreview',
       (await preview.innerText()).match(/^matrix_\w+:/m)?.[0]
+    );
+    // The text fills its panel, which ends at the bottom of the window.
+    const box = await panel.boundingBox();
+    expect(box).toEqual(await panel.locator('..').boundingBox());
+    expect((box?.y ?? 0) + (box?.height ?? 0)).toBe(
+      page.viewportSize()?.height
     );
   });
 });

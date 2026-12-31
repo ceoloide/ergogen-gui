@@ -77,7 +77,8 @@ Preconditions:
   `code` in the label `YAML preview for points-<n>` contains
   `matrix_left_bottom:`, the first point, which Ergogen names after the zone,
   the column, and the row of the configuration. The name is kept as
-  `observed.pointsPreview`.
+  `observed.pointsPreview`. The box of the label equals the box of its parent,
+  and its bottom is at the bottom of the window, so the text fills its panel.
 - **Proof.** `reports/verify/preview/` holds a screenshot and an ARIA snapshot
   after each step, and `result.json` with the observed sizes and outputs.
 
