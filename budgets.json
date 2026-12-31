@@ -1,4 +1,8 @@
 {
+  "files_over_600_lines": {
+    "ceiling": 0,
+    "message": "Split the file into focused sibling modules, such as a *.styles.ts file for styled components, hooks, or helpers, so that every production file outside src/examples has 600 lines or fewer."
+  },
   "use_effect": {
     "ceiling": 41,
     "message": "Compute the value during render, or do the work in the event handler that causes it. To subscribe to a store outside React, use useSyncExternalStore."
