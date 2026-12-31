@@ -1,6 +1,6 @@
 import type { ElementHandle, Page } from '@playwright/test';
 import { test, expect } from './fixtures';
-import { pasteIntoEditor } from './journeys/app';
+import { openOutputs, pasteIntoEditor } from './journeys/app';
 import ADux from '../src/examples/adux';
 import Reviung41 from '../src/examples/reviung41';
 import Tiny20 from '../src/examples/tiny20';
@@ -67,6 +67,7 @@ const showPcbPreview = async (page: Page, config: string, pcb: string) => {
     { value: config, key: CONFIG_LOCAL_STORAGE_KEY }
   );
   await page.goto('/');
+  await openOutputs(page);
   await page
     .getByText(`${pcb}.kicad_pcb`, { exact: true })
     .click({ timeout: 30_000 });
@@ -147,6 +148,27 @@ test.describe('PCB preview', () => {
 
     expect(camera.w).toBeLessThan(sheet.w * 2);
   });
+
+  for (const { name, viewport } of [
+    { name: 'a phone', viewport: { width: 360, height: 732 } },
+    { name: 'a desktop', viewport: { width: 1280, height: 720 } },
+  ]) {
+    test(`fills the preview panel on ${name}`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      await openPcbPreview(page, Tiny20.value, 'tiny20');
+
+      // The bar of KiCanvas takes part of the width beside the board, so only
+      // the height of the canvas is that of the panel.
+      const embed = page.getByLabel(/^PCB preview for /);
+      const panelBox = (await embed.locator('..').boundingBox())!;
+      const embedBox = await embed.boundingBox();
+      const canvasBox = (await embed.locator('canvas').boundingBox())!;
+      expect(panelBox.y + panelBox.height).toBeCloseTo(viewport.height, 0);
+      expect(embedBox).toEqual(panelBox);
+      expect(canvasBox.y).toBeCloseTo(panelBox.y, 0);
+      expect(canvasBox.height).toBeCloseTo(panelBox.height, 0);
+    });
+  }
 
   test.describe('across generations', () => {
     test('keeps the view of a board that the STL conversion does not change', async ({
