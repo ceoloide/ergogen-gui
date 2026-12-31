@@ -4,7 +4,13 @@ import { render, screen } from '@testing-library/react';
 import { loader } from '@monaco-editor/react';
 import styled from 'styled-components';
 import ConfigEditor from './ConfigEditor';
+import {
+  dispatchConfigs,
+  getConfigs,
+  resetConfigs,
+} from '../configs/configsStore';
 import { useConfigContext } from '../context/ConfigContext';
+import { saveStoredConfigs } from '../storage/configStorage';
 import { trackEvent } from '../utils/analytics';
 
 vi.mock('../context/ConfigContext', () => ({
@@ -13,6 +19,7 @@ vi.mock('../context/ConfigContext', () => ({
 
 vi.mock('../utils/analytics', () => ({
   trackEvent: vi.fn(),
+  trackError: vi.fn(),
 }));
 
 /** Monaco fills its container, which the app gives a size. */
@@ -21,28 +28,28 @@ const Editor = styled(ConfigEditor)`
   height: 200px;
 `;
 
-const spies = {
-  updateRealtimeConfigInput: vi.fn(),
-  setConfigInput: vi.fn(),
-};
-
-/** The version of the open document. The app raises it when that changes. */
-let documentVersion = 0;
+const setConfigInput = vi.fn((config: string) => {
+  dispatchConfigs({ type: 'setConfigInput', config });
+});
 
 /** Makes the editor read these values from its context when it next renders. */
-const setContext = (values: Record<string, unknown>) => {
+const setContext = (values: Record<string, unknown> = {}) => {
   (useConfigContext as Mock).mockReturnValue({
-    ...spies,
-    configInput: 'points: {}',
+    setConfigInput,
     injectionInput: [],
     generateNow: vi.fn().mockResolvedValue(undefined),
-    activeConfigId: 'cfg-a',
-    isPreview: false,
-    documentVersion,
-    getDocumentVersion: () => documentVersion,
     ...values,
   });
 };
+
+const A = 'points: { a: {} }';
+const B = 'points: { b: {} }';
+
+/** The text of each saved configuration. */
+const savedTexts = () => getConfigs().configs.map(({ config }) => config);
+
+const openPreview = (config: string) =>
+  dispatchConfigs({ type: 'loadPreview', config });
 
 /** Types `text` at the end of `line`, the only line that the editor shows. */
 const typeAfter = async (line: string, text: string) => {
@@ -53,7 +60,7 @@ const typeAfter = async (line: string, text: string) => {
   );
   await userEvent.click(shown);
   await userEvent.keyboard(text);
-  expect(spies.updateRealtimeConfigInput).toHaveBeenLastCalledWith(line + text);
+  expect(getConfigs().realtimeConfigInput).toBe(line + text);
 };
 
 /** Waits longer than the editor waits after an edit before it saves it. */
@@ -65,8 +72,22 @@ describe('ConfigEditor', () => {
   });
 
   beforeEach(() => {
-    documentVersion = 0;
+    const savedAt = '2026-01-01T00:00:00.000Z';
+    const dates = { createdAt: savedAt, updatedAt: savedAt };
+    saveStoredConfigs({
+      version: 2,
+      activeConfigId: 'cfg-a',
+      configs: [
+        { id: 'cfg-a', name: 'Board A', config: A, ...dates },
+        { id: 'cfg-b', name: 'Board B', config: B, ...dates },
+      ],
+    });
+    resetConfigs();
+    setConfigInput.mockClear();
+    setContext();
   });
+
+  afterEach(() => localStorage.clear());
 
   it('uses the latest injectionInput and generateNow in the Monaco Ctrl/Cmd+Enter action after prop updates', async () => {
     // Arrange
@@ -77,7 +98,7 @@ describe('ConfigEditor', () => {
     ];
     setContext({ generateNow: initialGenerateNow });
     const { rerender } = render(<Editor />);
-    await typeAfter('points: {}', ' # edited');
+    await typeAfter(A, ' # edited');
     setContext({
       generateNow: updatedGenerateNow,
       injectionInput: updatedInjections,
@@ -88,10 +109,10 @@ describe('ConfigEditor', () => {
     await userEvent.keyboard('{ControlOrMeta>}{Enter}{/ControlOrMeta}');
 
     // Assert
-    expect(spies.setConfigInput).toHaveBeenCalledWith('points: {} # edited');
+    expect(savedTexts()).toEqual([`${A} # edited`, B]);
     expect(initialGenerateNow).not.toHaveBeenCalled();
     expect(updatedGenerateNow).toHaveBeenCalledWith(
-      'points: {} # edited',
+      `${A} # edited`,
       updatedInjections,
       { pointsonly: false, isManual: true }
     );
@@ -102,56 +123,56 @@ describe('ConfigEditor', () => {
 
   it('cancels a pending debounced edit when switching configurations so the old text cannot overwrite the new config', async () => {
     // Arrange
-    setContext({ configInput: 'points: { a: {} }' });
-    const { rerender } = render(<Editor />);
+    render(<Editor />);
 
     // Act: type in cfg-a, then switch to cfg-b before the 500ms debounce fires
-    await typeAfter('points: { a: {} }', ' # edited');
-    documentVersion++;
-    setContext({ configInput: 'points: { b: {} }', activeConfigId: 'cfg-b' });
-    rerender(<Editor />);
+    await typeAfter(A, ' # edited');
+    dispatchConfigs({ type: 'selectConfig', id: 'cfg-b' });
     await passDebounce();
 
     // Assert
-    expect(spies.setConfigInput).not.toHaveBeenCalled();
+    expect(setConfigInput).not.toHaveBeenCalled();
+    expect(savedTexts()).toEqual([A, B]);
   });
 
   it('drops a blur-flushed edit when the document version advances before Monaco unmounts', async () => {
     // Arrange: a blur saves the edit at once, without the 500ms debounce
-    setContext({});
     render(<Editor />);
     const blur = () => (document.activeElement as HTMLElement).blur();
-    await typeAfter('points: {}', ' # one');
+    await typeAfter(A, ' # one');
     blur();
-    expect(spies.setConfigInput).toHaveBeenCalledExactlyOnceWith(
-      'points: {} # one'
-    );
+    expect(savedTexts()).toEqual([`${A} # one`, B]);
 
-    // Act: the user types, then a share link synchronously advances
-    // documentVersion and unmounting the editor triggers a blur flush.
-    await typeAfter('points: {} # one', ' two');
-    documentVersion++;
+    // Act: the user types, then a share link synchronously opens another
+    // document and unmounting the editor triggers a blur flush.
+    await typeAfter(`${A} # one`, ' two');
+    openPreview('points: { shared: {} }');
     blur();
     await passDebounce();
 
     // Assert: stale edit is dropped instead of being flushed into the new preview
-    expect(spies.setConfigInput).toHaveBeenCalledTimes(1);
+    expect(setConfigInput).toHaveBeenCalledTimes(1);
+    expect(getConfigs()).toMatchObject({
+      isPreview: true,
+      configInput: 'points: { shared: {} }',
+    });
   });
 
   it('drops a pending debounced edit when switching from one shared preview to another', async () => {
-    // Arrange: both share link 1 and share link 2 have isPreview=true and activeConfigId=null
-    const preview = { activeConfigId: null, isPreview: true };
-    setContext({ ...preview, configInput: 'points: { link1: {} }' });
-    const { rerender } = render(<Editor />);
+    // Arrange: both share links are previews, with no configuration of their own
+    openPreview('points: { link1: {} }');
+    render(<Editor />);
 
     // Act: user types in link 1, then link 2 loads before the 500ms timer fires
     await typeAfter('points: { link1: {} }', ' # edited');
-    documentVersion++;
-    setContext({ ...preview, configInput: 'points: { link2: {} }' });
-    rerender(<Editor />);
+    openPreview('points: { link2: {} }');
     await passDebounce();
 
     // Assert
-    expect(spies.setConfigInput).not.toHaveBeenCalled();
+    expect(setConfigInput).not.toHaveBeenCalled();
+    expect(getConfigs()).toMatchObject({
+      isPreview: true,
+      configInput: 'points: { link2: {} }',
+    });
   });
 });

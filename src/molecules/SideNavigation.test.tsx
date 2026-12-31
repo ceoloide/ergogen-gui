@@ -3,7 +3,9 @@ import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
 import SideNavigation from './SideNavigation';
 import { useConfigContext } from '../context/ConfigContext';
+import { dispatchConfigs, getConfigs } from '../configs/configsStore';
 import { getPanels } from '../panels/panelStore';
+import { saveStoredConfigs, type SavedConfig } from '../storage/configStorage';
 import guiPkg from '../../package.json';
 import { GUI_VERSION } from '../utils/guiVersion';
 import { getSemverFromErgogenVersion } from '../utils/version';
@@ -41,12 +43,11 @@ describe('SideNavigation', () => {
     },
   ];
 
+  const saveConfigs = (configs: SavedConfig[]) =>
+    saveStoredConfigs({ version: 2, activeConfigId: '1', configs });
+
   const mockContextValue = {
-    configs: mockConfigs,
-    activeConfigId: '1',
     selectConfig: vi.fn(),
-    createNewConfig: vi.fn().mockReturnValue('3'),
-    renameConfig: vi.fn().mockReturnValue(true),
     duplicateConfig: vi.fn(),
     deleteConfig: vi.fn(),
     injectionInput: [],
@@ -56,11 +57,12 @@ describe('SideNavigation', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    mockContextValue.createNewConfig.mockReturnValue('3');
-    mockContextValue.renameConfig.mockReturnValue(true);
+    saveConfigs(mockConfigs);
     (useConfigContext as Mock).mockReturnValue(mockContextValue);
     window.confirm = vi.fn().mockReturnValue(true);
   });
+
+  afterEach(() => localStorage.clear());
 
   const renderComponent = () => {
     return render(<SideNavigation isOpen={true} onClose={vi.fn()} />);
@@ -131,10 +133,8 @@ describe('SideNavigation', () => {
     const saveBtn = screen.getByLabelText(/save name/i);
     fireEvent.click(saveBtn);
 
-    expect(mockContextValue.renameConfig).toHaveBeenCalledWith(
-      '1',
-      'Updated Name'
-    );
+    expect(getConfigs().configs[0]?.name).toBe('Updated Name');
+    expect(screen.getByText('Updated Name')).toBeInTheDocument();
   });
 
   it('duplicates a configuration when clicking duplicate button', () => {
@@ -183,10 +183,7 @@ describe('SideNavigation', () => {
       },
     ];
 
-    (useConfigContext as Mock).mockReturnValue({
-      ...mockContextValue,
-      configs: customConfigs,
-    });
+    saveConfigs(customConfigs);
 
     renderComponent();
 
@@ -335,10 +332,7 @@ describe('SideNavigation', () => {
 
   it('does not navigate to /new when deleting a saved configuration while viewing a shared preview', () => {
     // Arrange
-    (useConfigContext as Mock).mockReturnValue({
-      ...mockContextValue,
-      isPreview: true,
-    });
+    dispatchConfigs({ type: 'loadPreview', config: 'points: {}' });
     const onClose = vi.fn();
     render(<SideNavigation isOpen={true} onClose={onClose} />);
 

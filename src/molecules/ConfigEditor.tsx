@@ -1,6 +1,8 @@
 import { Editor, OnMount } from '@monaco-editor/react';
-import React, { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import debounce from 'lodash.debounce';
+import { getConfigs, updateRealtimeConfigInput } from '../configs/configsStore';
+import { useConfigs } from '../configs/useConfigs';
 import { useConfigContext } from '../context/ConfigContext';
 import { trackEvent } from '../utils/analytics';
 import { reportRejection } from '../utils/reportRejection';
@@ -19,8 +21,8 @@ type Props = {
 
 /**
  * A component that provides a YAML editor for configuring Ergogen settings.
- * It uses the Monaco Editor for a rich editing experience and integrates with the ConfigContext
- * to manage the configuration state.
+ * It uses the Monaco Editor for a rich editing experience and shows the document
+ * of src/configs, which it changes through the ConfigContext.
  *
  * @param {Props} props - The props for the component.
  * @returns {JSX.Element} A container with the Monaco Editor instance.
@@ -33,57 +35,13 @@ const ConfigEditor = ({
   const configContext = useConfigContext();
   const editorRef = useRef<Parameters<OnMount>[0] | null>(null);
 
-  // Provide safe defaults when context is null to avoid conditional hooks
-  const defaults = {
-    configInput: undefined as string | undefined,
-    setConfigInput: ((
-      _val: string | undefined
-    ) => {}) as unknown as React.Dispatch<
-      React.SetStateAction<string | undefined>
-    >,
-    updateRealtimeConfigInput: (_val: string | undefined) => {},
-    injectionInput: undefined as string[][] | undefined,
-    generateNow: (async () => {}) as (
-      textInput: string | undefined,
-      injectionInput: string[][] | undefined,
-      options?: { pointsonly?: boolean; isManual?: boolean }
-    ) => Promise<void>,
-    setError: (_message: string) => {},
-    activeConfigId: null as string | null,
-    isPreview: false,
-    documentVersion: 0,
-    getDocumentVersion: () => 0,
-  };
+  const configInput = useConfigs((state) => state.configInput);
+  const activeConfigId = useConfigs((state) => state.activeConfigId);
+  const isPreview = useConfigs((state) => state.isPreview);
+  const documentVersion = useConfigs((state) => state.documentVersion);
 
-  const {
-    configInput,
-    updateRealtimeConfigInput,
-    setConfigInput,
-    injectionInput,
-    generateNow,
-    setError,
-    activeConfigId,
-    isPreview,
-    documentVersion = 0,
-    getDocumentVersion = () => documentVersion,
-  } = configContext ?? defaults;
-
-  const latestPropsRef = useRef({
-    updateRealtimeConfigInput,
-    setConfigInput,
-    injectionInput,
-    generateNow,
-    setError,
-    getDocumentVersion,
-  });
-  latestPropsRef.current = {
-    updateRealtimeConfigInput,
-    setConfigInput,
-    injectionInput,
-    generateNow,
-    setError,
-    getDocumentVersion,
-  };
+  const contextRef = useRef(configContext);
+  contextRef.current = configContext;
 
   // Create a debounced setConfigInput to avoid updating context on every keystroke.
   // Each scheduled edit carries the documentVersion active when the edit started;
@@ -92,10 +50,8 @@ const ConfigEditor = ({
   // it into the new document.
   const debouncedSetConfigInput = useRef(
     debounce((val: string, editDocumentVersion: number) => {
-      if (latestPropsRef.current.getDocumentVersion() !== editDocumentVersion) {
-        return;
-      }
-      latestPropsRef.current.setConfigInput(val);
+      if (getConfigs().documentVersion !== editDocumentVersion) return;
+      contextRef.current?.setConfigInput(val);
     }, 500)
   ).current;
 
@@ -107,7 +63,7 @@ const ConfigEditor = ({
     };
   }, [debouncedSetConfigInput, activeConfigId, isPreview, documentVersion]);
 
-  // Sync editor value with context configInput (only when changed from outside)
+  // Sync editor value with configInput (only when changed from outside)
   useEffect(() => {
     if (editorRef.current) {
       // If the editor currently has focus, the changes came from user typing.
@@ -116,7 +72,7 @@ const ConfigEditor = ({
         return;
       }
       const currentVal = editorRef.current.getValue();
-      if (configInput !== undefined && configInput !== currentVal) {
+      if (configInput !== currentVal) {
         editorRef.current.setValue(configInput);
       }
     }
@@ -130,15 +86,15 @@ const ConfigEditor = ({
   const handleChange = useCallback(
     (textInput: string | undefined) => {
       if (textInput === undefined) return;
-      const editDocumentVersion = latestPropsRef.current.getDocumentVersion();
+      const editDocumentVersion = getConfigs().documentVersion;
 
-      // Sync the realtime value ref immediately (without triggering re-renders)
+      // Keep the text immediately (without triggering re-renders)
       updateRealtimeConfigInput(textInput);
 
       // Debounce the state/localStorage update
       debouncedSetConfigInput(textInput, editDocumentVersion);
     },
-    [debouncedSetConfigInput, updateRealtimeConfigInput]
+    [debouncedSetConfigInput]
   );
 
   const handleEditorDidMount: OnMount = (editor, monaco) => {
@@ -154,23 +110,20 @@ const ConfigEditor = ({
       label: 'Generate',
       keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter],
       run: () => {
-        const {
-          updateRealtimeConfigInput: updateRealtime,
-          setConfigInput: applyConfigInput,
-          injectionInput: latestInjections,
-          generateNow: runGenerateNow,
-          setError: showError,
-        } = latestPropsRef.current;
+        const context = contextRef.current;
+        if (!context) return;
         const currentConfig = editor.getValue();
         // Cancel pending debounces and apply immediately
         debouncedSetConfigInput.cancel();
-        updateRealtime(currentConfig);
-        applyConfigInput(currentConfig);
+        updateRealtimeConfigInput(currentConfig);
+        context.setConfigInput(currentConfig);
         trackEvent('shortcut_used', { action: 'generate' });
-        runGenerateNow(currentConfig, latestInjections, {
-          pointsonly: false,
-          isManual: true,
-        }).catch(reportRejection(showError, 'Failed to generate'));
+        context
+          .generateNow(currentConfig, context.injectionInput, {
+            pointsonly: false,
+            isManual: true,
+          })
+          .catch(reportRejection(context.setError, 'Failed to generate'));
       },
     });
   };
@@ -186,7 +139,7 @@ const ConfigEditor = ({
         language="yaml"
         onChange={handleChange}
         onMount={handleEditorDidMount}
-        defaultValue={configInput ?? ''}
+        defaultValue={configInput}
         theme={'ergogen-theme'}
       />
     </div>

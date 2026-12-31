@@ -34,6 +34,15 @@ import { useNotifications } from '../notifications/useNotifications';
 import { usePanels } from '../panels/usePanels';
 import { getSetting, setSetting } from '../settings/settingsStore';
 import { useSetting } from '../settings/useSetting';
+import type { ConfigsAction } from '../configs/configsReducer';
+import {
+  dispatchConfigs,
+  getConfigs,
+  pruneConfigBackups,
+  savePreviewSvg,
+  upgradeStoredConfigs,
+} from '../configs/configsStore';
+import { useConfigs } from '../configs/useConfigs';
 import { repositoryParameter } from '../utils/repositoryUrl';
 import type {
   WorkerRequest as ErgogenWorkerRequest,
@@ -89,20 +98,7 @@ import {
   preparePreviewConfig,
 } from '../utils/generationHelpers';
 import type { ConflictResolutionStrategy } from '../utils/injections';
-import type { StorageError, StorageResult } from '../storage/browserStorage';
-import {
-  migrateConfigStorage,
-  readStoredConfigs,
-  readStoredVersion,
-  saveStoredConfigs,
-  writeMigratedConfigs,
-  type MultiConfigContainer,
-  type SavedConfig,
-} from '../storage/configStorage';
-import {
-  pruneDeletedConfigs,
-  saveDeletedConfig,
-} from '../storage/deletedConfigs';
+import { valueOrThrow } from '../storage/browserStorage';
 import {
   readStoredInjections,
   saveStoredInjections,
@@ -158,24 +154,15 @@ type Props = {
  * Defines the shape of the data and functions provided by the ConfigContext.
  */
 type ContextProps = {
-  configInput: string | undefined;
-  getRealtimeConfigInput: () => string | undefined;
-  updateRealtimeConfigInput: (val: string | undefined) => void;
-  setConfigInput: Dispatch<SetStateAction<string | undefined>>;
-  configs: SavedConfig[];
-  activeConfigId: string | null;
-  activeConfigName: string;
-  isPreview: boolean;
-  documentVersion: number;
-  getDocumentVersion: () => number;
+  // Each of these changes the configurations of src/configs, and then the
+  // outputs, the routed boards and the analytics that belong to them.
+  setConfigInput: (config: string) => void;
   selectConfig: (id: string | null) => void;
-  createNewConfig: (content: string, name?: string) => string;
-  renameConfig: (id: string, newName: string) => boolean;
+  createNewConfig: (content: string, name?: string) => void;
   duplicateConfig: (id: string) => void;
   deleteConfig: (id: string) => void;
   loadPreview: (config: string) => void;
   savePreviewConfig: () => void;
-  pruneDeletedConfigs: () => void;
   injectionInput: string[][] | undefined;
   setInjectionInput: (injections: string[][]) => void;
   processInput: ReturnType<
@@ -250,59 +237,6 @@ type ProcessOptions = {
  */
 const ConfigContext = createContext<ContextProps | null>(null);
 
-const generateUUID = () => {
-  if (
-    typeof window !== 'undefined' &&
-    window.crypto &&
-    window.crypto.randomUUID
-  ) {
-    return window.crypto.randomUUID();
-  }
-  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
-    const r = (Math.random() * 16) | 0;
-    const v = c === 'x' ? r : (r & 0x3) | 0x8;
-    return v.toString(16);
-  });
-};
-
-const getNextIndexForPattern = (
-  configsList: SavedConfig[],
-  pattern: RegExp
-) => {
-  let maxVal = 0;
-  for (const c of configsList) {
-    const digits = c.name.match(pattern)?.[1];
-    if (digits) {
-      const val = parseInt(digits, 10);
-      if (!isNaN(val) && val > maxVal) {
-        maxVal = val;
-      }
-    }
-  }
-  return maxVal + 1;
-};
-
-const reportStorageError = ({ cause }: StorageError) =>
-  trackError(
-    cause instanceof Error ? cause : String(cause),
-    false,
-    'config_storage',
-    'CONFIG_STORAGE_FAILED'
-  );
-
-const reportStorageFailure = (result: StorageResult<unknown>) => {
-  if (!result.ok) reportStorageError(result.error);
-};
-
-/**
- * For the configurations and the injections. The caller must not go on as if
- * they were loaded or saved, so this throws what the browser threw.
- */
-const valueOrThrow = <T,>(result: StorageResult<T>): T => {
-  if (!result.ok) throw result.error.cause;
-  return result.value;
-};
-
 type ErgogenClient = ReturnType<
   typeof createWorkerClient<ErgogenWorkerRequest, ErgogenWorkerResponse>
 >;
@@ -364,31 +298,22 @@ const formatPreviewSvg = (svgContent: unknown): string | undefined => {
   return content;
 };
 
-const saveMultiConfigToStorage = (
-  configs: SavedConfig[],
-  activeConfigId: string | null,
-  version: number = 2
-) => {
-  if (typeof window === 'undefined') return;
-  valueOrThrow(saveStoredConfigs({ version, activeConfigId, configs }));
+/** Keeps the image of a saved configuration, if the results have one. */
+const saveImageOf = (configId: string, results: Results) => {
+  const formattedSvg = formatPreviewSvg(
+    results.outlines?.preview?.svg || results.demo?.svg
+  );
+  if (formattedSvg) savePreviewSvg(configId, formattedSvg);
 };
 
-const migrateLegacyConfig = (): MultiConfigContainer => {
-  if (typeof window === 'undefined') {
-    return { version: 2, activeConfigId: null, configs: [] };
-  }
-  const stored = valueOrThrow(readStoredConfigs());
-  const migration = migrateConfigStorage(
-    stored,
-    new Date().toISOString(),
-    generateUUID
-  );
-  if (migration.readError) {
-    reportStorageError(migration.readError);
-  }
-  valueOrThrow(writeMigratedConfigs(stored, migration.stored));
-  return migration.container;
-};
+/** Reports a change of the list of configurations, with their new count. */
+const trackConfigEvent = (
+  name:
+    | 'config_selected'
+    | 'config_created'
+    | 'config_duplicated'
+    | 'config_deleted'
+) => trackEvent(name, { stored_configs_count: getConfigs().configs.length });
 
 /**
  * The provider component for the ConfigContext.
@@ -404,87 +329,9 @@ const ConfigContextProvider = ({
   autorouterFactory = createAutorouter,
   children,
 }: Props) => {
-  const [hadLegacyConfig] = useState<boolean>(() => {
-    if (typeof window === 'undefined') return false;
-    const { legacyConfig, singleConfig } = valueOrThrow(readStoredConfigs());
-    return !!(legacyConfig || singleConfig);
-  });
-
-  const [loadedVersion] = useState<number>(() => {
-    if (typeof window === 'undefined') return 2;
-    const version = readStoredVersion();
-    if (version.ok) return version.value;
-    console.warn('Failed to parse loaded version:', version.error.cause);
-    return 1;
-  });
-
-  const [multiConfig] = useState<MultiConfigContainer>(() => {
-    return migrateLegacyConfig();
-  });
-
-  const [configs, setConfigs] = useState<SavedConfig[]>(
-    () => multiConfig.configs
-  );
-  const [activeConfigId, setActiveConfigId] = useState<string | null>(
-    () => multiConfig.activeConfigId
-  );
-  const [isPreview, setIsPreview] = useState<boolean>(false);
-  const [previewConfig, setPreviewConfig] = useState<string | null>(null);
-
-  const [configInputState, setConfigInputState] = useState<string | undefined>(
-    () => {
-      if (multiConfig.activeConfigId) {
-        const active = multiConfig.configs.find(
-          (c) => c.id === multiConfig.activeConfigId
-        );
-        return active ? active.config : '';
-      }
-      return '';
-    }
-  );
-
-  const configsRef = useRef<SavedConfig[]>(configs);
-  const activeConfigIdRef = useRef<string | null>(activeConfigId);
-  const isPreviewRef = useRef<boolean>(isPreview);
-  const previewConfigRef = useRef<string | null>(previewConfig);
-  const configInputRef = useRef<string | undefined>(configInputState);
-  const [documentVersion, setDocumentVersion] = useState<number>(0);
-  const documentVersionRef = useRef<number>(0);
-
-  const advanceDocumentVersion = useCallback(() => {
-    documentVersionRef.current += 1;
-    setDocumentVersion(documentVersionRef.current);
-  }, []);
-
-  const getDocumentVersion = useCallback(() => documentVersionRef.current, []);
-
-  useEffect(() => {
-    configsRef.current = configs;
-  }, [configs]);
-  useEffect(() => {
-    activeConfigIdRef.current = activeConfigId;
-    isPreviewRef.current = isPreview;
-  }, [activeConfigId, isPreview]);
-  useEffect(() => {
-    previewConfigRef.current = previewConfig;
-  }, [previewConfig]);
-  useEffect(() => {
-    configInputRef.current = configInputState;
-  }, [configInputState]);
-
-  const realtimeConfigInputRef = useRef<string | undefined>(configInputState);
-
-  useEffect(() => {
-    realtimeConfigInputRef.current = configInputState;
-  }, [configInputState]);
-
-  const updateRealtimeConfigInput = useCallback((val: string | undefined) => {
-    realtimeConfigInputRef.current = val;
-  }, []);
-
-  const getRealtimeConfigInput = useCallback(() => {
-    return realtimeConfigInputRef.current;
-  }, []);
+  const configInput = useConfigs((state) => state.configInput);
+  const activeConfigId = useConfigs((state) => state.activeConfigId);
+  const isPreview = useConfigs((state) => state.isPreview);
 
   const lastTrackedConfigIdRef = useRef<string | undefined>(undefined);
   const pendingAnalyticsRef = useRef<{
@@ -647,7 +494,7 @@ const ConfigContextProvider = ({
     const loading = loadRoutedPcbs(activeConfigId).then((entries) => {
       if (
         routingEpoch !== routingEpochRef.current ||
-        activeConfigId !== activeConfigIdRef.current ||
+        activeConfigId !== getConfigs().activeConfigId ||
         beforeLoad !== routedPcbsRef.current ||
         !Object.keys(entries).length
       )
@@ -665,8 +512,8 @@ const ConfigContextProvider = ({
     (entries: Record<string, RoutedEntry>) => {
       routedPcbsRef.current = entries;
       setRoutedPcbs(entries);
-      const id = activeConfigIdRef.current;
-      if (!id || isPreviewRef.current) return;
+      const { activeConfigId: id, isPreview: inPreview } = getConfigs();
+      if (!id || inPreview) return;
       if (Object.keys(entries).length) void saveRoutedPcbs(id, entries);
       else void deleteConfigRoutedPcbs(id);
     },
@@ -949,7 +796,7 @@ const ConfigContextProvider = ({
 
   // Effect to prune deleted configs on load
   useEffect(() => {
-    reportStorageFailure(pruneDeletedConfigs(new Date()));
+    pruneConfigBackups();
   }, []);
 
   /**
@@ -1022,21 +869,6 @@ const ConfigContextProvider = ({
     return client;
   }, []);
 
-  /** Stores the preview of a saved configuration, if the results have one. */
-  const savePreviewSvg = useCallback((configId: string, results: Results) => {
-    const formattedSvg = formatPreviewSvg(
-      results.outlines?.preview?.svg || results.demo?.svg
-    );
-    if (!formattedSvg) return;
-    setConfigs((prevConfigs) => {
-      const updated = prevConfigs.map((c) =>
-        c.id === configId ? { ...c, previewSvg: formattedSvg } : c
-      );
-      saveMultiConfigToStorage(updated, activeConfigIdRef.current, 2);
-      return updated;
-    });
-  }, []);
-
   /**
    * Handles the answer of the Ergogen worker for a generation: shows its
    * outputs and converts their cases to STL, or reports why it failed.
@@ -1060,7 +892,7 @@ const ConfigContextProvider = ({
           {
             error_code: errorCode,
             error_kind: diagnosticCatalog[errorCode].kind,
-            stored_configs_count: configsRef.current.length,
+            stored_configs_count: getConfigs().configs.length,
             trigger: generation.isManual ? 'manual' : 'auto',
           },
           generation.isManual
@@ -1098,7 +930,7 @@ const ConfigContextProvider = ({
             ? Object.keys(newResults.cases).length
             : 0,
           has_outlines: !!newResults.outlines,
-          stored_configs_count: configsRef.current.length,
+          stored_configs_count: getConfigs().configs.length,
           trigger: generation.isManual ? 'manual' : 'auto',
         },
         generation.isManual
@@ -1139,7 +971,7 @@ const ConfigContextProvider = ({
       }
 
       if (generation.targetConfigId) {
-        savePreviewSvg(generation.targetConfigId, newResults);
+        saveImageOf(generation.targetConfigId, newResults);
       }
 
       let willConvertStl = false;
@@ -1183,7 +1015,7 @@ const ConfigContextProvider = ({
         setIsGenerating(false);
       }
     },
-    [queueGenerationEvent, startJscadWorker, handleJscadAnswer, savePreviewSvg]
+    [queueGenerationEvent, startJscadWorker, handleJscadAnswer]
   );
 
   const startErgogenWorker = useCallback((): ErgogenClient | null => {
@@ -1369,9 +1201,10 @@ const ConfigContextProvider = ({
       injectionInput: string[][] | undefined,
       options: ProcessOptions = { pointsonly: true }
     ) => {
+      const { configInput, realtimeConfigInput } = getConfigs();
       const targetInput =
-        textInput === undefined || textInput === configInputRef.current
-          ? (realtimeConfigInputRef.current ?? configInputRef.current)
+        textInput === undefined || textInput === configInput
+          ? realtimeConfigInput
           : textInput;
 
       if (!targetInput) {
@@ -1421,9 +1254,11 @@ const ConfigContextProvider = ({
         return;
       }
 
+      const { isPreview, activeConfigId } = getConfigs();
       const generation = beginGeneration(session, {
         requestKey,
-        targetConfigId: isPreviewRef.current ? null : activeConfigIdRef.current,
+        // The outputs of a shared preview belong to no saved configuration.
+        targetConfigId: isPreview ? null : activeConfigId,
         isManual: Boolean(options.isManual),
       });
       const { response, cancel } = client.request(
@@ -1456,7 +1291,7 @@ const ConfigContextProvider = ({
           {
             error_code: 'UNCLASSIFIED' satisfies DiagnosticCode,
             error_kind: diagnosticCatalog.UNCLASSIFIED.kind,
-            stored_configs_count: configsRef.current.length,
+            stored_configs_count: getConfigs().configs.length,
             trigger: generation.isManual ? 'manual' : 'auto',
           },
           generation.isManual
@@ -1521,334 +1356,78 @@ const ConfigContextProvider = ({
     [processInput, runGeneration]
   );
 
-  const storePreview = useCallback((config: string) => {
-    const nextSharedNum = getNextIndexForPattern(
-      configsRef.current,
-      /^Shared\s+Config\s+(\d+)$/
-    );
-    const name = `Shared Config ${nextSharedNum}`;
-    const newId = generateUUID();
-    const now = new Date().toISOString();
-    const newConfig: SavedConfig = {
-      id: newId,
-      name,
-      config,
-      createdAt: now,
-      updatedAt: now,
-    };
+  /**
+   * Applies an action to the configurations, and then what it changes outside
+   * them: the outputs, the lineage of the analytics, and the routed boards.
+   * Throws when the browser refuses to store the configurations.
+   */
+  const changeConfigs = useCallback(
+    (action: ConfigsAction) => {
+      const change = dispatchConfigs(action);
+      if (change.shouldResetLineage) resetLineage();
+      if (change.shouldClearResults) clearResults();
+      valueOrThrow(change.stored);
 
-    const updatedConfigs = [...configsRef.current, newConfig];
-    setConfigs(updatedConfigs);
-    configsRef.current = updatedConfigs;
-    setActiveConfigId(newId);
-    activeConfigIdRef.current = newId;
-    isPreviewRef.current = false;
-    previewConfigRef.current = null;
-    configInputRef.current = config;
-    realtimeConfigInputRef.current = config;
-    setIsPreview(false);
-    setPreviewConfig(null);
-    saveMultiConfigToStorage(updatedConfigs, newId);
-    if (Object.keys(routedPcbsRef.current).length) {
-      void saveRoutedPcbs(newId, routedPcbsRef.current);
-    }
-  }, []);
+      const { createdId, isSavedPreview, deletedConfig } = change;
+      const routed = routedPcbsRef.current;
+      if (createdId && isSavedPreview && Object.keys(routed).length) {
+        void saveRoutedPcbs(createdId, routed);
+      }
+      if (deletedConfig) void deleteConfigRoutedPcbs(deletedConfig.id);
+      return change;
+    },
+    [resetLineage, clearResults]
+  );
 
   const setConfigInput = useCallback(
-    (valueOrFunc: SetStateAction<string | undefined>) => {
-      const prevVal = configInputRef.current;
-      const newVal =
-        typeof valueOrFunc === 'function'
-          ? (valueOrFunc as (prev: string | undefined) => string | undefined)(
-              prevVal
-            )
-          : valueOrFunc;
-
-      if (newVal === prevVal) return;
-
-      configInputRef.current = newVal;
-      realtimeConfigInputRef.current = newVal;
-      setConfigInputState(newVal);
-
-      if (isPreviewRef.current) {
-        if (newVal !== previewConfigRef.current) {
-          storePreview(newVal || '');
-        }
-      } else {
-        const currentActiveId = activeConfigIdRef.current;
-        if (currentActiveId) {
-          const updatedConfigs = configsRef.current.map((c) =>
-            c.id === currentActiveId
-              ? {
-                  ...c,
-                  config: newVal || '',
-                  updatedAt: new Date().toISOString(),
-                }
-              : c
-          );
-          configsRef.current = updatedConfigs;
-          setConfigs(updatedConfigs);
-          saveMultiConfigToStorage(updatedConfigs, currentActiveId);
-        } else {
-          const nextUntitledNum = getNextIndexForPattern(
-            configsRef.current,
-            /^Untitled\s+(\d+)$/
-          );
-          const name = `Untitled ${nextUntitledNum}`;
-          const newId = generateUUID();
-          const now = new Date().toISOString();
-          const newConfig: SavedConfig = {
-            id: newId,
-            name,
-            config: newVal || '',
-            createdAt: now,
-            updatedAt: now,
-          };
-          const updatedConfigs = [...configsRef.current, newConfig];
-          configsRef.current = updatedConfigs;
-          activeConfigIdRef.current = newId;
-          setConfigs(updatedConfigs);
-          setActiveConfigId(newId);
-          saveMultiConfigToStorage(updatedConfigs, newId);
-        }
-      }
+    (config: string) => {
+      changeConfigs({ type: 'setConfigInput', config });
     },
-    [storePreview]
+    [changeConfigs]
   );
 
   const selectConfig = useCallback(
     (id: string | null) => {
-      resetLineage();
-      clearResults();
-      if (id === null) {
-        advanceDocumentVersion();
-        setActiveConfigId(null);
-        activeConfigIdRef.current = null;
-        isPreviewRef.current = false;
-        previewConfigRef.current = null;
-        setIsPreview(false);
-        setPreviewConfig(null);
-        setConfigInputState('');
-        configInputRef.current = '';
-        realtimeConfigInputRef.current = '';
-        saveMultiConfigToStorage(configsRef.current, null);
-      } else {
-        const found = configsRef.current.find((c) => c.id === id);
-        if (found) {
-          advanceDocumentVersion();
-          setActiveConfigId(id);
-          activeConfigIdRef.current = id;
-          isPreviewRef.current = false;
-          previewConfigRef.current = null;
-          setIsPreview(false);
-          setPreviewConfig(null);
-          setConfigInputState(found.config);
-          configInputRef.current = found.config;
-          realtimeConfigInputRef.current = found.config;
-          saveMultiConfigToStorage(configsRef.current, id);
-          trackEvent('config_selected', {
-            stored_configs_count: configsRef.current.length,
-          });
-        }
-      }
+      const { rejection } = changeConfigs({ type: 'selectConfig', id });
+      if (id !== null && !rejection) trackConfigEvent('config_selected');
     },
-    [resetLineage, clearResults, advanceDocumentVersion]
+    [changeConfigs]
   );
 
   const createNewConfig = useCallback(
-    (content: string, name?: string) => {
-      advanceDocumentVersion();
-      resetLineage();
-      clearResults();
-      const nextUntitledNum = getNextIndexForPattern(
-        configsRef.current,
-        /^Untitled\s+(\d+)$/
-      );
-      const configName = name || `Untitled ${nextUntitledNum}`;
-      const newId = generateUUID();
-      const now = new Date().toISOString();
-      const newConfig: SavedConfig = {
-        id: newId,
-        name: configName,
-        config: content,
-        createdAt: now,
-        updatedAt: now,
-      };
-      const updatedConfigs = [...configsRef.current, newConfig];
-      setConfigs(updatedConfigs);
-      setActiveConfigId(newId);
-      setIsPreview(false);
-      setPreviewConfig(null);
-      setConfigInputState(content);
-
-      trackEvent('config_created', {
-        stored_configs_count: updatedConfigs.length,
-      });
-
-      // Synchronously update the refs to avoid race conditions with consecutive calls
-      configsRef.current = updatedConfigs;
-      activeConfigIdRef.current = newId;
-      isPreviewRef.current = false;
-      previewConfigRef.current = null;
-      configInputRef.current = content;
-      realtimeConfigInputRef.current = content;
-
-      saveMultiConfigToStorage(updatedConfigs, newId);
-      return newId;
+    (config: string, name?: string) => {
+      changeConfigs({ type: 'createNewConfig', config, name });
+      trackConfigEvent('config_created');
     },
-    [resetLineage, clearResults, advanceDocumentVersion]
+    [changeConfigs]
   );
-
-  const renameConfig = useCallback((id: string, newName: string) => {
-    const trimmed = newName.trim();
-    if (!trimmed) {
-      setError('Configuration name cannot be empty');
-      return false;
-    }
-    const existing = configsRef.current.find((c) => c.id === id);
-    if (!existing) return false;
-    if (existing.name === trimmed) return true;
-
-    const isDuplicate = configsRef.current.some(
-      (c) =>
-        c.id !== id && c.name.trim().toLowerCase() === trimmed.toLowerCase()
-    );
-    if (isDuplicate) {
-      setError(`A configuration named "${trimmed}" already exists.`);
-      return false;
-    }
-
-    const updatedConfigs = configsRef.current.map((c) =>
-      c.id === id
-        ? { ...c, name: trimmed, updatedAt: new Date().toISOString() }
-        : c
-    );
-    setConfigs(updatedConfigs);
-    configsRef.current = updatedConfigs;
-    saveMultiConfigToStorage(updatedConfigs, activeConfigIdRef.current);
-    trackEvent('config_renamed', {
-      stored_configs_count: updatedConfigs.length,
-    });
-    return true;
-  }, []);
 
   const duplicateConfig = useCallback(
     (id: string) => {
-      resetLineage();
-      clearResults();
-      const found = configsRef.current.find((c) => c.id === id);
-      if (found) {
-        advanceDocumentVersion();
-        const newId = generateUUID();
-        const now = new Date().toISOString();
-        const newConfig: SavedConfig = {
-          id: newId,
-          name: `${found.name} (Copy)`,
-          config: found.config,
-          createdAt: now,
-          updatedAt: now,
-        };
-        const updatedConfigs = [...configsRef.current, newConfig];
-        setConfigs(updatedConfigs);
-        setActiveConfigId(newId);
-        setIsPreview(false);
-        setPreviewConfig(null);
-        setConfigInputState(found.config);
-
-        // Synchronously update the refs to avoid race conditions
-        configsRef.current = updatedConfigs;
-        activeConfigIdRef.current = newId;
-        isPreviewRef.current = false;
-        previewConfigRef.current = null;
-        configInputRef.current = found.config;
-        realtimeConfigInputRef.current = found.config;
-
-        saveMultiConfigToStorage(updatedConfigs, newId);
-        trackEvent('config_duplicated', {
-          stored_configs_count: updatedConfigs.length,
-        });
-      }
+      const { rejection } = changeConfigs({ type: 'duplicateConfig', id });
+      if (!rejection) trackConfigEvent('config_duplicated');
     },
-    [resetLineage, clearResults, advanceDocumentVersion]
+    [changeConfigs]
   );
 
   const deleteConfig = useCallback(
     (id: string) => {
-      const inPreview = isPreviewRef.current;
-      if (!inPreview) {
-        resetLineage();
-      }
-      const currentActiveId = activeConfigIdRef.current;
-      const deletedConfigObj = configsRef.current.find((c) => c.id === id);
-
-      const remainingConfigs = configsRef.current.filter((c) => c.id !== id);
-      setConfigs(remainingConfigs);
-      configsRef.current = remainingConfigs;
-
-      const isDeletingActive = currentActiveId === id;
-      const isLastConfig = remainingConfigs.length === 0;
-
-      if (isLastConfig || isDeletingActive) {
-        setActiveConfigId(null);
-        activeConfigIdRef.current = null;
-        if (!inPreview) {
-          advanceDocumentVersion();
-          clearResults();
-          setConfigInputState('');
-          configInputRef.current = '';
-          realtimeConfigInputRef.current = '';
-        }
-        saveMultiConfigToStorage(remainingConfigs, null);
-      } else {
-        saveMultiConfigToStorage(remainingConfigs, currentActiveId);
-      }
-
-      if (deletedConfigObj) {
-        reportStorageFailure(saveDeletedConfig(deletedConfigObj, new Date()));
-        void deleteConfigRoutedPcbs(id);
-      }
-
-      trackEvent('config_deleted', {
-        stored_configs_count: remainingConfigs.length,
-      });
+      const { rejection } = changeConfigs({ type: 'deleteConfig', id });
+      if (!rejection) trackConfigEvent('config_deleted');
     },
-    [resetLineage, clearResults, advanceDocumentVersion]
+    [changeConfigs]
   );
 
   const loadPreview = useCallback(
     (config: string) => {
-      advanceDocumentVersion();
-      resetLineage();
-      clearResults();
-      isPreviewRef.current = true;
-      previewConfigRef.current = config;
-      configInputRef.current = config;
-      realtimeConfigInputRef.current = config;
-      setIsPreview(true);
-      setPreviewConfig(config);
-      setConfigInputState(config);
+      changeConfigs({ type: 'loadPreview', config });
     },
-    [resetLineage, clearResults, advanceDocumentVersion]
+    [changeConfigs]
   );
 
   const savePreviewConfig = useCallback(() => {
-    if (isPreviewRef.current) storePreview(configInputRef.current || '');
-  }, [storePreview]);
-
-  const handlePruneDeletedConfigs = useCallback(() => {
-    reportStorageFailure(pruneDeletedConfigs(new Date()));
-  }, []);
-
-  const activeConfigName = useMemo(() => {
-    if (isPreview) {
-      return 'Shared Config';
-    }
-    if (activeConfigId) {
-      const active = configs.find((c) => c.id === activeConfigId);
-      return active ? active.name : '';
-    }
-    return '';
-  }, [isPreview, activeConfigId, configs]);
+    changeConfigs({ type: 'savePreviewConfig' });
+  }, [changeConfigs]);
 
   // Memoize callbacks for the conflict resolution hook to prevent unnecessary re-renders
   const conflictResolutionCallbacks = useMemo(
@@ -1896,9 +1475,9 @@ const ConfigContextProvider = ({
     // With a repository in the address, the loaded config generates when it
     // arrives. A generation here would clear the error of a failed load.
     const queryParameters = new URLSearchParams(window.location.search);
-    if (!repositoryParameter(queryParameters) && configInputState) {
-      loadGenerationConfigIdRef.current = activeConfigIdRef.current;
-      generateNow(configInputState, injectionInput, {
+    if (!repositoryParameter(queryParameters) && configInput) {
+      loadGenerationConfigIdRef.current = getConfigs().activeConfigId;
+      generateNow(configInput, injectionInput, {
         pointsonly: false,
       }).catch(reportRejection(setError, 'Failed to generate'));
     }
@@ -1918,8 +1497,8 @@ const ConfigContextProvider = ({
       setIsJscadConverting(false);
       startErgogenWorker();
 
-      if (configInputState) {
-        generateNow(configInputState, injectionInput, {
+      if (configInput) {
+        generateNow(configInput, injectionInput, {
           pointsonly: !autoGen3D,
         }).catch(reportRejection(setError, 'Failed to generate'));
       }
@@ -1927,7 +1506,7 @@ const ConfigContextProvider = ({
     prevShowSettingsRef.current = showSettings;
   }, [
     showSettings,
-    configInputState,
+    configInput,
     injectionInput,
     autoGen3D,
     generateNow,
@@ -1940,7 +1519,7 @@ const ConfigContextProvider = ({
   useEffect(() => {
     if (injectionInput) valueOrThrow(saveStoredInjections(injectionInput));
     if (autoGen && !showSettings) {
-      processInput(configInputState, injectionInput, {
+      processInput(configInput, injectionInput, {
         pointsonly: !autoGen3D,
       });
     } else {
@@ -1950,7 +1529,7 @@ const ConfigContextProvider = ({
       processInput.cancel();
     };
   }, [
-    configInputState,
+    configInput,
     injectionInput,
     autoGen,
     autoGen3D,
@@ -1958,71 +1537,41 @@ const ConfigContextProvider = ({
     processInput,
   ]);
 
-  // Trigger background preview generation on mount if loadedVersion is 1 or hadLegacyConfig is true
+  // Draws in the background the images that an older release did not draw. Each
+  // belongs to its saved configuration, so it is kept also when a shared preview
+  // or no configuration is open by then.
   useEffect(() => {
     if (!workerReady) return;
 
-    if (loadedVersion === 1 || hadLegacyConfig) {
-      console.log(
-        'Version 1 or legacy configuration detected on load. Triggering background preview generation for all configs missing a preview SVG...'
+    for (const { id, name, config } of upgradeStoredConfigs()) {
+      if (id === loadGenerationConfigIdRef.current) continue;
+      console.log(`Triggering background preview generation for: ${name}`);
+      const preview = ergogenClientRef.current?.request(
+        { type: 'generate', inputConfig: config, options: { debug: true } },
+        { requestIdPrefix: `background-preview-${id}-` }
       );
-
-      // Save directly as version 2 to prevent triggering this again next time
-      saveMultiConfigToStorage(
-        configsRef.current,
-        activeConfigIdRef.current,
-        2
-      );
-
-      // Loop through all configurations that don't have a previewSvg and generate them
-      configsRef.current.forEach((cfg) => {
-        if (!cfg.previewSvg && cfg.id !== loadGenerationConfigIdRef.current) {
-          console.log(
-            `Triggering background preview generation for: ${cfg.name}`
+      void preview?.response.then((answer) => {
+        if (answer.type === 'error') {
+          console.warn(
+            `Background generation failed for config ${id}:`,
+            answer.error
           );
-          const preview = ergogenClientRef.current?.request(
-            {
-              type: 'generate',
-              inputConfig: cfg.config,
-              options: { debug: true },
-            },
-            { requestIdPrefix: `background-preview-${cfg.id}-` }
-          );
-          void preview?.response.then((answer) => {
-            if (answer.type === 'error') {
-              console.warn(
-                `Background generation failed for config ${cfg.id}:`,
-                answer.error
-              );
-            } else if (answer.results) {
-              savePreviewSvg(cfg.id, answer.results as Results);
-            }
-          }, ignoreUnanswered);
+        } else if (answer.results) {
+          saveImageOf(id, answer.results as Results);
         }
-      });
+      }, ignoreUnanswered);
     }
-  }, [workerReady, loadedVersion, hadLegacyConfig, savePreviewSvg]);
+  }, [workerReady]);
 
   const contextValue = useMemo(
     () => ({
-      configInput: configInputState,
-      getRealtimeConfigInput,
-      updateRealtimeConfigInput,
       setConfigInput,
-      configs,
-      activeConfigId,
-      activeConfigName,
-      isPreview,
-      documentVersion,
-      getDocumentVersion,
       selectConfig,
       createNewConfig,
-      renameConfig,
       duplicateConfig,
       deleteConfig,
       loadPreview,
       savePreviewConfig,
-      pruneDeletedConfigs: handlePruneDeletedConfigs,
       injectionInput,
       setInjectionInput,
       processInput,
@@ -2060,24 +1609,13 @@ const ConfigContextProvider = ({
       handleConflictCancel,
     }),
     [
-      configInputState,
-      getRealtimeConfigInput,
-      updateRealtimeConfigInput,
       setConfigInput,
-      configs,
-      activeConfigId,
-      activeConfigName,
-      isPreview,
-      documentVersion,
-      getDocumentVersion,
       selectConfig,
       createNewConfig,
-      renameConfig,
       duplicateConfig,
       deleteConfig,
       loadPreview,
       savePreviewConfig,
-      handlePruneDeletedConfigs,
       injectionInput,
       setInjectionInput,
       processInput,

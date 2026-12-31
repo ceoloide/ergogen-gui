@@ -261,6 +261,16 @@ const edited = (
   });
 };
 
+/** The name of the document in the editor, or an empty text when there is none. */
+export const documentName = ({
+  configs,
+  activeConfigId,
+  isPreview,
+}: ConfigsState) =>
+  isPreview
+    ? 'Shared Config'
+    : (findConfig(configs, activeConfigId)?.name ?? '');
+
 /**
  * The state for what storage holds. An active id that no configuration has
  * counts as none, so that an edit creates a configuration and is not lost.
@@ -337,9 +347,9 @@ export const configsReducer = (
         ? noEffects(state)
         : noEffects({ ...state, realtimeConfigInput: action.config });
     case 'updatePreviewSvg': {
-      if (state.isPreview || state.activeConfigId === null) {
-        return noEffects(state);
-      }
+      // The image belongs to the configuration `id`, whatever is in the editor:
+      // the app also draws images in the background. A shared preview has no id,
+      // so no action can carry its image.
       const { id, previewSvg } = action;
       const existing = findConfig(state.configs, id);
       if (!existing || existing.previewSvg === previewSvg) {

@@ -3,7 +3,13 @@ import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
 import Header from './Header';
 import { useConfigContext } from '../context/ConfigContext';
+import {
+  dispatchConfigs,
+  getConfigs,
+  updateRealtimeConfigInput,
+} from '../configs/configsStore';
 import { getPanels } from '../panels/panelStore';
+import { saveStoredConfigs } from '../storage/configStorage';
 
 // Mock ConfigContext
 vi.mock('../context/ConfigContext', () => ({
@@ -39,18 +45,34 @@ vi.mock('react-router-dom', () => ({
   useLocation: () => mockLocation,
 }));
 
+/** Stores a configuration, which the app opens. */
+const saveConfig = () =>
+  saveStoredConfigs({
+    version: 2,
+    activeConfigId: '1',
+    configs: [
+      {
+        id: '1',
+        name: 'My Awesome Board',
+        config: 'points: {}',
+        createdAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-01-01T00:00:00.000Z',
+      },
+    ],
+  });
+
+const openPreview = () =>
+  dispatchConfigs({ type: 'loadPreview', config: 'points: {}' });
+
+/** The name of the only saved configuration. */
+const savedName = () => getConfigs().configs[0]?.name;
+
 describe('Header', () => {
   const mockContextValue = {
-    configs: [],
-    activeConfigId: '1',
-    activeConfigName: 'My Awesome Board',
-    isPreview: false,
     results: null,
-    configInput: 'points: {}',
     injectionInput: [],
     isGenerating: false,
     isJscadConverting: false,
-    renameConfig: vi.fn().mockReturnValue(true),
     duplicateConfig: vi.fn(),
     deleteConfig: vi.fn(),
     savePreviewConfig: vi.fn(),
@@ -58,10 +80,12 @@ describe('Header', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    mockContextValue.renameConfig.mockReturnValue(true);
+    saveConfig();
     (useConfigContext as Mock).mockReturnValue(mockContextValue);
     window.confirm = vi.fn().mockReturnValue(true);
   });
+
+  afterEach(() => localStorage.clear());
 
   const renderComponent = () => {
     return render(<Header />);
@@ -75,11 +99,7 @@ describe('Header', () => {
   });
 
   it('renders Shared icon when configuration is in preview mode', () => {
-    (useConfigContext as Mock).mockReturnValue({
-      ...mockContextValue,
-      activeConfigName: 'Shared Config',
-      isPreview: true,
-    });
+    openPreview();
     renderComponent();
     expect(screen.getByTestId('header-shared-icon')).toBeInTheDocument();
   });
@@ -106,10 +126,7 @@ describe('Header', () => {
     fireEvent.change(inputNode, { target: { value: 'New Header Name' } });
     fireEvent.keyDown(inputNode, { key: 'Enter', code: 'Enter' });
 
-    expect(mockContextValue.renameConfig).toHaveBeenCalledWith(
-      '1',
-      'New Header Name'
-    );
+    expect(savedName()).toBe('New Header Name');
   });
 
   it('submits inline rename using the confirm check button', () => {
@@ -123,10 +140,7 @@ describe('Header', () => {
     const confirmBtn = screen.getByTestId('header-confirm-rename-btn');
     fireEvent.click(confirmBtn);
 
-    expect(mockContextValue.renameConfig).toHaveBeenCalledWith(
-      '1',
-      'Checked Rename'
-    );
+    expect(savedName()).toBe('Checked Rename');
     expect(
       screen.queryByTestId('header-config-name-input')
     ).not.toBeInTheDocument();
@@ -140,7 +154,7 @@ describe('Header', () => {
     const cancelBtn = screen.getByTestId('header-cancel-rename-btn');
     fireEvent.click(cancelBtn);
 
-    expect(mockContextValue.renameConfig).not.toHaveBeenCalled();
+    expect(savedName()).toBe('My Awesome Board');
     expect(
       screen.queryByTestId('header-config-name-input')
     ).not.toBeInTheDocument();
@@ -164,11 +178,7 @@ describe('Header', () => {
   });
 
   it('triggers savePreviewConfig when clicking the save button in preview mode', () => {
-    (useConfigContext as Mock).mockReturnValue({
-      ...mockContextValue,
-      activeConfigName: 'Shared Config',
-      isPreview: true,
-    });
+    openPreview();
     renderComponent();
 
     const saveBtn = screen.getByTestId('header-save-preview-btn');
@@ -181,7 +191,6 @@ describe('Header', () => {
     (useConfigContext as Mock).mockReturnValue({
       ...mockContextValue,
       results: { canonical: 'canonical_yaml' },
-      configInput: 'points: {}',
     });
     renderComponent();
     const downloadOutputsBtn = screen.getByTestId(
@@ -253,13 +262,12 @@ describe('Header', () => {
     ).toBeInTheDocument();
   });
 
-  it('prefers getRealtimeConfigInput over debounced configInput for download archive and share', () => {
+  it('prefers the text in the editor over the saved text for download archive and share', () => {
     (useConfigContext as Mock).mockReturnValue({
       ...mockContextValue,
       results: { canonical: 'canonical_yaml' },
-      configInput: 'points: { stale: {} }',
-      getRealtimeConfigInput: () => 'points: { realtime: {} }',
     });
+    updateRealtimeConfigInput('points: { realtime: {} }');
     renderComponent();
 
     fireEvent.click(screen.getByTestId('header-download-outputs-button'));

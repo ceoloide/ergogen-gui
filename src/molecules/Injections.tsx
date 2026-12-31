@@ -2,6 +2,7 @@ import InjectionRow from '../atoms/InjectionRow';
 import { Injection } from '../atoms/InjectionRow';
 import styled from 'styled-components';
 import { theme } from '../theme/theme';
+import { getConfigs } from '../configs/configsStore';
 import { useConfigContext } from '../context/ConfigContext';
 import { Dispatch, SetStateAction, useCallback, useRef, useState } from 'react';
 import GrowButton from '../atoms/GrowButton';
@@ -247,7 +248,7 @@ const Injections = ({
       });
       await processInjectionsWithConflictResolution(
         newInjections,
-        configContext.configInput || ''
+        getConfigs().configInput
       );
     }
     // Reset input
@@ -281,7 +282,7 @@ const Injections = ({
       });
       await processInjectionsWithConflictResolution(
         newInjections,
-        configContext.configInput || ''
+        getConfigs().configInput
       );
     }
     // Reset input

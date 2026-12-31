@@ -1,6 +1,9 @@
 import { useState, useMemo, type JSX } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import styled from 'styled-components';
+import { documentName } from '../configs/configsReducer';
+import { getConfigs, renameConfig } from '../configs/configsStore';
+import { useConfigs, useLatestConfigInput } from '../configs/useConfigs';
 import { useConfigContext } from '../context/ConfigContext';
 import { setPanels } from '../panels/panelStore';
 import { usePanels } from '../panels/usePanels';
@@ -11,7 +14,6 @@ import UpdateChip from '../atoms/UpdateChip';
 
 import { theme } from '../theme/theme';
 import { createZip } from '../utils/zip';
-import { getLatestConfigInput } from '../utils/generationHelpers';
 import { trackEvent } from '../utils/analytics';
 import { reportRejection } from '../utils/reportRejection';
 import ShareDialog from '../molecules/ShareDialog';
@@ -187,16 +189,13 @@ const Header = ({ onUpdate }: HeaderProps): JSX.Element => {
   const showSideNav = usePanels((panels) => panels.showSideNav);
   const navigate = useNavigate();
   const location = useLocation();
-  const {
-    activeConfigId,
-    activeConfigName,
-    configs,
-    isPreview,
-    renameConfig,
-    duplicateConfig,
-    deleteConfig,
-    savePreviewConfig,
-  } = configContext || {};
+  const activeConfigId = useConfigs((state) => state.activeConfigId);
+  const activeConfigName = useConfigs(documentName);
+  const isPreview = useConfigs((state) => state.isPreview);
+  const hasConfigInput = useConfigs((state) => state.configInput !== '');
+  const latestConfigInput = useLatestConfigInput();
+  const { duplicateConfig, deleteConfig, savePreviewConfig } =
+    configContext || {};
 
   const [showShareDialog, setShowShareDialog] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
@@ -213,7 +212,7 @@ const Header = ({ onUpdate }: HeaderProps): JSX.Element => {
     if (e) {
       e.stopPropagation();
     }
-    if (renameConfig && activeConfigId && editValue.trim()) {
+    if (activeConfigId && editValue.trim()) {
       const success = renameConfig(activeConfigId, editValue.trim());
       if (!success) {
         return;
@@ -251,10 +250,7 @@ const Header = ({ onUpdate }: HeaderProps): JSX.Element => {
         window.confirm(`Are you sure you want to delete "${activeConfigName}"?`)
       ) {
         deleteConfig(activeConfigId);
-        const isLastConfig = configs && configs.length <= 1;
-        if (isLastConfig || activeConfigId) {
-          void navigate('/new');
-        }
+        void navigate('/new');
       }
     }
   };
@@ -272,8 +268,6 @@ const Header = ({ onUpdate }: HeaderProps): JSX.Element => {
     void navigate('/new');
   };
 
-  const latestConfigInput = getLatestConfigInput(configContext);
-
   const handleDownloadArchive = () => {
     if (
       !configContext?.results ||
@@ -286,7 +280,7 @@ const Header = ({ onUpdate }: HeaderProps): JSX.Element => {
     trackEvent('archive_single_downloaded', {
       has_injections: !!configContext.injectionInput?.length,
       injections_count: configContext.injectionInput?.length || 0,
-      stored_configs_count: configContext.configs?.length || 0,
+      stored_configs_count: getConfigs().configs.length,
       source: 'header',
     });
     createZip(
@@ -506,7 +500,7 @@ const Header = ({ onUpdate }: HeaderProps): JSX.Element => {
               </ArchiveIconButton>
               <ArchiveIconButton
                 onClick={handleShare}
-                disabled={!configContext?.configInput}
+                disabled={!hasConfigInput}
                 aria-label="Share configuration"
                 data-testid="header-share-button"
               >

@@ -3,7 +3,9 @@ import React from 'react';
 import { act, render, screen, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import Ergogen from './Ergogen';
+import { updateRealtimeConfigInput } from './configs/configsStore';
 import { useConfigContext } from './context/ConfigContext';
+import { saveStoredConfigs } from './storage/configStorage';
 import { setPanels } from './panels/panelStore';
 import { getSetting, setSetting } from './settings/settingsStore';
 import { useHotkeys } from 'react-hotkeys-hook';
@@ -126,17 +128,31 @@ vi.mock('./utils/analytics', async (importOriginal) => ({
   trackError: vi.fn(),
 }));
 
-// The settings are real, and a test can store them.
+/** Stores a configuration, which the app opens. */
+const saveConfig = () =>
+  saveStoredConfigs({
+    version: 2,
+    activeConfigId: '1',
+    configs: [
+      {
+        id: '1',
+        name: 'My Awesome Board',
+        config: 'points: {}',
+        createdAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-01-01T00:00:00.000Z',
+      },
+    ],
+  });
+
+// The configurations and the settings are real, and a test can store them.
+beforeEach(() => {
+  saveConfig();
+});
 afterEach(() => localStorage.clear());
 
 describe('Ergogen Subheader Buttons', () => {
   const mockContextValue = {
-    configs: [],
-    activeConfigId: '1',
-    activeConfigName: 'My Awesome Board',
-    isPreview: false,
     results: null,
-    configInput: 'points: {}',
     injectionInput: [],
     isGenerating: false,
     isJscadConverting: false,
@@ -240,7 +256,6 @@ describe('Ergogen failures of work that a button starts', () => {
     mockCreateZip.mockRejectedValueOnce(new Error('Out of memory'));
     setPanels({ showConfig: false });
     (useConfigContext as Mock).mockReturnValue({
-      configInput: 'points: {}',
       injectionInput: [],
       results: { canonical: 'canonical_yaml' },
       setError,
@@ -263,7 +278,6 @@ describe('Ergogen failures of work that a button starts', () => {
   it('shows an error when a generation cannot start', async () => {
     // Arrange
     (useConfigContext as Mock).mockReturnValue({
-      configInput: 'points: {}',
       injectionInput: [],
       results: null,
       generateNow: vi.fn().mockRejectedValue(new Error('Invalid request')),
@@ -289,12 +303,7 @@ describe('Ergogen failures of work that a button starts', () => {
 
 describe('Ergogen preview_loaded tracking', () => {
   const baseContext = {
-    configs: [],
-    activeConfigId: '1',
-    activeConfigName: 'My Awesome Board',
-    isPreview: false,
     results: null as Record<string, unknown> | null,
-    configInput: 'points: {}',
     injectionInput: [],
     isGenerating: false,
     isJscadConverting: false,
@@ -365,13 +374,11 @@ describe('Ergogen preview_loaded tracking', () => {
     // before the new config generates, while Ergogen stays mounted.
     (useConfigContext as Mock).mockReturnValue({
       ...baseContext,
-      activeConfigId: '2',
       results: null,
     });
     rerender(<Ergogen />);
     (useConfigContext as Mock).mockReturnValue({
       ...baseContext,
-      activeConfigId: '2',
       results: { demo: { svg: '<svg data-config="2" />' } },
     });
     rerender(<Ergogen />);
@@ -383,12 +390,7 @@ describe('Ergogen preview_loaded tracking', () => {
 
 describe('Ergogen Privacy settings', () => {
   const settingsContext = {
-    configs: [],
-    activeConfigId: '1',
-    activeConfigName: 'My Awesome Board',
-    isPreview: false,
     results: null,
-    configInput: 'points: {}',
     injectionInput: [],
     isGenerating: false,
     isJscadConverting: false,
@@ -466,14 +468,8 @@ describe('Ergogen Privacy settings', () => {
 
 describe('Ergogen realtime editor input, shortcut gating, and pure preview resolution', () => {
   const realtimeContext = {
-    configs: [],
-    activeConfigId: '1',
-    activeConfigName: 'Board',
-    isPreview: false,
     results: { demo: { svg: '<svg>demo</svg>' } } as Record<string, unknown>,
     resultsVersion: 1,
-    configInput: 'points: { debounced: {} }',
-    getRealtimeConfigInput: () => 'points: { realtime: {} }',
     injectionInput: [],
     isGenerating: false,
     isJscadConverting: false,
@@ -485,7 +481,8 @@ describe('Ergogen realtime editor input, shortcut gating, and pure preview resol
     (useConfigContext as Mock).mockReturnValue(realtimeContext);
   });
 
-  it('uses getRealtimeConfigInput for generate button, hotkey, archive download, and share', () => {
+  it('uses the text in the editor for generate button, hotkey, archive download, and share', () => {
+    updateRealtimeConfigInput('points: { realtime: {} }');
     render(<Ergogen />);
 
     fireEvent.click(screen.getByTestId('generate-button'));
@@ -613,13 +610,8 @@ describe('Ergogen realtime editor input, shortcut gating, and pure preview resol
 describe('Ergogen autorouting', () => {
   const ROUTED_BOARD = '(kicad_pcb (version 20240108) (segment))';
   const autoroutingContext = {
-    configs: [],
-    activeConfigId: '1',
-    activeConfigName: 'My Awesome Board',
-    isPreview: false,
     results: null as Record<string, unknown> | null,
     resultsVersion: 1,
-    configInput: 'points: {}',
     injectionInput: [],
     isGenerating: false,
     isJscadConverting: false,
