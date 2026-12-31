@@ -1,5 +1,21 @@
 # Changelog
 
+## PCB Previews Fill Their Panel
+
+December 31, 2026
+
+The PCB preview took its height from its width, so it left part of its panel
+empty. On a phone, more than half of the screen below the board stayed blank.
+
+Now the preview fills the whole panel, on a phone and on a larger screen. You
+see more of the board at once, and the preview follows when you resize a panel
+or turn your phone.
+
+**What changed:**
+
+- **Full height**: The PCB preview uses all the space of its panel at any
+  screen size.
+
 ## Old `REACT_APP_*` Build Variables Are Gone
 
 December 28, 2026
