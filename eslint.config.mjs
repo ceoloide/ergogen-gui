@@ -18,6 +18,7 @@ const LAYER_ORDER = [
   'utils',
   'workers',
   'notifications',
+  'panels',
   'hooks',
   'context',
   'atoms',

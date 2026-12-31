@@ -1,4 +1,5 @@
 import {
+  memo,
   useEffect,
   useRef,
   useState,
@@ -18,6 +19,8 @@ import ResizablePanel from './molecules/ResizablePanel';
 import { Preview } from './types/preview';
 
 import { useConfigContext } from './context/ConfigContext';
+import { setPanels } from './panels/panelStore';
+import { usePanels } from './panels/usePanels';
 import { getLatestConfigInput } from './utils/generationHelpers';
 import { previewKind, resolvePreview } from './utils/preview';
 import { isMacOS } from './utils/platform';
@@ -178,13 +181,14 @@ const ScrollablePanelContainer = styled.div`
 `;
 
 /**
- * A styled version of the ConfigEditor component.
+ * A styled version of the ConfigEditor component. The memo keeps the editor
+ * from rendering again when a panel beside it opens or closes.
  */
-const StyledConfigEditor = styled(ConfigEditor)`
+const StyledConfigEditor = memo(styled(ConfigEditor)`
   position: relative;
   flex-grow: 1;
   min-height: 0;
-`;
+`);
 
 const OptionContainer = styled.div`
   display: flex;
@@ -320,8 +324,8 @@ const Ergogen = ({ pwaState }: ErgogenProps) => {
    */
   const handleSetPreview: Dispatch<SetStateAction<Preview>> = (newPreview) => {
     setPreviewKey(newPreview);
-    if (!configContext?.showConfig) {
-      configContext?.setShowDownloads(false);
+    if (!showConfig) {
+      setPanels({ showDownloads: false });
     }
   };
 
@@ -348,6 +352,9 @@ const Ergogen = ({ pwaState }: ErgogenProps) => {
    * @type {ConfigOption | null}
    */
   const configContext = useConfigContext();
+  const showSettings = usePanels((panels) => panels.showSettings);
+  const showConfig = usePanels((panels) => panels.showConfig);
+  const showDownloads = usePanels((panels) => panels.showDownloads);
   // Without a build-time GA4 tag ID, analytics never loads, so the Privacy
   // switch would only suggest collection that cannot happen.
   const hasAnalyticsTagId = Boolean(import.meta.env.VITE_GTAG_ID);
@@ -586,26 +593,26 @@ const Ergogen = ({ pwaState }: ErgogenProps) => {
         />
       )}
       <ErgogenWrapper>
-        {!configContext.showSettings && (
+        {!showSettings && (
           <SubHeaderContainer>
             <OutlineIconButton
-              className={configContext.showConfig ? 'active' : ''}
-              onClick={() => configContext.setShowConfig(true)}
+              className={showConfig ? 'active' : ''}
+              onClick={() => setPanels({ showConfig: true })}
               aria-label="Show configuration panel"
               data-testid="mobile-config-button"
             >
               Config
             </OutlineIconButton>
             <OutlineIconButton
-              className={!configContext.showConfig ? 'active' : ''}
-              onClick={() => configContext.setShowConfig(false)}
+              className={!showConfig ? 'active' : ''}
+              onClick={() => setPanels({ showConfig: false })}
               aria-label="Show outputs panel"
               data-testid="mobile-outputs-button"
             >
               Outputs
             </OutlineIconButton>
             <Spacer />
-            {configContext.showConfig && (
+            {showConfig && (
               <>
                 <GenerateIconButton
                   onClick={handleGenerate}
@@ -631,7 +638,7 @@ const Ergogen = ({ pwaState }: ErgogenProps) => {
                 </OutlineIconButton>
               </>
             )}
-            {!configContext.showConfig && (
+            {!showConfig && (
               <>
                 <SubHeaderResponsiveIconButton
                   onClick={handleDownloadArchive}
@@ -645,20 +652,16 @@ const Ergogen = ({ pwaState }: ErgogenProps) => {
                   <span className="material-symbols-outlined">archive</span>
                 </SubHeaderResponsiveIconButton>
                 <OutlineIconButton
-                  onClick={() =>
-                    configContext.setShowDownloads(!configContext.showDownloads)
-                  }
+                  onClick={() => setPanels({ showDownloads: !showDownloads })}
                   aria-label={
-                    configContext.showDownloads
+                    showDownloads
                       ? 'Hide downloads panel'
                       : 'Show downloads panel'
                   }
                   data-testid="mobile-downloads-toggle-button"
                 >
                   <span className="material-symbols-outlined">
-                    {configContext.showDownloads
-                      ? 'expand_content'
-                      : 'collapse_content'}
+                    {showDownloads ? 'expand_content' : 'collapse_content'}
                   </span>
                 </OutlineIconButton>
               </>
@@ -666,9 +669,9 @@ const Ergogen = ({ pwaState }: ErgogenProps) => {
           </SubHeaderContainer>
         )}
         <FlexContainer>
-          {!configContext.showSettings ? (
+          {!showSettings ? (
             <>
-              {configContext.showConfig && (
+              {showConfig && (
                 <ResizablePanel
                   initialWidth={getInitialLeftWidth()}
                   minWidth={250}
@@ -709,8 +712,8 @@ const Ergogen = ({ pwaState }: ErgogenProps) => {
                   </EditorContainer>
                 </ResizablePanel>
               )}
-              <RightPane $fullWidth={!configContext.showConfig}>
-                {configContext.showDownloads ? (
+              <RightPane $fullWidth={!showConfig}>
+                {showDownloads ? (
                   <>
                     <NestedRightPane>
                       <StyledFilePreview

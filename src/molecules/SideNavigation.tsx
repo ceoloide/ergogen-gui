@@ -8,6 +8,7 @@ import { DevChip } from '../atoms/DevChip';
 import DiscordIcon from '../atoms/DiscordIcon';
 import { GithubVersionButton } from './GithubVersionButton';
 import { useConfigContext } from '../context/ConfigContext';
+import { setPanels } from '../panels/panelStore';
 import { trackEvent } from '../utils/analytics';
 
 /**
@@ -46,7 +47,6 @@ const SideNavigation: React.FC<SideNavigationProps> = ({
     renameConfig,
     duplicateConfig,
     deleteConfig,
-    setIsBulkDownloadOpen,
   } = configContext || {};
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -96,9 +96,7 @@ const SideNavigation: React.FC<SideNavigationProps> = ({
     trackEvent('bulk_download_dialog_opened', {
       stored_configs_count: configs?.length || 0,
     });
-    if (setIsBulkDownloadOpen) {
-      setIsBulkDownloadOpen(true);
-    }
+    setPanels({ isBulkDownloadOpen: true });
     onClose();
   };
 

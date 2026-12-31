@@ -2,6 +2,7 @@ import { afterEach, expect, vi } from 'vitest';
 import type { ComponentProps } from 'react';
 import type { LinkProps } from 'react-router-dom';
 import { resetNotifications } from './notifications/notificationStore';
+import { resetPanels } from './panels/panelStore';
 
 // DOM-only setup. A test file with `@vitest-environment node` has no window,
 // renders nothing, and so does not pay for loading it.
@@ -70,5 +71,6 @@ vi.mock('./workers/workerFactory', () => ({
   createAutorouterWorker: () => null,
 }));
 
-// The notification queue is a module, so it outlives the components of a test.
+// These stores are modules, so they outlive the components of a test.
 afterEach(resetNotifications);
+afterEach(resetPanels);

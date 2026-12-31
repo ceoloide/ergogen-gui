@@ -7,6 +7,7 @@ import { render, waitFor } from '@testing-library/react';
 
 import { act } from 'react';
 import { useConfigContext } from './ConfigContext';
+import { setPanels } from '../panels/panelStore';
 
 // Mock the worker factory to prevent worker creation in tests
 const mockErgogenWorker = {
@@ -535,12 +536,6 @@ describe('ConfigContextProvider', () => {
         return (
           <>
             <button
-              data-testid="toggle-settings"
-              onClick={() => ctx?.setShowSettings((prev) => !prev)}
-            >
-              Toggle Settings
-            </button>
-            <button
               data-testid="change-injections"
               onClick={() =>
                 ctx?.setInjectionInput([['footprint', 'fp1', 'code']])
@@ -563,9 +558,7 @@ describe('ConfigContextProvider', () => {
       expect(mockErgogenWorker.postMessage).toHaveBeenCalled();
 
       // Open settings
-      act(() => {
-        getByTestId('toggle-settings').click();
-      });
+      act(() => setPanels({ showSettings: true }));
 
       // Change injections while settings are open
       mockErgogenWorker.postMessage.mockClear();
@@ -578,37 +571,21 @@ describe('ConfigContextProvider', () => {
     });
 
     it('should terminate the old worker, create a new one, and trigger generation when showSettings transitions from true to false', async () => {
-      const TestSettingsComponent = () => {
-        const ctx = useConfigContext();
-        return (
-          <button
-            data-testid="toggle-settings"
-            onClick={() => ctx?.setShowSettings((prev) => !prev)}
-          >
-            Toggle Settings
-          </button>
-        );
-      };
-
       mockInitialConfig('points: {}');
-      const { getByTestId } = render(
+      render(
         <ConfigContextProvider>
-          <TestSettingsComponent />
+          <TestComponent />
         </ConfigContextProvider>
       );
 
       // Open settings panel
-      act(() => {
-        getByTestId('toggle-settings').click();
-      });
+      act(() => setPanels({ showSettings: true }));
 
       mockErgogenWorker.postMessage.mockClear();
       mockErgogenWorker.terminate.mockClear();
 
       // Close settings panel
-      act(() => {
-        getByTestId('toggle-settings').click();
-      });
+      act(() => setPanels({ showSettings: false }));
 
       // Old worker should be terminated
       expect(mockErgogenWorker.terminate).toHaveBeenCalledTimes(1);
@@ -3241,7 +3218,7 @@ pcbs:
           capturedContext.setConfigInput('points: { b: {} }');
         });
         act(() => {
-          capturedContext.setShowSettings(true);
+          setPanels({ showSettings: true });
         });
         act(() => {
           vi.advanceTimersByTime(500);
@@ -3252,7 +3229,7 @@ pcbs:
 
         // Close settings (triggers regenerate), then test autoGen=false cancel
         act(() => {
-          capturedContext.setShowSettings(false);
+          setPanels({ showSettings: false });
         });
         mockErgogenWorker.postMessage.mockClear();
 
@@ -4356,10 +4333,10 @@ pcbs:
       });
       await replyWithPcbs({ board: CHANGED_BOARD });
       act(() => {
-        current().setShowSettings(true);
+        setPanels({ showSettings: true });
       });
       act(() => {
-        current().setShowSettings(false);
+        setPanels({ showSettings: false });
       });
       const signal = autorouter.callAt(0).options.signal;
       act(() => autorouter.callAt(0).resolve(routed()));

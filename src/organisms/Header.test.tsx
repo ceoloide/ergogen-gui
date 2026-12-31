@@ -3,6 +3,7 @@ import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
 import Header from './Header';
 import { useConfigContext } from '../context/ConfigContext';
+import { getPanels } from '../panels/panelStore';
 
 // Mock ConfigContext
 vi.mock('../context/ConfigContext', () => ({
@@ -50,10 +51,6 @@ describe('Header', () => {
     stlPreview: false,
     isGenerating: false,
     isJscadConverting: false,
-    showSettings: false,
-    showSideNav: false,
-    setShowSettings: vi.fn(),
-    setShowSideNav: vi.fn(),
     renameConfig: vi.fn().mockReturnValue(true),
     duplicateConfig: vi.fn(),
     deleteConfig: vi.fn(),
@@ -90,9 +87,15 @@ describe('Header', () => {
 
   it('triggers side nav toggle', () => {
     renderComponent();
-    const toggleBtn = screen.getByTestId('side-nav-toggle-button');
-    fireEvent.click(toggleBtn);
-    expect(mockContextValue.setShowSideNav).toHaveBeenCalledWith(true);
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Show navigation panel' })
+    );
+    expect(getPanels().showSideNav).toBe(true);
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Hide navigation panel' })
+    );
+    expect(getPanels().showSideNav).toBe(false);
   });
 
   it('triggers inline renaming in the header', () => {

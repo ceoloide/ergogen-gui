@@ -2,6 +2,8 @@ import { useState, useMemo, type JSX } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import styled from 'styled-components';
 import { useConfigContext } from '../context/ConfigContext';
+import { setPanels } from '../panels/panelStore';
+import { usePanels } from '../panels/usePanels';
 import { getErgogenVersionInfo } from '../utils/version';
 import { DevChip } from '../atoms/DevChip';
 import UpdateChip from '../atoms/UpdateChip';
@@ -180,6 +182,8 @@ type HeaderProps = {
 
 const Header = ({ onUpdate }: HeaderProps): JSX.Element => {
   const configContext = useConfigContext();
+  const showSettings = usePanels((panels) => panels.showSettings);
+  const showSideNav = usePanels((panels) => panels.showSideNav);
   const navigate = useNavigate();
   const location = useLocation();
   const {
@@ -258,11 +262,11 @@ const Header = ({ onUpdate }: HeaderProps): JSX.Element => {
    * Toggles the visibility of the settings panel.
    */
   const toggleSettings = () => {
-    configContext?.setShowSettings(!configContext?.showSettings);
+    setPanels({ showSettings: !showSettings });
   };
 
   const handleNewClick = () => {
-    configContext?.setShowSettings(false);
+    setPanels({ showSettings: false });
     configContext?.selectConfig(null);
     void navigate('/new');
   };
@@ -315,7 +319,7 @@ const Header = ({ onUpdate }: HeaderProps): JSX.Element => {
   };
 
   const toggleSideNav = () => {
-    configContext?.setShowSideNav(!configContext?.showSideNav);
+    setPanels({ showSideNav: !showSideNav });
   };
 
   const versionInfo = useMemo(
@@ -338,9 +342,7 @@ const Header = ({ onUpdate }: HeaderProps): JSX.Element => {
           <SideNavButton
             onClick={toggleSideNav}
             aria-label={
-              configContext?.showSideNav
-                ? 'Hide navigation panel'
-                : 'Show navigation panel'
+              showSideNav ? 'Hide navigation panel' : 'Show navigation panel'
             }
             data-testid="side-nav-toggle-button"
           >
@@ -515,14 +517,12 @@ const Header = ({ onUpdate }: HeaderProps): JSX.Element => {
             <OutlineIconButton
               onClick={toggleSettings}
               aria-label={
-                configContext?.showSettings
-                  ? 'Hide settings panel'
-                  : 'Show settings panel'
+                showSettings ? 'Hide settings panel' : 'Show settings panel'
               }
               data-testid="settings-button"
             >
               <span className="material-symbols-outlined">
-                {configContext?.showSettings ? 'keyboard_alt' : 'settings'}
+                {showSettings ? 'keyboard_alt' : 'settings'}
               </span>
             </OutlineIconButton>
           )}

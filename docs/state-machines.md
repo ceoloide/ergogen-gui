@@ -46,7 +46,7 @@ issues, and tracks their resolution and regression tests.
 - **G-2 (JSCAD correlation)**: A JSCAD reply is accepted only when `active === null && settledVersion !== null && response.configVersion === settledVersion`.
 - **G-3 (Flag consistency)**: `isJscadConverting === true` implies `isGenerating === true` and an in-flight `batch_jscad_to_stl` request for `settledVersion`, and when `isGenerating === false`, `isJscadConverting` must also be `false`.
 - **G-4 (Worker crash recovery)**: A fatal main-thread worker error (`ergogenWorker.onerror`, `jscadWorker.onerror`) must terminate/clear the dead worker, settle active UI loading flags to `false`, and allow the next explicit generation to spawn a fresh worker. Worker-side `self.onerror` posts an error reply without terminating the worker.
-- **G-5 (Settings pause and reset)**: While `showSettings === true` or `autoGen === false`, no debounced auto-generation may fire. Closing settings invalidates the session, recreates `ergogenWorker`, and regenerates.
+- **G-5 (Settings pause and reset)**: While `showSettings === true` (in `src/panels/panelStore.ts`) or `autoGen === false`, no debounced auto-generation may fire. Closing settings invalidates the session, recreates `ergogenWorker`, and regenerates.
 - **G-6 (Preview SVG ownership)**: Only generations for a saved configuration (`!isPreview && activeConfigId !== null`) may update that configuration's stored `previewSvg`.
 
 ### 1.3 Transition table
