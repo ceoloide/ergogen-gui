@@ -58,7 +58,7 @@ const storedEntry = (overrides: Partial<RoutedEntry> = {}): RoutedEntry => ({
   ...overrides,
 });
 
-/** Opens a configuration as ConfigContext does, which clears the outputs. */
+/** Opens a configuration as workspaceActions does, which clears the outputs. */
 const select = (id: string | null) => {
   dispatchConfigs({ type: 'selectConfig', id });
   resetRouting();

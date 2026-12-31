@@ -121,6 +121,11 @@ interface CountDefinition {
   count: (sets: FileSets) => number;
 }
 
+/**
+ * The global context, which #335 replaced with the stores and
+ * src/hooks/useAppLifecycle.ts. Its two counts stay 0, and stay in the report
+ * so that it compares with an earlier baseline.
+ */
 const configContext = 'src/context/ConfigContext.tsx';
 
 /** Imports from a higher layer, as lines of `from '../<layer>/`. */
@@ -149,11 +154,11 @@ export const countDefinitions = {
       productionOutsideExamples.filter((file) => newlines([file]) > 600).length,
   },
   config_context_lines: {
-    description: `Lines in ${configContext}`,
+    description: 'Lines in the removed ConfigContext.tsx',
     count: ({ file }) => newlines(file(configContext)),
   },
   config_context_effects: {
-    description: `useEffect calls in ${configContext}`,
+    description: 'useEffect calls in the removed ConfigContext.tsx',
     count: ({ file }) => matches(/useEffect\(/, file(configContext)),
   },
   use_effect: {
@@ -252,15 +257,13 @@ export const countDefinitions = {
     count: ({ browserSpecs }) => browserSpecs.length,
   },
   layer_inversions: {
-    description:
-      'Imports from a higher layer in src/atoms, src/context and src/utils',
+    description: 'Imports from a higher layer in src/atoms and src/utils',
     count: (sets) =>
       layerImports(sets, 'src/atoms', 'molecules|organisms|pages') +
-      layerImports(sets, 'src/context', 'atoms|molecules|organisms|pages') +
       layerImports(
         sets,
         'src/utils',
-        'atoms|molecules|organisms|pages|context|workers'
+        'atoms|molecules|organisms|pages|workers'
       ),
   },
   development_md_lines: {

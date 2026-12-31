@@ -24,7 +24,6 @@ const LAYER_ORDER = [
   'generation',
   'routing',
   'hooks',
-  'context',
   'atoms',
   'molecules',
   'organisms',
@@ -190,6 +189,7 @@ export default tseslint.config(
       'import/no-restricted-paths': layerOrderRule([]),
       'ergogen/no-css-imports': 'error',
       'ergogen/no-hardcoded-hex-colors': 'error',
+      'ergogen/no-set-state-action-types': 'error',
       'ergogen/styled-transient-props': 'error',
     },
     // eslint-plugin-import skips modules it cannot resolve, and by default it

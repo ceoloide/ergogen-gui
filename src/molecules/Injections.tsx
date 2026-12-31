@@ -4,7 +4,7 @@ import styled from 'styled-components';
 import { theme } from '../theme/theme';
 import { getConfigs } from '../configs/configsStore';
 import { generateNow } from '../generation/generationStore';
-import { Dispatch, SetStateAction, useCallback, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import GrowButton from '../atoms/GrowButton';
 import { getInjections, setInjections } from '../hooks/injectionStore';
 import { useInjectionConflictResolution } from '../hooks/useInjectionConflictResolution';
@@ -74,12 +74,12 @@ const TabButton = styled.button<{ $active: boolean }>`
 /**
  * Props for the Injections component.
  * @typedef {object} Props
- * @property {Dispatch<SetStateAction<Injection>>} setInjectionToEdit - Function to set the injection to be edited.
+ * @property {(injection: Injection) => void} setInjectionToEdit - Function to set the injection to be edited.
  * @property {(injection: Injection) => void} deleteInjection - Function to delete an injection.
  * @property {() => void} [onInjectionSelect] - Optional callback when an injection is selected (for mobile).
  */
 type Props = {
-  setInjectionToEdit: Dispatch<SetStateAction<Injection>>;
+  setInjectionToEdit: (injection: Injection) => void;
   deleteInjection: (injection: Injection) => void;
   injectionToEdit: Injection;
   onInjectionSelect?: () => void;

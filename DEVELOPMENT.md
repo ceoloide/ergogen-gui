@@ -618,11 +618,12 @@ footprint pin update, follow these steps:
 ## Source layout
 
 UI components follow atomic design in `src/atoms`, `src/molecules`,
-`src/organisms`, and `src/pages`. `src/context/ConfigContext.tsx` holds global
-state, `src/storage` reads and writes `localStorage`, `src/utils` holds pure
-logic, `src/workers` holds Web Workers, and `src/theme/theme.ts` defines theme
-tokens. `src/notifications` holds the messages that the banners show, in a store
-outside React. Show one with `notify` from
+`src/organisms`, and `src/pages`. State that several components share is in
+stores outside React, one folder for each, as described below. `src/storage`
+reads and writes `localStorage`, `src/utils` holds pure logic, `src/workers`
+holds Web Workers, and `src/theme/theme.ts` defines theme tokens.
+`src/notifications` holds the messages that the banners show, in a store outside
+React. Show one with `notify` from
 `src/notifications/notificationStore.ts`, and read them with `useNotifications`.
 `src/panels` holds which panels are open, also in a store outside React. Open or
 close one with `setPanels` from `src/panels/panelStore.ts`, and read one with
@@ -634,8 +635,9 @@ setting in one entry, with its default and the check of a stored value. Read and
 change one with `const [debug, setDebug] = useSetting('debug')`, or outside a
 component with `getSetting` and `setSetting` from
 `src/settings/settingsStore.ts`. Change `autorouting` only with `setAutorouting`
-of the context, which also stops the router. To report a new setting to
-analytics, add it to `AppSettings` in `src/context/ConfigContext.tsx`.
+from `src/hooks/workspaceActions.ts`, which also stops the router. To report a
+new setting to analytics, add it to `AppSettings` in
+`src/hooks/useAppLifecycle.ts`.
 `src/configs` holds the saved configurations and the document in the editor,
 which can be a shared preview, in a store outside React that
 `ergogen:multi-config` keeps. `src/configs/configsReducer.ts` is a pure reducer
@@ -643,8 +645,8 @@ with every transition, and `src/configs/configsStore.ts` applies them and stores
 the result. Read a part of the state with
 `useConfigs(({ configs }) => configs)`, or outside a render with `getConfigs()`,
 which is up to date as soon as an action returns. A component changes the state
-with the functions of `ConfigContext`, such as `selectConfig`, which also clear
-the outputs and keep the routed boards. Only `renameConfig` and
+with the functions of `src/hooks/workspaceActions.ts`, such as `selectConfig`,
+which also clear the outputs and keep the routed boards. Only `renameConfig` and
 `updateRealtimeConfigInput`, which affect nothing else, come from the store.
 `src/generation` holds the current [generation](#generation) and its results, in
 a store outside React. `src/generation/generationReducer.ts` is a pure reducer
@@ -653,10 +655,10 @@ and STL workers, sends them each request, drops late answers, and shows the
 messages. Read a part of the state with
 `useGeneration(({ results }) => results)`, or outside a render with
 `getGeneration()`. `src/generation/generationTriggers.ts` decides when the app
-generates on its own, in a pure function of the inputs that `ConfigContext`
+generates on its own, in a pure function of the inputs that `useAppLifecycle`
 passes to `updateGenerationInputs`. `src/generation/generationAnalytics.ts`
 reports each outcome to analytics.
-A component calls the `generateNow` of the context.
+A component generates with `generateNow` from the store.
 `src/routing` holds the routed boards and the queue of the
 [autorouter](#autorouter), in a store outside React.
 `src/routing/routingReducer.ts` is a pure reducer with every transition, and
@@ -664,16 +666,20 @@ A component calls the `generateNow` of the context.
 messages. Read a part of the state with
 `useRouting(({ routedPcbs }) => routedPcbs)`, or outside a render with
 `getRouting()`, and change it with `startAutoroute`, `cancelAutoroute`, and
-`deleteRoutedPcb`. `ConfigContext` does what also changes other folders: it
-resets the routing when the outputs are cleared or **Autorouting** is turned
-off, and saves or deletes the stored boards with their configuration.
+`deleteRoutedPcb`. `src/hooks/workspaceActions.ts` does what also changes other
+folders: it resets the routing when the outputs are cleared or **Autorouting**
+is turned off, and saves or deletes the stored boards with their configuration.
+`src/hooks` holds what connects these stores. `src/hooks/injectionStore.ts`
+holds the injections, and `src/hooks/useAppLifecycle.ts` runs what lives as long
+as the app: the workers, the autorouter, the settings analytics, and the load of
+a repository in the page address. `src/App.tsx` calls it once, beside the page.
 `src/diagnostics` gives each error that the app reports a code. The
 [diagnostics page](docs/diagnostics.md) lists the codes and how to add one.
 
 ESLint enforces the layer order `types`, `theme`, `diagnostics`, `storage`,
 `utils`, `workers`, `notifications`, `settings`, `panels`, `configs`,
-`generation`, `routing`, `hooks`, `context`, `atoms`, `molecules`, `organisms`,
-and `pages`.
+`generation`, `routing`, `hooks`, `atoms`, `molecules`, `organisms`, and
+`pages`.
 `import/no-restricted-paths` checks that a folder in `src` imports only from the
 folders before it. When code in two layers needs the same thing, move it to the
 earlier layer, such as a shared type to `src/types`. `LAYER_EXCEPTIONS` in

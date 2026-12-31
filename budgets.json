@@ -24,7 +24,7 @@
     "message": "Check the shape with a type guard that returns `value is T`, and use the narrowed value."
   },
   "by_test_id": {
-    "ceiling": 167,
+    "ceiling": 152,
     "message": "Query by role, label, or text instead, such as getByRole('button', { name: 'Save' }), and give the element an accessible name if it lacks one."
   },
   "data_testid_attributes": {
@@ -36,7 +36,7 @@
     "message": "Read colors from src/theme/theme.ts and add a token instead of hardcoding a hex color."
   },
   "vi_mock": {
-    "ceiling": 71,
+    "ceiling": 68,
     "message": "Pass the dependency in as an argument or a prop, or replace one function for one test with vi.spyOn."
   }
 }

@@ -8,16 +8,17 @@ import Header from './organisms/Header';
 import LoadingBar from './atoms/LoadingBar';
 import Banners from './organisms/Banners';
 import SideNavigation from './molecules/SideNavigation';
-import {
-  ConfigContextProvider,
-  useConfigContext,
-} from './context/ConfigContext';
 import { getConfigs } from './configs/configsStore';
 import { useConfigs } from './configs/useConfigs';
 import { isGenerating } from './generation/generationReducer';
 import { generateNow } from './generation/generationStore';
 import { useGeneration } from './generation/useGeneration';
-import { getInjections, setInjections } from './hooks/injectionStore';
+import {
+  getInjections,
+  loadInjections,
+  setInjections,
+} from './hooks/injectionStore';
+import { useAppLifecycle } from './hooks/useAppLifecycle';
 import { useInjections } from './hooks/useInjections';
 import { loadPreview } from './hooks/workspaceActions';
 import { showError } from './notifications/notificationStore';
@@ -70,14 +71,15 @@ const App = () => {
   }
   const hashResult = cachedHashResult;
 
-  const initialInjectionInput: string[][] = [];
+  // Before the first read, and so before the first render of the children.
+  useState(() => loadInjections([]));
   let hashError: string | null = null;
   const initialSharedConfig = hashResult?.success ? hashResult.config : null;
 
-  // ConfigContextProvider starts the Ergogen worker in its mount effect, and
-  // React runs the effects of a child before those of its parent. This effect
-  // hands the shared config to AppContent after the worker has started, so
-  // that AppContent can generate it.
+  // AppLifecycle starts the Ergogen worker in its mount effect, and React runs
+  // the effects of a child before those of its parent. This effect hands the
+  // shared config to AppContent after the worker has started, so that
+  // AppContent can generate it.
   const [pendingSharedConfig, setPendingSharedConfig] =
     useState<ShareableConfig | null>(null);
   useEffect(() => {
@@ -93,7 +95,7 @@ const App = () => {
         window.location.pathname + window.location.search
       );
     } else {
-      // Store error message to display after ConfigContext is available
+      // AppLifecycle shows the message
       hashError = hashResult.message;
       // Clear the hash fragment to prevent retrying on navigation
       window.history.replaceState(
@@ -105,15 +107,13 @@ const App = () => {
   }
 
   return (
-    <ConfigContextProvider
-      initialInjectionInput={initialInjectionInput}
-      hashError={hashError}
-    >
+    <>
       <AppContent
         hasInitialSharedConfig={initialSharedConfig !== null}
         pendingSharedConfig={pendingSharedConfig}
       />
-    </ConfigContextProvider>
+      <AppLifecycle shareLinkError={hashError} />
+    </>
   );
 };
 
@@ -313,9 +313,7 @@ function usePwaInstallPrompt(): PwaState {
   };
 }
 
-/**
- * The page, inside the provider that runs the workers and loads a repository.
- */
+/** The page. AppLifecycle runs the workers and loads a repository beside it. */
 const AppContent = ({
   hasInitialSharedConfig,
   pendingSharedConfig,
@@ -653,7 +651,6 @@ const AppContent = ({
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </PageWrapper>
-      <RepositoryConflictPanel />
     </>
   );
 };
@@ -664,15 +661,18 @@ const reportConflictFailure = reportRejection(
 );
 
 /**
- * Asks what to do with an injection of the repository in the page address that
- * has the name of a saved one. The provider loads that repository and holds the
- * conflict, so this is the only component that reads the context.
+ * Runs what lives as long as the app, and asks what to do with an injection of
+ * the repository in the page address that has the name of a saved one. It is
+ * beside AppContent, so that its renders do not render the page again.
  */
-const RepositoryConflictPanel = () => {
-  const configContext = useConfigContext();
-  if (!configContext?.currentConflict) return null;
+const AppLifecycle = ({
+  shareLinkError,
+}: {
+  shareLinkError: string | null;
+}) => {
   const { currentConflict, handleConflictResolution, handleConflictCancel } =
-    configContext;
+    useAppLifecycle(shareLinkError);
+  if (!currentConflict) return null;
 
   return (
     <ConflictResolutionDialog

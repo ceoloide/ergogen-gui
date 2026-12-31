@@ -1,5 +1,4 @@
 import { Editor } from '@monaco-editor/react';
-import { Dispatch, SetStateAction } from 'react';
 import styled from 'styled-components';
 import { Injection } from '../atoms/InjectionRow';
 import { injectionFileExtension } from '../utils/svgOutline';
@@ -19,13 +18,13 @@ type EditorOptions = {
  * @property {string} [className] - An optional CSS class name for the component's container.
  * @property {EditorOptions} options - The settings for the Monaco Editor.
  * @property {Injection} injection - The injection object to be edited.
- * @property {Dispatch<SetStateAction<Injection>>} setInjection - Function to update the injection state.
+ * @property {(injection: Injection) => void} setInjection - Function to update the injection state.
  */
 type Props = {
   className?: string;
   options: EditorOptions;
   injection: Injection;
-  setInjection: Dispatch<SetStateAction<Injection>>;
+  setInjection: (injection: Injection) => void;
   'data-testid'?: string;
   'aria-label'?: string;
 };

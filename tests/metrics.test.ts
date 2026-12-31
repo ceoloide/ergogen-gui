@@ -65,6 +65,8 @@ describe('pattern counts', () => {
       production_files: 5,
       production_lines: 1306,
       files_over_600_lines: 1,
+      config_context_lines: 0,
+      config_context_effects: 0,
       use_effect: 2,
       local_storage: 1,
       local_storage_files: 1,

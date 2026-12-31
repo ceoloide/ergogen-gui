@@ -89,7 +89,7 @@ editor. Do not report them as verified by this journey.
 No browser spec of `pnpm test:e2e` renames, switches, or deletes a
 configuration. The unit tests `src/molecules/SideNavigation.test.tsx`,
 `src/organisms/Header.test.tsx`, `src/configs/configsStore.test.ts`, and
-`src/context/ConfigContext.test.tsx` cover the controls and the storage without
+`src/hooks/workspaceActions.test.ts` cover the controls and the storage without
 a browser.
 
 ## Gotchas

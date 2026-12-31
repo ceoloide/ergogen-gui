@@ -16,7 +16,8 @@ const COUNTED = [
   'SideNavigation',
   'Ergogen',
   'Banners',
-  'ConfigContextProvider',
+  'AppContent',
+  'AppLifecycle',
   'ConfigEditor',
 ];
 
@@ -60,7 +61,7 @@ describe('renders when a panel opens or closes', () => {
 
   afterEach(() => localStorage.clear());
 
-  it('renders only the panel, and neither the editor nor the global context', () => {
+  it('renders only the panel, and neither the editor nor the lifecycle of the app', () => {
     expect({
       openNavigation: renderedBy(() => click('Show navigation panel')),
       openBulkDownload: renderedBy(() => click('Download All')),
@@ -81,11 +82,11 @@ describe('renders when a panel opens or closes', () => {
     });
   });
 
-  it('opens the settings without a render of what else reads the global context', () => {
-    // The provider pauses the automatic generation while the settings show.
+  it('opens the settings without a render of the page around the editor', () => {
+    // AppLifecycle pauses the automatic generation while the settings show.
     expect(renderedBy(() => click('Show settings panel'))).toEqual([
       'Ergogen',
-      'ConfigContextProvider',
+      'AppLifecycle',
     ]);
   });
 }, 20000);

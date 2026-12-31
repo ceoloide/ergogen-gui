@@ -482,6 +482,57 @@ describe('custom Ergogen ESLint rules', () => {
     expect(handled).not.toContain('@typescript-eslint/no-floating-promises');
   });
 
+  it.each([
+    [
+      'the props of a component',
+      'type Props = { set: Dispatch<SetStateAction<string>> };',
+    ],
+    [
+      'an exported interface',
+      'export interface Store { set: (next: SetStateAction<string>) => void }',
+    ],
+    [
+      'the signature of an exported function',
+      'export const use = (set: Dispatch<SetStateAction<string>>) => { set(""); };',
+    ],
+    [
+      'a type under the namespace of React',
+      'export type Set = React.Dispatch<React.SetStateAction<string>>;',
+    ],
+    [
+      'a type under another name',
+      'export type Set = (next: Action<string>) => void;',
+    ],
+  ])('rejects SetStateAction in %s', async (_, declaration) => {
+    const ruleIds = await lintRuleIds(
+      [
+        "import React, { type Dispatch, type SetStateAction } from 'react';",
+        "import type { SetStateAction as Action } from 'react';",
+        declaration,
+      ].join('\n'),
+      'src/atoms/DevChip.tsx'
+    );
+
+    expect(ruleIds).toContain('ergogen/no-set-state-action-types');
+  });
+
+  it('allows a setter typed by its value, and SetStateAction inside a function', async () => {
+    const ruleIds = await lintRuleIds(
+      [
+        "import { useState, type Dispatch, type SetStateAction } from 'react';",
+        'export type Props = { set: (value: string) => void };',
+        'export const useText = () => {',
+        "  const [text, setText] = useState('');",
+        '  const set: Dispatch<SetStateAction<string>> = setText;',
+        '  return { text, clear: () => set("") };',
+        '};',
+      ].join('\n'),
+      'src/atoms/DevChip.tsx'
+    );
+
+    expect(ruleIds).not.toContain('ergogen/no-set-state-action-types');
+  });
+
   it('enforces Playwright journey invariants', async () => {
     const badJourney = await lintRuleIds(
       [

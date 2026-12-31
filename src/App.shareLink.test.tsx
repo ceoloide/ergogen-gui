@@ -52,6 +52,15 @@ describe('App opening a share link', () => {
     expect(window.location.hash).toBe('');
   });
 
+  it('stores an empty list of injections on the first visit', async () => {
+    await openLink('');
+
+    expect(
+      await screen.findByRole('heading', { name: 'Ergogen Web UI' })
+    ).toBeInTheDocument();
+    expect(localStorage.getItem('ergogen:injection')).toBe('[]');
+  });
+
   it('asks about a newer version without the welcome page behind, and opens the editor on accept', async () => {
     await openLink(encodeConfig(sharedConfig, undefined, newerGuiVersion));
 

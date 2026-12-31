@@ -31,7 +31,7 @@ type Autorouter = ReturnType<typeof createAutorouter>;
 type RoutedPcb = Awaited<ReturnType<Autorouter['routePcb']>>;
 
 /** Creates the client that routes boards. Tests pass a fake. */
-export type AutorouterFactory = () => Autorouter;
+type AutorouterFactory = () => Autorouter;
 
 let state = initialRoutingState;
 const listeners = new Set<() => void>();

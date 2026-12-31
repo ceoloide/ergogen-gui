@@ -11,7 +11,6 @@ import {
   startAutoroute,
 } from '../routing/routingStore';
 import { useRoutedResults, useRouting } from '../routing/useRouting';
-import { Dispatch, SetStateAction } from 'react';
 import type { Settings } from '../settings/settingsRegistry';
 import { useSetting } from '../settings/useSetting';
 import { theme } from '../theme/theme';
@@ -59,10 +58,10 @@ const NoOutputs = styled.div`
 /**
  * Props for the Downloads component.
  * @typedef {object} Props
- * @property {Dispatch<SetStateAction<Preview>>} setPreview - Function to set the active file preview.
+ * @property {(preview: Preview) => void} setPreview - Function to set the active file preview.
  */
 type Props = {
-  setPreview: Dispatch<SetStateAction<Preview>>;
+  setPreview: (preview: Preview) => void;
   previewKey: string;
   'data-testid'?: string;
 };
