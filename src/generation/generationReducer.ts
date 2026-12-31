@@ -3,7 +3,7 @@ import {
   isActiveJscadVersion,
   type ActiveGeneration,
   type GenerationSession,
-} from '../utils/generationSession';
+} from './generationSession';
 
 /**
  * The current generation, its results, and what the app shows of it. The IDs in

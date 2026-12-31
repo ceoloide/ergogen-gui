@@ -102,7 +102,6 @@ describe('Downloads', () => {
       setConfigInput: vi.fn(),
       injectionInput: undefined,
       setInjectionInput: vi.fn(),
-      processInput: vi.fn(),
       generateNow: vi.fn(),
       error: null,
       setError: vi.fn(),
@@ -112,7 +111,6 @@ describe('Downloads', () => {
       results,
       hasRawResults: true,
       resultsVersion: 1,
-      setResultsVersion: vi.fn(),
       isGenerating: false,
       routedExposedNames: {},
     };

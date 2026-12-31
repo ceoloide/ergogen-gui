@@ -6,6 +6,7 @@ import {
 } from './collect-event-parameters.mjs';
 
 const CONTEXT_FILE = 'src/context/ConfigContext.tsx';
+const ANALYTICS_FILE = 'src/generation/generationAnalytics.ts';
 
 const scan = (text, relativeFile = 'src/example.tsx') =>
   collectFromSource({ relativeFile, text });
@@ -46,11 +47,11 @@ describe('collectFromSource', () => {
     `;
 
     // Act
-    const { unresolved } = scan(text, CONTEXT_FILE);
+    const { unresolved } = scan(text, ANALYTICS_FILE);
 
     // Assert
     expect(unresolved).toEqual([
-      `${CONTEXT_FILE}: trackEvent('probe', payload)`,
+      `${ANALYTICS_FILE}: trackEvent('probe', payload)`,
     ]);
   });
 
@@ -59,13 +60,13 @@ describe('collectFromSource', () => {
     const text = `trackEvent(name, payload);`;
 
     // Act
-    const inContext = scan(text, CONTEXT_FILE);
+    const inAnalytics = scan(text, ANALYTICS_FILE);
     const elsewhere = scan(text, 'src/other.tsx');
 
     // Assert
-    expect(inContext.unresolved).toEqual([]);
-    expect(inContext.usedExemptions).toEqual([
-      `${CONTEXT_FILE}: trackEvent(name, payload)`,
+    expect(inAnalytics.unresolved).toEqual([]);
+    expect(inAnalytics.usedExemptions).toEqual([
+      `${ANALYTICS_FILE}: trackEvent(name, payload)`,
     ]);
     expect(elsewhere.unresolved).toEqual([
       'src/other.tsx: trackEvent(name, payload)',

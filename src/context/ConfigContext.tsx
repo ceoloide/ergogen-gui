@@ -9,20 +9,14 @@ import React, {
   useMemo,
   useRef,
 } from 'react';
-import yaml from 'js-yaml';
 import { trackEvent, initAnalytics } from '../utils/analytics';
-import { diagnosticCatalog, type DiagnosticCode } from '../diagnostics/catalog';
-import {
-  analyzeConfiguration,
-  KeyboardAnalyticsPayload,
-} from '../utils/configAnalyzer';
 import { useInjectionConflictResolution } from '../hooks/useInjectionConflictResolution';
 import { useConfigLoader } from '../hooks/useConfigLoader';
 import { messageOf } from '../notifications/notificationQueue';
 import { dismiss, notify } from '../notifications/notificationStore';
 import { useNotifications } from '../notifications/useNotifications';
 import { usePanels } from '../panels/usePanels';
-import { getSetting, setSetting } from '../settings/settingsStore';
+import { setSetting } from '../settings/settingsStore';
 import { useSetting } from '../settings/useSetting';
 import type { ConfigsAction } from '../configs/configsReducer';
 import {
@@ -31,6 +25,7 @@ import {
   pruneConfigBackups,
 } from '../configs/configsStore';
 import { useConfigs } from '../configs/useConfigs';
+import { resetLineage } from '../generation/generationAnalytics';
 import {
   isConverting,
   isGenerating as isGeneratingIn,
@@ -40,9 +35,7 @@ import {
   connectGeneration,
   generateNow,
   getGeneration,
-  processInput,
   setGenerating,
-  setResultsVersion as changeResultsVersion,
   updateGenerationInputs,
 } from '../generation/generationStore';
 import { useGeneration } from '../generation/useGeneration';
@@ -55,10 +48,8 @@ import {
 } from '../routing/routingStore';
 import { useRoutedResults } from '../routing/useRouting';
 import { repositoryParameter } from '../utils/repositoryUrl';
-import type { ActiveGeneration } from '../utils/generationSession';
 import { deleteConfigRoutedPcbs, saveRoutedPcbs } from '../utils/routedStorage';
 
-import { ANALYTICS_DEBOUNCE_DELAY } from './constants';
 import type { ConflictResolutionStrategy } from '../utils/injections';
 import { valueOrThrow } from '../storage/browserStorage';
 import {
@@ -67,13 +58,6 @@ import {
 } from '../storage/injectionStorage';
 
 import { Results } from '../types/results';
-
-type GenerationEventName = 'generation_completed' | 'generation_failed';
-
-type GenerationEventPayload = Record<
-  string,
-  string | number | boolean | undefined
->;
 
 /** The settings that analytics reports, never the user's own values. */
 interface AppSettings {
@@ -125,7 +109,6 @@ type ContextProps = {
   savePreviewConfig: () => void;
   injectionInput: string[][] | undefined;
   setInjectionInput: (injections: string[][]) => void;
-  processInput: typeof processInput;
   generateNow: typeof generateNow;
   error: string | null;
   setError: (message: string | null) => void;
@@ -141,7 +124,6 @@ type ContextProps = {
   results: Results | null;
   hasRawResults: boolean;
   resultsVersion: number;
-  setResultsVersion: Dispatch<SetStateAction<number>>;
   /** Changes the setting. Turning it off stops every job and hides the routed boards. */
   setAutorouting: (enabled: boolean) => void;
   /** Maps the name of each routed board to the name that `results` shows it under. */
@@ -172,17 +154,11 @@ const clearSkippedWarning = () => dismiss('skippedWarning');
 const setInfo = (message: string | null) => notify('info', message);
 const clearInfo = () => dismiss('info');
 
-// The setters of the context that change the store of src/generation.
+// The setter of the context that changes the store of src/generation.
 const setIsGenerating: ContextProps['setIsGenerating'] = (update) =>
   setGenerating(
     typeof update === 'function'
       ? update(isGeneratingIn(getGeneration()))
-      : update
-  );
-const setResultsVersion: ContextProps['setResultsVersion'] = (update) =>
-  changeResultsVersion(
-    typeof update === 'function'
-      ? update(getGeneration().resultsVersion)
       : update
   );
 
@@ -232,70 +208,6 @@ const ConfigContextProvider = ({
 }: Props) => {
   const configInput = useConfigs((state) => state.configInput);
 
-  const lastTrackedConfigIdRef = useRef<string | undefined>(undefined);
-  const pendingAnalyticsRef = useRef<{
-    timeoutId: NodeJS.Timeout;
-    payload: KeyboardAnalyticsPayload;
-    configId: string;
-  } | null>(null);
-
-  /**
-   * The latest generation outcome waiting out the debounce. A newer outcome
-   * replaces it, so a transient syntax error is dropped once compilation
-   * succeeds again. Keyboard lineage below uses its own, separate debounce.
-   */
-  const pendingGenerationEventRef = useRef<{
-    name: GenerationEventName;
-    payload: GenerationEventPayload;
-    timeoutId: NodeJS.Timeout;
-  } | null>(null);
-
-  const cancelPendingGenerationEvent = useCallback(() => {
-    if (pendingGenerationEventRef.current) {
-      clearTimeout(pendingGenerationEventRef.current.timeoutId);
-      pendingGenerationEventRef.current = null;
-    }
-  }, []);
-
-  /**
-   * Sends a pending generation outcome right away. A compilation that already
-   * happened is always reported, even when the user moves on within the
-   * debounce window.
-   */
-  const flushPendingGenerationEvent = useCallback(() => {
-    const pendingGeneration = pendingGenerationEventRef.current;
-    if (pendingGeneration) {
-      cancelPendingGenerationEvent();
-      trackEvent(pendingGeneration.name, pendingGeneration.payload);
-    }
-  }, [cancelPendingGenerationEvent]);
-
-  const flushPendingAnalytics = useCallback(() => {
-    flushPendingGenerationEvent();
-    if (pendingAnalyticsRef.current) {
-      const { timeoutId, payload, configId } = pendingAnalyticsRef.current;
-      clearTimeout(timeoutId);
-      trackEvent('keyboard_generated', payload);
-      lastTrackedConfigIdRef.current = configId;
-      pendingAnalyticsRef.current = null;
-    }
-  }, [flushPendingGenerationEvent]);
-
-  /**
-   * Starts a new lineage when the user switches, creates, duplicates or
-   * deletes a config, or opens a preview. A pending keyboard_generated event
-   * belongs to the old lineage and is dropped. A pending generation outcome
-   * describes a compilation that already ran, so it is sent instead.
-   */
-  const resetLineage = useCallback(() => {
-    lastTrackedConfigIdRef.current = undefined;
-    flushPendingGenerationEvent();
-    if (pendingAnalyticsRef.current) {
-      clearTimeout(pendingAnalyticsRef.current.timeoutId);
-      pendingAnalyticsRef.current = null;
-    }
-  }, [flushPendingGenerationEvent]);
-
   const [injectionInput, setInjectionInputState] = useState(() => {
     const stored = readStoredInjections();
     return (stored.ok && stored.value) || initialInjectionInput;
@@ -328,31 +240,6 @@ const ConfigContextProvider = ({
   // Routes with the client of the factory, and stops when the app unmounts.
   useEffect(() => connectRouting(autorouterFactory), [autorouterFactory]);
 
-  /**
-   * Reports a generation outcome. Explicit (manual) generations and runs with
-   * auto-generate off are sent immediately. Auto-generation outcomes wait for
-   * edits to settle, and each new outcome replaces the pending one.
-   */
-  const queueGenerationEvent = useCallback(
-    (
-      name: GenerationEventName,
-      payload: GenerationEventPayload,
-      immediate: boolean
-    ) => {
-      cancelPendingGenerationEvent();
-      if (immediate || !getSetting('autoGen')) {
-        trackEvent(name, payload);
-        return;
-      }
-      const timeoutId = setTimeout(() => {
-        pendingGenerationEventRef.current = null;
-        trackEvent(name, payload);
-      }, ANALYTICS_DEBOUNCE_DELAY);
-      pendingGenerationEventRef.current = { name, payload, timeoutId };
-    },
-    [cancelPendingGenerationEvent]
-  );
-
   // src/index.tsx starts analytics before React renders. This applies a change
   // of the consent.
   useEffect(() => {
@@ -378,108 +265,8 @@ const ConfigContextProvider = ({
     }
   }, [hashError]);
 
-  /** Reports a generation that failed. */
-  const handleFailed = useCallback(
-    (generation: ActiveGeneration, code: DiagnosticCode) => {
-      queueGenerationEvent(
-        'generation_failed',
-        {
-          error_code: code,
-          error_kind: diagnosticCatalog[code].kind,
-          stored_configs_count: getConfigs().configs.length,
-          trigger: generation.isManual ? 'manual' : 'auto',
-        },
-        generation.isManual
-      );
-    },
-    [queueGenerationEvent]
-  );
-
-  /** Reports the outputs of a generation. */
-  const handleCompleted = useCallback(
-    (generation: ActiveGeneration, newResults: Results, duration: number) => {
-      queueGenerationEvent(
-        'generation_completed',
-        {
-          duration_ms: Math.round(duration),
-          points_count: newResults.points
-            ? Object.keys(newResults.points).length
-            : 0,
-          pcbs_count: newResults.pcbs ? Object.keys(newResults.pcbs).length : 0,
-          cases_count: newResults.cases
-            ? Object.keys(newResults.cases).length
-            : 0,
-          has_outlines: !!newResults.outlines,
-          stored_configs_count: getConfigs().configs.length,
-          trigger: generation.isManual ? 'manual' : 'auto',
-        },
-        generation.isManual
-      );
-
-      try {
-        const canonicalText = yaml.dump(newResults.canonical || {});
-        const pointsText = yaml.dump(newResults.points || {});
-        const payload: KeyboardAnalyticsPayload = analyzeConfiguration(
-          canonicalText,
-          pointsText,
-          Math.round(duration),
-          lastTrackedConfigIdRef.current
-        );
-
-        if (payload.config_id !== lastTrackedConfigIdRef.current) {
-          if (pendingAnalyticsRef.current) {
-            clearTimeout(pendingAnalyticsRef.current.timeoutId);
-          }
-
-          const timeoutId = setTimeout(() => {
-            trackEvent('keyboard_generated', payload);
-            lastTrackedConfigIdRef.current = payload.config_id;
-            pendingAnalyticsRef.current = null;
-          }, ANALYTICS_DEBOUNCE_DELAY);
-
-          pendingAnalyticsRef.current = {
-            timeoutId,
-            payload,
-            configId: payload.config_id,
-          };
-        }
-      } catch (err) {
-        console.error(
-          'Failed to generate keyboard configuration analytics:',
-          err
-        );
-      }
-    },
-    [queueGenerationEvent]
-  );
-
   // Runs the workers until the app unmounts.
-  useEffect(
-    () =>
-      connectGeneration({
-        onCompleted: handleCompleted,
-        onFailed: handleFailed,
-      }),
-    [handleCompleted, handleFailed]
-  );
-
-  // Flush pending analytics on unmount and visibility change to hidden
-  useEffect(() => {
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === 'hidden') {
-        flushPendingAnalytics();
-      }
-    };
-
-    window.addEventListener('visibilitychange', handleVisibilityChange);
-    window.addEventListener('pagehide', flushPendingAnalytics);
-
-    return () => {
-      window.removeEventListener('visibilitychange', handleVisibilityChange);
-      window.removeEventListener('pagehide', flushPendingAnalytics);
-      flushPendingAnalytics();
-    };
-  }, [flushPendingAnalytics]);
+  useEffect(connectGeneration, []);
 
   const prevSettingsRef = useRef<AppSettings>({
     debug,
@@ -546,23 +333,20 @@ const ConfigContextProvider = ({
    * them: the outputs, the lineage of the analytics, and the routed boards.
    * Throws when the browser refuses to store the configurations.
    */
-  const changeConfigs = useCallback(
-    (action: ConfigsAction) => {
-      const change = dispatchConfigs(action);
-      if (change.shouldResetLineage) resetLineage();
-      if (change.shouldClearResults) clearResults();
-      valueOrThrow(change.stored);
+  const changeConfigs = useCallback((action: ConfigsAction) => {
+    const change = dispatchConfigs(action);
+    if (change.shouldResetLineage) resetLineage();
+    if (change.shouldClearResults) clearResults();
+    valueOrThrow(change.stored);
 
-      const { createdId, isSavedPreview, deletedConfig } = change;
-      const { routedPcbs } = getRouting();
-      if (createdId && isSavedPreview && Object.keys(routedPcbs).length) {
-        void saveRoutedPcbs(createdId, routedPcbs);
-      }
-      if (deletedConfig) void deleteConfigRoutedPcbs(deletedConfig.id);
-      return change;
-    },
-    [resetLineage]
-  );
+    const { createdId, isSavedPreview, deletedConfig } = change;
+    const { routedPcbs } = getRouting();
+    if (createdId && isSavedPreview && Object.keys(routedPcbs).length) {
+      void saveRoutedPcbs(createdId, routedPcbs);
+    }
+    if (deletedConfig) void deleteConfigRoutedPcbs(deletedConfig.id);
+    return change;
+  }, []);
 
   const setConfigInput = useCallback(
     (config: string) => {
@@ -641,9 +425,8 @@ const ConfigContextProvider = ({
     showAddressError,
   });
 
-  // Keeps the injections, and lets src/generation decide what to generate.
+  // Lets src/generation store the injections, and decide what to generate.
   useEffect(() => {
-    if (injectionInput) valueOrThrow(saveStoredInjections(injectionInput));
     const queryParameters = new URLSearchParams(window.location.search);
     updateGenerationInputs({
       configInput,
@@ -680,7 +463,6 @@ const ConfigContextProvider = ({
       savePreviewConfig,
       injectionInput,
       setInjectionInput,
-      processInput,
       generateNow,
       error,
       setError,
@@ -695,7 +477,6 @@ const ConfigContextProvider = ({
       results,
       hasRawResults: rawResults !== null,
       resultsVersion,
-      setResultsVersion,
       setAutorouting,
       routedExposedNames,
       isGenerating,

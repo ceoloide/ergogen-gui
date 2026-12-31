@@ -654,7 +654,8 @@ messages. Read a part of the state with
 `useGeneration(({ results }) => results)`, or outside a render with
 `getGeneration()`. `src/generation/generationTriggers.ts` decides when the app
 generates on its own, in a pure function of the inputs that `ConfigContext`
-passes to `updateGenerationInputs`. `ConfigContext` also reports the analytics.
+passes to `updateGenerationInputs`. `src/generation/generationAnalytics.ts`
+reports each outcome to analytics.
 A component calls the `generateNow` of the context.
 `src/routing` holds the routed boards and the queue of the
 [autorouter](#autorouter), in a store outside React.
@@ -1772,7 +1773,7 @@ switch calls it again when toggled. Analytics follow these rules:
   `src/workers/autorouter.ts`. Neither sends the name of a board or the rules
   of the router, and `setting_changed` reports the switch `autorouting` but
   not the rules.
-- **Generation events.** `ConfigContext` and `configAnalyzer.ts` send
+- **Generation events.** `generationAnalytics.ts` and `configAnalyzer.ts` send
   `generation_completed`, `generation_failed`, and `keyboard_generated`. During
   auto-generation, these events wait for a 5-second quiet period. Manual runs
   send them immediately. The `exception` event of a failed generation never

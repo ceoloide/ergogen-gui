@@ -27,11 +27,11 @@ const TRACKING_FUNCTIONS = new Set(['trackEvent', 'queueGenerationEvent']);
  * with the same variable name, is not covered by these entries.
  */
 const FORWARDING_CALLS = {
-  'src/context/ConfigContext.tsx: trackEvent(name, payload)':
+  'src/generation/generationAnalytics.ts: trackEvent(name, payload)':
     'queueGenerationEvent() sending its payload; its call sites are scanned',
-  'src/context/ConfigContext.tsx: trackEvent(pendingGeneration.name, pendingGeneration.payload)':
+  'src/generation/generationAnalytics.ts: trackEvent(pendingGeneration.name, pendingGeneration.payload)':
     'a payload queued by a scanned queueGenerationEvent() call',
-  "src/context/ConfigContext.tsx: trackEvent('keyboard_generated', payload)":
+  "src/generation/generationAnalytics.ts: trackEvent('keyboard_generated', payload)":
     'the analyzeConfiguration() result, whose keys ga-config.test.mjs checks',
 };
 

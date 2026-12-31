@@ -5,12 +5,13 @@ import {
   savePreviewSvg,
   upgradeStoredConfigs,
 } from '../configs/configsStore';
-import type { DiagnosticCode } from '../diagnostics/catalog';
 import {
   clearGenerationNotifications,
   notify,
 } from '../notifications/notificationStore';
 import { getSetting } from '../settings/settingsStore';
+import { valueOrThrow } from '../storage/browserStorage';
+import { saveStoredInjections } from '../storage/injectionStorage';
 import type { Results } from '../types/results';
 import { trackError } from '../utils/analytics';
 import {
@@ -19,11 +20,6 @@ import {
   getSkippedInjectionsWarning,
   preparePreviewConfig,
 } from '../utils/generationHelpers';
-import {
-  buildRequestKey,
-  shouldSkipRequest,
-  type ActiveGeneration,
-} from '../utils/generationSession';
 import { reportRejection } from '../utils/reportRejection';
 import type {
   WorkerRequest as ErgogenWorkerRequest,
@@ -43,11 +39,22 @@ import {
   createJscadWorker,
 } from '../workers/workerFactory';
 import {
+  connectGenerationAnalytics,
+  disconnectGenerationAnalytics,
+  reportCompleted,
+  reportFailed,
+} from './generationAnalytics';
+import {
   generationReducer,
   initialGenerationState,
   type GenerationAction,
   type GenerationState,
 } from './generationReducer';
+import {
+  buildRequestKey,
+  shouldSkipRequest,
+  type ActiveGeneration,
+} from './generationSession';
 import {
   generationTriggers,
   type GenerationInputs,
@@ -69,16 +76,6 @@ interface GenerationOptions {
   skipIfCurrent?: boolean;
 }
 
-/** What the app does with the outcome of a generation that still counts. */
-interface GenerationHandlers {
-  onCompleted: (
-    generation: ActiveGeneration,
-    results: Results,
-    durationMs: number
-  ) => void;
-  onFailed: (generation: ActiveGeneration, code: DiagnosticCode) => void;
-}
-
 let state = initialGenerationState;
 const listeners = new Set<() => void>();
 
@@ -93,8 +90,6 @@ let hasJscadWorkerCrashed = false;
  * holds its outputs or their STL files.
  */
 let cancelRequest: (() => void) | undefined;
-/** Reports each outcome, from `connectGeneration` until the disconnect. */
-let handlers: GenerationHandlers | null = null;
 /** The inputs of the last `updateGenerationInputs`. */
 let inputs: GenerationInputs | null = null;
 /**
@@ -308,7 +303,7 @@ const handleAnswer = (
     const message = response.error || 'Unknown worker error';
     trackError(message, false, 'ergogen_worker', response.code);
     notify('error', message);
-    handlers?.onFailed(generation, response.code);
+    reportFailed(generation, response.code);
     return;
   }
 
@@ -327,7 +322,7 @@ const handleAnswer = (
   if (generation.targetConfigId) {
     saveImageOf(generation.targetConfigId, results);
   }
-  handlers?.onCompleted(generation, results, durationMs);
+  reportCompleted(generation, results, durationMs);
   convertCases(generation.version, results);
 };
 
@@ -406,7 +401,7 @@ const startGeneration = (
     const message = String(error);
     notify('error', message);
     trackError(message, false, 'ergogen_worker');
-    handlers?.onFailed(generation, 'UNCLASSIFIED');
+    reportFailed(generation, 'UNCLASSIFIED');
   };
   void response.then(
     (answer) => handleAnswer(generation, answer, startedAt),
@@ -488,12 +483,16 @@ const drawMissingImages = () => {
 
 /**
  * Generates, or schedules or drops a generation, if the change of the inputs
- * asks for it.
+ * asks for it. Stores the injections when they change, and throws when the
+ * browser refuses to.
  */
 export const updateGenerationInputs = (next: GenerationInputs) => {
+  const { configInput, injectionInput, autoGen3D } = next;
+  if (injectionInput && injectionInput !== inputs?.injectionInput) {
+    valueOrThrow(saveStoredInjections(injectionInput));
+  }
   const triggers = generationTriggers(inputs, next);
   inputs = next;
-  const { configInput, injectionInput, autoGen3D } = next;
   for (const trigger of triggers) {
     switch (trigger) {
       case 'generateOnLoad':
@@ -533,24 +532,24 @@ export const setResultsVersion = (resultsVersion: number) => {
   dispatch({ type: 'setResultsVersion', resultsVersion });
 };
 
-/** Terminates the workers, and forgets the generation and its results. */
+/**
+ * Terminates the workers, sends the pending analytics, and forgets the
+ * generation and its results.
+ */
 export const disconnectGeneration = () => {
   processInput.cancel();
-  handlers = null;
   inputs = null;
   loadGenerationConfigId = null;
   disposeClient();
   dropGeneration({ type: 'reset' });
   disposeJscadClient();
   hasJscadWorkerCrashed = false;
+  disconnectGenerationAnalytics();
 };
 
-/**
- * Starts the workers, and reports the outcomes to `outcomeHandlers`, until the
- * returned function is called.
- */
-export const connectGeneration = (outcomeHandlers: GenerationHandlers) => {
-  handlers = outcomeHandlers;
+/** Runs the workers and the analytics until the returned function is called. */
+export const connectGeneration = () => {
+  connectGenerationAnalytics();
   if (!client) startWorker();
   if (!jscadClient) startJscadWorker();
   return disconnectGeneration;
