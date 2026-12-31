@@ -9,7 +9,11 @@ import DiscordIcon from '../atoms/DiscordIcon';
 import { GithubVersionButton } from './GithubVersionButton';
 import { renameConfig } from '../configs/configsStore';
 import { useConfigs } from '../configs/useConfigs';
-import { useConfigContext } from '../context/ConfigContext';
+import {
+  deleteConfig,
+  duplicateConfig,
+  selectConfig,
+} from '../hooks/workspaceActions';
 import { setPanels } from '../panels/panelStore';
 import { trackEvent } from '../utils/analytics';
 
@@ -38,13 +42,11 @@ const SideNavigation: React.FC<SideNavigationProps> = ({
   const startXRef = useRef(0);
   const startWidthRef = useRef(360);
 
-  const configContext = useConfigContext();
   const navigate = useNavigate();
 
   const configs = useConfigs((state) => state.configs);
   const activeConfigId = useConfigs((state) => state.activeConfigId);
   const isPreview = useConfigs((state) => state.isPreview);
-  const { selectConfig, duplicateConfig, deleteConfig } = configContext || {};
 
   const [searchQuery, setSearchQuery] = useState('');
   const [renamingId, setRenamingId] = useState<string | null>(null);
@@ -80,9 +82,7 @@ const SideNavigation: React.FC<SideNavigationProps> = ({
   }, [configs, searchQuery]);
 
   const handleNewConfig = () => {
-    if (selectConfig) {
-      selectConfig(null);
-    }
+    selectConfig(null);
     void navigate('/new');
     onClose();
   };
@@ -96,11 +96,9 @@ const SideNavigation: React.FC<SideNavigationProps> = ({
   };
 
   const handleSelectConfig = (id: string) => {
-    if (selectConfig) {
-      selectConfig(id);
-      void navigate('/');
-      onClose();
-    }
+    selectConfig(id);
+    void navigate('/');
+    onClose();
   };
 
   const handleStartRename = (id: string, currentName: string) => {
@@ -118,22 +116,14 @@ const SideNavigation: React.FC<SideNavigationProps> = ({
     setRenamingId(null);
   };
 
-  const handleDuplicateConfig = (id: string) => {
-    if (duplicateConfig) {
-      duplicateConfig(id);
-    }
-  };
-
   const handleDeleteConfig = (id: string, name: string) => {
     if (window.confirm(`Are you sure you want to delete "${name}"?`)) {
-      if (deleteConfig) {
-        deleteConfig(id);
-        const isDeletingActive = activeConfigId === id;
-        const isLastConfig = configs.length <= 1;
-        if (!isPreview && (isDeletingActive || isLastConfig)) {
-          void navigate('/new');
-          onClose();
-        }
+      deleteConfig(id);
+      const isDeletingActive = activeConfigId === id;
+      const isLastConfig = configs.length <= 1;
+      if (!isPreview && (isDeletingActive || isLastConfig)) {
+        void navigate('/new');
+        onClose();
       }
     }
   };
@@ -432,7 +422,7 @@ const SideNavigation: React.FC<SideNavigationProps> = ({
                           </span>
                         </ActionIconBtn>
                         <ActionIconBtn
-                          onClick={() => handleDuplicateConfig(cfg.id)}
+                          onClick={() => duplicateConfig(cfg.id)}
                           aria-label={`Duplicate configuration ${cfg.name}`}
                         >
                           <span className="material-symbols-outlined">

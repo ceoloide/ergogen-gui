@@ -1,10 +1,7 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import type { ComponentProps } from 'react';
-import {
-  mergeRoutedPcbs,
-  type RoutedEntry,
-  type RoutingJob,
-} from '../utils/autorouting';
+import { showGeneration } from '../../tests/fakeGeneration';
+import type { RoutedEntry, RoutingJob } from '../utils/autorouting';
 import {
   DEFAULT_AUTOROUTING_SETTINGS,
   serializeAutoroutingSettings,
@@ -13,6 +10,7 @@ import { dispatchConfigs } from '../configs/configsStore';
 import { initialRoutingState } from '../routing/routingReducer';
 import * as routingStore from '../routing/routingStore';
 import { setSetting } from '../settings/settingsStore';
+import type { Results } from '../types/results';
 
 // Mock the worker factory to prevent worker creation in tests
 vi.mock('../workers/workerFactory', () => ({
@@ -52,24 +50,11 @@ vi.mock('../atoms/DownloadRow', async (importOriginal) => {
   };
 });
 
-// Mock useConfigContext
-const mockState = vi.hoisted(() => ({ mockContext: null as any }));
-vi.mock('../context/ConfigContext', async () => {
-  const original = await vi.importActual<
-    typeof import('../context/ConfigContext')
-  >('../context/ConfigContext');
-  return {
-    ...original,
-    useConfigContext: () => mockState.mockContext,
-  };
-});
-
 import Downloads from './Downloads';
 
 describe('Downloads', () => {
   const mockSetPreview = vi.fn();
   const mockResults = {
-    demo: undefined,
     canonical: {},
     points: {},
     units: {},
@@ -83,13 +68,16 @@ describe('Downloads', () => {
     pcbs: {},
   };
 
-  afterEach(() => localStorage.clear());
+  afterEach(() => {
+    vi.restoreAllMocks();
+    localStorage.clear();
+  });
 
-  /** A context with `results`. Also changes the settings to the ones given. */
-  const createMockContext = (
+  /** Gives Downloads the generated `results`, and changes the settings. */
+  const showOutputs = (
     debug: boolean,
     stlPreview: boolean,
-    results: any = mockResults,
+    results: Results | null = mockResults,
     { kicanvasPreview = false, autorouting = false } = {}
   ) => {
     act(() => {
@@ -98,22 +86,7 @@ describe('Downloads', () => {
       setSetting('kicanvasPreview', kicanvasPreview);
       setSetting('autorouting', autorouting);
     });
-    return {
-      setConfigInput: vi.fn(),
-      injectionInput: undefined,
-      setInjectionInput: vi.fn(),
-      generateNow: vi.fn(),
-      error: null,
-      setError: vi.fn(),
-      clearError: vi.fn(),
-      deprecationWarning: null,
-      clearWarning: vi.fn(),
-      results,
-      hasRawResults: true,
-      resultsVersion: 1,
-      isGenerating: false,
-      routedExposedNames: {},
-    };
+    showGeneration({ results });
   };
 
   describe('JSCAD filtering based on stlPreview and debug', () => {
@@ -123,7 +96,7 @@ describe('Downloads', () => {
 
     it('should hide JSCAD files when stlPreview is true and debug is false', () => {
       // Arrange
-      mockState.mockContext = createMockContext(false, true);
+      showOutputs(false, true);
 
       // Act
       render(
@@ -144,7 +117,7 @@ describe('Downloads', () => {
 
     it('should show JSCAD files when stlPreview is false and debug is false', () => {
       // Arrange
-      mockState.mockContext = createMockContext(false, false);
+      showOutputs(false, false);
 
       // Act
       render(
@@ -169,7 +142,7 @@ describe('Downloads', () => {
 
     it('should show JSCAD files when stlPreview is true and debug is true', () => {
       // Arrange
-      mockState.mockContext = createMockContext(true, true);
+      showOutputs(true, true);
 
       // Act
       render(
@@ -191,7 +164,7 @@ describe('Downloads', () => {
 
     it('should show JSCAD files when stlPreview is false and debug is true', () => {
       // Arrange
-      mockState.mockContext = createMockContext(true, false);
+      showOutputs(true, false);
 
       // Act
       render(
@@ -215,7 +188,7 @@ describe('Downloads', () => {
     });
     it('should render No outputs placeholder when results is null/empty', () => {
       // Arrange
-      mockState.mockContext = createMockContext(false, false, null);
+      showOutputs(false, false, null);
 
       // Act
       render(
@@ -271,43 +244,32 @@ describe('Downloads', () => {
       vi.spyOn(routingStore, 'deleteRoutedPcb').mockReturnValue();
     });
 
-    afterEach(() => {
-      vi.restoreAllMocks();
-    });
-
     /**
-     * A context with autorouting on, whose results merge `routedPcbs` like the
-     * real one. Also gives the routing store the boards and the jobs.
+     * Turns autorouting on, and gives Downloads the generated `pcbs`, or no
+     * results without them, and the routed boards and the jobs.
      */
-    const routingContext = ({
+    const showBoards = ({
       pcbs,
       routedPcbs = {},
       routingJobs = {},
       debug = false,
       autorouting = true,
     }: {
-      pcbs: Record<string, string>;
+      pcbs?: Record<string, string>;
       routedPcbs?: Record<string, RoutedEntry>;
       routingJobs?: Record<string, RoutingJob>;
       debug?: boolean;
       autorouting?: boolean;
     }) => {
-      const { results, routedExposedNames } = mergeRoutedPcbs(
-        { pcbs },
-        routedPcbs
-      );
       vi.spyOn(routingStore, 'getRouting').mockReturnValue({
         ...initialRoutingState,
         routedPcbs,
         routingJobs,
       });
-      return {
-        ...createMockContext(debug, false, results, {
-          kicanvasPreview: true,
-          autorouting,
-        }),
-        routedExposedNames,
-      };
+      showOutputs(debug, false, pcbs ? { pcbs } : null, {
+        kicanvasPreview: true,
+        autorouting,
+      });
     };
 
     const renderDownloads = () =>
@@ -323,7 +285,7 @@ describe('Downloads', () => {
 
     it('shows the PCB rows of today, with no Autoroute button, while autorouting is off', () => {
       // Arrange
-      mockState.mockContext = routingContext({
+      showBoards({
         pcbs: { board: BOARD },
         autorouting: false,
       });
@@ -349,10 +311,10 @@ describe('Downloads', () => {
         units: {},
         outlines: { demo: drawing('demo outline'), board: drawing('board') },
       };
-      mockState.mockContext = createMockContext(false, false, results);
+      showOutputs(false, false, results);
       const { rerender } = renderDownloads();
       const withDebug = (debug: boolean) => {
-        mockState.mockContext = createMockContext(debug, false, results);
+        showOutputs(debug, false, results);
         rerender(<Downloads setPreview={mockSetPreview} previewKey="" />);
         return rowNames();
       };
@@ -398,7 +360,7 @@ describe('Downloads', () => {
 
     it('routes a KiCad 8 board from its Autoroute button', () => {
       // Arrange
-      mockState.mockContext = routingContext({ pcbs: { board: BOARD } });
+      showBoards({ pcbs: { board: BOARD } });
       renderDownloads();
 
       // Act
@@ -414,7 +376,7 @@ describe('Downloads', () => {
 
     it('gives no Autoroute button to debug boards or boards named _routed, and disables it for KiCad 5', () => {
       // Arrange
-      mockState.mockContext = routingContext({
+      showBoards({
         pcbs: { _debug: BOARD, old: KICAD5_BOARD, copy_routed: BOARD },
         debug: true,
       });
@@ -434,7 +396,7 @@ describe('Downloads', () => {
 
     it('shows a pending row right after its source at once, which Cancel cancels', () => {
       // Arrange
-      mockState.mockContext = routingContext({
+      showBoards({
         pcbs: { board: BOARD, other: CHANGED_BOARD },
         routingJobs: { board_routed: job() },
       });
@@ -469,7 +431,7 @@ describe('Downloads', () => {
 
     it('shows how many nets are routed, and puts a job whose source is gone last', () => {
       // Arrange
-      mockState.mockContext = routingContext({
+      showBoards({
         pcbs: { other: CHANGED_BOARD },
         routingJobs: {
           board_routed: job({ state: 'routing', netsRouted: 1, netsTotal: 2 }),
@@ -524,7 +486,7 @@ describe('Downloads', () => {
       ],
     ])('labels %s', (_case, progress, label) => {
       // Arrange
-      mockState.mockContext = routingContext({
+      showBoards({
         pcbs: { board: BOARD },
         routingJobs: {
           board_routed: job({
@@ -544,7 +506,7 @@ describe('Downloads', () => {
 
     it('shows a fresh routed board after its source, and still lets the source route again', () => {
       // Arrange
-      mockState.mockContext = routingContext({
+      showBoards({
         pcbs: { board: BOARD },
         routedPcbs: { board_routed: entry() },
       });
@@ -573,7 +535,7 @@ describe('Downloads', () => {
       'marks a routed board stale when %s, and routes it again from Refresh',
       (_why, board, settingsKey) => {
         // Arrange
-        mockState.mockContext = routingContext({
+        showBoards({
           pcbs: { board },
           routedPcbs: { board_routed: entry({ settingsKey }) },
         });
@@ -600,12 +562,12 @@ describe('Downloads', () => {
     );
 
     it('keeps a board current after a comment edit until the generated PCB changes', () => {
-      const context = (board: string) =>
-        routingContext({
+      const showBoard = (board: string) =>
+        showBoards({
           pcbs: { board },
           routedPcbs: { board_routed: entry() },
         });
-      mockState.mockContext = context(BOARD);
+      showBoard(BOARD);
       const view = renderDownloads();
       const warning = () =>
         screen.queryByRole('button', { name: /out of date/ });
@@ -618,17 +580,14 @@ describe('Downloads', () => {
       });
       expect(warning()).toBeNull();
 
-      mockState.mockContext = context(CHANGED_BOARD);
+      showBoard(CHANGED_BOARD);
       view.rerender(<Downloads setPreview={mockSetPreview} previewKey="" />);
       expect(warning()).toBeVisible();
       expect(warning()).toHaveTextContent('warning');
     });
 
     it('waits for PCB generation before offering Refresh or declaring an orphan', () => {
-      mockState.mockContext = {
-        ...routingContext({ pcbs: {}, routedPcbs: { board_routed: entry() } }),
-        hasRawResults: false,
-      };
+      showBoards({ routedPcbs: { board_routed: entry() } });
       renderDownloads();
       expect(screen.queryByRole('button', { name: /out of date/ })).toBeNull();
 
@@ -646,7 +605,7 @@ describe('Downloads', () => {
 
     it('marks a routed board whose source is gone orphaned, which only Delete removes', () => {
       // Arrange
-      mockState.mockContext = routingContext({
+      showBoards({
         pcbs: { other: CHANGED_BOARD },
         routedPcbs: { board_routed: entry() },
       });
@@ -667,7 +626,7 @@ describe('Downloads', () => {
 
     it('shows a routed board that routes again as pending, with no second row', () => {
       // Arrange
-      mockState.mockContext = routingContext({
+      showBoards({
         pcbs: { board: BOARD },
         routedPcbs: { board_routed: entry() },
         routingJobs: { board_routed: job({ state: 'routing' }) },
@@ -692,11 +651,11 @@ describe('Downloads', () => {
         pcbs: { board: CHANGED_BOARD },
         routedPcbs: { board_routed: entry() },
       };
-      mockState.mockContext = routingContext({ ...context, debug: false });
+      showBoards({ ...context, debug: false });
       const { unmount } = renderDownloads();
       const withoutDebug = rowNames();
       unmount();
-      mockState.mockContext = routingContext({ ...context, debug: true });
+      showBoards({ ...context, debug: true });
 
       // Act
       renderDownloads();
@@ -727,7 +686,7 @@ describe('Downloads', () => {
 
     it('names a routed board after the name it shows under, and acts on its routed name', () => {
       // Arrange
-      mockState.mockContext = routingContext({
+      showBoards({
         pcbs: { board: CHANGED_BOARD, board_routed: BOARD },
         routedPcbs: { board_routed: entry() },
       });
@@ -755,7 +714,7 @@ describe('Downloads', () => {
     it('keeps a pending board apart from a generated board of the same name, and turns it into the routed board in place', () => {
       // Arrange
       const pcbs = { board: BOARD, board_routed: CHANGED_BOARD };
-      mockState.mockContext = routingContext({
+      showBoards({
         pcbs,
         routingJobs: { board_routed: job({ state: 'routing' }) },
       });
@@ -770,7 +729,7 @@ describe('Downloads', () => {
       );
 
       // Act
-      mockState.mockContext = routingContext({
+      showBoards({
         pcbs,
         routedPcbs: { board_routed: entry() },
       });
@@ -799,7 +758,7 @@ describe('Downloads', () => {
 
     it('keeps a row for each job even if two jobs ever name the same routed board', () => {
       // Arrange
-      mockState.mockContext = routingContext({
+      showBoards({
         pcbs: { other: CHANGED_BOARD },
         routingJobs: {
           first: job({ state: 'routing' }),
@@ -810,7 +769,7 @@ describe('Downloads', () => {
       const withBothJobs = rowNames();
 
       // Act
-      mockState.mockContext = routingContext({
+      showBoards({
         pcbs: {},
         routingJobs: { second: job({ state: 'queued' }) },
       });

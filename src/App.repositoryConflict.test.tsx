@@ -1,6 +1,13 @@
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import {
+  act,
+  render,
+  screen,
+  fireEvent,
+  waitFor,
+} from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import App from './App';
+import { setInjections } from './hooks/injectionStore';
 import { fetchConfigFromUrl } from './utils/github';
 
 vi.mock('react-router-dom', async (importOriginal) => importOriginal());
@@ -75,5 +82,23 @@ describe('App loading a repository whose footprint conflicts with a saved one', 
     });
     expect(screen.getByText('Loading cancelled by user')).toBeInTheDocument();
     expect(savedInjections()).toEqual([savedFootprint]);
+  });
+
+  it('keeps a footprint that the user adds while the repository loads', async () => {
+    // Arrange
+    const addedFootprint = ['footprint', 'added', 'added content'];
+    const repository = await fetchConfigFromUrl('owner/repo');
+    const { promise, resolve } = Promise.withResolvers<typeof repository>();
+    vi.mocked(fetchConfigFromUrl).mockReturnValue(promise);
+    renderApp();
+
+    // Act
+    act(() => setInjections([addedFootprint]));
+    await act(async () => resolve(repository));
+
+    // Assert
+    await waitFor(() =>
+      expect(savedInjections()).toEqual([addedFootprint, repositoryFootprint])
+    );
   });
 });

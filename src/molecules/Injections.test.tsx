@@ -1,11 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import {
-  ConfigContextProvider,
-  useConfigContext,
-} from '../context/ConfigContext';
+import { getNotifications } from '../notifications/notificationStore';
 import Injections from './Injections';
-
-const ErrorMessage = () => <p role="alert">{useConfigContext()?.error}</p>;
 
 describe('Injections', () => {
   afterEach(() => {
@@ -26,13 +21,11 @@ describe('Injections', () => {
 
     // Act
     render(
-      <ConfigContextProvider>
-        <Injections
-          setInjectionToEdit={vi.fn()}
-          deleteInjection={vi.fn()}
-          injectionToEdit={{ key: -1, type: '', name: '', content: '' }}
-        />
-      </ConfigContextProvider>
+      <Injections
+        setInjectionToEdit={vi.fn()}
+        deleteInjection={vi.fn()}
+        injectionToEdit={{ key: -1, type: '', name: '', content: '' }}
+      />
     );
 
     // Assert
@@ -51,14 +44,11 @@ describe('Injections', () => {
       const file = new File([''], 'switch.js');
       file.text = () => Promise.reject(new Error('Permission denied'));
       render(
-        <ConfigContextProvider>
-          <Injections
-            setInjectionToEdit={vi.fn()}
-            deleteInjection={vi.fn()}
-            injectionToEdit={{ key: -1, type: '', name: '', content: '' }}
-          />
-          <ErrorMessage />
-        </ConfigContextProvider>
+        <Injections
+          setInjectionToEdit={vi.fn()}
+          deleteInjection={vi.fn()}
+          injectionToEdit={{ key: -1, type: '', name: '', content: '' }}
+        />
       );
 
       // Act
@@ -67,11 +57,14 @@ describe('Injections', () => {
       });
 
       // Assert
-      expect(
-        await screen.findByText(
-          'Failed to load the custom libraries: Permission denied'
-        )
-      ).toBeInTheDocument();
+      await vi.waitFor(() =>
+        expect(getNotifications()).toMatchObject([
+          {
+            source: 'error',
+            message: 'Failed to load the custom libraries: Permission denied',
+          },
+        ])
+      );
     }
   );
 });

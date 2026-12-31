@@ -1,20 +1,16 @@
-import type { Mock } from 'vitest';
 import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
+import { showGeneration } from '../../tests/fakeGeneration';
 import Header from './Header';
-import { useConfigContext } from '../context/ConfigContext';
 import {
   dispatchConfigs,
   getConfigs,
   updateRealtimeConfigInput,
 } from '../configs/configsStore';
+import { setInjections } from '../hooks/injectionStore';
+import { getNotifications } from '../notifications/notificationStore';
 import { getPanels } from '../panels/panelStore';
 import { saveStoredConfigs } from '../storage/configStorage';
-
-// Mock ConfigContext
-vi.mock('../context/ConfigContext', () => ({
-  useConfigContext: vi.fn(),
-}));
 
 const mockCreateZip = vi.fn().mockResolvedValue(undefined);
 vi.mock('../utils/zip', () => ({
@@ -68,24 +64,17 @@ const openPreview = () =>
 const savedName = () => getConfigs().configs[0]?.name;
 
 describe('Header', () => {
-  const mockContextValue = {
-    results: null,
-    injectionInput: [],
-    isGenerating: false,
-    isJscadConverting: false,
-    duplicateConfig: vi.fn(),
-    deleteConfig: vi.fn(),
-    savePreviewConfig: vi.fn(),
-  };
-
   beforeEach(() => {
     vi.clearAllMocks();
     saveConfig();
-    (useConfigContext as Mock).mockReturnValue(mockContextValue);
+    setInjections([]);
     window.confirm = vi.fn().mockReturnValue(true);
   });
 
-  afterEach(() => localStorage.clear());
+  afterEach(() => {
+    vi.restoreAllMocks();
+    localStorage.clear();
+  });
 
   const renderComponent = () => {
     return render(<Header />);
@@ -164,7 +153,10 @@ describe('Header', () => {
     renderComponent();
     const dupBtn = screen.getByTestId('header-duplicate-btn');
     fireEvent.click(dupBtn);
-    expect(mockContextValue.duplicateConfig).toHaveBeenCalledWith('1');
+    expect(getConfigs().configs.map(({ name }) => name)).toEqual([
+      'My Awesome Board',
+      'My Awesome Board (Copy)',
+    ]);
   });
 
   it('triggers delete config from the header with confirmation', () => {
@@ -174,7 +166,7 @@ describe('Header', () => {
     expect(window.confirm).toHaveBeenCalledWith(
       expect.stringContaining('My Awesome Board')
     );
-    expect(mockContextValue.deleteConfig).toHaveBeenCalledWith('1');
+    expect(getConfigs().configs).toEqual([]);
   });
 
   it('triggers savePreviewConfig when clicking the save button in preview mode', () => {
@@ -184,14 +176,15 @@ describe('Header', () => {
     const saveBtn = screen.getByTestId('header-save-preview-btn');
     fireEvent.click(saveBtn);
 
-    expect(mockContextValue.savePreviewConfig).toHaveBeenCalled();
+    expect(getConfigs().isPreview).toBe(false);
+    expect(getConfigs().configs.map(({ name }) => name)).toEqual([
+      'My Awesome Board',
+      'Shared Config 1',
+    ]);
   });
 
   it('triggers download archive on click', () => {
-    (useConfigContext as Mock).mockReturnValue({
-      ...mockContextValue,
-      results: { canonical: 'canonical_yaml' },
-    });
+    showGeneration({ results: { canonical: 'canonical_yaml' } });
     renderComponent();
     const downloadOutputsBtn = screen.getByTestId(
       'header-download-outputs-button'
@@ -214,13 +207,8 @@ describe('Header', () => {
 
   it('shows an error when the archive cannot be created', async () => {
     // Arrange
-    const setError = vi.fn();
     mockCreateZip.mockRejectedValueOnce(new Error('Out of memory'));
-    (useConfigContext as Mock).mockReturnValue({
-      ...mockContextValue,
-      results: { canonical: 'canonical_yaml' },
-      setError,
-    });
+    showGeneration({ results: { canonical: 'canonical_yaml' } });
     renderComponent();
 
     // Act
@@ -232,9 +220,12 @@ describe('Header', () => {
 
     // Assert
     await vi.waitFor(() =>
-      expect(setError).toHaveBeenCalledWith(
-        'Failed to create the archive: Out of memory'
-      )
+      expect(getNotifications()).toMatchObject([
+        {
+          source: 'error',
+          message: 'Failed to create the archive: Out of memory',
+        },
+      ])
     );
   });
 
@@ -263,10 +254,7 @@ describe('Header', () => {
   });
 
   it('prefers the text in the editor over the saved text for download archive and share', () => {
-    (useConfigContext as Mock).mockReturnValue({
-      ...mockContextValue,
-      results: { canonical: 'canonical_yaml' },
-    });
+    showGeneration({ results: { canonical: 'canonical_yaml' } });
     updateRealtimeConfigInput('points: { realtime: {} }');
     renderComponent();
 

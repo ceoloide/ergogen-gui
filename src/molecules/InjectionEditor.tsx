@@ -1,7 +1,6 @@
 import { Editor } from '@monaco-editor/react';
 import { Dispatch, SetStateAction } from 'react';
 import styled from 'styled-components';
-import { useConfigContext } from '../context/ConfigContext';
 import { Injection } from '../atoms/InjectionRow';
 import { injectionFileExtension } from '../utils/svgOutline';
 
@@ -37,7 +36,7 @@ type Props = {
  * It uses the Monaco Editor and updates the injection state on content change.
  *
  * @param {Props} props - The props for the component.
- * @returns {JSX.Element | null} A container with the Monaco Editor or null if the context is missing.
+ * @returns {JSX.Element} A container with the Monaco Editor.
  */
 const InjectionEditor = ({
   className,
@@ -47,8 +46,6 @@ const InjectionEditor = ({
   'data-testid': dataTestId,
   'aria-label': ariaLabel,
 }: Props) => {
-  const configContext = useConfigContext();
-
   /**
    * Handles changes in the editor's content.
    * Updates the parent component's injection state with the new content.
@@ -59,8 +56,6 @@ const InjectionEditor = ({
     const newInjection = { ...injection, content: textInput };
     setInjection(newInjection);
   };
-
-  if (!configContext) return null;
 
   const language =
     injectionFileExtension(injection.type, injection.content) === '.svg'

@@ -36,7 +36,7 @@
     "message": "Read colors from src/theme/theme.ts and add a token instead of hardcoding a hex color."
   },
   "vi_mock": {
-    "ceiling": 77,
+    "ceiling": 71,
     "message": "Pass the dependency in as an argument or a prop, or replace one function for one test with vi.spyOn."
   }
 }

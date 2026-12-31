@@ -3,7 +3,10 @@ import { useCallback, useEffect, useRef } from 'react';
 import debounce from 'lodash.debounce';
 import { getConfigs, updateRealtimeConfigInput } from '../configs/configsStore';
 import { useConfigs } from '../configs/useConfigs';
-import { useConfigContext } from '../context/ConfigContext';
+import { generateNow } from '../generation/generationStore';
+import { getInjections } from '../hooks/injectionStore';
+import { setConfigInput } from '../hooks/workspaceActions';
+import { showError } from '../notifications/notificationStore';
 import { trackEvent } from '../utils/analytics';
 import { reportRejection } from '../utils/reportRejection';
 
@@ -22,7 +25,7 @@ type Props = {
 /**
  * A component that provides a YAML editor for configuring Ergogen settings.
  * It uses the Monaco Editor for a rich editing experience and shows the document
- * of src/configs, which it changes through the ConfigContext.
+ * of src/configs, which it changes through src/hooks/workspaceActions.ts.
  *
  * @param {Props} props - The props for the component.
  * @returns {JSX.Element} A container with the Monaco Editor instance.
@@ -32,7 +35,6 @@ const ConfigEditor = ({
   'data-testid': dataTestId,
   'aria-label': ariaLabel,
 }: Props) => {
-  const configContext = useConfigContext();
   const editorRef = useRef<Parameters<OnMount>[0] | null>(null);
 
   const configInput = useConfigs((state) => state.configInput);
@@ -40,10 +42,7 @@ const ConfigEditor = ({
   const isPreview = useConfigs((state) => state.isPreview);
   const documentVersion = useConfigs((state) => state.documentVersion);
 
-  const contextRef = useRef(configContext);
-  contextRef.current = configContext;
-
-  // Create a debounced setConfigInput to avoid updating context on every keystroke.
+  // Create a debounced setConfigInput to avoid saving the text on every keystroke.
   // Each scheduled edit carries the documentVersion active when the edit started;
   // if the workspace switched documents (including blur-on-unmount during a
   // hashchange or preview->preview load), drop the stale edit instead of writing
@@ -51,7 +50,7 @@ const ConfigEditor = ({
   const debouncedSetConfigInput = useRef(
     debounce((val: string, editDocumentVersion: number) => {
       if (getConfigs().documentVersion !== editDocumentVersion) return;
-      contextRef.current?.setConfigInput(val);
+      setConfigInput(val);
     }, 500)
   ).current;
 
@@ -110,25 +109,19 @@ const ConfigEditor = ({
       label: 'Generate',
       keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter],
       run: () => {
-        const context = contextRef.current;
-        if (!context) return;
         const currentConfig = editor.getValue();
         // Cancel pending debounces and apply immediately
         debouncedSetConfigInput.cancel();
         updateRealtimeConfigInput(currentConfig);
-        context.setConfigInput(currentConfig);
+        setConfigInput(currentConfig);
         trackEvent('shortcut_used', { action: 'generate' });
-        context
-          .generateNow(currentConfig, context.injectionInput, {
-            pointsonly: false,
-            isManual: true,
-          })
-          .catch(reportRejection(context.setError, 'Failed to generate'));
+        generateNow(currentConfig, getInjections(), {
+          pointsonly: false,
+          isManual: true,
+        }).catch(reportRejection(showError, 'Failed to generate'));
       },
     });
   };
-
-  if (!configContext) return null;
 
   return (
     <div className={className} data-testid={dataTestId} aria-label={ariaLabel}>
