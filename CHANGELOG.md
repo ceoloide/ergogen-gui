@@ -17,6 +17,8 @@ or turn your phone.
   screen size.
 - **Board stays framed**: The whole board stays in view when the preview
   changes size. Once you pan or zoom, your view stays as you set it.
+- **3D view stays put**: Once you turn, pan, or zoom an STL preview, a resize no
+  longer resets your view. A new model starts framed again.
 
 ## Old `REACT_APP_*` Build Variables Are Gone
 
