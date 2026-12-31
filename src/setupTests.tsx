@@ -74,3 +74,9 @@ vi.mock('./workers/workerFactory', () => ({
 // These stores are modules, so they outlive the components of a test.
 afterEach(resetNotifications);
 afterEach(resetPanels);
+// The settings store imports modules that tests mock, such as the analytics. A
+// test cannot mock a module that this file has already loaded, so load it later.
+afterEach(async () => {
+  const { resetSettings } = await import('./settings/settingsStore');
+  resetSettings();
+});

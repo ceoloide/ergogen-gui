@@ -628,12 +628,20 @@ outside React. Show one with `notify` from
 close one with `setPanels` from `src/panels/panelStore.ts`, and read one with
 `usePanels((panels) => panels.showSettings)`, so that a component renders again
 only when that panel changes.
+`src/settings` holds the settings of the user, in a store outside React that
+`ergogen:settings` keeps. `src/settings/settingsRegistry.ts` defines each
+setting in one entry, with its default and the check of a stored value. Read and
+change one with `const [debug, setDebug] = useSetting('debug')`, or outside a
+component with `getSetting` and `setSetting` from
+`src/settings/settingsStore.ts`. Change `autorouting` only with `setAutorouting`
+of the context, which also stops the router. To report a new setting to
+analytics, add it to `AppSettings` in `src/context/ConfigContext.tsx`.
 `src/diagnostics` gives each error that the app reports a code. The
 [diagnostics page](docs/diagnostics.md) lists the codes and how to add one.
 
 ESLint enforces the layer order `types`, `theme`, `diagnostics`, `storage`,
-`utils`, `workers`, `notifications`, `panels`, `hooks`, `context`, `atoms`,
-`molecules`, `organisms`, and `pages`.
+`utils`, `workers`, `notifications`, `settings`, `panels`, `hooks`, `context`,
+`atoms`, `molecules`, `organisms`, and `pages`.
 `import/no-restricted-paths` checks that a folder in `src` imports only from the
 folders before it. When code in two layers needs the same thing, move it to the
 earlier layer, such as a shared type to `src/types`. `LAYER_EXCEPTIONS` in

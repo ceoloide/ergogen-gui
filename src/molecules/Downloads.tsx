@@ -4,6 +4,8 @@ import yaml from 'js-yaml';
 import styled from 'styled-components';
 import { useConfigContext } from '../context/ConfigContext';
 import { Dispatch, SetStateAction } from 'react';
+import type { Settings } from '../settings/settingsRegistry';
+import { useSetting } from '../settings/useSetting';
 import { theme } from '../theme/theme';
 import {
   autorouteEligibility,
@@ -134,6 +136,11 @@ const Downloads = ({
 }: Props) => {
   const downloads: DownloadArr = [];
   const configContext = useConfigContext();
+  const [debug] = useSetting('debug');
+  const [stlPreview] = useSetting('stlPreview');
+  const [kicanvasPreview] = useSetting('kicanvasPreview');
+  const [autorouting] = useSetting('autorouting');
+  const [autoroutingSettings] = useSetting('autoroutingSettings');
   if (!configContext) return null;
 
   const { configInput, results } = configContext;
@@ -235,7 +242,7 @@ const Downloads = ({
       });
       // Always add STL entry if there's JSCAD
       // STL might be pending (undefined) or ready (string)
-      if (configContext.stlPreview && caseObj.jscad) {
+      if (stlPreview && caseObj.jscad) {
         const stlReady = !!caseObj.stl;
         downloads.push({
           rowKey: `case:${name}.stl`,
@@ -264,12 +271,9 @@ const Downloads = ({
       fileName: name,
       extension: 'kicad_pcb',
       content: pcb,
-      previewKey:
-        configContext.kicanvasPreview && version > 20240101
-          ? `pcbs.${name}`
-          : '',
+      previewKey: kicanvasPreview && version > 20240101 ? `pcbs.${name}` : '',
       preview:
-        configContext.kicanvasPreview && version > 20240101
+        kicanvasPreview && version > 20240101
           ? {
               key: `pcbs.${name}`,
               extension: 'kicad_pcb',
@@ -279,16 +283,22 @@ const Downloads = ({
     };
   };
 
-  if (!configContext.autorouting) {
+  if (!autorouting) {
     for (const [name, pcb] of Object.entries(results?.pcbs ?? {})) {
       downloads.push(pcbDownload(name, pcb));
     }
   } else {
-    downloads.push(...routingDownloads(configContext, pcbDownload));
+    downloads.push(
+      ...routingDownloads(
+        configContext,
+        { debug, autoroutingSettings },
+        pcbDownload
+      )
+    );
   }
 
   const visibleDownloads = downloads.filter((download) => {
-    if (!configContext.debug) {
+    if (!debug) {
       if (download.fileName.startsWith('_')) return false;
 
       // Ignore the following combinations of file names and extensions:
@@ -301,7 +311,7 @@ const Downloads = ({
       if (ignore[download.fileName] === download.extension) return false;
 
       // Hide JSCAD files when stlPreview is true and debug is false
-      if (configContext.stlPreview && download.extension === 'jscad') {
+      if (stlPreview && download.extension === 'jscad') {
         return false;
       }
     }
@@ -354,15 +364,17 @@ const routedRowKey = (routedName: string) => `routed:${routedName}.kicad_pcb`;
  */
 const routingDownloads = (
   configContext: NonNullable<ReturnType<typeof useConfigContext>>,
+  {
+    debug,
+    autoroutingSettings,
+  }: Pick<Settings, 'debug' | 'autoroutingSettings'>,
   pcbDownload: (name: string, pcb: string) => DownloadObj
 ): DownloadObj[] => {
   const {
     results,
-    debug,
     routedPcbs,
     routedExposedNames,
     routingJobs,
-    autoroutingSettings,
     startAutoroute,
     cancelAutoroute,
     deleteRoutedPcb,

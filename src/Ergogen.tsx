@@ -21,6 +21,7 @@ import { Preview } from './types/preview';
 import { useConfigContext } from './context/ConfigContext';
 import { setPanels } from './panels/panelStore';
 import { usePanels } from './panels/usePanels';
+import { useSetting } from './settings/useSetting';
 import { getLatestConfigInput } from './utils/generationHelpers';
 import { previewKind, resolvePreview } from './utils/preview';
 import { isMacOS } from './utils/platform';
@@ -36,6 +37,7 @@ import OfflineOption from './atoms/OfflineOption';
 import type { PwaState } from './App';
 
 import { classifyInjectionType, trackEvent } from './utils/analytics';
+import { DEFAULT_AUTOROUTING_SETTINGS } from './utils/jlcpcbRules';
 import { reportRejection } from './utils/reportRejection';
 import ShareDialog from './molecules/ShareDialog';
 import AutoroutingSettingsPanel from './molecules/AutoroutingSettingsPanel';
@@ -355,6 +357,17 @@ const Ergogen = ({ pwaState }: ErgogenProps) => {
   const showSettings = usePanels((panels) => panels.showSettings);
   const showConfig = usePanels((panels) => panels.showConfig);
   const showDownloads = usePanels((panels) => panels.showDownloads);
+  const [debug, setDebug] = useSetting('debug');
+  const [autoGen, setAutoGen] = useSetting('autoGen');
+  const [autoGen3D, setAutoGen3D] = useSetting('autoGen3D');
+  const [kicanvasPreview, setKicanvasPreview] = useSetting('kicanvasPreview');
+  const [stlPreview, setStlPreview] = useSetting('stlPreview');
+  const [autorouting] = useSetting('autorouting');
+  const [autoroutingSettings, setAutoroutingSettings] = useSetting(
+    'autoroutingSettings'
+  );
+  const [sendUsageMetrics, setSendUsageMetrics] =
+    useSetting('sendUsageMetrics');
   // Without a build-time GA4 tag ID, analytics never loads, so the Privacy
   // switch would only suggest collection that cannot happen.
   const hasAnalyticsTagId = Boolean(import.meta.env.VITE_GTAG_ID);
@@ -567,8 +580,8 @@ const Ergogen = ({ pwaState }: ErgogenProps) => {
       configContext.results,
       latestConfigInput,
       configContext.injectionInput,
-      configContext.debug,
-      configContext.stlPreview
+      debug,
+      stlPreview
     ).catch(
       reportRejection(configContext.setError, 'Failed to create the archive')
     );
@@ -773,8 +786,8 @@ const Ergogen = ({ pwaState }: ErgogenProps) => {
                         description={
                           'Automatically generate new outputs and update previews on changes.'
                         }
-                        setSelected={configContext.setAutoGen}
-                        checked={configContext.autoGen}
+                        setSelected={setAutoGen}
+                        checked={autoGen}
                         aria-label="Enable auto-generate"
                       />
                       <GenOption
@@ -783,16 +796,16 @@ const Ergogen = ({ pwaState }: ErgogenProps) => {
                         description={
                           'Build 3D models and PCB files during generation (can be slow).'
                         }
-                        setSelected={configContext.setAutoGen3D}
-                        checked={configContext.autoGen3D}
+                        setSelected={setAutoGen3D}
+                        checked={autoGen3D}
                         aria-label="Enable auto-generate PCB and 3D (slow)"
                       />
                       <GenOption
                         optionId={'debug'}
                         label={'Debug'}
                         description={'Include debug files in the outputs.'}
-                        setSelected={configContext.setDebug}
-                        checked={configContext.debug}
+                        setSelected={setDebug}
+                        checked={debug}
                         aria-label="Enable debug mode"
                       />
                     </SettingsCard>
@@ -807,16 +820,16 @@ const Ergogen = ({ pwaState }: ErgogenProps) => {
                         description={
                           'Render interactive PCB layouts using KiCanvas.'
                         }
-                        setSelected={configContext.setKicanvasPreview}
-                        checked={configContext.kicanvasPreview}
+                        setSelected={setKicanvasPreview}
+                        checked={kicanvasPreview}
                         aria-label="Enable KiCad preview (experimental)"
                       />
                       <GenOption
                         optionId={'stlPreview'}
                         label={'STL Preview'}
                         description={'Render 3D preview of generated cases.'}
-                        setSelected={configContext.setStlPreview}
-                        checked={configContext.stlPreview}
+                        setSelected={setStlPreview}
+                        checked={stlPreview}
                         aria-label="Enable STL preview (experimental)"
                       />
                     </SettingsCard>
@@ -830,22 +843,23 @@ const Ergogen = ({ pwaState }: ErgogenProps) => {
                           'Route the tracks of a KiCad 8 PCB in your browser, on demand, with the Autoroute button of the PCB in Outputs.'
                         }
                         setSelected={configContext.setAutorouting}
-                        checked={configContext.autorouting}
+                        checked={autorouting}
                         aria-label="Enable autorouting (experimental)"
                       />
-                      {configContext.autorouting &&
-                        !configContext.autoGen3D && (
-                          <OptionHint>
-                            With Auto-generate PCB &amp; 3D off, PCBs to route
-                            come only from Generate.
-                          </OptionHint>
-                        )}
+                      {autorouting && !autoGen3D && (
+                        <OptionHint>
+                          With Auto-generate PCB &amp; 3D off, PCBs to route
+                          come only from Generate.
+                        </OptionHint>
+                      )}
                     </SettingsCard>
-                    {configContext.autorouting && (
+                    {autorouting && (
                       <AutoroutingSettingsPanel
-                        settings={configContext.autoroutingSettings}
-                        onChange={configContext.setAutoroutingSettings}
-                        onReset={configContext.resetAutoroutingSettings}
+                        settings={autoroutingSettings}
+                        onChange={setAutoroutingSettings}
+                        onReset={() =>
+                          setAutoroutingSettings(DEFAULT_AUTOROUTING_SETTINGS)
+                        }
                       />
                     )}
 
@@ -859,10 +873,8 @@ const Ergogen = ({ pwaState }: ErgogenProps) => {
                             ? 'Help improve Ergogen Web UI by sharing usage statistics and telemetry. Your configs are not sent.'
                             : 'Unavailable: this copy of Ergogen Web UI was built without an analytics tag ID, so no usage statistics are sent.'
                         }
-                        setSelected={configContext.setSendUsageMetrics}
-                        checked={
-                          hasAnalyticsTagId && configContext.sendUsageMetrics
-                        }
+                        setSelected={setSendUsageMetrics}
+                        checked={hasAnalyticsTagId && sendUsageMetrics}
                         disabled={!hasAnalyticsTagId}
                         aria-label="Send usage metrics"
                       />

@@ -21,7 +21,8 @@ vi.mock('../utils/share', () => ({
 }));
 
 const mockTrackEvent = vi.fn();
-vi.mock('../utils/analytics', () => ({
+vi.mock('../utils/analytics', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../utils/analytics')>()),
   trackEvent: (...args: any[]) => mockTrackEvent(...args),
   trackError: vi.fn(),
 }));
@@ -47,8 +48,6 @@ describe('Header', () => {
     results: null,
     configInput: 'points: {}',
     injectionInput: [],
-    debug: false,
-    stlPreview: false,
     isGenerating: false,
     isJscadConverting: false,
     renameConfig: vi.fn().mockReturnValue(true),
@@ -194,7 +193,7 @@ describe('Header', () => {
       'points: {}',
       [],
       false,
-      false
+      true
     );
     expect(mockTrackEvent).toHaveBeenCalledWith(
       'archive_single_downloaded',
@@ -269,7 +268,7 @@ describe('Header', () => {
       'points: { realtime: {} }',
       [],
       false,
-      false
+      true
     );
 
     fireEvent.click(screen.getByTestId('header-share-button'));

@@ -4,6 +4,7 @@ import styled from 'styled-components';
 import { useConfigContext } from '../context/ConfigContext';
 import { setPanels } from '../panels/panelStore';
 import { usePanels } from '../panels/usePanels';
+import { getSetting } from '../settings/settingsStore';
 import { getErgogenVersionInfo } from '../utils/version';
 import { DevChip } from '../atoms/DevChip';
 import UpdateChip from '../atoms/UpdateChip';
@@ -292,8 +293,8 @@ const Header = ({ onUpdate }: HeaderProps): JSX.Element => {
       configContext.results,
       latestConfigInput,
       configContext.injectionInput,
-      configContext.debug,
-      configContext.stlPreview
+      getSetting('debug'),
+      getSetting('stlPreview')
     ).catch(
       reportRejection(configContext.setError, 'Failed to create the archive')
     );
