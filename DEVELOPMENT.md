@@ -646,12 +646,22 @@ which is up to date as soon as an action returns. A component changes the state
 with the functions of `ConfigContext`, such as `selectConfig`, which also clear
 the outputs and keep the routed boards. Only `renameConfig` and
 `updateRealtimeConfigInput`, which affect nothing else, come from the store.
+`src/routing` holds the routed boards and the queue of the
+[autorouter](#autorouter), in a store outside React.
+`src/routing/routingReducer.ts` is a pure reducer with every transition, and
+`src/routing/routingStore.ts` runs the queue, stores the boards, and shows the
+messages. Read a part of the state with
+`useRouting(({ routedPcbs }) => routedPcbs)`, or outside a render with
+`getRouting()`, and change it with `startAutoroute`, `cancelAutoroute`, and
+`deleteRoutedPcb`. `ConfigContext` does what also changes other folders: it
+resets the routing when the outputs are cleared or **Autorouting** is turned
+off, and saves or deletes the stored boards with their configuration.
 `src/diagnostics` gives each error that the app reports a code. The
 [diagnostics page](docs/diagnostics.md) lists the codes and how to add one.
 
 ESLint enforces the layer order `types`, `theme`, `diagnostics`, `storage`,
-`utils`, `workers`, `notifications`, `settings`, `panels`, `configs`, `hooks`,
-`context`, `atoms`, `molecules`, `organisms`, and `pages`.
+`utils`, `workers`, `notifications`, `settings`, `panels`, `configs`,
+`routing`, `hooks`, `context`, `atoms`, `molecules`, `organisms`, and `pages`.
 `import/no-restricted-paths` checks that a folder in `src` imports only from the
 folders before it. When code in two layers needs the same thing, move it to the
 earlier layer, such as a shared type to `src/types`. `LAYER_EXCEPTIONS` in
@@ -798,14 +808,16 @@ the experimental setting **Autorouting** on.
   `src/workers/autorouter.worker.test.ts` routes boards that the prepared
   engine generates and checks both cases.
 
-`ConfigContext` routes on demand and never on its own:
+`src/routing` routes on demand and never on its own:
 
 - **Queue.** `startAutoroute` adds a job and shows its row at once.
-  `src/context/ConfigContext.tsx` routes the jobs one at a time, in order, with
+  `src/routing/routingStore.ts` routes the jobs one at a time, in order, with
   the settings of the moment the user chose **Autoroute**, and creates the
   autorouter client on the first job. Each job has its own `AbortController`,
-  so **Cancel** stops only its job. A routing epoch drops the reply of a job
-  that a new configuration, a turned-off setting, or an unmount cancelled.
+  so **Cancel** stops only its job. The next job starts only when the work of
+  the job before it has ended. A new configuration, a turned-off setting, and
+  an unmount reset the queue: they abort the running job, whose reply then
+  changes nothing, and start a new routing epoch.
 - **Storage.** `src/utils/routedStorage.ts` stores each configuration's routed
   boards under its ID in the `byConfig` store of the IndexedDB database
   `ergogen:routed-pcbs`. A completed job or a deletion updates that record.

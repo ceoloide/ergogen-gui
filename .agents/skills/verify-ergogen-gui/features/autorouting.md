@@ -129,7 +129,7 @@ The journey does not drive `autorouting-ineligible`, `autorouting-notices`,
 `autorouting-bulk`, a queue of two
 boards, `Reset to JLCPCB Defaults`, or `Advanced rules (JSON)`. Do not report
 them as verified by this journey. Unit tests of
-`src/context/ConfigContext.test.tsx`, `src/molecules/Downloads.test.tsx`,
+`src/routing/routingStore.test.ts`, `src/molecules/Downloads.test.tsx`,
 `src/molecules/AutoroutingSettingsPanel.test.tsx`,
 `src/workers/bulkExport.test.ts`, and
 `src/molecules/BulkDownloadDialog.test.tsx` cover them without a browser.

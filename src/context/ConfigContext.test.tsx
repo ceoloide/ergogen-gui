@@ -1,6 +1,5 @@
 import { IDBFactory } from 'fake-indexeddb';
 import * as routedStorage from '../utils/routedStorage';
-import type { RoutedEntry } from '../utils/autorouting';
 import { assert, type Mock } from 'vitest';
 import React from 'react';
 import { render, waitFor } from '@testing-library/react';
@@ -15,6 +14,18 @@ import {
   updateRealtimeConfigInput,
 } from '../configs/configsStore';
 import { useConfigs } from '../configs/useConfigs';
+import { getNotifications } from '../notifications/notificationStore';
+import {
+  deleteRoutedPcb,
+  getRouting,
+  startAutoroute,
+} from '../routing/routingStore';
+import {
+  BOARD,
+  createFakeAutorouter,
+  OTHER_BOARD,
+  routed,
+} from '../../tests/fakeAutorouter';
 import { setPanels } from '../panels/panelStore';
 import { getSetting, setSetting } from '../settings/settingsStore';
 
@@ -74,7 +85,6 @@ global.window.ergogen = {
 };
 
 import { ConfigContextProvider } from './ConfigContext';
-import { AutorouteFailure, type createAutorouter } from '../workers/autorouter';
 import { DEFAULT_AUTOROUTING_SETTINGS } from '../utils/jlcpcbRules';
 
 const mockConfig = 'points: {}';
@@ -3382,55 +3392,10 @@ pcbs:
     });
   });
 
+  // src/routing tests the queue and the storage. These cases test what the
+  // provider does with them: the results, the switch, and the configurations.
   describe('Autorouting', () => {
-    type Autorouter = ReturnType<typeof createAutorouter>;
-    type RouteOptions = Parameters<Autorouter['routePcb']>[1];
-    type RoutedPcb = Awaited<ReturnType<Autorouter['routePcb']>>;
-    type RouteCall = {
-      pcb: string;
-      options: RouteOptions;
-      resolve: (result: RoutedPcb) => void;
-      reject: (error: unknown) => void;
-    };
-
-    const BOARD = '(kicad_pcb (version 20240108) (net 1 "GND"))';
     const CHANGED_BOARD = '(kicad_pcb (version 20240108) (net 1 "VCC"))';
-    const OTHER_BOARD = '(kicad_pcb (version 20240108) (net 1 "ROW"))';
-    const KICAD5_BOARD = '(kicad_pcb (version 20171130))';
-
-    const routed = (overrides: Partial<RoutedPcb> = {}): RoutedPcb => ({
-      pcb: '(kicad_pcb (version 20240108) (segment))',
-      dsn: '(pcb board.dsn)',
-      ses: '(session board.ses)',
-      status: 'complete',
-      unrouted: 0,
-      stoppedBy: 'converged',
-      netsTotal: 2,
-      durationMs: 1234.4,
-      ...overrides,
-    });
-
-    /** An autorouter whose jobs settle when the test says so. */
-    const createFakeAutorouter = () => {
-      const calls: RouteCall[] = [];
-      const routePcb = vi.fn(
-        (pcb: string, options: RouteOptions) =>
-          new Promise<RoutedPcb>((resolve, reject) => {
-            options.signal?.addEventListener('abort', () =>
-              reject(options.signal?.reason)
-            );
-            calls.push({ pcb, options, resolve, reject });
-          })
-      );
-      const dispose = vi.fn();
-      const factory = vi.fn((): Autorouter => ({ routePcb, dispose }));
-      const callAt = (index: number): RouteCall => {
-        const call = calls[index];
-        assert(call, `The autorouter got no call ${index}`);
-        return call;
-      };
-      return { calls, callAt, routePcb, factory };
-    };
 
     const renderRouting = () => {
       mockInitialConfig(mockConfig);
@@ -3459,40 +3424,52 @@ pcbs:
         } as MessageEvent);
       });
 
-    /** Lets the promise callbacks of the context run. */
+    /** Generates again from the button, with these boards as the answer. */
+    const generate = async (context: Context, pcbs: Record<string, string>) => {
+      act(() => {
+        void context.generateNow(mockConfig, [], {
+          pointsonly: false,
+          isManual: true,
+        });
+      });
+      await replyWithPcbs(pcbs);
+    };
+
+    /** Lets the promise callbacks of the queue run. */
     const settle = () => act(async () => {});
 
+    const start = (sourceName: string, pcbs: Record<string, string>) =>
+      act(() => startAutoroute(sourceName, pcbs));
+
+    const inStorage = (id: string) => routedStorage.loadRoutedPcbs(id);
+
+    /** Turns autorouting on, and routes the generated board `board`. */
+    const routeBoard = async (
+      pcbs: Record<string, string> = { board: BOARD }
+    ) => {
+      const routing = renderRouting();
+      act(() => {
+        routing.current().setAutorouting(true);
+      });
+      await replyWithPcbs(pcbs);
+      start('board', pcbs);
+      act(() => routing.autorouter.callAt(0).resolve(routed()));
+      await waitFor(() =>
+        expect(getRouting().routedPcbs.board_routed).toBeDefined()
+      );
+      return routing;
+    };
+
     beforeEach(() => {
+      vi.stubGlobal('indexedDB', new IDBFactory());
       (trackEvent as Mock).mockClear();
     });
 
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
     describe('stored boards', () => {
-      beforeEach(() => {
-        vi.stubGlobal('indexedDB', new IDBFactory());
-      });
-
-      afterEach(() => {
-        vi.unstubAllGlobals();
-        vi.restoreAllMocks();
-      });
-
-      const routeBoard = async () => {
-        const routing = renderRouting();
-        const { current, autorouter } = routing;
-        act(() => {
-          current().setAutorouting(true);
-        });
-        await replyWithPcbs({ board: BOARD });
-        act(() => {
-          current().startAutoroute('board');
-        });
-        act(() => autorouter.callAt(0).resolve(routed()));
-        await waitFor(() =>
-          expect(current().routedPcbs.board_routed).toBeDefined()
-        );
-        return routing;
-      };
-
       it('restores a board and its debug files before generation and persists its deletion', async () => {
         const first = await routeBoard();
         first.view.unmount();
@@ -3509,31 +3486,27 @@ pcbs:
         await replyWithPcbs({});
         expect(current().hasRawResults).toBe(true);
 
-        act(() => {
-          current().deleteRoutedPcb('board_routed');
-        });
+        act(() => deleteRoutedPcb('board_routed'));
 
         expect(current().results.pcbs).toEqual({});
         expect(current().results.pcbDsns).toBeUndefined();
         expect(current().results.pcbSess).toBeUndefined();
-        expect(await routedStorage.loadRoutedPcbs('test-active-id')).toEqual(
-          {}
-        );
+        expect(await inStorage('test-active-id')).toEqual({});
       });
 
       it('keeps boards across switches and clears storage for a deleted inactive config', async () => {
         const { current } = await routeBoard();
-        const original = current().routedPcbs;
+        const original = getRouting().routedPcbs;
         act(() => {
           current().createNewConfig('points: {other: {}}');
         });
         const otherId = getConfigs().activeConfigId;
-        expect(current().routedPcbs).toEqual({});
+        expect(getRouting().routedPcbs).toEqual({});
 
         act(() => {
           current().selectConfig('test-active-id');
         });
-        await waitFor(() => expect(current().routedPcbs).toEqual(original));
+        await waitFor(() => expect(getRouting().routedPcbs).toEqual(original));
         act(() => {
           current().selectConfig(otherId);
         });
@@ -3541,134 +3514,30 @@ pcbs:
           current().deleteConfig('test-active-id');
         });
 
-        expect(await routedStorage.loadRoutedPcbs('test-active-id')).toEqual(
-          {}
-        );
-        expect(current().routedPcbs).toEqual({});
+        expect(await inStorage('test-active-id')).toEqual({});
+        expect(getRouting().routedPcbs).toEqual({});
       });
 
       it('hides routed boards while autorouting is off without erasing them', async () => {
         const { current } = await routeBoard();
-        const original = current().routedPcbs;
+        const original = getRouting().routedPcbs;
 
         act(() => {
           current().setAutorouting(false);
         });
-        expect(current().routedPcbs).toEqual({});
-        expect(await routedStorage.loadRoutedPcbs('test-active-id')).toEqual(
-          original
-        );
+        expect(getRouting().routedPcbs).toEqual({});
+        expect(await inStorage('test-active-id')).toEqual(original);
         act(() => {
           current().setAutorouting(true);
         });
 
-        await waitFor(() => expect(current().routedPcbs).toEqual(original));
-      });
-
-      it('discards a late read even after switching back to the same config and deleting a board', async () => {
-        const { current } = await routeBoard();
-        const original = current().routedPcbs;
-        act(() => {
-          current().setAutorouting(false);
-        });
-        let finish!: (boards: typeof original) => void;
-        vi.spyOn(routedStorage, 'loadRoutedPcbs').mockReturnValueOnce(
-          new Promise((resolve) => {
-            finish = resolve;
-          })
-        );
-        act(() => {
-          current().setAutorouting(true);
-        });
-        act(() => {
-          current().selectConfig(null);
-        });
-        act(() => {
-          current().selectConfig('test-active-id');
-        });
-        await waitFor(() => expect(current().routedPcbs).toEqual(original));
-
-        act(() => {
-          current().deleteRoutedPcb('board_routed');
-        });
-        await act(async () => finish(original));
-
-        expect(current().routedPcbs).toEqual({});
-      });
-
-      it('continues the queue when opening the saved boards times out', async () => {
-        const { current, autorouter } = renderRouting();
-        const timeout = new AbortController();
-        vi.spyOn(AbortSignal, 'timeout').mockReturnValueOnce(timeout.signal);
-        vi.stubGlobal('indexedDB', { open: () => new EventTarget() });
-        act(() => {
-          current().setAutorouting(true);
-        });
-        await replyWithPcbs({ board: BOARD, other: OTHER_BOARD });
-        act(() => {
-          current().startAutoroute('board');
-        });
-        act(() => {
-          current().startAutoroute('other');
-        });
-        act(() => autorouter.callAt(0).resolve(routed()));
-        await settle();
-        expect(autorouter.calls).toHaveLength(1);
-
-        await act(async () => timeout.abort());
-
-        expect(current().routedPcbs.board_routed.pcb).toBe(routed().pcb);
-        expect(autorouter.callAt(1).pcb).toBe(OTHER_BOARD);
-      });
-
-      it('keeps other saved boards when a routing finishes during a read', async () => {
-        const { current, autorouter } = await routeBoard();
-        const saved = current().routedPcbs;
-        act(() => {
-          current().setAutorouting(false);
-        });
-        let finish!: (boards: typeof saved) => void;
-        vi.spyOn(routedStorage, 'loadRoutedPcbs').mockReturnValueOnce(
-          new Promise((resolve) => {
-            finish = resolve;
-          })
-        );
-        act(() => {
-          current().setAutorouting(true);
-        });
-        act(() => {
-          current().generateNow(mockConfig, [], {
-            pointsonly: false,
-            isManual: true,
-          });
-        });
-        await replyWithPcbs({ board: BOARD, other: OTHER_BOARD });
-
-        act(() => {
-          current().startAutoroute('other');
-        });
-        act(() =>
-          autorouter.callAt(1).resolve(routed({ pcb: 'other tracks' }))
-        );
-        await settle();
-        await act(async () => finish(saved));
-
-        expect(current().routedPcbs).toMatchObject({
-          board_routed: saved.board_routed,
-          other_routed: { pcb: 'other tracks' },
-        });
-        act(() => {
-          current().deleteRoutedPcb('other_routed');
-        });
-        expect(await routedStorage.loadRoutedPcbs('test-active-id')).toEqual(
-          saved
-        );
+        await waitFor(() => expect(getRouting().routedPcbs).toEqual(original));
       });
 
       it('deletes the saved configuration’s boards while a shared preview is open', async () => {
         const { current } = await routeBoard();
-        expect(await routedStorage.loadRoutedPcbs('test-active-id')).toEqual(
-          current().routedPcbs
+        expect(await inStorage('test-active-id')).toEqual(
+          getRouting().routedPcbs
         );
 
         act(() => {
@@ -3678,41 +3547,25 @@ pcbs:
           current().deleteConfig('test-active-id');
         });
 
-        expect(await routedStorage.loadRoutedPcbs('test-active-id')).toEqual(
-          {}
-        );
+        expect(await inStorage('test-active-id')).toEqual({});
       });
-
-      const routePreview = async () => {
-        const { current, autorouter } = renderRouting();
-        act(() => {
-          current().loadPreview(mockConfig);
-        });
-        act(() => {
-          current().setAutorouting(true);
-        });
-        act(() => {
-          current().generateNow(mockConfig, [], {
-            pointsonly: false,
-            isManual: true,
-          });
-        });
-        await replyWithPcbs({ board: BOARD });
-
-        act(() => {
-          current().startAutoroute('board');
-        });
-        act(() => autorouter.callAt(0).resolve(routed()));
-        await settle();
-        expect(current().routedPcbs.board_routed).toBeDefined();
-        return current;
-      };
 
       it.each(['save', 'edit'])(
         'keeps routes under the new ID after a shared preview %s',
         async (action) => {
-          const current = await routePreview();
-          const routedPcbs = current().routedPcbs;
+          const { current, autorouter } = renderRouting();
+          act(() => {
+            current().loadPreview(mockConfig);
+          });
+          act(() => {
+            current().setAutorouting(true);
+          });
+          await generate(current(), { board: BOARD });
+          start('board', { board: BOARD });
+          act(() => autorouter.callAt(0).resolve(routed()));
+          await settle();
+          const { routedPcbs } = getRouting();
+          expect(routedPcbs.board_routed).toBeDefined();
 
           act(() => {
             if (action === 'save') current().savePreviewConfig();
@@ -3721,83 +3574,10 @@ pcbs:
 
           const newId = getConfigs().activeConfigId ?? '';
           expect(newId).not.toBe('test-active-id');
-          expect(await routedStorage.loadRoutedPcbs(newId)).toEqual(routedPcbs);
-          expect(await routedStorage.loadRoutedPcbs('test-active-id')).toEqual(
-            {}
-          );
+          expect(await inStorage(newId)).toEqual(routedPcbs);
+          expect(await inStorage('test-active-id')).toEqual({});
         }
       );
-
-      it('neither reads nor writes boards while routing a shared preview', async () => {
-        const open = vi.spyOn(indexedDB, 'open');
-        const current = await routePreview();
-        act(() => {
-          current().deleteRoutedPcb('board_routed');
-        });
-
-        expect(open).not.toHaveBeenCalled();
-      });
-
-      it('deduplicates by sourceName when a job started before hydration replaces an older routedName', async () => {
-        // Arrange: storage holds board under an older suffixed name board_routed_2
-        const olderEntry: RoutedEntry = {
-          sourceName: 'board',
-          routedName: 'board_routed_2',
-          pcb: 'older tracks',
-          dsn: 'older dsn',
-          ses: 'older ses',
-          sourcePcb: BOARD,
-          settingsKey: 'old-rules',
-          status: 'complete',
-          stoppedBy: 'converged',
-          unrouted: 0,
-          durationMs: 10,
-        };
-        let finishHydration!: (boards: Record<string, RoutedEntry>) => void;
-        vi.spyOn(routedStorage, 'loadRoutedPcbs').mockReturnValueOnce(
-          new Promise((resolve) => {
-            finishHydration = resolve;
-          })
-        );
-
-        const { current, autorouter } = renderRouting();
-        act(() => {
-          current().setAutorouting(true);
-        });
-        await replyWithPcbs({ board: BOARD });
-
-        // Act: startAutoroute runs while hydration is still in flight
-        act(() => {
-          current().startAutoroute('board');
-        });
-        await settle();
-        act(() => autorouter.callAt(0).resolve(routed({ pcb: 'new tracks' })));
-        await settle();
-        await act(async () => finishHydration({ board_routed_2: olderEntry }));
-        await settle();
-
-        // Assert: only one RoutedEntry exists for sourceName 'board'
-        expect(Object.keys(current().routedPcbs)).toEqual(['board_routed']);
-        expect(current().routedPcbs.board_routed.pcb).toBe('new tracks');
-      });
-    });
-
-    it('is off by default, and then starts nothing and creates no autorouter', async () => {
-      // Arrange
-      const { autorouter, current } = renderRouting();
-      await replyWithPcbs({ board: BOARD });
-
-      // Act
-      act(() => {
-        current().startAutoroute('board');
-      });
-      await settle();
-
-      // Assert
-      expect(getSetting('autorouting')).toBe(false);
-      expect(current().routingJobs).toEqual({});
-      expect(autorouter.factory).not.toHaveBeenCalled();
-      expect(current().results.pcbs).toEqual({ board: BOARD });
     });
 
     it('reads the legacy autorouting key', () => {
@@ -3884,79 +3664,22 @@ pcbs:
 
       // Act
       await replyWithPcbs({ board: BOARD });
-      act(() => {
-        current().generateNow(mockConfig, [], {
-          pointsonly: false,
-          isManual: true,
-        });
-      });
-      await replyWithPcbs({ board: BOARD });
+      await generate(current(), { board: BOARD });
       await settle();
 
       // Assert
       expect(autorouter.factory).not.toHaveBeenCalled();
-      expect(current().routingJobs).toEqual({});
+      expect(getRouting().routingJobs).toEqual({});
     });
 
-    it('starts a board at once, routes it with the settings of that moment and keeps the routed board', async () => {
-      // Arrange
-      const { autorouter, current } = renderRouting();
-      act(() => {
-        current().setAutorouting(true);
-      });
-      await replyWithPcbs({ board: BOARD, other: OTHER_BOARD });
-
+    it('shows a routed board after its source, with its debug files', async () => {
       // Act
-      act(() => {
-        current().startAutoroute('board');
+      const { current } = await routeBoard({
+        board: BOARD,
+        other: OTHER_BOARD,
       });
-      const queued = current().routingJobs.board_routed;
-      act(() => {
-        setSetting('autoroutingSettings', {
-          ...DEFAULT_AUTOROUTING_SETTINGS,
-          seed: 7,
-        });
-      });
-      await settle();
-      act(() =>
-        autorouter.callAt(0).options.onProgress?.({
-          phase: 'route',
-          pass: 1,
-          netsTotal: 2,
-          netsRouted: 1,
-          conflicts: 0,
-          expansions: 10,
-        })
-      );
-      const routing = current().routingJobs.board_routed;
-      act(() => autorouter.callAt(0).resolve(routed()));
-      await settle();
 
       // Assert
-      expect(queued).toMatchObject({
-        sourceName: 'board',
-        routedName: 'board_routed',
-        sourcePcb: BOARD,
-        state: 'routing',
-      });
-      expect(autorouter.factory).toHaveBeenCalledTimes(1);
-      expect(autorouter.callAt(0).pcb).toBe(BOARD);
-      expect(autorouter.callAt(0).options.settings).toEqual(
-        DEFAULT_AUTOROUTING_SETTINGS
-      );
-      expect(routing).toMatchObject({
-        state: 'routing',
-        netsRouted: 1,
-        netsTotal: 2,
-      });
-      expect(current().routingJobs).toEqual({});
-      expect(current().isRouting).toBe(false);
-      expect(current().routedPcbs.board_routed).toMatchObject({
-        sourceName: 'board',
-        sourcePcb: BOARD,
-        settingsKey: queued.settingsKey,
-        status: 'complete',
-      });
       expect(Object.keys(current().results.pcbs)).toEqual([
         'board',
         'board_routed',
@@ -3966,419 +3689,6 @@ pcbs:
       expect(current().results.pcbSess).toEqual({
         board: '(session board.ses)',
       });
-      expect(trackEvent).toHaveBeenCalledWith('autorouting_completed', {
-        duration_ms: 1234,
-        status: 'complete',
-        nets_total: 2,
-        unrouted: 0,
-        stopped_by: 'converged',
-      });
-      expect(current().routingWarning).toBeNull();
-    });
-
-    it('keeps the phase, pass and conflicts of a job, and skips progress that only expands more nodes', async () => {
-      // Arrange
-      const { autorouter, current } = renderRouting();
-      act(() => {
-        current().setAutorouting(true);
-      });
-      await replyWithPcbs({ board: BOARD });
-      act(() => {
-        current().startAutoroute('board');
-      });
-      await settle();
-      const report = (progress: {
-        phase: 'prepare' | 'route' | 'finalize';
-        pass: number;
-        netsRouted: number;
-        conflicts: number;
-        expansions: number;
-      }) =>
-        act(() =>
-          autorouter.callAt(0).options.onProgress?.({
-            netsTotal: 65,
-            ...progress,
-          })
-        );
-      const job = () => current().routingJobs.board_routed;
-
-      // Act
-      report({
-        phase: 'route',
-        pass: 1,
-        netsRouted: 65,
-        conflicts: 0,
-        expansions: 10,
-      });
-      const firstPass = job();
-      report({
-        phase: 'route',
-        pass: 1,
-        netsRouted: 65,
-        conflicts: 0,
-        expansions: 20,
-      });
-      const moreExpansions = job();
-      report({
-        phase: 'route',
-        pass: 2,
-        netsRouted: 65,
-        conflicts: 0,
-        expansions: 30,
-      });
-      const secondPass = job();
-      report({
-        phase: 'route',
-        pass: 2,
-        netsRouted: 65,
-        conflicts: 3,
-        expansions: 40,
-      });
-      const conflicts = job();
-      report({
-        phase: 'finalize',
-        pass: 2,
-        netsRouted: 65,
-        conflicts: 0,
-        expansions: 40,
-      });
-      const finalize = job();
-
-      // Assert
-      expect(firstPass).toMatchObject({
-        state: 'routing',
-        phase: 'route',
-        pass: 1,
-        netsRouted: 65,
-        netsTotal: 65,
-        conflicts: 0,
-      });
-      expect(firstPass).not.toHaveProperty('expansions');
-      expect(moreExpansions).toBe(firstPass);
-      expect(secondPass).toMatchObject({ phase: 'route', pass: 2 });
-      expect(conflicts).toMatchObject({ pass: 2, conflicts: 3 });
-      expect(finalize).toMatchObject({
-        phase: 'finalize',
-        pass: 2,
-        conflicts: 0,
-      });
-    });
-
-    it('routes one board at a time, first in first out, and ignores a board that is already queued', async () => {
-      // Arrange
-      const { autorouter, current } = renderRouting();
-      act(() => {
-        current().setAutorouting(true);
-      });
-      await replyWithPcbs({ board: BOARD, other: OTHER_BOARD });
-
-      // Act
-      act(() => {
-        current().startAutoroute('board');
-        current().startAutoroute('other');
-        current().startAutoroute('board');
-      });
-      await settle();
-      const callsWhileFirstRuns = autorouter.calls.length;
-      const otherState = current().routingJobs.other_routed.state;
-      act(() => autorouter.callAt(0).resolve(routed()));
-      await settle();
-
-      // Assert
-      expect(callsWhileFirstRuns).toBe(1);
-      expect(otherState).toBe('queued');
-      expect(autorouter.calls).toHaveLength(2);
-      expect(autorouter.callAt(1).pcb).toBe(OTHER_BOARD);
-      expect(current().routingJobs.other_routed.state).toBe('routing');
-    });
-
-    it('cancels a queued board before it routes', async () => {
-      // Arrange
-      const { autorouter, current } = renderRouting();
-      act(() => {
-        current().setAutorouting(true);
-      });
-      await replyWithPcbs({ board: BOARD, other: OTHER_BOARD });
-      act(() => {
-        current().startAutoroute('board');
-        current().startAutoroute('other');
-      });
-      await settle();
-
-      // Act
-      act(() => {
-        current().cancelAutoroute('other_routed');
-      });
-      act(() => autorouter.callAt(0).resolve(routed()));
-      await settle();
-
-      // Assert
-      expect(autorouter.calls).toHaveLength(1);
-      expect(current().routingJobs).toEqual({});
-    });
-
-    it('cancels a running board at once, with no message or analytics, and routes the next', async () => {
-      // Arrange
-      const { autorouter, current } = renderRouting();
-      act(() => {
-        current().setAutorouting(true);
-      });
-      await replyWithPcbs({ board: BOARD, other: OTHER_BOARD });
-      act(() => {
-        current().startAutoroute('board');
-        current().startAutoroute('other');
-      });
-      await settle();
-
-      // Act
-      act(() => {
-        current().cancelAutoroute('board_routed');
-      });
-      const jobsRightAfterCancel = Object.keys(current().routingJobs);
-      await settle();
-
-      // Assert
-      expect(autorouter.callAt(0).options.signal?.aborted).toBe(true);
-      expect(jobsRightAfterCancel).toEqual(['other_routed']);
-      expect(current().routedPcbs).toEqual({});
-      expect(current().routingWarning).toBeNull();
-      expect(trackEvent).not.toHaveBeenCalledWith(
-        'autorouting_failed',
-        expect.anything()
-      );
-      expect(autorouter.calls).toHaveLength(2);
-    });
-
-    it('keeps the routed board when a new routing of it is cancelled', async () => {
-      // Arrange
-      const { autorouter, current } = renderRouting();
-      act(() => {
-        current().setAutorouting(true);
-      });
-      await replyWithPcbs({ board: BOARD });
-      act(() => {
-        current().startAutoroute('board');
-      });
-      await settle();
-      act(() => autorouter.callAt(0).resolve(routed()));
-      await settle();
-      const first = current().routedPcbs.board_routed;
-
-      // Act
-      act(() => {
-        current().startAutoroute('board');
-      });
-      const rerouteName = Object.keys(current().routingJobs)[0];
-      await settle();
-      act(() => {
-        current().cancelAutoroute('board_routed');
-      });
-      await settle();
-
-      // Assert
-      expect(rerouteName).toBe('board_routed');
-      expect(current().routedPcbs).toEqual({ board_routed: first });
-    });
-
-    it('keeps no board that the router returned unchanged, and says why', async () => {
-      // Arrange
-      const { autorouter, current } = renderRouting();
-      act(() => {
-        current().setAutorouting(true);
-      });
-      await replyWithPcbs({ board: BOARD });
-      act(() => {
-        current().startAutoroute('board');
-      });
-      await settle();
-
-      // Act
-      act(() => autorouter.callAt(0).resolve(routed({ pcb: BOARD })));
-      await settle();
-
-      // Assert
-      expect(current().routedPcbs).toEqual({});
-      expect(current().routingJobs).toEqual({});
-      expect(current().routingWarning).toBe(
-        'board has no connections left to route.'
-      );
-    });
-
-    it('keeps a partial board and names the connections that it misses', async () => {
-      // Arrange
-      const { autorouter, current } = renderRouting();
-      act(() => {
-        current().setAutorouting(true);
-      });
-      await replyWithPcbs({ board: BOARD });
-      act(() => {
-        current().startAutoroute('board');
-      });
-      await settle();
-
-      // Act
-      act(() =>
-        autorouter
-          .callAt(0)
-          .resolve(
-            routed({ status: 'partial', unrouted: 3, stoppedBy: 'passes' })
-          )
-      );
-      await settle();
-
-      // Assert
-      expect(current().routedPcbs.board_routed.status).toBe('partial');
-      expect(current().routingNotices).toEqual({
-        board:
-          'board_routed.kicad_pcb is partially routed: 3 connections are still unrouted. Finish them in KiCad.',
-      });
-    });
-
-    it('reports a failure as a warning with its reason and keeps the earlier routed board', async () => {
-      // Arrange
-      const { autorouter, current } = renderRouting();
-      act(() => {
-        current().setAutorouting(true);
-      });
-      await replyWithPcbs({ board: BOARD });
-      act(() => {
-        current().startAutoroute('board');
-      });
-      await settle();
-      act(() => autorouter.callAt(0).resolve(routed()));
-      await settle();
-      const first = current().routedPcbs.board_routed;
-      act(() => {
-        current().startAutoroute('board');
-      });
-      await settle();
-
-      // Act
-      act(() =>
-        autorouter
-          .callAt(1)
-          .reject(
-            new AutorouteFailure('parse_error', 'The board cannot be read.')
-          )
-      );
-      await settle();
-
-      // Assert
-      expect(current().routingWarning).toBe(
-        'Autorouting of board failed: The board cannot be read. Your other outputs are unaffected.'
-      );
-      expect(current().error).toBeNull();
-      expect(current().routedPcbs).toEqual({ board_routed: first });
-      expect(trackEvent).toHaveBeenCalledWith('autorouting_failed', {
-        reason: 'parse_error',
-      });
-      expect(trackError).toHaveBeenCalledWith(
-        'The board cannot be read.',
-        false,
-        'autorouter',
-        'AUTOROUTING_BOARD_INVALID'
-      );
-    });
-
-    it('suggests a connection when the worker stops while the browser is offline', async () => {
-      // Arrange
-      const onLine = vi
-        .spyOn(navigator, 'onLine', 'get')
-        .mockReturnValue(false);
-      const { autorouter, current } = renderRouting();
-      act(() => {
-        current().setAutorouting(true);
-      });
-      await replyWithPcbs({ board: BOARD });
-      act(() => {
-        current().startAutoroute('board');
-      });
-      await settle();
-
-      // Act
-      act(() =>
-        autorouter
-          .callAt(0)
-          .reject(
-            new AutorouteFailure(
-              'worker_crash',
-              'The autorouter stopped unexpectedly.'
-            )
-          )
-      );
-      await settle();
-      onLine.mockRestore();
-
-      // Assert
-      expect(current().routingWarning).toContain(
-        'You appear to be offline, and the autorouter needs a connection the first time it runs.'
-      );
-    });
-
-    it('says that a board without nets has nothing to route', async () => {
-      // Arrange
-      const { autorouter, current } = renderRouting();
-      act(() => {
-        current().setAutorouting(true);
-      });
-      await replyWithPcbs({ board: BOARD });
-      act(() => {
-        current().startAutoroute('board');
-      });
-      await settle();
-      (trackError as Mock).mockClear();
-
-      // Act
-      act(() =>
-        autorouter
-          .callAt(0)
-          .reject(new AutorouteFailure('no_nets', 'The board has no nets.'))
-      );
-      await settle();
-
-      // Assert
-      expect(current().routingWarning).toBe(
-        'board has no connections left to route.'
-      );
-      expect(trackEvent).toHaveBeenCalledWith('autorouting_failed', {
-        reason: 'no_nets',
-      });
-      expect(trackError).not.toHaveBeenCalledWith(
-        expect.anything(),
-        false,
-        'autorouter',
-        expect.anything()
-      );
-    });
-
-    it('clears the warning when the user closes it, and when the board routes again', async () => {
-      // Arrange
-      const { autorouter, current } = renderRouting();
-      act(() => {
-        current().setAutorouting(true);
-      });
-      await replyWithPcbs({ board: BOARD });
-      act(() => {
-        current().startAutoroute('board');
-      });
-      await settle();
-      act(() => autorouter.callAt(0).resolve(routed({ pcb: BOARD })));
-      await settle();
-
-      // Act
-      act(() => {
-        current().startAutoroute('board');
-      });
-      const warningWhileRouting = current().routingWarning;
-      act(() => autorouter.calls.at(-1)?.resolve(routed({ pcb: BOARD })));
-      await settle();
-      act(() => {
-        current().clearRoutingWarning();
-      });
-
-      // Assert
-      expect(warningWhileRouting).toBeNull();
-      expect(current().routingWarning).toBeNull();
     });
 
     it('lets a generation run without stopping a board that is routing', async () => {
@@ -4388,77 +3698,33 @@ pcbs:
         current().setAutorouting(true);
       });
       await replyWithPcbs({ board: BOARD });
-      act(() => {
-        current().startAutoroute('board');
-      });
-      await settle();
+      start('board', { board: BOARD });
 
       // Act
-      act(() => {
-        current().generateNow(mockConfig, [], {
-          pointsonly: false,
-          isManual: true,
-        });
-      });
-      await replyWithPcbs({ board: CHANGED_BOARD });
+      await generate(current(), { board: CHANGED_BOARD });
       act(() => {
         setPanels({ showSettings: true });
       });
       act(() => {
         setPanels({ showSettings: false });
       });
-      const signal = autorouter.callAt(0).options.signal;
+      const isAborted = autorouter.callAt(0).options.signal?.aborted;
       act(() => autorouter.callAt(0).resolve(routed()));
-      await settle();
+      await waitFor(() =>
+        expect(getRouting().routedPcbs.board_routed).toBeDefined()
+      );
 
       // Assert
-      expect(signal?.aborted).toBe(false);
-      expect(current().routedPcbs.board_routed.sourcePcb).toBe(BOARD);
-    });
-
-    it('routes no debug board and no board older than KiCad 8', async () => {
-      // Arrange
-      const { autorouter, current } = renderRouting();
-      act(() => {
-        current().setAutorouting(true);
-      });
-      await replyWithPcbs({ _debug: BOARD, old: KICAD5_BOARD });
-
-      // Act
-      act(() => {
-        current().startAutoroute('_debug');
-        current().startAutoroute('old');
-        current().startAutoroute('missing');
-      });
-      await settle();
-
-      // Assert
-      expect(current().routingJobs).toEqual({});
-      expect(autorouter.factory).not.toHaveBeenCalled();
+      expect(isAborted).toBe(false);
+      expect(getRouting().routedPcbs.board_routed?.sourcePcb).toBe(BOARD);
     });
 
     it('shows a routed board under a free name when a generated board takes its name', async () => {
       // Arrange
-      const { autorouter, current } = renderRouting();
-      act(() => {
-        current().setAutorouting(true);
-      });
-      await replyWithPcbs({ board: BOARD });
-      act(() => {
-        current().startAutoroute('board');
-      });
-      await settle();
-      act(() => autorouter.callAt(0).resolve(routed()));
-      await settle();
+      const { current } = await routeBoard();
 
       // Act
-      act(() => {
-        current().generateNow(mockConfig, [], {
-          pointsonly: false,
-          isManual: true,
-        });
-      });
-      await replyWithPcbs({ board: BOARD, board_routed: OTHER_BOARD });
+      await generate(current(), { board: BOARD, board_routed: OTHER_BOARD });
 
       // Assert
       expect(current().routedExposedNames).toEqual({
@@ -4468,53 +3734,15 @@ pcbs:
       expect(current().results.pcbs.board_routed_2).toBe(routed().pcb);
     });
 
-    it('deletes a routed board and frees its name, without an error', async () => {
-      // Arrange
-      const { autorouter, current } = renderRouting();
-      act(() => {
-        current().setAutorouting(true);
-      });
-      await replyWithPcbs({ board: BOARD });
-      act(() => {
-        current().startAutoroute('board');
-      });
-      await settle();
-      act(() => autorouter.callAt(0).resolve(routed()));
-      await settle();
-
-      // Act
-      act(() => {
-        current().deleteRoutedPcb('board_routed');
-      });
-      act(() => {
-        current().startAutoroute('board');
-      });
-
-      // Assert
-      expect(current().routedPcbs).toEqual({});
-      expect(current().results.pcbs).toEqual({ board: BOARD });
-      expect(Object.keys(current().routingJobs)).toEqual(['board_routed']);
-      expect(current().error).toBeNull();
-    });
-
     it('stops routing and drops the routed boards when the results are cleared', async () => {
       // Arrange
-      const { autorouter, current } = renderRouting();
-      act(() => {
-        current().setAutorouting(true);
-      });
-      await replyWithPcbs({ board: BOARD, other: OTHER_BOARD });
-      act(() => {
-        current().startAutoroute('board');
-      });
-      await settle();
-      act(() => autorouter.callAt(0).resolve(routed({ pcb: BOARD })));
-      await settle();
-      act(() => {
-        current().startAutoroute('other');
-      });
-      await settle();
-      const running = autorouter.callAt(1);
+      const pcbs = { board: BOARD, other: OTHER_BOARD, third: CHANGED_BOARD };
+      const { autorouter, current } = await routeBoard(pcbs);
+      start('third', pcbs);
+      act(() => autorouter.callAt(1).resolve(routed({ pcb: CHANGED_BOARD })));
+      await waitFor(() => expect(getNotifications()).toHaveLength(1));
+      start('other', pcbs);
+      const running = autorouter.callAt(2);
 
       // Act
       act(() => {
@@ -4525,46 +3753,30 @@ pcbs:
 
       // Assert
       expect(running.options.signal?.aborted).toBe(true);
-      expect(current().routingJobs).toEqual({});
-      expect(current().routedPcbs).toEqual({});
-      expect(current().routingWarning).toBeNull();
+      expect(getRouting().routingJobs).toEqual({});
+      expect(getRouting().routedPcbs).toEqual({});
+      expect(getNotifications()).toEqual([]);
     });
 
     it('stops routing and drops the routed boards when autorouting is turned off', async () => {
       // Arrange
-      const { autorouter, current } = renderRouting();
-      act(() => {
-        current().setAutorouting(true);
-      });
-      await replyWithPcbs({ board: BOARD, other: OTHER_BOARD });
-      act(() => {
-        current().startAutoroute('board');
-      });
-      await settle();
-      act(() => autorouter.callAt(0).resolve(routed()));
-      await settle();
-      act(() => {
-        current().startAutoroute('other');
-      });
-      await settle();
+      const pcbs = { board: BOARD, other: OTHER_BOARD };
+      const { autorouter, current } = await routeBoard(pcbs);
+      start('other', pcbs);
 
       // Act
       act(() => {
         current().setAutorouting(false);
       });
-      act(() => {
-        current().startAutoroute('other');
-      });
+      start('other', pcbs);
       await settle();
 
       // Assert
+      expect(autorouter.calls).toHaveLength(2);
       expect(autorouter.callAt(1).options.signal?.aborted).toBe(true);
-      expect(current().routedPcbs).toEqual({});
-      expect(current().routingJobs).toEqual({});
-      expect(current().results.pcbs).toEqual({
-        board: BOARD,
-        other: OTHER_BOARD,
-      });
+      expect(getRouting().routedPcbs).toEqual({});
+      expect(getRouting().routingJobs).toEqual({});
+      expect(current().results.pcbs).toEqual(pcbs);
     });
 
     it('starts no new Ergogen worker while boards route', async () => {
@@ -4577,12 +3789,11 @@ pcbs:
       const workersBefore = mockCreateErgogenWorker.mock.calls.length;
 
       // Act
-      act(() => {
-        current().startAutoroute('board');
-      });
-      await settle();
+      start('board', { board: BOARD });
       act(() => autorouter.callAt(0).resolve(routed()));
-      await settle();
+      await waitFor(() =>
+        expect(getRouting().routedPcbs.board_routed).toBeDefined()
+      );
 
       // Assert
       expect(mockCreateErgogenWorker.mock.calls.length).toBe(workersBefore);
@@ -4596,10 +3807,7 @@ pcbs:
         current().setAutorouting(true);
       });
       await replyWithPcbs({ board: BOARD });
-      act(() => {
-        current().startAutoroute('board');
-      });
-      await settle();
+      start('board', { board: BOARD });
 
       // Act
       view.unmount();
