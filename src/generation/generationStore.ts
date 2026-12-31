@@ -211,10 +211,13 @@ const handleAnswer = (
     });
   }
   if (!results) return;
+  // Saving the image stores every configuration, which is no part of the
+  // generation.
+  const durationMs = performance.now() - startedAt;
   if (generation.targetConfigId) {
     saveImageOf(generation.targetConfigId, results);
   }
-  onCompleted(generation, results, performance.now() - startedAt);
+  onCompleted(generation, results, durationMs);
 };
 
 /**
@@ -250,9 +253,9 @@ export const startGeneration = (
     return;
   }
 
-  const startedAt = performance.now();
   const parsedConfig = parseConfig(targetInput);
   clearGenerationNotifications();
+  const startedAt = performance.now();
   notify('deprecationWarning', checkForDeprecationWarnings(parsedConfig));
   notify('skippedWarning', getSkippedInjectionsWarning(injectionInput));
 

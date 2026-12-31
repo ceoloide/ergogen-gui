@@ -1,4 +1,5 @@
 // @vitest-environment node
+import yaml from 'js-yaml';
 import type { Mock } from 'vitest';
 import {
   dispatchConfigs,
@@ -152,6 +153,31 @@ describe('a request', () => {
       expect.objectContaining({ isManual: false }),
       outputs,
       expect.any(Number)
+    );
+  });
+
+  it('is timed without the parse of its text and the save of its image', async () => {
+    let now = 1000;
+    vi.spyOn(performance, 'now').mockImplementation(() => now);
+    const { load } = yaml;
+    vi.spyOn(yaml, 'load').mockImplementation((text) => {
+      now += 20;
+      return load(text);
+    });
+    vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
+      now += 50;
+    });
+    connectGeneration();
+
+    const requestId = generate();
+    now += 300;
+    await succeed(requestId);
+
+    expect(now).toBe(1370);
+    expect(handlers.onCompleted).toHaveBeenCalledExactlyOnceWith(
+      expect.anything(),
+      outputs,
+      300
     );
   });
 
