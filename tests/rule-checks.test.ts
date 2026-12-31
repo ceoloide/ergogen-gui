@@ -13,6 +13,9 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ESLint } from 'eslint';
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { clearGitRepositoryEnv } from './git-env';
+
+clearGitRepositoryEnv();
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 

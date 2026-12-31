@@ -26,6 +26,9 @@ import {
 } from '../scripts/ci/validate-changed.mts';
 import { lintSteps } from '../scripts/ci/lint.mts';
 import { defined } from './defined';
+import { clearGitRepositoryEnv } from './git-env';
+
+clearGitRepositoryEnv();
 
 const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const script = join(projectRoot, 'scripts/ci/validate-changed.mts');

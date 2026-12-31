@@ -5,11 +5,13 @@
     "prettier --write --ignore-unknown",
     "node scripts/ci/lint-shell.mts"
   ],
-  "src/**/*.{ts,tsx}": ["vitest related --run --passWithNoTests"],
+  "src/**/*.{ts,tsx}": [
+    "sh scripts/ci/without-git-env.sh vitest related --run --passWithNoTests"
+  ],
   ".github/workflows/*.{yml,yaml}": [
     "actionlint -shellcheck=shellcheck -pyflakes=",
     "zizmor --offline",
-    "vitest run tests/workflow-security.test.ts"
+    "sh scripts/ci/without-git-env.sh vitest run tests/workflow-security.test.ts"
   ],
   ".github/dependabot.yml": ["zizmor --offline"]
 }

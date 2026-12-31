@@ -148,6 +148,12 @@ check types, and `pnpm validate:fast` runs each of them as a stage. Husky and
 commit message as [Commit messages](#commit-messages) describes, and GitHub
 enforces full validation on pull requests.
 
+Git sets variables such as `GIT_DIR` and `GIT_INDEX_FILE` for a hook, and they
+outrank the working directory. So `.lintstagedrc.json` starts each test command
+through `scripts/ci/without-git-env.sh`, and a test file that runs Git calls
+`clearGitRepositoryEnv()` from `tests/git-env.ts`, unless it gives Git an
+environment of its own.
+
 Prettier checks every file it can parse, except those that `.gitignore` and
 `.prettierignore` list. ESLint checks every JavaScript and TypeScript file,
 except those in the `ignores` of `eslint.config.mjs`.

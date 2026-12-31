@@ -19,6 +19,9 @@ import {
   describeDifference,
 } from '../scripts/ci/check-reproducible-build.mts';
 import { defined } from './defined';
+import { clearGitRepositoryEnv } from './git-env';
+
+clearGitRepositoryEnv();
 
 const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const script = join(projectRoot, 'scripts/ci/check-reproducible-build.mts');
