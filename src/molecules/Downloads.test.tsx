@@ -10,6 +10,8 @@ import {
   serializeAutoroutingSettings,
 } from '../utils/jlcpcbRules';
 import { dispatchConfigs } from '../configs/configsStore';
+import { initialRoutingState } from '../routing/routingReducer';
+import * as routingStore from '../routing/routingStore';
 import { setSetting } from '../settings/settingsStore';
 
 // Mock the worker factory to prevent worker creation in tests
@@ -112,12 +114,7 @@ describe('Downloads', () => {
       resultsVersion: 1,
       setResultsVersion: vi.fn(),
       isGenerating: false,
-      routedPcbs: {},
       routedExposedNames: {},
-      routingJobs: {},
-      startAutoroute: vi.fn(),
-      cancelAutoroute: vi.fn(),
-      deleteRoutedPcb: vi.fn(),
     };
   };
 
@@ -270,7 +267,20 @@ describe('Downloads', () => {
       ...overrides,
     });
 
-    /** A context with autorouting on, whose results merge `routedPcbs` like the real one. */
+    beforeEach(() => {
+      vi.spyOn(routingStore, 'startAutoroute').mockReturnValue();
+      vi.spyOn(routingStore, 'cancelAutoroute').mockReturnValue();
+      vi.spyOn(routingStore, 'deleteRoutedPcb').mockReturnValue();
+    });
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    /**
+     * A context with autorouting on, whose results merge `routedPcbs` like the
+     * real one. Also gives the routing store the boards and the jobs.
+     */
     const routingContext = ({
       pcbs,
       routedPcbs = {},
@@ -288,14 +298,17 @@ describe('Downloads', () => {
         { pcbs },
         routedPcbs
       );
+      vi.spyOn(routingStore, 'getRouting').mockReturnValue({
+        ...initialRoutingState,
+        routedPcbs,
+        routingJobs,
+      });
       return {
         ...createMockContext(debug, false, results, {
           kicanvasPreview: true,
           autorouting,
         }),
-        routedPcbs,
         routedExposedNames,
-        routingJobs,
       };
     };
 
@@ -396,9 +409,9 @@ describe('Downloads', () => {
       );
 
       // Assert
-      expect(mockState.mockContext.startAutoroute).toHaveBeenCalledWith(
-        'board'
-      );
+      expect(routingStore.startAutoroute).toHaveBeenCalledWith('board', {
+        board: BOARD,
+      });
     });
 
     it('gives no Autoroute button to debug boards or boards named _routed, and disables it for KiCad 5', () => {
@@ -448,9 +461,7 @@ describe('Downloads', () => {
           'Routing board_routed.kicad_pcb'
         )
       ).toBeVisible();
-      expect(mockState.mockContext.cancelAutoroute).toHaveBeenCalledWith(
-        'board_routed'
-      );
+      expect(routingStore.cancelAutoroute).toHaveBeenCalledWith('board_routed');
       const autoroute = screen.getByRole('button', {
         name: 'Autoroute board.kicad_pcb',
       });
@@ -579,9 +590,9 @@ describe('Downloads', () => {
         expect(
           screen.getByRole('button', { name: 'Delete board_routed.kicad_pcb' })
         ).toBeEnabled();
-        expect(mockState.mockContext.startAutoroute).toHaveBeenCalledWith(
-          'board'
-        );
+        expect(routingStore.startAutoroute).toHaveBeenCalledWith('board', {
+          board,
+        });
         expect(
           screen.getByRole('button', {
             name: 'Why board_routed.kicad_pcb is out of date',
@@ -649,9 +660,7 @@ describe('Downloads', () => {
       );
 
       // Assert
-      expect(mockState.mockContext.deleteRoutedPcb).toHaveBeenCalledWith(
-        'board_routed'
-      );
+      expect(routingStore.deleteRoutedPcb).toHaveBeenCalledWith('board_routed');
       expect(
         screen.queryByRole('button', { name: 'Refresh board_routed.kicad_pcb' })
       ).not.toBeInTheDocument();
@@ -739,9 +748,10 @@ describe('Downloads', () => {
         'board_routed_2.kicad_pcb',
         'board_routed.kicad_pcb',
       ]);
-      expect(mockState.mockContext.startAutoroute).toHaveBeenCalledWith(
-        'board'
-      );
+      expect(routingStore.startAutoroute).toHaveBeenCalledWith('board', {
+        board: CHANGED_BOARD,
+        board_routed: BOARD,
+      });
     });
 
     it('keeps a pending board apart from a generated board of the same name, and turns it into the routed board in place', () => {

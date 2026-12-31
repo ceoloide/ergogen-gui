@@ -7,9 +7,15 @@ import { updateRealtimeConfigInput } from './configs/configsStore';
 import { useConfigContext } from './context/ConfigContext';
 import { saveStoredConfigs } from './storage/configStorage';
 import { setPanels } from './panels/panelStore';
+import {
+  connectRouting,
+  getRouting,
+  startAutoroute,
+} from './routing/routingStore';
 import { getSetting, setSetting } from './settings/settingsStore';
 import { useHotkeys } from 'react-hotkeys-hook';
 import { DEFAULT_AUTOROUTING_SETTINGS } from './utils/jlcpcbRules';
+import { BOARD, createFakeAutorouter } from '../tests/fakeAutorouter';
 
 vi.mock('./context/ConfigContext', () => ({
   useConfigContext: vi.fn(),
@@ -615,7 +621,6 @@ describe('Ergogen autorouting', () => {
     injectionInput: [],
     isGenerating: false,
     isJscadConverting: false,
-    isRouting: false,
     setAutorouting: vi.fn(),
     generateNow: vi.fn().mockResolvedValue(undefined),
   };
@@ -698,10 +703,11 @@ describe('Ergogen autorouting', () => {
     const results = { pcbs: { board: 'pcb', board_routed: ROUTED_BOARD } };
     (useConfigContext as Mock).mockReturnValue({
       ...autoroutingContext,
-      isRouting: true,
       results,
     });
     setSetting('autorouting', true);
+    connectRouting(createFakeAutorouter().factory);
+    startAutoroute('board', { board: BOARD });
     setPanels({ showConfig: false });
     render(<Ergogen />);
     // Only the phone layout shows this button, so CSS hides it here.
@@ -713,6 +719,7 @@ describe('Ergogen autorouting', () => {
     fireEvent.click(archive);
 
     // Assert
+    expect(getRouting().routingJobs.board_routed?.state).toBe('routing');
     expect(archive).toBeEnabled();
     expect(mockCreateZip).toHaveBeenCalledWith(
       results,

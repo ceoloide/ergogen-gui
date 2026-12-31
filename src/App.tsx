@@ -14,6 +14,7 @@ import {
 } from './context/ConfigContext';
 import { getConfigs } from './configs/configsStore';
 import { useConfigs } from './configs/useConfigs';
+import { useRouting } from './routing/useRouting';
 import { setPanels } from './panels/panelStore';
 import { usePanels } from './panels/usePanels';
 import { useSetting } from './settings/useSetting';
@@ -698,6 +699,7 @@ const BulkDownloadPanel = () => {
   const [stlPreview] = useSetting('stlPreview');
   const [autorouting] = useSetting('autorouting');
   const [autoroutingSettings] = useSetting('autoroutingSettings');
+  const routedPcbs = useRouting((state) => state.routedPcbs);
   if (!configContext || !isOpen) return null;
 
   return (
@@ -710,7 +712,7 @@ const BulkDownloadPanel = () => {
       autorouting={autorouting}
       isPreview={isPreview}
       activeConfigId={activeConfigId ?? undefined}
-      routedPcbs={configContext.routedPcbs}
+      routedPcbs={routedPcbs}
       autoroutingSettings={autoroutingSettings}
       onClose={() => setPanels({ isBulkDownloadOpen: false })}
       data-testid="bulk-download-dialog"

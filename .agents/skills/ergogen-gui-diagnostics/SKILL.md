@@ -184,9 +184,10 @@ archive without a configuration.
 
 `autorouteFailureCode` in `src/workers/autorouter.ts` gives this code to an
 `AutorouteFailure` with the reason `unsupported_board` or `parse_error`.
-`ConfigContext` and `src/workers/bulkExport.ts` report it. The board or the extra
-rules are at fault, so read the `Error` line. If KiCad 8 opens the board without
-an error, the defect is in `@ceoloide/ergogen-autorouter`.
+`src/routing/routingStore.ts` and `src/workers/bulkExport.ts` report it. The
+board or the extra rules are at fault, so read the `Error` line. If KiCad 8
+opens the board without an error, the defect is in
+`@ceoloide/ergogen-autorouter`.
 
 To reproduce the error, route a PCB with the template `kicad5`, or enter extra
 rules that are not JSON in the settings.

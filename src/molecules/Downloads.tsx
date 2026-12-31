@@ -4,6 +4,13 @@ import yaml from 'js-yaml';
 import styled from 'styled-components';
 import { useConfigs } from '../configs/useConfigs';
 import { useConfigContext } from '../context/ConfigContext';
+import type { RoutingState } from '../routing/routingReducer';
+import {
+  cancelAutoroute,
+  deleteRoutedPcb,
+  startAutoroute,
+} from '../routing/routingStore';
+import { useRouting } from '../routing/useRouting';
 import { Dispatch, SetStateAction } from 'react';
 import type { Settings } from '../settings/settingsRegistry';
 import { useSetting } from '../settings/useSetting';
@@ -143,6 +150,8 @@ const Downloads = ({
   const [kicanvasPreview] = useSetting('kicanvasPreview');
   const [autorouting] = useSetting('autorouting');
   const [autoroutingSettings] = useSetting('autoroutingSettings');
+  const routedPcbs = useRouting((state) => state.routedPcbs);
+  const routingJobs = useRouting((state) => state.routingJobs);
   if (!configContext) return null;
 
   const { results } = configContext;
@@ -293,6 +302,7 @@ const Downloads = ({
     downloads.push(
       ...routingDownloads(
         configContext,
+        { routedPcbs, routingJobs },
         { debug, autoroutingSettings },
         pcbDownload
       )
@@ -365,22 +375,18 @@ const routedRowKey = (routedName: string) => `routed:${routedName}.kicad_pcb`;
  * of date; with Debug on, the DSN and the SES that made it follow it.
  */
 const routingDownloads = (
-  configContext: NonNullable<ReturnType<typeof useConfigContext>>,
+  {
+    results,
+    hasRawResults,
+    routedExposedNames,
+  }: NonNullable<ReturnType<typeof useConfigContext>>,
+  { routedPcbs, routingJobs }: Pick<RoutingState, 'routedPcbs' | 'routingJobs'>,
   {
     debug,
     autoroutingSettings,
   }: Pick<Settings, 'debug' | 'autoroutingSettings'>,
   pcbDownload: (name: string, pcb: string) => DownloadObj
 ): DownloadObj[] => {
-  const {
-    results,
-    routedPcbs,
-    routedExposedNames,
-    routingJobs,
-    startAutoroute,
-    cancelAutoroute,
-    deleteRoutedPcb,
-  } = configContext;
   const routedNameOf = new Map(
     Object.entries(routedExposedNames).map(([routedName, exposedName]) => [
       exposedName,
@@ -421,7 +427,7 @@ const routingDownloads = (
           ? pcbDownload(name, pcb)
           : {
               ...pcbDownload(name, pcb),
-              onAutoroute: () => startAutoroute(name),
+              onAutoroute: () => startAutoroute(name, rawPcbs),
               autorouteDisabled:
                 eligibility === 'unsupported'
                   ? 'unsupported'
@@ -451,7 +457,7 @@ const routingDownloads = (
     if (!entry) continue;
     const freshness = routedFreshness(
       entry,
-      configContext.hasRawResults ? rawPcbs : undefined,
+      hasRawResults ? rawPcbs : undefined,
       settingsKey
     );
     const outOfDate = freshness === 'fresh' ? undefined : freshness;
@@ -460,7 +466,7 @@ const routingDownloads = (
       freshness: outOfDate,
       onRefresh:
         freshness === 'stale' && rawPcbs[entry.sourceName]
-          ? () => startAutoroute(entry.sourceName)
+          ? () => startAutoroute(entry.sourceName, rawPcbs)
           : undefined,
       onDelete: () => deleteRoutedPcb(routedName),
     });
