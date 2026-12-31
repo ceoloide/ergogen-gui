@@ -36,7 +36,7 @@ PCB, or as a 3D model.
 - Choose the name of an output in Outputs, such as `board.dxf`.
 - Choose `Show settings panel`, then turn on `Debug` to list the debug files
   in Outputs. Turn `KiCad Preview` and `STL Preview` on or off under
-  `Previews (Experimental)`.
+  `Previews`.
 - At widths below 640 px, choose the button `Show outputs panel`, which shows
   `Outputs`, in the bar above the editor. The bar then has the button
   `Show downloads panel` or `Hide downloads panel`, which shows or hides

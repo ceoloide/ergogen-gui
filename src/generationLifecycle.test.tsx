@@ -222,7 +222,7 @@ describe('generation lifecycle', () => {
     const workerBeforeSettings = currentErgogenWorker();
 
     fireEvent.click(screen.getByLabelText('Show settings panel'));
-    fireEvent.click(screen.getByLabelText('Enable STL preview (experimental)'));
+    fireEvent.click(screen.getByLabelText('Enable STL preview'));
     fireEvent.click(screen.getByLabelText('Hide settings panel'));
     await waitPastAutoGeneration();
 
