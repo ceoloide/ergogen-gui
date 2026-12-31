@@ -23,7 +23,7 @@ the analytics parameters, and how to add a code.
 
 ## `GENERATION_WORKER_FAILED`
 
-`startErgogenWorker` in `src/context/ConfigContext.tsx` reports this code from
+`startWorker` in `src/generation/generationStore.ts` reports this code from
 the `error` event of the `Worker` that `createErgogenWorker` in
 `src/workers/workerFactory.ts` creates. The browser fires that event in two
 cases:
@@ -114,7 +114,7 @@ turned off, or throw from `SceneContent` in a local change.
 ## `CONFIG_INVALID`
 
 `src/workers/ergogen.worker.ts` posts this code when `ergogen.process` throws.
-`ConfigContext` shows the message under the editor and reports the code. The
+`src/generation` shows the message under the editor and reports the code. The
 share dialog and `src/workers/bulkExport.ts` report it for their own
 generations. The configuration is at fault, not the app, so fix
 the configuration as the message says. A message that starts with

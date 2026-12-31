@@ -11,10 +11,7 @@ import React, {
 } from 'react';
 import yaml from 'js-yaml';
 import debounce from 'lodash.debounce';
-import {
-  createErgogenWorker,
-  createJscadWorker,
-} from '../workers/workerFactory';
+import { createJscadWorker } from '../workers/workerFactory';
 import { trackEvent, initAnalytics, trackError } from '../utils/analytics';
 import { reportRejection } from '../utils/reportRejection';
 import { diagnosticCatalog, type DiagnosticCode } from '../diagnostics/catalog';
@@ -25,11 +22,7 @@ import {
 import { useInjectionConflictResolution } from '../hooks/useInjectionConflictResolution';
 import { useConfigLoader } from '../hooks/useConfigLoader';
 import { messageOf } from '../notifications/notificationQueue';
-import {
-  clearGenerationNotifications,
-  dismiss,
-  notify,
-} from '../notifications/notificationStore';
+import { dismiss, notify } from '../notifications/notificationStore';
 import { useNotifications } from '../notifications/useNotifications';
 import { usePanels } from '../panels/usePanels';
 import { getSetting, setSetting } from '../settings/settingsStore';
@@ -39,10 +32,28 @@ import {
   dispatchConfigs,
   getConfigs,
   pruneConfigBackups,
-  savePreviewSvg,
   upgradeStoredConfigs,
 } from '../configs/configsStore';
 import { useConfigs } from '../configs/useConfigs';
+import {
+  isConverting,
+  isGenerating as isGeneratingIn,
+} from '../generation/generationReducer';
+import {
+  clearGeneration,
+  connectGeneration,
+  failConverter,
+  finishConversion,
+  getErgogenClient,
+  getGeneration,
+  restartGenerationWorker,
+  saveImageOf,
+  setGenerating,
+  setResultsVersion as changeResultsVersion,
+  startConversion,
+  startGeneration,
+} from '../generation/generationStore';
+import { useGeneration } from '../generation/useGeneration';
 import {
   connectRouting,
   getRouting,
@@ -52,19 +63,8 @@ import {
 } from '../routing/routingStore';
 import { useRoutedResults } from '../routing/useRouting';
 import { repositoryParameter } from '../utils/repositoryUrl';
-import type {
-  WorkerRequest as ErgogenWorkerRequest,
-  WorkerResponse as ErgogenWorkerResponse,
-} from '../workers/ergogen.worker.types';
 import {
-  beginGeneration,
-  buildRequestKey,
-  createGenerationSession,
-  failActiveGeneration,
-  invalidateSession,
   isActiveJscadVersion,
-  settleGeneration,
-  shouldSkipRequest,
   type ActiveGeneration,
 } from '../utils/generationSession';
 import type {
@@ -73,18 +73,11 @@ import type {
 } from '../workers/jscad.worker.types';
 import {
   createVersionedWorkerClient,
-  createWorkerClient,
   WorkerRequestError,
 } from '../workers/workerClient';
 import { deleteConfigRoutedPcbs, saveRoutedPcbs } from '../utils/routedStorage';
 
 import { ANALYTICS_DEBOUNCE_DELAY } from './constants';
-import {
-  filterInjectionsByFeatureFlags,
-  getSkippedInjectionsWarning,
-  checkForDeprecationWarnings,
-  preparePreviewConfig,
-} from '../utils/generationHelpers';
 import type { ConflictResolutionStrategy } from '../utils/injections';
 import { valueOrThrow } from '../storage/browserStorage';
 import {
@@ -211,9 +204,6 @@ type ProcessOptions = {
  */
 const ConfigContext = createContext<ContextProps | null>(null);
 
-type ErgogenClient = ReturnType<
-  typeof createWorkerClient<ErgogenWorkerRequest, ErgogenWorkerResponse>
->;
 type JscadClient = ReturnType<
   typeof createVersionedWorkerClient<JscadWorkerRequest, JscadWorkerResponse>
 >;
@@ -235,6 +225,20 @@ const clearSkippedWarning = () => dismiss('skippedWarning');
 const setInfo = (message: string | null) => notify('info', message);
 const clearInfo = () => dismiss('info');
 
+// The setters of the context that change the store of src/generation.
+const setIsGenerating: ContextProps['setIsGenerating'] = (update) =>
+  setGenerating(
+    typeof update === 'function'
+      ? update(isGeneratingIn(getGeneration()))
+      : update
+  );
+const setResultsVersion: ContextProps['setResultsVersion'] = (update) =>
+  changeResultsVersion(
+    typeof update === 'function'
+      ? update(getGeneration().resultsVersion)
+      : update
+  );
+
 /** Changes the setting, and shows or drops the routed boards. */
 const setAutorouting = (enabled: boolean) => {
   setSetting('autorouting', enabled);
@@ -249,38 +253,6 @@ const setAutorouting = (enabled: boolean) => {
  */
 const showAddressError = (message: string) =>
   notify('error', message, { sticky: true });
-
-const formatPreviewSvg = (svgContent: unknown): string | undefined => {
-  if (!svgContent) return undefined;
-
-  let content: string = '';
-  if (typeof svgContent === 'string') {
-    content = svgContent;
-  } else if (Array.isArray(svgContent)) {
-    content = svgContent.join('');
-  } else {
-    return undefined;
-  }
-
-  content = content
-    .replace(/width="[^"]+"/, 'width="284px"')
-    .replace(/height="[^"]+"/, 'height="134px"');
-  content = content.replace(
-    /<svg/,
-    '<svg style="background-color: rgb(51,51,51);"'
-  );
-  content = content.replaceAll(/stroke="#000"/g, 'stroke="#AAA"');
-  content = content.replaceAll(/stroke:#000/g, 'stroke:#AAA');
-  return content;
-};
-
-/** Keeps the image of a saved configuration, if the results have one. */
-const saveImageOf = (configId: string, results: Results) => {
-  const formattedSvg = formatPreviewSvg(
-    results.outlines?.preview?.svg || results.demo?.svg
-  );
-  if (formattedSvg) savePreviewSvg(configId, formattedSvg);
-};
 
 /** Reports a change of the list of configurations, with their new count. */
 const trackConfigEvent = (
@@ -385,18 +357,17 @@ const ConfigContextProvider = ({
   const skippedWarning = messageOf(notifications, 'skippedWarning');
   const info = messageOf(notifications, 'info');
   // The results of the last generation, without routed boards.
-  const [rawResults, setRawResults] = useState<Results | null>(null);
+  const rawResults = useGeneration((state) => state.results);
   const { results, routedExposedNames } = useRoutedResults(rawResults);
-  const [resultsVersion, setResultsVersion] = useState<number>(0);
-  const generationSessionRef = useRef(createGenerationSession());
+  const resultsVersion = useGeneration((state) => state.resultsVersion);
+  const isGenerating = useGeneration(isGeneratingIn);
+  const isJscadConverting = useGeneration(isConverting);
+  const workerReady = useGeneration((state) => state.isWorkerReady);
   const processInputRef = useRef<{ cancel: () => void } | null>(null);
 
   const clearResults = useCallback(() => {
     processInputRef.current?.cancel();
-    invalidateSession(generationSessionRef.current);
-    setRawResults(null);
-    setIsGenerating(false);
-    setIsJscadConverting(false);
+    clearGeneration();
     resetRouting();
   }, []);
 
@@ -443,17 +414,12 @@ const ConfigContextProvider = ({
   }, [sendUsageMetrics]);
 
   const showSettings = usePanels((panels) => panels.showSettings);
-  const [isGenerating, setIsGenerating] = useState<boolean>(false);
-  const [workerReady, setWorkerReady] = useState<boolean>(false);
 
-  // The clients of the workers that run
-  const ergogenClientRef = useRef<ErgogenClient | null>(null);
+  // The client of the STL worker that runs
   const jscadClientRef = useRef<JscadClient | null>(null);
   const jscadWorkerFailedRef = useRef<boolean>(false);
 
-  const [isJscadConverting, setIsJscadConverting] = useState<boolean>(false);
   const isInitialMountRef = useRef<boolean>(true);
-  const generationStartTimeRef = useRef<number | null>(null);
 
   // Effect to prune deleted configs on load
   useEffect(() => {
@@ -475,7 +441,7 @@ const ConfigContextProvider = ({
    */
   const handleJscadAnswer = useCallback(
     (configVersion: number, response: JscadWorkerResponse) => {
-      if (!isActiveJscadVersion(generationSessionRef.current, configVersion)) {
+      if (!isActiveJscadVersion(getGeneration(), configVersion)) {
         return;
       }
 
@@ -486,13 +452,9 @@ const ConfigContextProvider = ({
           'jscad_worker',
           'STL_CONVERSION_FAILED'
         );
-        setIsJscadConverting(false);
-        setIsGenerating(false);
+        finishConversion(configVersion);
       } else if (response.results) {
-        setRawResults(response.results);
-        setResultsVersion((v) => v + 1);
-        setIsJscadConverting(false);
-        setIsGenerating(false);
+        finishConversion(configVersion, response.results);
       }
     },
     []
@@ -515,8 +477,7 @@ const ConfigContextProvider = ({
         client.dispose();
         jscadClientRef.current = null;
         jscadWorkerFailedRef.current = true;
-        setIsJscadConverting(false);
-        setIsGenerating(false);
+        failConverter();
         trackError(
           message || 'Worker crash',
           false,
@@ -530,55 +491,26 @@ const ConfigContextProvider = ({
     return client;
   }, []);
 
-  /**
-   * Handles the answer of the Ergogen worker for a generation: shows its
-   * outputs and converts their cases to STL, or reports why it failed.
-   */
-  const handleErgogenAnswer = useCallback(
-    (generation: ActiveGeneration, response: ErgogenWorkerResponse) => {
-      const session = generationSessionRef.current;
-      if (!settleGeneration(session, generation, response.type === 'success')) {
-        return;
-      }
+  /** Reports a generation that failed. */
+  const handleFailed = useCallback(
+    (generation: ActiveGeneration, code: DiagnosticCode) => {
+      queueGenerationEvent(
+        'generation_failed',
+        {
+          error_code: code,
+          error_kind: diagnosticCatalog[code].kind,
+          stored_configs_count: getConfigs().configs.length,
+          trigger: generation.isManual ? 'manual' : 'auto',
+        },
+        generation.isManual
+      );
+    },
+    [queueGenerationEvent]
+  );
 
-      if (response.type === 'error') {
-        const errorMsg = response.error || 'Unknown worker error';
-        const errorCode = response.code;
-        trackError(errorMsg, false, 'ergogen_worker', errorCode);
-        setError(errorMsg);
-        setIsGenerating(false);
-        setIsJscadConverting(false);
-        queueGenerationEvent(
-          'generation_failed',
-          {
-            error_code: errorCode,
-            error_kind: diagnosticCatalog[errorCode].kind,
-            stored_configs_count: getConfigs().configs.length,
-            trigger: generation.isManual ? 'manual' : 'auto',
-          },
-          generation.isManual
-        );
-        return;
-      }
-
-      if (response.warnings && response.warnings.length > 0) {
-        // Shown below the warning about the configuration, if it has one.
-        notify('deprecationWarning', response.warnings.join('\n'), {
-          topic: 'engine',
-        });
-      }
-
-      if (!response.results) {
-        setIsJscadConverting(false);
-        setIsGenerating(false);
-        return;
-      }
-
-      const newResults = response.results as Results;
-
-      const duration = generationStartTimeRef.current
-        ? performance.now() - generationStartTimeRef.current
-        : 0;
+  /** Reports the outputs of a generation, and converts their cases to STL. */
+  const handleCompleted = useCallback(
+    (generation: ActiveGeneration, newResults: Results, duration: number) => {
       queueGenerationEvent(
         'generation_completed',
         {
@@ -631,12 +563,6 @@ const ConfigContextProvider = ({
         );
       }
 
-      if (generation.targetConfigId) {
-        saveImageOf(generation.targetConfigId, newResults);
-      }
-
-      let willConvertStl = false;
-
       if (
         getSetting('stlPreview') &&
         newResults.cases &&
@@ -653,99 +579,38 @@ const ConfigContextProvider = ({
           jscadClientRef.current ??
           (jscadWorkerFailedRef.current ? startJscadWorker() : null);
         if (jscadClient) {
-          willConvertStl = true;
-          setIsJscadConverting(true);
           const { version } = generation;
           const conversion = jscadClient.request(
             { type: 'batch_jscad_to_stl', results: newResults },
             { configVersion: version }
           );
-          session.cancelRequest = conversion.cancel;
+          startConversion(version, conversion.cancel);
           void conversion.response.then(
             (answer) => handleJscadAnswer(version, answer),
             ignoreUnanswered
           );
         }
       }
-
-      setRawResults(newResults);
-      setResultsVersion((v) => v + 1);
-
-      if (!willConvertStl) {
-        setIsJscadConverting(false);
-        setIsGenerating(false);
-      }
     },
     [queueGenerationEvent, startJscadWorker, handleJscadAnswer]
   );
-
-  const startErgogenWorker = useCallback((): ErgogenClient | null => {
-    if (ergogenClientRef.current) {
-      ergogenClientRef.current.dispose();
-      ergogenClientRef.current = null;
-      setWorkerReady(false);
-    }
-
-    const worker = createErgogenWorker();
-    if (!worker) {
-      setWorkerReady(false);
-      trackError(
-        'The browser cannot start a worker',
-        false,
-        'ergogen_worker',
-        'GENERATION_WORKER_FAILED'
-      );
-      return null;
-    }
-    // The worker's own onerror handles errors once its script has started,
-    // so this fires only when the script failed to load or start. Such a
-    // worker never answers, so drop it and let runGeneration start another.
-    const client: ErgogenClient = createWorkerClient(
-      worker,
-      'ergogen-generate-',
-      (message) => {
-        client.dispose();
-        ergogenClientRef.current = null;
-        setWorkerReady(false);
-        failActiveGeneration(generationSessionRef.current);
-        setError(message || 'Ergogen worker error');
-        setIsGenerating(false);
-        setIsJscadConverting(false);
-        trackError(
-          message || 'Worker crash',
-          false,
-          'ergogen_worker',
-          'GENERATION_WORKER_FAILED'
-        );
-      }
-    );
-    ergogenClientRef.current = client;
-    setWorkerReady(true);
-    return client;
-  }, []);
 
   /**
    * Effect to initialize and terminate workers.
    */
   useEffect(() => {
-    if (!ergogenClientRef.current) {
-      startErgogenWorker();
-    }
+    const disconnect = connectGeneration();
 
     if (!jscadClientRef.current) {
       startJscadWorker();
     }
 
     return () => {
-      if (ergogenClientRef.current) {
-        ergogenClientRef.current.dispose();
-        ergogenClientRef.current = null;
-        setWorkerReady(false);
-      }
+      disconnect();
       jscadClientRef.current?.dispose();
       jscadClientRef.current = null;
     };
-  }, [startErgogenWorker, startJscadWorker]);
+  }, [startJscadWorker]);
 
   // Flush pending analytics on unmount and visibility change to hidden
   useEffect(() => {
@@ -825,151 +690,20 @@ const ConfigContextProvider = ({
     sendUsageMetrics,
   ]);
 
-  /**
-   * Parses a string as either JSON or YAML.
-   */
-  const parseConfig = useCallback(
-    (inputString: string): [string, Record<string, unknown> | null] => {
-      let type = 'UNKNOWN';
-      let parsedConfig = null;
-
-      try {
-        parsedConfig = JSON.parse(inputString);
-        type = 'json';
-      } catch (_e: unknown) {
-        // Input is not valid JSON
-      }
-
-      try {
-        parsedConfig = yaml.load(inputString);
-        type = 'yaml';
-      } catch (_e: unknown) {
-        // Input is not valid YAML
-      }
-
-      return [type, parsedConfig];
-    },
-    []
-  );
-
-  /**
-   * The core function that runs the Ergogen generation process.
-   */
+  /** Generates with the current settings, and reports the outcome. */
   const runGeneration = useCallback(
     async (
       textInput: string | undefined,
       injectionInput: string[][] | undefined,
       options: ProcessOptions = { pointsonly: true }
-    ) => {
-      const { configInput, realtimeConfigInput } = getConfigs();
-      const targetInput =
-        textInput === undefined || textInput === configInput
-          ? realtimeConfigInput
-          : textInput;
-
-      if (!targetInput) {
-        return;
-      }
-      const inputInjection = filterInjectionsByFeatureFlags(injectionInput);
-      const requestKey = buildRequestKey(
-        targetInput,
-        inputInjection,
-        Boolean(options.pointsonly),
-        debug
-      );
-      const fullRequestKey = options.pointsonly
-        ? buildRequestKey(targetInput, inputInjection, false, debug)
-        : undefined;
-      if (
-        shouldSkipRequest(
-          generationSessionRef.current,
-          requestKey,
-          options.skipIfCurrent,
-          fullRequestKey
-        )
-      ) {
-        return;
-      }
-      const [, parsedConfig] = parseConfig(targetInput);
-
-      clearGenerationNotifications();
-      setIsJscadConverting(false);
-      setIsGenerating(true);
-      generationStartTimeRef.current = performance.now();
-
-      notify('deprecationWarning', checkForDeprecationWarnings(parsedConfig));
-      notify('skippedWarning', getSkippedInjectionsWarning(injectionInput));
-
-      const inputConfig =
-        preparePreviewConfig(parsedConfig, options.pointsonly) || targetInput;
-
-      const session = generationSessionRef.current;
-      const client = ergogenClientRef.current ?? startErgogenWorker();
-      if (!client) {
-        // startErgogenWorker reported the diagnostic.
-        failActiveGeneration(session);
-        setIsGenerating(false);
-        setIsJscadConverting(false);
-        setError('Worker not available for processing request.');
-        return;
-      }
-
-      const { isPreview, activeConfigId } = getConfigs();
-      const generation = beginGeneration(session, {
-        requestKey,
-        // The outputs of a shared preview belong to no saved configuration.
-        targetConfigId: isPreview ? null : activeConfigId,
-        isManual: Boolean(options.isManual),
-      });
-      const { response, cancel } = client.request(
-        {
-          type: 'generate',
-          inputConfig,
-          injectionInput: inputInjection,
-          options: { debug },
-        },
-        generation.isManual ? { requestIdPrefix: 'ergogen-manual-' } : {}
-      );
-      session.cancelRequest = cancel;
-
-      // The worker cannot take the request, such as when the browser cannot
-      // copy one of its values.
-      const handleUnsent = (e: unknown) => {
-        if (
-          e instanceof WorkerRequestError ||
-          !settleGeneration(session, generation, false)
-        ) {
-          return;
-        }
-        setIsGenerating(false);
-        setIsJscadConverting(false);
-        const errMsg = String(e);
-        setError(errMsg);
-        trackError(errMsg, false, 'ergogen_worker');
-        queueGenerationEvent(
-          'generation_failed',
-          {
-            error_code: 'UNCLASSIFIED' satisfies DiagnosticCode,
-            error_kind: diagnosticCatalog.UNCLASSIFIED.kind,
-            stored_configs_count: getConfigs().configs.length,
-            trigger: generation.isManual ? 'manual' : 'auto',
-          },
-          generation.isManual
-        );
-      };
-      void response.then(
-        (answer) => handleErgogenAnswer(generation, answer),
-        handleUnsent
-      );
-    },
-    [
-      parseConfig,
-      setIsGenerating,
-      debug,
-      queueGenerationEvent,
-      startErgogenWorker,
-      handleErgogenAnswer,
-    ]
+    ) =>
+      startGeneration(
+        textInput,
+        injectionInput,
+        { ...options, debug },
+        { onCompleted: handleCompleted, onFailed: handleFailed }
+      ),
+    [debug, handleCompleted, handleFailed]
   );
 
   /**
@@ -985,7 +719,7 @@ const ConfigContextProvider = ({
           injectionInput: string[][] | undefined,
           options: ProcessOptions = { pointsonly: true }
         ) => {
-          if (!ergogenClientRef.current) {
+          if (!getGeneration().isWorkerReady) {
             return;
           }
           // Caught here, because a debounced call returns the promise of the
@@ -1152,10 +886,7 @@ const ConfigContextProvider = ({
    */
   useEffect(() => {
     if (prevShowSettingsRef.current && !showSettings) {
-      invalidateSession(generationSessionRef.current);
-      setIsGenerating(false);
-      setIsJscadConverting(false);
-      startErgogenWorker();
+      restartGenerationWorker();
 
       if (configInput) {
         generateNow(configInput, injectionInput, {
@@ -1164,14 +895,7 @@ const ConfigContextProvider = ({
       }
     }
     prevShowSettingsRef.current = showSettings;
-  }, [
-    showSettings,
-    configInput,
-    injectionInput,
-    autoGen3D,
-    generateNow,
-    startErgogenWorker,
-  ]);
+  }, [showSettings, configInput, injectionInput, autoGen3D, generateNow]);
 
   /**
    * Effect to process the input configuration whenever it or the auto-generation settings change.
@@ -1206,7 +930,7 @@ const ConfigContextProvider = ({
     for (const { id, name, config } of upgradeStoredConfigs()) {
       if (id === loadGenerationConfigIdRef.current) continue;
       console.log(`Triggering background preview generation for: ${name}`);
-      const preview = ergogenClientRef.current?.request(
+      const preview = getErgogenClient()?.request(
         { type: 'generate', inputConfig: config, options: { debug: true } },
         { requestIdPrefix: `background-preview-${id}-` }
       );
@@ -1278,10 +1002,8 @@ const ConfigContextProvider = ({
       results,
       rawResults,
       resultsVersion,
-      setResultsVersion,
       routedExposedNames,
       isGenerating,
-      setIsGenerating,
       isJscadConverting,
       currentConflict,
       handleConflictResolution,
