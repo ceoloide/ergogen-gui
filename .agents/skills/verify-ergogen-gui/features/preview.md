@@ -25,7 +25,8 @@ PCB, or as a 3D model.
 - `preview-pcb` shows a PCB `<name>.kicad_pcb` in KiCanvas while
   `KiCad Preview` is on, which is the default, for a PCB in the format of
   KiCad 8 or later. It fills the panel, frames the board outline when it loads,
-  and shows the whole drawing sheet for a board without an outline.
+  and shows the whole drawing sheet for a board without an outline. It frames
+  the board again when the preview changes size, until the user pans or zooms.
 - `preview-routing` shows a routed board `<name>_routed.kicad_pcb` like any
   PCB, and with `Debug` on the files `<name>.dsn` and `<name>.ses` of the
   router as read-only text. See [Autorouting](./autorouting.md).
@@ -97,7 +98,10 @@ example, whose outline KiCanvas measures as kilometres wide, show the whole
 drawing sheet. With a case added to Tiny20, it checks that the end of the STL
 conversion keeps the PCB preview and its zoom, and that an edit that moves the
 board loads the moved board and frames it. At 360 × 732 and at 1280 × 720, it
-checks that KiCanvas fills the preview panel.
+checks that KiCanvas fills the preview panel. It also checks that the board
+stays framed when a desktop window shrinks and when a phone turns to landscape,
+and that a view that the user zoomed keeps its center and scale when the window
+grows.
 `e2e/stl-preview.spec.ts` checks `preview-stl`: the preview of the STL of a
 case draws the model, and the wheel zooms in on it. With `?debug` in the
 address, the preview shows the orientation of the camera, which a sideways

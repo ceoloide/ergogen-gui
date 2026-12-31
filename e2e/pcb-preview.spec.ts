@@ -7,16 +7,18 @@ import Tiny20 from '../src/examples/tiny20';
 import { CONFIG_LOCAL_STORAGE_KEY } from '../src/storage/keys';
 
 type Box = { x: number; y: number; w: number; h: number };
-type Framing = { camera: Box; board: Box; sheet: Box };
+type Size = { w: number; h: number };
+type Framing = { camera: Box; board: Box; sheet: Box; canvas: Size };
 
 /**
  * Waits for the KiCanvas board viewer of the PCB preview to load a board, and
  * reads from it the part of the world that the camera shows, the box of the
- * Edge.Cuts outline, and the box of the drawing sheet. One evaluation finds
- * the viewer and reads it, so a preview that remounts between two reads
- * cannot make the read fail. Given an element, it reads only the viewer inside
- * that element. These are internals of the vendored KiCanvas bundle, so a
- * KiCanvas update that renames them fails this test.
+ * Edge.Cuts outline, the box of the drawing sheet, and the size of the canvas
+ * in CSS pixels that the camera uses. One evaluation finds the viewer and
+ * reads it, so a preview that remounts between two reads cannot make the read
+ * fail. Given an element, it reads only the viewer inside that element. These
+ * are internals of the vendored KiCanvas bundle, so a KiCanvas update that
+ * renames them fails this test.
  */
 const waitForFraming = async (
   page: Page,
@@ -25,7 +27,7 @@ const waitForFraming = async (
   const framing = await page.waitForFunction(
     (embed: Element | null): Framing | null => {
       type Viewer = {
-        viewport: { camera: { bbox: Box } };
+        viewport: { camera: { bbox: Box }; width: number; height: number };
         layers: { by_name: (name: string) => { bbox: Box } };
         drawing_sheet: { page_bbox: Box };
       };
@@ -51,6 +53,7 @@ const waitForFraming = async (
         camera: box(viewer.viewport.camera.bbox),
         board: box(viewer.layers.by_name('Edge.Cuts').bbox),
         sheet: box(viewer.drawing_sheet.page_bbox),
+        canvas: { w: viewer.viewport.width, h: viewer.viewport.height },
       };
     },
     embed,
@@ -98,6 +101,47 @@ const contains = (outer: Box, inner: Box) =>
   outer.y <= inner.y &&
   outer.x + outer.w >= inner.x + inner.w &&
   outer.y + outer.h >= inner.y + inner.h;
+
+/** Zooms in on the board with Ctrl and the wheel, and reads the new view. */
+const zoomIn = async (page: Page, embed: ElementHandle<Element>) => {
+  const before = await waitForFraming(page, embed);
+  const area = (await embed.boundingBox())!;
+  await page.mouse.move(area.x + area.width / 2, area.y + area.height / 2);
+  await page.keyboard.down('Control');
+  await page.mouse.wheel(0, -100);
+  await page.keyboard.up('Control');
+  await expect
+    .poll(async () => (await waitForFraming(page, embed)).camera.w)
+    .toBeLessThan(before.camera.w);
+  return waitForFraming(page, embed);
+};
+
+/**
+ * Resizes the window, and waits until KiCanvas has measured the new size of
+ * its canvas. Until then, the camera still shows the view of the old size.
+ */
+const resizeWindow = async (
+  page: Page,
+  viewport: { width: number; height: number }
+) => {
+  const before = (await waitForFraming(page)).canvas;
+  await page.setViewportSize(viewport);
+  await expect
+    .poll(async () => (await waitForFraming(page)).canvas)
+    .not.toEqual(before);
+};
+
+/** Waits until the camera shows the whole board and the board fills it. */
+const expectFramedBoard = (page: Page) =>
+  expect
+    .poll(async () => {
+      const { camera, board } = await waitForFraming(page);
+      return {
+        showsBoard: contains(camera, board),
+        filled: Math.max(board.w / camera.w, board.h / camera.h) > 0.75,
+      };
+    })
+    .toEqual({ showsBoard: true, filled: true });
 
 test.describe('PCB preview', () => {
   test('frames the board outline when the preview loads', async ({ page }) => {
@@ -170,6 +214,44 @@ test.describe('PCB preview', () => {
     });
   }
 
+  test('keeps the board framed when the window resizes, until the user zooms', async ({
+    page,
+  }) => {
+    const desktop = { width: 1280, height: 720 };
+    await page.setViewportSize(desktop);
+    await openPcbPreview(page, Tiny20.value, 'tiny20');
+
+    await resizeWindow(page, { width: 900, height: 600 });
+    await expectFramedBoard(page);
+
+    const embed = await page.locator('kicanvas-embed').elementHandle();
+    const zoomed = await zoomIn(page, embed!);
+    await resizeWindow(page, desktop);
+
+    // The view of the user keeps its center and its scale.
+    const view = ({ camera, canvas }: Framing) => ({
+      x: camera.x + camera.w / 2,
+      y: camera.y + camera.h / 2,
+      scale: canvas.w / camera.w,
+    });
+    const kept = view(await waitForFraming(page));
+    const chosen = view(zoomed);
+    expect(kept.x).toBeCloseTo(chosen.x, 3);
+    expect(kept.y).toBeCloseTo(chosen.y, 3);
+    expect(kept.scale).toBeCloseTo(chosen.scale, 3);
+  });
+
+  test('keeps the board framed when a phone turns to landscape', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 732 });
+    await openPcbPreview(page, Tiny20.value, 'tiny20');
+
+    await resizeWindow(page, { width: 732, height: 360 });
+
+    await expectFramedBoard(page);
+  });
+
   test.describe('across generations', () => {
     test('keeps the view of a board that the STL conversion does not change', async ({
       page,
@@ -186,19 +268,11 @@ test.describe('PCB preview', () => {
       });
       await showPcbPreview(page, tiny20WithCase, 'tiny20');
       const embed = await page.locator('kicanvas-embed').elementHandle();
-      const loaded = await waitForFraming(page, embed);
+      await waitForFraming(page, embed);
       await expect(archiveButton(page)).toBeDisabled();
 
       // Act: zoom in on the board, then let the conversion end.
-      const area = (await embed!.boundingBox())!;
-      await page.mouse.move(area.x + area.width / 2, area.y + area.height / 2);
-      await page.keyboard.down('Control');
-      await page.mouse.wheel(0, -100);
-      await page.keyboard.up('Control');
-      await expect
-        .poll(async () => (await waitForFraming(page, embed)).camera.w)
-        .toBeLessThan(loaded.camera.w);
-      const zoomed = await waitForFraming(page, embed);
+      const zoomed = await zoomIn(page, embed!);
       releaseConversion();
       await expect(archiveButton(page)).toBeEnabled({ timeout: 60_000 });
 

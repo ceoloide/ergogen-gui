@@ -15,6 +15,8 @@ or turn your phone.
 
 - **Full height**: The PCB preview uses all the space of its panel at any
   screen size.
+- **Board stays framed**: The whole board stays in view when the preview
+  changes size. Once you pan or zoom, your view stays as you set it.
 
 ## Old `REACT_APP_*` Build Variables Are Gone
 
