@@ -1,6 +1,6 @@
 {
   "use_effect": {
-    "ceiling": 45,
+    "ceiling": 42,
     "message": "Compute the value during render, or do the work in the event handler that causes it. To subscribe to a store outside React, use useSyncExternalStore."
   },
   "set_timeout": {
@@ -16,7 +16,7 @@
     "message": "Show an error to the user with notify from src/notifications/notificationStore.ts, or throw it to the caller. Delete debug output before you commit."
   },
   "eslint_disable": {
-    "ceiling": 4,
+    "ceiling": 3,
     "message": "Change the code until the rule passes. If the rule does not fit a kind of file, change it for those files in eslint.config.mjs."
   },
   "as_unknown_as": {

@@ -1,4 +1,5 @@
 import yaml from 'js-yaml';
+import debounce from 'lodash.debounce';
 import {
   getConfigs,
   savePreviewSvg,
@@ -23,6 +24,7 @@ import {
   shouldSkipRequest,
   type ActiveGeneration,
 } from '../utils/generationSession';
+import { reportRejection } from '../utils/reportRejection';
 import type {
   WorkerRequest as ErgogenWorkerRequest,
   WorkerResponse as ErgogenWorkerResponse,
@@ -46,6 +48,10 @@ import {
   type GenerationAction,
   type GenerationState,
 } from './generationReducer';
+import {
+  generationTriggers,
+  type GenerationInputs,
+} from './generationTriggers';
 
 type ErgogenClient = ReturnType<
   typeof createWorkerClient<ErgogenWorkerRequest, ErgogenWorkerResponse>
@@ -61,10 +67,9 @@ interface GenerationOptions {
   isManual?: boolean;
   /** Skips the request if it repeats the one behind the current results. */
   skipIfCurrent?: boolean;
-  debug: boolean;
 }
 
-/** What the caller does with the outcome of a generation that still counts. */
+/** What the app does with the outcome of a generation that still counts. */
 interface GenerationHandlers {
   onCompleted: (
     generation: ActiveGeneration,
@@ -88,6 +93,15 @@ let hasJscadWorkerCrashed = false;
  * holds its outputs or their STL files.
  */
 let cancelRequest: (() => void) | undefined;
+/** Reports each outcome, from `connectGeneration` until the disconnect. */
+let handlers: GenerationHandlers | null = null;
+/** The inputs of the last `updateGenerationInputs`. */
+let inputs: GenerationInputs | null = null;
+/**
+ * The configuration that the app generated when it opened. Its results set the
+ * image of it, so `drawMissingImages` skips it.
+ */
+let loadGenerationConfigId: string | null = null;
 
 /** The generation and its results, as they are now. */
 export const getGeneration = (): GenerationState => state;
@@ -287,15 +301,14 @@ const convertCases = (version: number, results: Results) => {
 const handleAnswer = (
   generation: ActiveGeneration,
   response: ErgogenWorkerResponse,
-  startedAt: number,
-  { onCompleted, onFailed }: GenerationHandlers
+  startedAt: number
 ) => {
   if (response.type === 'error') {
     if (!dispatch({ type: 'fail', generation })) return;
     const message = response.error || 'Unknown worker error';
     trackError(message, false, 'ergogen_worker', response.code);
     notify('error', message);
-    onFailed(generation, response.code);
+    handlers?.onFailed(generation, response.code);
     return;
   }
 
@@ -314,7 +327,7 @@ const handleAnswer = (
   if (generation.targetConfigId) {
     saveImageOf(generation.targetConfigId, results);
   }
-  onCompleted(generation, results, durationMs);
+  handlers?.onCompleted(generation, results, durationMs);
   convertCases(generation.version, results);
 };
 
@@ -323,12 +336,12 @@ const handleAnswer = (
  * saved text of it. The new generation replaces the current one, whose answer
  * then changes nothing. Starts a worker if none runs.
  */
-export const startGeneration = (
+const startGeneration = (
   textInput: string | undefined,
   injectionInput: string[][] | undefined,
-  { pointsonly, isManual = false, skipIfCurrent, debug }: GenerationOptions,
-  handlers: GenerationHandlers
+  { pointsonly, isManual = false, skipIfCurrent }: GenerationOptions
 ) => {
+  const debug = getSetting('debug');
   const { configInput, realtimeConfigInput, isPreview, activeConfigId } =
     getConfigs();
   const targetInput =
@@ -393,37 +406,74 @@ export const startGeneration = (
     const message = String(error);
     notify('error', message);
     trackError(message, false, 'ergogen_worker');
-    handlers.onFailed(generation, 'UNCLASSIFIED');
+    handlers?.onFailed(generation, 'UNCLASSIFIED');
   };
   void response.then(
-    (answer) => handleAnswer(generation, answer, startedAt, handlers),
+    (answer) => handleAnswer(generation, answer, startedAt),
     handleUnsent
   );
 };
 
-/** Drops the current generation, and starts a new worker. */
-export const restartGenerationWorker = () => {
-  dropGeneration({ type: 'cancel' });
-  startWorker();
-};
-
-/** Drops the current generation and the results. */
-export const clearGeneration = () => dropGeneration({ type: 'clear' });
+const reportFailedStart = reportRejection(
+  (message) => notify('error', message),
+  'Failed to generate'
+);
 
 /**
- * Draws in the background the images that an older release did not draw, except
- * the one of `skippedConfigId`. Each belongs to its saved configuration, so it
- * is kept also when a shared preview or no configuration is open by then.
+ * Generates after a pause in the edits. It does not repeat the request behind
+ * the current results. It does not replace a worker that failed to load, so
+ * that error stays until Generate does.
  */
-export const drawMissingImages = (skippedConfigId: string | null) => {
+export const processInput = debounce(
+  (
+    textInput: string | undefined,
+    injectionInput: string[][] | undefined,
+    options: GenerationOptions = { pointsonly: true }
+  ) => {
+    if (!state.isWorkerReady) return;
+    try {
+      startGeneration(textInput, injectionInput, {
+        ...options,
+        skipIfCurrent: true,
+      });
+    } catch (error) {
+      reportFailedStart(error);
+    }
+  },
+  300
+);
+
+/** Generates at once, and drops the generation that `processInput` scheduled. */
+export const generateNow = async (
+  textInput: string | undefined,
+  injectionInput: string[][] | undefined,
+  options: GenerationOptions = { pointsonly: true }
+) => {
+  processInput.cancel();
+  startGeneration(textInput, injectionInput, options);
+};
+
+/** Drops the current generation, the scheduled one, and the results. */
+export const clearGeneration = () => {
+  processInput.cancel();
+  dropGeneration({ type: 'clear' });
+};
+
+/**
+ * Draws in the background the images that an older release did not draw. Each
+ * belongs to its saved configuration, so it is kept also when a shared preview
+ * or no configuration is open by then.
+ */
+const drawMissingImages = () => {
+  if (!client) return;
   for (const { id, name, config } of upgradeStoredConfigs()) {
-    if (id === skippedConfigId) continue;
+    if (id === loadGenerationConfigId) continue;
     console.log(`Triggering background preview generation for: ${name}`);
-    const preview = client?.request(
+    const preview = client.request(
       { type: 'generate', inputConfig: config, options: { debug: true } },
       { requestIdPrefix: `background-preview-${id}-` }
     );
-    void preview?.response.then((answer) => {
+    void preview.response.then((answer) => {
       if (answer.type === 'error') {
         console.warn(
           `Background generation failed for config ${id}:`,
@@ -433,6 +483,44 @@ export const drawMissingImages = (skippedConfigId: string | null) => {
         saveImageOf(id, answer.results as Results);
       }
     }, ignoreUnanswered);
+  }
+};
+
+/**
+ * Generates, or schedules or drops a generation, if the change of the inputs
+ * asks for it.
+ */
+export const updateGenerationInputs = (next: GenerationInputs) => {
+  const triggers = generationTriggers(inputs, next);
+  inputs = next;
+  const { configInput, injectionInput, autoGen3D } = next;
+  for (const trigger of triggers) {
+    switch (trigger) {
+      case 'generateOnLoad':
+        loadGenerationConfigId = getConfigs().activeConfigId;
+        generateNow(configInput, injectionInput, { pointsonly: false }).catch(
+          reportFailedStart
+        );
+        break;
+      case 'restart':
+        dropGeneration({ type: 'cancel' });
+        startWorker();
+        if (configInput) {
+          generateNow(configInput, injectionInput, {
+            pointsonly: !autoGen3D,
+          }).catch(reportFailedStart);
+        }
+        break;
+      case 'schedule':
+        processInput(configInput, injectionInput, { pointsonly: !autoGen3D });
+        break;
+      case 'cancel':
+        processInput.cancel();
+        break;
+      case 'drawMissingImages':
+        drawMissingImages();
+        break;
+    }
   }
 };
 
@@ -447,14 +535,22 @@ export const setResultsVersion = (resultsVersion: number) => {
 
 /** Terminates the workers, and forgets the generation and its results. */
 export const disconnectGeneration = () => {
+  processInput.cancel();
+  handlers = null;
+  inputs = null;
+  loadGenerationConfigId = null;
   disposeClient();
   dropGeneration({ type: 'reset' });
   disposeJscadClient();
   hasJscadWorkerCrashed = false;
 };
 
-/** Starts the workers, which run until the returned function is called. */
-export const connectGeneration = () => {
+/**
+ * Starts the workers, and reports the outcomes to `outcomeHandlers`, until the
+ * returned function is called.
+ */
+export const connectGeneration = (outcomeHandlers: GenerationHandlers) => {
+  handlers = outcomeHandlers;
   if (!client) startWorker();
   if (!jscadClient) startJscadWorker();
   return disconnectGeneration;
