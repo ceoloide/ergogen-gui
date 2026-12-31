@@ -36,7 +36,7 @@ engine of the build, and the address can force them with `?ff_outlines=` and
 ## How to get to it (user POV)
 
 - Choose `Show settings panel` in the header of the editor page. The switches
-  are under `General`, `Previews (Experimental)`, and `Experimental`. Choose the title of a
+  are under `General`, `Previews`, and `Experimental`. Choose the title of a
   switch, such as `Debug`, to flip it.
 - Add `?ff_outlines=false` or `?ff_templates=false` to the address of the app.
 - A self-hoster sets `VITE_FEATURE_OUTLINES` or `VITE_FEATURE_TEMPLATES` for

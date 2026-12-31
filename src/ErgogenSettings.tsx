@@ -63,7 +63,7 @@ const ErgogenSettings = ({ pwaState }: ErgogenSettingsProps) => {
         />
       </SettingsCard>
 
-      <SettingsGroupTitle>Previews (Experimental)</SettingsGroupTitle>
+      <SettingsGroupTitle>Previews</SettingsGroupTitle>
       <SettingsCard>
         <GenOption
           optionId={'kicanvasPreview'}
@@ -71,7 +71,7 @@ const ErgogenSettings = ({ pwaState }: ErgogenSettingsProps) => {
           description={'Render interactive PCB layouts using KiCanvas.'}
           setSelected={setKicanvasPreview}
           checked={kicanvasPreview}
-          aria-label="Enable KiCad preview (experimental)"
+          aria-label="Enable KiCad preview"
         />
         <GenOption
           optionId={'stlPreview'}
@@ -79,7 +79,7 @@ const ErgogenSettings = ({ pwaState }: ErgogenSettingsProps) => {
           description={'Render 3D preview of generated cases.'}
           setSelected={setStlPreview}
           checked={stlPreview}
-          aria-label="Enable STL preview (experimental)"
+          aria-label="Enable STL preview"
         />
       </SettingsCard>
 
