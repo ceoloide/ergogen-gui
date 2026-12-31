@@ -18,11 +18,12 @@ import FilePreview from './molecules/FilePreview';
 import ResizablePanel from './molecules/ResizablePanel';
 import { Preview } from './types/preview';
 
+import { getConfigs } from './configs/configsStore';
+import { useLatestConfigInput } from './configs/useConfigs';
 import { useConfigContext } from './context/ConfigContext';
 import { setPanels } from './panels/panelStore';
 import { usePanels } from './panels/usePanels';
 import { useSetting } from './settings/useSetting';
-import { getLatestConfigInput } from './utils/generationHelpers';
 import { previewKind, resolvePreview } from './utils/preview';
 import { isMacOS } from './utils/platform';
 import Input from './atoms/Input';
@@ -391,7 +392,7 @@ const Ergogen = ({ pwaState }: ErgogenProps) => {
         trackEvent('shortcut_used', { action: 'generate' });
         configContext
           .generateNow(
-            getLatestConfigInput(configContext),
+            getConfigs().realtimeConfigInput,
             configContext.injectionInput,
             { pointsonly: false, isManual: true }
           )
@@ -459,7 +460,7 @@ const Ergogen = ({ pwaState }: ErgogenProps) => {
   // Results are cleared (set to null) when a config is selected, created,
   // duplicated or loaded from a shared link, so we reset the memory then to
   // track the first preview of the newly loaded config.
-  const latestConfigInput = getLatestConfigInput(configContext);
+  const latestConfigInput = useLatestConfigInput();
   const resolvedPreview = resolvePreview(
     configContext?.results,
     preview.key,
@@ -528,17 +529,14 @@ const Ergogen = ({ pwaState }: ErgogenProps) => {
    * Triggers a browser download of the current configuration as a 'config.yaml' file.
    */
   const handleDownload = () => {
-    const latestConfig =
-      configContext.getRealtimeConfigInput?.() ?? configContext.configInput;
-    if (latestConfig === undefined) {
-      return;
-    }
     trackEvent('download_button_clicked', {
       download_type: 'yaml',
       source: 'editor',
     });
     const element = document.createElement('a');
-    const file = new Blob([latestConfig], { type: 'text/yaml' });
+    const file = new Blob([getConfigs().realtimeConfigInput], {
+      type: 'text/yaml',
+    });
     element.href = URL.createObjectURL(file);
     element.download = 'config.yaml';
     document.body.appendChild(element);
@@ -573,7 +571,7 @@ const Ergogen = ({ pwaState }: ErgogenProps) => {
     trackEvent('archive_single_downloaded', {
       has_injections: !!configContext.injectionInput?.length,
       injections_count: configContext.injectionInput?.length || 0,
-      stored_configs_count: configContext.configs?.length || 0,
+      stored_configs_count: getConfigs().configs.length,
       source: 'subheader',
     });
     createZip(

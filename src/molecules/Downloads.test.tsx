@@ -9,6 +9,7 @@ import {
   DEFAULT_AUTOROUTING_SETTINGS,
   serializeAutoroutingSettings,
 } from '../utils/jlcpcbRules';
+import { dispatchConfigs } from '../configs/configsStore';
 import { setSetting } from '../settings/settingsStore';
 
 // Mock the worker factory to prevent worker creation in tests
@@ -96,7 +97,6 @@ describe('Downloads', () => {
       setSetting('autorouting', autorouting);
     });
     return {
-      configInput: '',
       setConfigInput: vi.fn(),
       injectionInput: undefined,
       setInjectionInput: vi.fn(),
@@ -601,8 +601,12 @@ describe('Downloads', () => {
       const warning = () =>
         screen.queryByRole('button', { name: /out of date/ });
 
-      mockState.mockContext.configInput = '# another comment';
-      view.rerender(<Downloads setPreview={mockSetPreview} previewKey="" />);
+      act(() => {
+        dispatchConfigs({
+          type: 'setConfigInput',
+          config: '# another comment',
+        });
+      });
       expect(warning()).toBeNull();
 
       mockState.mockContext = context(CHANGED_BOARD);

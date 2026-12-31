@@ -2,6 +2,8 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import styled from 'styled-components';
 import { theme } from '../theme/theme';
+import { pruneConfigBackups } from '../configs/configsStore';
+import { useConfigs } from '../configs/useConfigs';
 import { useConfigContext } from '../context/ConfigContext';
 import { dismiss } from '../notifications/notificationStore';
 import { ConfigOption } from '../examples';
@@ -430,6 +432,8 @@ const Welcome = () => {
   const emptyConfig = startingConfiguration(engineVersion);
   const navigate = useNavigate();
   const configContext = useConfigContext();
+  const configs = useConfigs((state) => state.configs);
+  const configInput = useConfigs((state) => state.configInput);
   const [repoInput, setRepoInput] = useState('');
   const [provider, setProvider] = useState<RepositoryProvider>('github');
   const [isLocalLoading, setIsLocalLoading] = useState(false);
@@ -586,17 +590,17 @@ const Welcome = () => {
     if (
       !currentConflict &&
       (shouldNavigate || hasRemoteUrlParam) &&
-      configContext?.configInput
+      configInput
     ) {
       void navigate('/');
       setShouldNavigate(false);
     }
-  }, [shouldNavigate, currentConflict, configContext?.configInput, navigate]);
+  }, [shouldNavigate, currentConflict, configInput, navigate]);
 
   // Prune deleted configs on mount
   useEffect(() => {
-    configContext?.pruneDeletedConfigs?.();
-  }, [configContext]);
+    pruneConfigBackups();
+  }, []);
 
   const handleSelectExample = async (configValue: string) => {
     if (configContext) {
@@ -638,7 +642,7 @@ const Welcome = () => {
 
   const handleSelectSavedConfig = async (id: string) => {
     if (configContext) {
-      const cfg = configContext.configs.find((c) => c.id === id);
+      const cfg = configs.find((c) => c.id === id);
       if (cfg) {
         importRequestIdRef.current += 1;
         clearConflicts();
@@ -650,7 +654,7 @@ const Welcome = () => {
         }
         configContext.selectConfig(id);
         trackEvent('saved_config_loaded', {
-          stored_configs_count: configContext.configs.length,
+          stored_configs_count: configs.length,
         });
         await configContext.generateNow(
           cfg.config,
@@ -662,8 +666,7 @@ const Welcome = () => {
     }
   };
 
-  const savedConfigs = configContext?.configs || [];
-  const latestConfigs = [...savedConfigs]
+  const latestConfigs = [...configs]
     .sort(
       (a, b) =>
         new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()

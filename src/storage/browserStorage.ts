@@ -31,6 +31,12 @@ export const attempt = <T>(
   }
 };
 
+/** The value, or throws what the browser threw. */
+export const valueOrThrow = <T>(result: StorageResult<T>): T => {
+  if (!result.ok) throw result.error.cause;
+  return result.value;
+};
+
 /** The text under `key`, or null when the key is missing. */
 export const readText = (key: string): StorageResult<string | null> =>
   attempt('read', key, () => localStorage.getItem(key));

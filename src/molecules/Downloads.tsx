@@ -2,6 +2,7 @@ import DownloadRow from '../atoms/DownloadRow';
 import { Preview } from '../types/preview';
 import yaml from 'js-yaml';
 import styled from 'styled-components';
+import { useConfigs } from '../configs/useConfigs';
 import { useConfigContext } from '../context/ConfigContext';
 import { Dispatch, SetStateAction } from 'react';
 import type { Settings } from '../settings/settingsRegistry';
@@ -136,6 +137,7 @@ const Downloads = ({
 }: Props) => {
   const downloads: DownloadArr = [];
   const configContext = useConfigContext();
+  const configInput = useConfigs((state) => state.configInput);
   const [debug] = useSetting('debug');
   const [stlPreview] = useSetting('stlPreview');
   const [kicanvasPreview] = useSetting('kicanvasPreview');
@@ -143,19 +145,19 @@ const Downloads = ({
   const [autoroutingSettings] = useSetting('autoroutingSettings');
   if (!configContext) return null;
 
-  const { configInput, results } = configContext;
+  const { results } = configContext;
   if (results?.demo) {
     downloads.push(
       {
         rowKey: 'meta:raw.txt',
         fileName: 'raw',
         extension: 'txt',
-        content: configInput ?? '',
+        content: configInput,
         previewKey: 'raw',
         preview: {
           key: 'raw',
           extension: 'txt',
-          content: configInput ?? '',
+          content: configInput,
         },
       },
       {

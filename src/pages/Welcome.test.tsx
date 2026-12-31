@@ -26,9 +26,7 @@ let mockInjections: string[][] = [];
 
 vi.mock('../context/ConfigContext', () => ({
   useConfigContext: () => ({
-    configInput: '',
     injectionInput: mockInjections,
-    pruneDeletedConfigs: vi.fn(),
     createNewConfig,
     generateNow,
     setConfigInput,

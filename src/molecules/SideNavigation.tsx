@@ -7,6 +7,8 @@ import { getErgogenVersionInfo } from '../utils/version';
 import { DevChip } from '../atoms/DevChip';
 import DiscordIcon from '../atoms/DiscordIcon';
 import { GithubVersionButton } from './GithubVersionButton';
+import { renameConfig } from '../configs/configsStore';
+import { useConfigs } from '../configs/useConfigs';
 import { useConfigContext } from '../context/ConfigContext';
 import { setPanels } from '../panels/panelStore';
 import { trackEvent } from '../utils/analytics';
@@ -39,23 +41,16 @@ const SideNavigation: React.FC<SideNavigationProps> = ({
   const configContext = useConfigContext();
   const navigate = useNavigate();
 
-  const {
-    configs,
-    activeConfigId,
-    isPreview,
-    selectConfig,
-    renameConfig,
-    duplicateConfig,
-    deleteConfig,
-  } = configContext || {};
+  const configs = useConfigs((state) => state.configs);
+  const activeConfigId = useConfigs((state) => state.activeConfigId);
+  const isPreview = useConfigs((state) => state.isPreview);
+  const { selectConfig, duplicateConfig, deleteConfig } = configContext || {};
 
   const [searchQuery, setSearchQuery] = useState('');
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState('');
 
   const filteredConfigs = useMemo(() => {
-    if (!configs) return [];
-
     let result = configs;
     if (searchQuery.trim()) {
       const terms = searchQuery.toLowerCase().split(/\s+/).filter(Boolean);
@@ -94,7 +89,7 @@ const SideNavigation: React.FC<SideNavigationProps> = ({
 
   const handleDownloadAll = () => {
     trackEvent('bulk_download_dialog_opened', {
-      stored_configs_count: configs?.length || 0,
+      stored_configs_count: configs.length,
     });
     setPanels({ isBulkDownloadOpen: true });
     onClose();
@@ -114,7 +109,7 @@ const SideNavigation: React.FC<SideNavigationProps> = ({
   };
 
   const handleRenameSubmit = (id: string) => {
-    if (renameConfig && renameValue.trim()) {
+    if (renameValue.trim()) {
       const success = renameConfig(id, renameValue.trim());
       if (!success) {
         return;
@@ -134,7 +129,7 @@ const SideNavigation: React.FC<SideNavigationProps> = ({
       if (deleteConfig) {
         deleteConfig(id);
         const isDeletingActive = activeConfigId === id;
-        const isLastConfig = configs && configs.length <= 1;
+        const isLastConfig = configs.length <= 1;
         if (!isPreview && (isDeletingActive || isLastConfig)) {
           void navigate('/new');
           onClose();
@@ -343,7 +338,7 @@ const SideNavigation: React.FC<SideNavigationProps> = ({
               <span className="material-symbols-outlined">add</span>
               <span>New</span>
             </NewConfigButton>
-            {configs && configs.length > 0 && (
+            {configs.length > 0 && (
               <DownloadAllButton
                 onClick={handleDownloadAll}
                 aria-label="Download All"

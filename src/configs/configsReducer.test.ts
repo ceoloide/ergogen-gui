@@ -1,6 +1,7 @@
 // @vitest-environment node
 import type { SavedConfig } from '../storage/configStorage';
 import {
+  documentName,
   configsReducer,
   hydrateConfigs,
   type ConfigsAction,
@@ -460,16 +461,40 @@ describe('updatePreviewSvg', () => {
     });
   });
 
+  // The app draws images in the background, whatever document is open.
   it.each([
-    ['in a preview', previewState, 'a'],
-    ['when none is active', emptyState, 'a'],
+    ['a shared preview is open', previewState],
+    ['no configuration is open', emptyState],
+    ['a preview is open and none is active', previewOver(emptyState)],
+  ])(
+    'sets only the image of a saved configuration while %s',
+    (_case, state) => {
+      expect(apply(state, update('b'))).toEqual({
+        ...EDITED,
+        state: { ...state, configs: [A, { ...B, previewSvg: '<svg/>' }] },
+      });
+    }
+  );
+
+  it.each([
     ['for a missing id', savedState, 'missing'],
+    ['for a missing id in a preview', previewState, 'missing'],
     ['for the same image', apply(savedState, update('a')).state, 'a'],
   ])('changes nothing %s', (_case, state, id) => {
     const next = apply(state, update(id));
 
     expect(next).toMatchObject(NO_EFFECTS);
     expect(next.state).toBe(state);
+  });
+});
+
+describe('documentName', () => {
+  it.each([
+    ['the active configuration', savedState, 'a'],
+    ['a shared preview', previewState, 'Shared Config'],
+    ['an empty editor', emptyState, ''],
+  ])('names %s', (_case, state, name) => {
+    expect(documentName(state)).toBe(name);
   });
 });
 

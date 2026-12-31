@@ -12,6 +12,8 @@ import {
   ConfigContextProvider,
   useConfigContext,
 } from './context/ConfigContext';
+import { getConfigs } from './configs/configsStore';
+import { useConfigs } from './configs/useConfigs';
 import { setPanels } from './panels/panelStore';
 import { usePanels } from './panels/usePanels';
 import { useSetting } from './settings/useSetting';
@@ -314,22 +316,17 @@ const AppContent = ({
   pendingSharedConfig: ShareableConfig | null;
 }) => {
   const configContext = useConfigContext();
-  // Get configInput from context to ensure we have the latest value
-  const configInput = configContext?.configInput;
+  const hasConfigInput = useConfigs((state) => state.configInput !== '');
   const location = useLocation();
   const onUpdate = useServiceWorkerUpdate();
   const pwaState = usePwaInstallPrompt();
-
-  // Store configs count in a ref to safely read it in useEffect without lint dependencies
-  const configsCountRef = useRef(0);
-  configsCountRef.current = configContext?.configs?.length || 0;
 
   useEffect(() => {
     // trackEvent() attaches the current page_location with the query string
     // and hash removed, so shared payloads and repository URLs never leak.
     trackEvent('page_view', {
       page_path: location.pathname,
-      stored_configs_count: configsCountRef.current,
+      stored_configs_count: getConfigs().configs.length,
     });
   }, [location.pathname]);
 
@@ -657,7 +654,7 @@ const AppContent = ({
             // Until a share link has loaded or the user has answered its
             // dialog, the route waits instead of sending the user to /new.
             element={
-              configInput ? (
+              hasConfigInput ? (
                 <Ergogen pwaState={pwaState} />
               ) : sharedConfigUndecided ? null : (
                 // Keep the query so /new can still load ?github= and similar.
@@ -693,6 +690,9 @@ const AppContent = ({
 // AppContent, and with it the whole page, again.
 const BulkDownloadPanel = () => {
   const configContext = useConfigContext();
+  const configs = useConfigs((state) => state.configs);
+  const activeConfigId = useConfigs((state) => state.activeConfigId);
+  const isPreview = useConfigs((state) => state.isPreview);
   const isOpen = usePanels((panels) => panels.isBulkDownloadOpen);
   const [debug] = useSetting('debug');
   const [stlPreview] = useSetting('stlPreview');
@@ -703,13 +703,13 @@ const BulkDownloadPanel = () => {
   return (
     <BulkDownloadDialog
       isOpen
-      configs={configContext.configs}
+      configs={configs}
       injections={configContext.injectionInput}
       debug={debug}
       stlPreview={stlPreview}
       autorouting={autorouting}
-      isPreview={configContext.isPreview}
-      activeConfigId={configContext.activeConfigId ?? undefined}
+      isPreview={isPreview}
+      activeConfigId={activeConfigId ?? undefined}
       routedPcbs={configContext.routedPcbs}
       autoroutingSettings={autoroutingSettings}
       onClose={() => setPanels({ isBulkDownloadOpen: false })}

@@ -1,6 +1,6 @@
 {
   "use_effect": {
-    "ceiling": 50,
+    "ceiling": 45,
     "message": "Compute the value during render, or do the work in the event handler that causes it. To subscribe to a store outside React, use useSyncExternalStore."
   },
   "set_timeout": {
@@ -12,7 +12,7 @@
     "message": "Read and write the value through src/storage, with readJson and writeJson from src/storage/browserStorage.ts and a key from src/storage/keys.ts."
   },
   "console": {
-    "ceiling": 59,
+    "ceiling": 57,
     "message": "Show an error to the user with notify from src/notifications/notificationStore.ts, or throw it to the caller. Delete debug output before you commit."
   },
   "eslint_disable": {
@@ -20,7 +20,7 @@
     "message": "Change the code until the rule passes. If the rule does not fit a kind of file, change it for those files in eslint.config.mjs."
   },
   "as_unknown_as": {
-    "ceiling": 7,
+    "ceiling": 6,
     "message": "Check the shape with a type guard that returns `value is T`, and use the narrowed value."
   },
   "by_test_id": {

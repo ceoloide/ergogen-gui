@@ -636,9 +636,16 @@ component with `getSetting` and `setSetting` from
 `src/settings/settingsStore.ts`. Change `autorouting` only with `setAutorouting`
 of the context, which also stops the router. To report a new setting to
 analytics, add it to `AppSettings` in `src/context/ConfigContext.tsx`.
-`src/configs/configsReducer.ts` is a pure reducer for the saved configurations
-and the shared preview. The app does not use it yet: `ConfigContext.tsx` still
-holds that state.
+`src/configs` holds the saved configurations and the document in the editor,
+which can be a shared preview, in a store outside React that
+`ergogen:multi-config` keeps. `src/configs/configsReducer.ts` is a pure reducer
+with every transition, and `src/configs/configsStore.ts` applies them and stores
+the result. Read a part of the state with
+`useConfigs(({ configs }) => configs)`, or outside a render with `getConfigs()`,
+which is up to date as soon as an action returns. A component changes the state
+with the functions of `ConfigContext`, such as `selectConfig`, which also clear
+the outputs and keep the routed boards. Only `renameConfig` and
+`updateRealtimeConfigInput`, which affect nothing else, come from the store.
 `src/diagnostics` gives each error that the app reports a code. The
 [diagnostics page](docs/diagnostics.md) lists the codes and how to add one.
 
@@ -745,13 +752,13 @@ Configuration generation and preview updates work as follows:
   Ergogen internals. It is not a sandbox. Injected code from share links or
   imported repositories runs in a same-origin worker with no further isolation,
   so load only injections that you trust.
-- The Monaco editor is uncontrolled. Keystrokes update `ConfigContext` after a
-  500 ms debounce, and editor blur flushes pending edits. **Share**,
-  **Archive**, **Generate**, and the `Ctrl+Enter` or `Cmd+Enter` shortcut read
-  the latest buffer through `getLatestConfigInput()` in
-  `src/utils/generationHelpers.ts`, which checks `getRealtimeConfigInput()`
-  before debounced state, as single-file YAML download does. Inside Monaco, the
-  shortcut reads `editor.getValue()` and flushes immediately.
+- The Monaco editor is uncontrolled. Each keystroke sets `realtimeConfigInput`
+  in `src/configs`, which renders nothing. `configInput` and the saved
+  configuration follow after a 500 ms debounce, and editor blur flushes pending
+  edits. **Share**, **Archive**, **Generate**, the `Ctrl+Enter` or `Cmd+Enter`
+  shortcut, and the single-file YAML download read `realtimeConfigInput`. A
+  component reads it with `useLatestConfigInput()`. Inside Monaco, the shortcut
+  reads `editor.getValue()` and flushes immediately.
 - After downloads, `src/atoms/DownloadRow.tsx` revokes blob URLs and removes
   temporary anchors. `src/atoms/InjectionRow.tsx` revokes its blob URLs on
   content change or unmount. `src/atoms/StlPreview.tsx` disposes replaced
@@ -968,15 +975,17 @@ A deployment running an older engine then hides the feature.
 
 ## Configurations and storage
 
-`ConfigContext` stores multiple configurations in `localStorage` under
-`ergogen:multi-config` and migrates older single-configuration keys on startup.
+`src/configs/configsStore.ts` stores multiple configurations in `localStorage`
+under `ergogen:multi-config` and migrates older single-configuration keys on
+startup.
 Storage version 2 stores an SVG preview per configuration. Deleting an inactive
 configuration keeps the active configuration and its results. Deleting the
 active or last configuration clears them. When the app opens configurations
 saved by a legacy single-configuration store or storage version 1, it compiles
 each one that lacks a preview in the background, without the STL stage. It
 skips the configuration that the load-time generation targets, whose results
-set its preview.
+set its preview. It keeps each preview under its own configuration, also when a
+shared preview or no configuration is open by then.
 
 Only `src/storage` uses `localStorage`, and ESLint rejects it in other
 production code. `src/storage/keys.ts` names each key. Browsers of existing

@@ -219,9 +219,10 @@ To reproduce the error, make `JSZip.prototype.generateAsync` reject, as
 
 ## `CONFIG_STORAGE_FAILED`
 
-`src/context/ConfigContext.tsx` reports this code from `migrateLegacyConfig`,
-`saveToDeletedStorage`, and `pruneDeletedConfigs`. The saved configurations are
-in `ergogen:multi-config` and the deleted ones in `ergogen:deleted-config`.
+`src/configs/configsStore.ts` reports this code when it loads the configurations,
+keeps a copy of a deleted one, drops old copies, or stores a preview image. The
+saved configurations are in `ergogen:multi-config` and the deleted ones in
+`ergogen:deleted-config`.
 
 Before you test a fix, copy both values, because the app writes to them. To
 reproduce the error, set `ergogen:multi-config` to text that is not JSON and

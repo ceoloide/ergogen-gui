@@ -7,6 +7,14 @@ import { render, waitFor } from '@testing-library/react';
 
 import { act } from 'react';
 import { useConfigContext } from './ConfigContext';
+import {
+  getConfigs,
+  pruneConfigBackups,
+  renameConfig,
+  resetConfigs,
+  updateRealtimeConfigInput,
+} from '../configs/configsStore';
+import { useConfigs } from '../configs/useConfigs';
 import { setPanels } from '../panels/panelStore';
 import { getSetting, setSetting } from '../settings/settingsStore';
 
@@ -93,14 +101,23 @@ Object.defineProperty(window, 'localStorage', {
 
 const TestComponent = () => {
   const context = useConfigContext();
+  const configInput = useConfigs((state) => state.configInput);
   return (
     <div>
       <div data-testid="context-results">
         {JSON.stringify(context?.results)}
       </div>
-      <div data-testid="context-config">{context?.configInput}</div>
+      <div data-testid="context-config">{configInput}</div>
     </div>
   );
+};
+
+type Context = NonNullable<ReturnType<typeof useConfigContext>>;
+
+/** Creates a configuration, which opens it, and returns its id. */
+const createConfig = (context: Context, config: string, name?: string) => {
+  context.createNewConfig(config, name);
+  return getConfigs().activeConfigId ?? '';
 };
 
 const mockInitialConfig = (config: string) => {
@@ -612,30 +629,31 @@ describe('ConfigContextProvider', () => {
       );
 
       // Initially, there should be 0 configs on clean storage
-      expect(contextValue.configs.length).toBe(0);
+      expect(getConfigs().configs.length).toBe(0);
 
       // Create Config B
       let idB: string = '';
       act(() => {
-        idB = contextValue.createNewConfig('points: {B: {}}', 'Config B');
+        idB = createConfig(contextValue, 'points: {B: {}}', 'Config B');
       });
 
       // Create Config C
       let idC: string = '';
       act(() => {
-        idC = contextValue.createNewConfig('points: {C: {}}', 'Config C');
+        idC = createConfig(contextValue, 'points: {C: {}}', 'Config C');
       });
 
       // Verify they are added
-      expect(contextValue.configs.find((c: any) => c.id === idB)?.config).toBe(
+      expect(getConfigs().configs.find((c) => c.id === idB)?.config).toBe(
         'points: {B: {}}'
       );
-      expect(contextValue.configs.find((c: any) => c.id === idC)?.config).toBe(
+      expect(getConfigs().configs.find((c) => c.id === idC)?.config).toBe(
         'points: {C: {}}'
       );
 
       // Verify metadata fields exist and match ISO 8601 UTC format
-      const configB = contextValue.configs.find((c: any) => c.id === idB);
+      const configB = getConfigs().configs.find((c) => c.id === idB);
+      assert(configB);
       expect(configB.createdAt).toMatch(
         /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/
       );
@@ -647,14 +665,14 @@ describe('ConfigContextProvider', () => {
       act(() => {
         contextValue.selectConfig(idB);
       });
-      expect(contextValue.activeConfigId).toBe(idB);
-      expect(contextValue.configInput).toBe('points: {B: {}}');
+      expect(getConfigs().activeConfigId).toBe(idB);
+      expect(getConfigs().configInput).toBe('points: {B: {}}');
 
       // Update B's config
       act(() => {
         contextValue.setConfigInput('points: {B: {updated: true}}');
       });
-      expect(contextValue.configs.find((c: any) => c.id === idB)?.config).toBe(
+      expect(getConfigs().configs.find((c) => c.id === idB)?.config).toBe(
         'points: {B: {updated: true}}'
       );
 
@@ -662,32 +680,28 @@ describe('ConfigContextProvider', () => {
       act(() => {
         contextValue.selectConfig(idC);
       });
-      expect(contextValue.activeConfigId).toBe(idC);
-      expect(contextValue.configInput).toBe('points: {C: {}}');
+      expect(getConfigs().activeConfigId).toBe(idC);
+      expect(getConfigs().configInput).toBe('points: {C: {}}');
 
       // Verify B's config remains updated and was not overwritten by C's config
-      expect(contextValue.configs.find((c: any) => c.id === idB)?.config).toBe(
+      expect(getConfigs().configs.find((c) => c.id === idB)?.config).toBe(
         'points: {B: {updated: true}}'
       );
-      expect(contextValue.configs.find((c: any) => c.id === idC)?.config).toBe(
+      expect(getConfigs().configs.find((c) => c.id === idC)?.config).toBe(
         'points: {C: {}}'
       );
 
       // Verify that renaming to the same name does not update updatedAt timestamp
-      const configBeforeRename = contextValue.configs.find(
-        (c: any) => c.id === idB
-      );
-      const originalUpdatedAt = configBeforeRename.updatedAt;
+      const configBeforeRename = getConfigs().configs.find((c) => c.id === idB);
+      const originalUpdatedAt = configBeforeRename?.updatedAt;
 
       // Wait a moment so Date milliseconds would have advanced
       act(() => {
-        contextValue.renameConfig(idB, 'Config B');
+        renameConfig(idB, 'Config B');
       });
 
-      const configAfterRename = contextValue.configs.find(
-        (c: any) => c.id === idB
-      );
-      expect(configAfterRename.updatedAt).toBe(originalUpdatedAt);
+      const configAfterRename = getConfigs().configs.find((c) => c.id === idB);
+      expect(configAfterRename?.updatedAt).toBe(originalUpdatedAt);
     });
 
     it('should not allow renaming a configuration to an existing name and should set error', () => {
@@ -707,8 +721,8 @@ describe('ConfigContextProvider', () => {
       let _id1: string = '';
       let id2: string = '';
       act(() => {
-        _id1 = contextValue.createNewConfig('points: {}', 'Keyboard Alpha');
-        id2 = contextValue.createNewConfig('points: {}', 'Keyboard Beta');
+        _id1 = createConfig(contextValue, 'points: {}', 'Keyboard Alpha');
+        id2 = createConfig(contextValue, 'points: {}', 'Keyboard Beta');
       });
 
       expect(contextValue.error).toBeNull();
@@ -716,14 +730,14 @@ describe('ConfigContextProvider', () => {
       // Try renaming Beta to Alpha (should fail and set error)
       let renameResult = false;
       act(() => {
-        renameResult = contextValue.renameConfig(id2, 'Keyboard Alpha');
+        renameResult = renameConfig(id2, 'Keyboard Alpha');
       });
 
       expect(renameResult).toBe(false);
       expect(contextValue.error).toBe(
         'A configuration named "Keyboard Alpha" already exists.'
       );
-      expect(contextValue.configs.find((c: any) => c.id === id2)?.name).toBe(
+      expect(getConfigs().configs.find((c) => c.id === id2)?.name).toBe(
         'Keyboard Beta'
       );
 
@@ -735,12 +749,12 @@ describe('ConfigContextProvider', () => {
 
       // Try renaming Beta to Gamma (should succeed)
       act(() => {
-        renameResult = contextValue.renameConfig(id2, 'Keyboard Gamma');
+        renameResult = renameConfig(id2, 'Keyboard Gamma');
       });
 
       expect(renameResult).toBe(true);
       expect(contextValue.error).toBeNull();
-      expect(contextValue.configs.find((c: any) => c.id === id2)?.name).toBe(
+      expect(getConfigs().configs.find((c) => c.id === id2)?.name).toBe(
         'Keyboard Gamma'
       );
     });
@@ -760,17 +774,17 @@ describe('ConfigContextProvider', () => {
       );
 
       // Verify initially empty
-      expect(contextValue.configs.length).toBe(0);
-      expect(contextValue.isPreview).toBe(false);
+      expect(getConfigs().configs.length).toBe(0);
+      expect(getConfigs().isPreview).toBe(false);
 
       // Load preview config
       act(() => {
         contextValue.loadPreview('points: {A: {}}');
       });
 
-      expect(contextValue.isPreview).toBe(true);
-      expect(contextValue.configInput).toBe('points: {A: {}}');
-      expect(contextValue.configs.length).toBe(0);
+      expect(getConfigs().isPreview).toBe(true);
+      expect(getConfigs().configInput).toBe('points: {A: {}}');
+      expect(getConfigs().configs.length).toBe(0);
 
       // Trigger savePreviewConfig
       act(() => {
@@ -778,11 +792,14 @@ describe('ConfigContextProvider', () => {
       });
 
       // Verify it is converted
-      expect(contextValue.isPreview).toBe(false);
-      expect(contextValue.configs.length).toBe(1);
-      expect(contextValue.configs[0].name).toBe('Shared Config 1');
-      expect(contextValue.configs[0].config).toBe('points: {A: {}}');
-      expect(contextValue.activeConfigId).toBe(contextValue.configs[0].id);
+      expect(getConfigs().isPreview).toBe(false);
+      expect(getConfigs().configs).toEqual([
+        expect.objectContaining({
+          id: getConfigs().activeConfigId,
+          name: 'Shared Config 1',
+          config: 'points: {A: {}}',
+        }),
+      ]);
     });
 
     it('should backup deleted configurations in ergogen:deleted-config and prune them correctly', () => {
@@ -802,7 +819,8 @@ describe('ConfigContextProvider', () => {
       // Create a configuration to delete
       let idToDelete: string = '';
       act(() => {
-        idToDelete = contextValue.createNewConfig(
+        idToDelete = createConfig(
+          contextValue,
           'points: {D: {}}',
           'To Be Deleted'
         );
@@ -853,7 +871,7 @@ describe('ConfigContextProvider', () => {
 
       // Trigger pruning
       act(() => {
-        contextValue.pruneDeletedConfigs();
+        pruneConfigBackups();
       });
 
       // Verify the old config is pruned, leaving only the fresh one
@@ -889,7 +907,7 @@ describe('ConfigContextProvider', () => {
 
       // Trigger pruning
       act(() => {
-        contextValue.pruneDeletedConfigs();
+        pruneConfigBackups();
       });
 
       // Verify only 100 configs remain, and the 5 oldest ones (indices 0 to 4) were deleted
@@ -1088,6 +1106,73 @@ describe('ConfigContextProvider', () => {
       expect(mockJscadWorker.postMessage).not.toHaveBeenCalled();
     });
 
+    it.each([
+      [
+        'a shared preview is open',
+        (context: Context) => context.loadPreview('points: {shared: {}}'),
+      ],
+      [
+        'no configuration is open',
+        (context: Context) => context.selectConfig(null),
+      ],
+    ])(
+      'keeps a background image that arrives while %s, and only for its own configuration',
+      async (_case, open) => {
+        // Arrange: an older release stored two configurations without an image
+        const savedAt = '2026-01-01T00:00:00.000Z';
+        const saved = ['open', 'other'].map((id) => ({
+          id,
+          name: `Board ${id}`,
+          config: `points: {${id}: {}}`,
+          createdAt: savedAt,
+          updatedAt: savedAt,
+        }));
+        localStorage.setItem(
+          'ergogen:multi-config',
+          JSON.stringify({ version: 1, activeConfigId: 'open', configs: saved })
+        );
+        let context!: Context;
+        const Capture = () => {
+          const value = useConfigContext();
+          if (value) context = value;
+          return null;
+        };
+        render(
+          <ConfigContextProvider>
+            <Capture />
+          </ConfigContextProvider>
+        );
+        const answer = (requestId: string, svg: string) =>
+          act(async () => {
+            mockErgogenWorker.onmessage({
+              data: { type: 'success', requestId, results: { demo: { svg } } },
+            } as MessageEvent);
+          });
+        const background = ergogenRequests().at(-1)?.requestId;
+        act(() => open(context));
+        await act(() =>
+          context.generateNow('points: {shared: {}}', [], { pointsonly: false })
+        );
+
+        // Act: the outputs of the open document arrive, and then the image
+        await answer(getLatestErgogenRequestId(), '<svg>open document</svg>');
+        await answer(background, '<svg>other board</svg>');
+
+        // Assert
+        const { configs } = JSON.parse(
+          localStorage.getItem('ergogen:multi-config')!
+        );
+        expect(configs).toEqual([
+          saved[0],
+          {
+            ...saved[1],
+            previewSvg: expect.stringContaining('other board'),
+          },
+        ]);
+        expect(context.results?.demo?.svg).toBe('<svg>open document</svg>');
+      }
+    );
+
     it('should save formatted previewSvg to the active configuration when user-initiated generation completes successfully', async () => {
       const TestComponent = () => {
         useConfigContext();
@@ -1144,12 +1229,6 @@ describe('ConfigContextProvider', () => {
 
   describe('realtime config input functions', () => {
     it('should retrieve and update the realtime config input value', () => {
-      let capturedContext: any = null;
-      const TestComponent = () => {
-        capturedContext = useConfigContext();
-        return null;
-      };
-
       mockInitialConfig('points: {}');
       render(
         <ConfigContextProvider>
@@ -1157,19 +1236,19 @@ describe('ConfigContextProvider', () => {
         </ConfigContextProvider>
       );
 
-      expect(capturedContext.getRealtimeConfigInput()).toBe('points: {}');
+      expect(getConfigs().realtimeConfigInput).toBe('points: {}');
 
       act(() => {
-        capturedContext.updateRealtimeConfigInput('points: { modified: true }');
+        updateRealtimeConfigInput('points: { modified: true }');
       });
 
-      // It should update the realtime value ref
-      expect(capturedContext.getRealtimeConfigInput()).toBe(
+      // It should update the realtime value
+      expect(getConfigs().realtimeConfigInput).toBe(
         'points: { modified: true }'
       );
 
       // But configInput state should remain the old value (no re-render update to state yet)
-      expect(capturedContext.configInput).toBe('points: {}');
+      expect(getConfigs().configInput).toBe('points: {}');
     });
   });
 
@@ -2698,7 +2777,7 @@ pcbs:
         } as MessageEvent);
       });
 
-      expect(capturedContext.activeConfigId).toBe('cfg-2');
+      expect(getConfigs().activeConfigId).toBe('cfg-2');
       expect(capturedContext.results).toBeNull();
       const stored = JSON.parse(localStorage.getItem('ergogen:multi-config')!);
       const storedCfg2 = stored.configs.find((c: any) => c.id === 'cfg-2');
@@ -2858,6 +2937,7 @@ pcbs:
       // Missing worker on mount surfaces error and never leaves isGenerating stuck
       mockCreateErgogenWorker.mockReturnValue(null);
       localStorage.clear();
+      resetConfigs();
       mockInitialConfig('points: { missing: {} }');
       render(
         <ConfigContextProvider>
@@ -3031,8 +3111,8 @@ pcbs:
       });
 
       // Assert: shared preview and its results remain active
-      expect(capturedContext.isPreview).toBe(true);
-      expect(capturedContext.configInput).toBe('points: { shared: {} }');
+      expect(getConfigs().isPreview).toBe(true);
+      expect(getConfigs().configInput).toBe('points: { shared: {} }');
       expect(capturedContext.results).toEqual(
         expect.objectContaining({ points: { shared: { x: 0, y: 0 } } })
       );
@@ -3281,9 +3361,9 @@ pcbs:
         capturedContext.deleteConfig('cfg-2');
       });
 
-      expect(capturedContext.configs.map((c: any) => c.id)).toEqual(['cfg-1']);
-      expect(capturedContext.activeConfigId).toBe('cfg-1');
-      expect(capturedContext.configInput).toBe('points: { one: {} }');
+      expect(getConfigs().configs.map((c) => c.id)).toEqual(['cfg-1']);
+      expect(getConfigs().activeConfigId).toBe('cfg-1');
+      expect(getConfigs().configInput).toBe('points: { one: {} }');
 
       const storedAfterFirst = JSON.parse(
         localStorage.getItem('ergogen:multi-config')!
@@ -3295,9 +3375,9 @@ pcbs:
         capturedContext.deleteConfig('cfg-1');
       });
 
-      expect(capturedContext.configs).toEqual([]);
-      expect(capturedContext.activeConfigId).toBeNull();
-      expect(capturedContext.configInput).toBe('');
+      expect(getConfigs().configs).toEqual([]);
+      expect(getConfigs().activeConfigId).toBeNull();
+      expect(getConfigs().configInput).toBe('');
       expect(capturedContext.results).toBeNull();
     });
   });
@@ -3447,7 +3527,7 @@ pcbs:
         act(() => {
           current().createNewConfig('points: {other: {}}');
         });
-        const otherId = current().activeConfigId;
+        const otherId = getConfigs().activeConfigId;
         expect(current().routedPcbs).toEqual({});
 
         act(() => {
@@ -3639,7 +3719,7 @@ pcbs:
             else current().setConfigInput(mockConfig + '\n# changed');
           });
 
-          const newId = current().activeConfigId;
+          const newId = getConfigs().activeConfigId ?? '';
           expect(newId).not.toBe('test-active-id');
           expect(await routedStorage.loadRoutedPcbs(newId)).toEqual(routedPcbs);
           expect(await routedStorage.loadRoutedPcbs('test-active-id')).toEqual(
@@ -4590,8 +4670,8 @@ pcbs:
       const secondConfig = 'points: { second: {} }';
       act(() => {
         setSetting('autoGen', false);
-        firstId = contextValue.createNewConfig('points: { first: {} }');
-        secondId = contextValue.createNewConfig(secondConfig);
+        firstId = createConfig(contextValue, 'points: { first: {} }');
+        secondId = createConfig(contextValue, secondConfig);
       });
       act(() => {
         contextValue.selectConfig(firstId);
