@@ -67,8 +67,9 @@ These branch rules are a merge gate for ordinary pull requests, not confinement:
 - With `strict_required_status_checks_policy` set to `false`, the ruleset accepts
   a check that passed on an older `main`. Two pull requests that each pass can
   break `main` together. The run of `ci.yaml` on the push to `main` reports that
-  only after the merge, and it does not stop `deploy.yaml`, which runs
-  `pnpm validate` but no browser tests before it publishes.
+  only after the merge. `deploy.yaml` waits for that run and does not release a
+  commit that fails it, as
+  [Releases and rollback](../../DEVELOPMENT.md#releases-and-rollback) describes.
 
 ## Settings check
 

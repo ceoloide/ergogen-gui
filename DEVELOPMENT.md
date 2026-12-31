@@ -1119,7 +1119,8 @@ and `deploy-engine.mts verify` and `pnpm validate` use it too. With an override
 only, `resolve` also sets `pnpm_config_verify_deps_before_run=false` for the
 later steps, for the reason that
 [engine experiments](#engine-experiments) gives. A canonical deploy keeps the
-check. The deploy workflow runs no browser tests or `pnpm test:reports`.
+check. The deploy workflow itself runs no browser tests or `pnpm test:reports`.
+The CI run that it waits for runs them, but with the canonical engine only.
 [Deployment engine background](docs/records/background.md#deployment-engine)
 describes each step.
 
@@ -1257,9 +1258,9 @@ GitHub Actions runs validation and deployment under these rules:
     `PLAYWRIGHT_PROJECTS=extras`.
   - `journey` runs `pnpm verify analytics` as [Verification](#verification)
     describes.
-- `deploy.yaml` runs on pushes to `main`, manual dispatch, and
-  `repository_dispatch`, and never on pull requests. Its `build`, `deploy`, and
-  `smoke` jobs build once and publish that exact build, as
+- `deploy.yaml` runs when `ci.yaml` passes on a push to `main`, on manual
+  dispatch, and on `repository_dispatch`, and never releases a pull request. Its
+  `build`, `deploy`, and `smoke` jobs build once and publish that exact build, as
   [Releases and rollback](#releases-and-rollback) describes.
 - `dependabot-auto-merge.yaml` runs on every pull request to `main`. Its
   `auto-merge` job, the only one that merges a pull request, runs only for
@@ -1298,8 +1299,17 @@ GitHub Actions runs validation and deployment under these rules:
 ### Releases and rollback
 
 GitHub Pages serves the `gh-pages` branch using a legacy build from `/ (root)`
-under **Settings > Pages**. Only `deploy.yaml` commits to `gh-pages`, and every
-release or rollback runs through these jobs:
+under **Settings > Pages**. Only `deploy.yaml` commits to `gh-pages`.
+
+A push to `main` is released only after `ci.yaml`, with its browser tests,
+passes on that exact commit. Each run of `ci.yaml` on `main` starts `deploy.yaml`
+when it ends, and GitHub skips every job unless that run passed and its commit
+is still the head of `main`. When a CI run on `main` fails for a reason outside
+the code, re-run its failed jobs. If they pass, the release starts. A
+`rollback_to` run, a manual run, and a `repository_dispatch` run do not wait for
+CI, so the owner can release while CI is broken.
+
+Every release or rollback runs through these jobs:
 
 1. **Build (`build`, read-only token).** This job validates and builds once with
    `VITE_BUILD_ID=<commit>.<run id>.<run attempt>`, which the site serves in
@@ -1311,7 +1321,9 @@ release or rollback runs through these jobs:
    repository code, only the artifact download and fixed shell commands in
    `deploy.yaml`. It downloads the artifact by the ID that `build` reported, and
    the download action fails on a digest mismatch. It publishes nothing unless
-   all three checks pass:
+   all these checks pass:
+   - If a CI run started this run, CI passed on the push of this run's commit to
+     `main`.
    - The downloaded files match the recorded Git tree ID and build ID.
    - This run's commit is still the head of `main`. Otherwise, the job reports
      "Not published", succeeds, and leaves publishing to the newer run.
@@ -1452,7 +1464,8 @@ checks that the target commit is in `gh-pages` history and was published by
 tree and trailers `Source-Commit`, `Build-Id`, `Rollback-To`, `Requested-By`,
 and `Workflow-Run`. It changes nothing if that tree is already served. The
 `smoke` job then verifies the restored build below today's `PUBLIC_URL`. The
-next push to `main` releases normally and replaces the rollback.
+next push to `main` that passes CI replaces the rollback, and so does a passing
+re-run of CI on the head of `main`.
 
 #### Releasing main again
 
@@ -1465,7 +1478,8 @@ gh workflow run deploy.yaml --ref main
 gh run watch    # build, deploy, then smoke
 ```
 
-This run validates, builds, and publishes like a push with a new build ID.
+This run validates, builds, and publishes like a push with a new build ID, but
+it does not wait for CI. First check that `ci.yaml` passed on the head of `main`.
 Re-running all jobs of the latest run of `main` does the same, with two limits.
 GitHub allows re-runs for only 30 days after a run, and re-running only the
 failed or `deploy` job requires the build's one-day artifact, which may have

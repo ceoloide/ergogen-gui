@@ -168,8 +168,9 @@ Follow these steps to deploy your fork to GitHub Pages:
    domain root, leave `PUBLIC_URL` unset and use either a `<user>.github.io`
    repository or a custom domain with `CNAME_DOMAIN` plus matching DNS and Pages
    domain settings. Set `VITE_GTAG_ID` only if you want Google Analytics.
-4. Push to `main`, or run the **Build and deploy on GitHub Pages** workflow
-   manually.
+4. Push to `main`, which deploys after the **CI** workflow passes, or run the
+   **Build and deploy on GitHub Pages** workflow manually, which does not wait
+   for it.
 
 The `deploy` job requests `contents: write`. If an organization policy blocks
 that permission or any step fails, check the workflow run log. Each release
