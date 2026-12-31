@@ -7,6 +7,9 @@ import { ESLint } from 'eslint';
 import { getFileInfo } from 'prettier';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { isShellScript } from '../scripts/ci/lint-shell.mts';
+import { clearGitRepositoryEnv } from './git-env';
+
+clearGitRepositoryEnv();
 
 /**
  * Each file that Git lists, tracked or untracked and not ignored, must belong

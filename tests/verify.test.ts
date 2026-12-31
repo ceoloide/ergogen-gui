@@ -34,6 +34,9 @@ import {
   verify,
 } from '../scripts/verify/verify.mts';
 import { defined } from './defined';
+import { clearGitRepositoryEnv } from './git-env';
+
+clearGitRepositoryEnv();
 
 const git = (root: string, ...args: string[]) =>
   execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();

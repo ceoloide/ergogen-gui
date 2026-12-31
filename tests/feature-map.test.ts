@@ -7,6 +7,9 @@ import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 import { JOURNEY_SUFFIX } from '../scripts/verify/proof.mts';
 import { codeSpansOf, headingsOf } from './markdown';
+import { clearGitRepositoryEnv } from './git-env';
+
+clearGitRepositoryEnv();
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const mapDir = '.agents/skills/verify-ergogen-gui/features';

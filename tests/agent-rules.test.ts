@@ -8,6 +8,9 @@ import { describe, expect, it } from 'vitest';
 import { ENGINE_FEATURES } from '../src/utils/engineRequirements';
 import { defined } from './defined';
 import { codeSpansOf, withoutCodeBlocks } from './markdown';
+import { clearGitRepositoryEnv } from './git-env';
+
+clearGitRepositoryEnv();
 
 /**
  * Executable checks for repository rules and architectural invariants

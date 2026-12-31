@@ -6,6 +6,9 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { defined } from './defined';
 import { anchorsOf, inlineCode, withoutCodeBlocks } from './markdown';
+import { clearGitRepositoryEnv } from './git-env';
+
+clearGitRepositoryEnv();
 
 /**
  * Checks the relative links in every Markdown file that Git lists. Each target

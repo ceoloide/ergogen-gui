@@ -27,6 +27,9 @@ import { lintSteps } from '../scripts/ci/lint.mts';
 import { selectStages, validationStages } from '../scripts/ci/validate.mts';
 import { DEPENDENCY_INPUTS } from '../scripts/verify/verify.mts';
 import { defined } from './defined';
+import { clearGitRepositoryEnv } from './git-env';
+
+clearGitRepositoryEnv();
 
 interface Step {
   name?: string;
