@@ -20,6 +20,7 @@ const LAYER_ORDER = [
   'notifications',
   'settings',
   'panels',
+  'configs',
   'hooks',
   'context',
   'atoms',

@@ -636,12 +636,15 @@ component with `getSetting` and `setSetting` from
 `src/settings/settingsStore.ts`. Change `autorouting` only with `setAutorouting`
 of the context, which also stops the router. To report a new setting to
 analytics, add it to `AppSettings` in `src/context/ConfigContext.tsx`.
+`src/configs/configsReducer.ts` is a pure reducer for the saved configurations
+and the shared preview. The app does not use it yet: `ConfigContext.tsx` still
+holds that state.
 `src/diagnostics` gives each error that the app reports a code. The
 [diagnostics page](docs/diagnostics.md) lists the codes and how to add one.
 
 ESLint enforces the layer order `types`, `theme`, `diagnostics`, `storage`,
-`utils`, `workers`, `notifications`, `settings`, `panels`, `hooks`, `context`,
-`atoms`, `molecules`, `organisms`, and `pages`.
+`utils`, `workers`, `notifications`, `settings`, `panels`, `configs`, `hooks`,
+`context`, `atoms`, `molecules`, `organisms`, and `pages`.
 `import/no-restricted-paths` checks that a folder in `src` imports only from the
 folders before it. When code in two layers needs the same thing, move it to the
 earlier layer, such as a shared type to `src/types`. `LAYER_EXCEPTIONS` in
