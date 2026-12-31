@@ -1,5 +1,5 @@
 // @vitest-environment node
-import type { ActiveGeneration } from '../utils/generationSession';
+import type { ActiveGeneration } from './generationSession';
 import {
   generationReducer,
   initialGenerationState,

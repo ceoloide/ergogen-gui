@@ -10,6 +10,7 @@ import { getNotifications, notify } from '../notifications/notificationStore';
 import { getSetting, setSetting } from '../settings/settingsStore';
 import * as analytics from '../utils/analytics';
 import * as workerFactory from '../workers/workerFactory';
+import * as generationAnalytics from './generationAnalytics';
 import { isConverting, isGenerating } from './generationReducer';
 import {
   clearGeneration,
@@ -41,8 +42,8 @@ const createFakeWorker = () => ({
 const storage = new Map<string, string>();
 let workers: ReturnType<typeof createFakeWorker>[];
 let stlWorkers: ReturnType<typeof createFakeWorker>[];
-type Handlers = Parameters<typeof connectGeneration>[0];
-let handlers: { [Name in keyof Handlers]: Mock<Handlers[Name]> };
+let reportCompleted: Mock<typeof generationAnalytics.reportCompleted>;
+let reportFailed: Mock<typeof generationAnalytics.reportFailed>;
 
 const workerAt = (index: number) => {
   const worker = workers.at(index);
@@ -116,7 +117,12 @@ const imageOf = (id: string) =>
 beforeEach(() => {
   workers = [];
   stlWorkers = [];
-  handlers = { onCompleted: vi.fn(), onFailed: vi.fn() };
+  reportCompleted = vi
+    .spyOn(generationAnalytics, 'reportCompleted')
+    .mockImplementation(() => {});
+  reportFailed = vi
+    .spyOn(generationAnalytics, 'reportFailed')
+    .mockImplementation(() => {});
   vi.spyOn(analytics, 'trackError').mockImplementation(() => {});
   vi.spyOn(workerFactory, 'createErgogenWorker').mockImplementation(() => {
     const worker = createFakeWorker();
@@ -128,6 +134,7 @@ beforeEach(() => {
     stlWorkers.push(worker);
     return worker as unknown as Worker;
   });
+  vi.stubGlobal('window', Object.assign(new EventTarget(), { navigator }));
   vi.stubGlobal('localStorage', {
     getItem: (key: string) => storage.get(key) ?? null,
     setItem: (key: string, value: string) => storage.set(key, value),
@@ -155,7 +162,7 @@ afterEach(() => {
 describe('a request', () => {
   it('sends the configuration, and shows its outputs and its warnings', async () => {
     setSetting('debug', true);
-    connectGeneration(handlers);
+    connectGeneration();
     const requestId = generate(
       'pcbs: {b: {footprints: {f: {what: ceoloide/x}}}}'
     );
@@ -186,7 +193,7 @@ describe('a request', () => {
       ['deprecationWarning', expect.stringContaining('KiCad 5 is deprecated')],
       ['deprecationWarning', 'engine warning'],
     ]);
-    expect(handlers.onCompleted).toHaveBeenCalledExactlyOnceWith(
+    expect(reportCompleted).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ isManual: false }),
       outputs,
       expect.any(Number)
@@ -205,14 +212,14 @@ describe('a request', () => {
     vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
       now += 50;
     });
-    connectGeneration(handlers);
+    connectGeneration();
 
     const requestId = generate();
     now += 300;
     await succeed(requestId);
 
     expect(now).toBe(1370);
-    expect(handlers.onCompleted).toHaveBeenCalledExactlyOnceWith(
+    expect(reportCompleted).toHaveBeenCalledExactlyOnceWith(
       expect.anything(),
       outputs,
       300
@@ -220,7 +227,7 @@ describe('a request', () => {
   });
 
   it('names a manual generation, and replaces what the last one reported', () => {
-    connectGeneration(handlers);
+    connectGeneration();
     notify('error', 'old error');
 
     const requestId = generate(TEXT, { isManual: true });
@@ -230,7 +237,7 @@ describe('a request', () => {
   });
 
   it('uses the text in the editor for the saved text of it', () => {
-    connectGeneration(handlers);
+    connectGeneration();
     dispatchConfigs({
       type: 'updateRealtimeConfigInput',
       config: 'units: {typed: 1}',
@@ -247,7 +254,7 @@ describe('a request', () => {
     ['JSON that is not YAML', '{"units": 1, "units": 2}', { units: 2 }],
     ['text that is neither as it is', 'a: b: c', 'a: b: c'],
   ])('sends %s', (_, text, inputConfig) => {
-    connectGeneration(handlers);
+    connectGeneration();
 
     generate(text);
 
@@ -257,7 +264,7 @@ describe('a request', () => {
   });
 
   it('is not sent without a text, or when it repeats the current one', async () => {
-    connectGeneration(handlers);
+    connectGeneration();
     dispatchConfigs({ type: 'selectConfig', id: null });
     void generateNow(undefined, undefined);
     expect(workerAt(0).postMessage).not.toHaveBeenCalled();
@@ -273,7 +280,7 @@ describe('a request', () => {
   });
 
   it('changes nothing with a late answer (G-1)', async () => {
-    connectGeneration(handlers);
+    connectGeneration();
     const first = generate('units: {a: 1}');
     const second = generate('units: {b: 1}');
 
@@ -288,12 +295,12 @@ describe('a request', () => {
 
     expect(getGeneration()).toBe(before);
     expect(messages()).toEqual([]);
-    expect(handlers.onCompleted).toHaveBeenCalledTimes(1);
-    expect(handlers.onFailed).not.toHaveBeenCalled();
+    expect(reportCompleted).toHaveBeenCalledTimes(1);
+    expect(reportFailed).not.toHaveBeenCalled();
   });
 
   it('keeps the last results when it fails or has none', async () => {
-    connectGeneration(handlers);
+    connectGeneration();
     await succeed(generate());
 
     await succeed(generate(), null);
@@ -315,15 +322,15 @@ describe('a request', () => {
       'ergogen_worker',
       'CONFIG_INVALID'
     );
-    expect(handlers.onCompleted).toHaveBeenCalledTimes(1);
-    expect(handlers.onFailed).toHaveBeenCalledExactlyOnceWith(
+    expect(reportCompleted).toHaveBeenCalledTimes(1);
+    expect(reportFailed).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ version: 3 }),
       'CONFIG_INVALID'
     );
   });
 
   it('fails when the browser cannot copy it to the worker', async () => {
-    connectGeneration(handlers);
+    connectGeneration();
     workerAt(0).postMessage.mockImplementationOnce(() => {
       throw new Error('no copy');
     });
@@ -333,7 +340,7 @@ describe('a request', () => {
 
     expect(isGenerating(getGeneration())).toBe(false);
     expect(messages()).toEqual([['error', 'Error: no copy']]);
-    expect(handlers.onFailed).toHaveBeenCalledExactlyOnceWith(
+    expect(reportFailed).toHaveBeenCalledExactlyOnceWith(
       expect.anything(),
       'UNCLASSIFIED'
     );
@@ -342,7 +349,7 @@ describe('a request', () => {
 
 describe('the image of a configuration (G-6)', () => {
   it('belongs to the configuration that was open at the start', async () => {
-    connectGeneration(handlers);
+    connectGeneration();
     const requestId = generate();
     dispatchConfigs({ type: 'selectConfig', id: 'b' });
 
@@ -355,7 +362,7 @@ describe('the image of a configuration (G-6)', () => {
   });
 
   it('stays when a shared preview generates', async () => {
-    connectGeneration(handlers);
+    connectGeneration();
     dispatchConfigs({ type: 'loadPreview', config: 'shared text' });
 
     await succeed(generate());
@@ -366,7 +373,7 @@ describe('the image of a configuration (G-6)', () => {
 
 describe('the worker', () => {
   it('ends the generation when it crashes, and the next one starts another (G-4)', async () => {
-    connectGeneration(handlers);
+    connectGeneration();
     generate();
     workerAt(0).onerror({ message: '' });
     await settle();
@@ -384,7 +391,7 @@ describe('the worker', () => {
       'ergogen_worker',
       'GENERATION_WORKER_FAILED'
     );
-    expect(handlers.onFailed).not.toHaveBeenCalled();
+    expect(reportFailed).not.toHaveBeenCalled();
 
     await succeed(generate());
     expect(workers).toHaveLength(2);
@@ -394,7 +401,7 @@ describe('the worker', () => {
 
   it('reports that the browser cannot start one', () => {
     vi.mocked(workerFactory.createErgogenWorker).mockReturnValue(null);
-    connectGeneration(handlers);
+    connectGeneration();
 
     void generateNow(TEXT, undefined);
 
@@ -411,7 +418,7 @@ describe('the worker', () => {
   });
 
   it('is replaced on a restart, which drops the generation and keeps the results', async () => {
-    connectGeneration(handlers);
+    connectGeneration();
     await succeed(generate());
     generate();
 
@@ -430,7 +437,7 @@ describe('the worker', () => {
   });
 
   it('stops with the STL worker on a disconnect, which forgets the results', async () => {
-    const disconnect = connectGeneration(handlers);
+    const disconnect = connectGeneration();
     await succeed(generate());
     generate();
 
@@ -445,13 +452,37 @@ describe('the worker', () => {
       progress: 'none',
       results: null,
     });
-    expect(handlers.onFailed).not.toHaveBeenCalled();
+    expect(reportFailed).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['the page closes', () => window.dispatchEvent(new Event('pagehide'))],
+    ['the app disconnects', disconnectGeneration],
+  ])('sends the outcome that waits when %s', async (_, leave) => {
+    const trackEvent = vi
+      .spyOn(analytics, 'trackEvent')
+      .mockImplementation(() => {});
+    reportFailed.mockRestore();
+    connectGeneration();
+    await reply(generate(), {
+      type: 'error',
+      error: 'bad key',
+      code: 'CONFIG_INVALID',
+    });
+    expect(trackEvent).not.toHaveBeenCalled();
+
+    leave();
+
+    expect(trackEvent).toHaveBeenCalledExactlyOnceWith(
+      'generation_failed',
+      expect.objectContaining({ error_code: 'CONFIG_INVALID', trigger: 'auto' })
+    );
   });
 
   it('keeps the worker that a generation started before the connect', () => {
     generate();
 
-    connectGeneration(handlers);
+    connectGeneration();
 
     expect(workers).toHaveLength(1);
   });
@@ -465,7 +496,7 @@ describe('an STL conversion', () => {
 
   /** Generates outputs with cases, and returns the version of them. */
   const convert = async () => {
-    connectGeneration(handlers);
+    connectGeneration();
     await succeed(generate(), caseOutputs());
     return getGeneration().version;
   };
@@ -494,7 +525,7 @@ describe('an STL conversion', () => {
     ['the list of cases is empty', true, { cases: {} }],
   ])('does not start when %s', async (_, stlPreview, results) => {
     setSetting('stlPreview', stlPreview);
-    connectGeneration(handlers);
+    connectGeneration();
 
     await succeed(generate(), results);
 
@@ -518,7 +549,7 @@ describe('an STL conversion', () => {
   });
 
   it('ends without results when the browser cannot copy the cases', async () => {
-    connectGeneration(handlers);
+    connectGeneration();
     stlWorkerAt(0).postMessage.mockImplementationOnce(() => {
       throw new Error('no copy');
     });
@@ -560,9 +591,9 @@ describe('an STL conversion', () => {
   });
 
   it('does not start for outputs that a newer generation replaced (G-1)', async () => {
-    connectGeneration(handlers);
+    connectGeneration();
     let newer = '';
-    handlers.onCompleted.mockImplementationOnce(() => {
+    reportCompleted.mockImplementationOnce(() => {
       newer = generate('units: {newer: 1}');
     });
 
@@ -618,7 +649,7 @@ describe('an STL conversion', () => {
   });
 
   it('keeps its worker when the Ergogen worker restarts', () => {
-    connectGeneration(handlers);
+    connectGeneration();
 
     closeSettings();
 
@@ -645,7 +676,7 @@ describe('the images that an older release did not draw', () => {
    */
   const drawImageOfB = (): string => {
     openOlderStorage();
-    connectGeneration(handlers);
+    connectGeneration();
     update({ generatesOnLoad: true });
     update({ generatesOnLoad: true, isWorkerReady: true });
     expect(requestIds()).toEqual([
@@ -704,7 +735,7 @@ describe('the images that an older release did not draw', () => {
 
   it('wait for the next worker when the last one stopped', () => {
     openOlderStorage();
-    connectGeneration(handlers);
+    connectGeneration();
     workerAt(0).onerror({ message: '' });
 
     update({ isWorkerReady: true });
@@ -719,7 +750,7 @@ describe('a generation that starts on its own', () => {
 
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
-    connectGeneration(handlers);
+    connectGeneration();
   });
 
   afterEach(() => {
@@ -773,7 +804,7 @@ describe('a generation that starts on its own', () => {
     update();
 
     disconnectGeneration();
-    connectGeneration(handlers);
+    connectGeneration();
     vi.advanceTimersByTime(PAUSE_MS);
 
     expect(workers.flatMap((_, index) => requestIds(index))).toEqual([]);
@@ -817,6 +848,22 @@ describe('a generation that starts on its own', () => {
       'unhandled_rejection'
     );
   });
+});
+
+it('stores the injections only when they change', () => {
+  const setItem = vi.spyOn(localStorage, 'setItem');
+  const savedInjections = () =>
+    setItem.mock.calls.filter(([key]) => key === 'ergogen:injection');
+  const injectionInput = [['footprint', 'a', 'code']];
+
+  update({ injectionInput });
+  update({ injectionInput, showSettings: true });
+  expect(savedInjections()).toEqual([
+    ['ergogen:injection', JSON.stringify(injectionInput)],
+  ]);
+
+  update({ injectionInput: [], showSettings: true });
+  expect(savedInjections()).toHaveLength(2);
 });
 
 it('tells its listeners about a change only', () => {
