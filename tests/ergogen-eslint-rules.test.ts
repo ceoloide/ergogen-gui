@@ -384,6 +384,15 @@ describe('custom Ergogen ESLint rules', () => {
     for (const [code, rule] of wayPastStorage) {
       expect(await lintRuleIds(code, 'src/atoms/DevChip.tsx')).toEqual([rule]);
     }
+    const [[bare, bareRule]] = wayPastStorage;
+    for (const worker of [
+      'src/workers/ergogen.worker.ts',
+      'src/service-worker.ts',
+    ]) {
+      // The worker options also reject `window`, so only the bare name proves
+      // that they repeat localStorage.
+      expect(await lintRuleIds(bare, worker)).toEqual([bareRule]);
+    }
     expect(await lintRuleIds(direct, 'src/workers/ergogen.worker.ts')).toEqual(
       expect.arrayContaining([
         'no-restricted-globals',
