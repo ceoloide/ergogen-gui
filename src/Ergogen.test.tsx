@@ -8,6 +8,7 @@ import * as generationStore from './generation/generationStore';
 import { setInjections } from './hooks/injectionStore';
 import { getNotifications } from './notifications/notificationStore';
 import { saveStoredConfigs } from './storage/configStorage';
+import { INJECTIONS_STORAGE_KEY } from './storage/keys';
 import { setPanels } from './panels/panelStore';
 import {
   connectRouting,
@@ -86,7 +87,23 @@ vi.mock('./molecules/Downloads', () => {
   return { default: MockDownloads };
 });
 vi.mock('./molecules/Injections', () => {
-  const MockInjections = () => <div data-testid="mock-injections" />;
+  const MockInjections = ({ setInjectionToEdit }: any) => (
+    <div data-testid="mock-injections">
+      <button
+        type="button"
+        onClick={() =>
+          setInjectionToEdit({
+            key: 0,
+            type: 'footprint',
+            name: 'custom_footprint_1',
+            content: 'module.exports = {}',
+          })
+        }
+      >
+        New Footprint
+      </button>
+    </div>
+  );
   MockInjections.displayName = 'MockInjections';
   return { default: MockInjections };
 });
@@ -237,6 +254,34 @@ describe('Ergogen panels', () => {
     expect(
       screen.getByRole('button', { name: 'Select Custom Preview' })
     ).toBeInTheDocument();
+  });
+});
+
+describe('Ergogen custom injections', () => {
+  it('tries to store a new injection only once when the browser refuses to', () => {
+    // Arrange
+    setPanels({ showSettings: true });
+    render(<Ergogen />);
+    let attempts = 0;
+    const setItem = Storage.prototype.setItem;
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (
+      this: Storage,
+      key,
+      value
+    ) {
+      // Storage accepts the 11th write, so that a retry loop fails this test
+      // instead of hanging it.
+      if (key === INJECTIONS_STORAGE_KEY && ++attempts <= 10) {
+        throw new DOMException('full', 'QuotaExceededError');
+      }
+      setItem.call(this, key, value);
+    });
+
+    // Act
+    fireEvent.click(screen.getByRole('button', { name: 'New Footprint' }));
+
+    // Assert
+    expect(attempts).toBe(1);
   });
 });
 

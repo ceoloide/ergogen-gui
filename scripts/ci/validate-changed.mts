@@ -535,9 +535,11 @@ const sourceReadingTests: readonly {
 }[] = [
   // collectEventParameters reads each module of src/ that is neither a test
   // nor a declaration file, for the parameters of analytics events.
+  // tests/import-graph.test.ts reads the same modules, for their imports.
   ...[
     'scripts/ga/ga-config.test.mjs',
     'scripts/ga/collect-event-parameters.test.mjs',
+    'tests/import-graph.test.ts',
   ].map((test) => ({
     test,
     reads: (path: string) =>

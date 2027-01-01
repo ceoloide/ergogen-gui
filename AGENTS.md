@@ -34,6 +34,9 @@ these non-enforceable rules and workflows:
   with tokens from `src/theme/theme.ts` (including spacing), inline `style` for
   frequently changing values such as drag widths, and semantic HTML with ARIA
   labels.
+- **Comments**: explain why, external limits, or non-obvious exported
+  contracts; skip restating, history, dividers, dead code, and unlinked TODOs.
+  Keep `Arrange`/`Act`/`Assert` test labels.
 - **Commits and PRs**: follow Conventional Commits 1.0.0
   ([Commit messages](DEVELOPMENT.md#commit-messages)).
 - **Docs**: keep `README.md` and `DEVELOPMENT.md` accurate; describe each

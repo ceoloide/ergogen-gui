@@ -41,8 +41,9 @@ const read = (relativePath: string) =>
 // Agents load these files into their context, so their size is capped.
 const AGENTS_MD_MAX_BYTES = 2_500;
 // All SKILL.md files together: their size on 2026-12-30, rounded up to the
-// next 1,000 bytes.
-const SKILL_MD_TOTAL_MAX_BYTES = 24_000;
+// next 1,000 bytes, plus 1,000 bytes for the longer paths that they need once
+// the files of src/ move into feature folders.
+const SKILL_MD_TOTAL_MAX_BYTES = 25_000;
 
 const PNPM_BUILTINS = new Set([
   'add',
