@@ -27,10 +27,56 @@ concurrency:
 # its own reports with `pnpm test:reports --job <id>`, and uploads them in an
 # artifact named after the PR head (github.sha is the temporary merge commit)
 # or the pushed commit, the attempt, the job and the shard, so reruns never mix
-# reports. lint-and-test, the check that branch rules require, passes only when
-# every validation job succeeded. tests/workflow-security.test.ts checks that
-# this file and the contract agree.
+# reports. In a pull request that changes only files that no browser job reads,
+# the changes job lets the browser jobs skip. lint-and-test, the check that
+# branch rules require, passes only when every validation job succeeded or was
+# allowed to skip. tests/workflow-security.test.ts checks that this file and the
+# contract agree.
 jobs:
+  # Decides whether the browser jobs of a pull request may skip. They run unless
+  # this job succeeds and its output is false, so an error here runs them all. A
+  # push to main skips this job and runs every validation job.
+  changes:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    outputs:
+      browser: ${{ steps.classify.outputs.browser }}
+    steps:
+      # The base branch, and not the merge commit, so that a pull request cannot
+      # change the code that decides. This job runs no file of the pull request.
+      - name: Checkout the base
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+      # GITHUB_SHA is the merge commit that the validation jobs test, and its
+      # first parent is the tip of the base branch. The fetch adds both to the
+      # object store and leaves the checkout as it is. A stacked pull request
+      # always runs the browser jobs: when it is retargeted to main, its check
+      # stays green, but its change then also holds that of the other branch.
+      - name: Classify the change
+        id: classify
+        shell: bash
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+        run: |
+          browser=true
+          if [ "$BASE_REF" != main ]; then
+            echo "The pull request targets $BASE_REF, not main."
+          elif ! git fetch --quiet --no-tags --depth=2 origin "$GITHUB_SHA" ||
+            ! answer=$(git diff --raw --no-renames -z "$GITHUB_SHA^1" "$GITHUB_SHA" |
+              node scripts/ci/contract.mts); then
+            echo '::warning::Could not classify the change, so the browser jobs run.'
+          elif [ "$answer" = browser=false ]; then
+            browser=false
+          fi
+          echo "browser=$browser" | tee -a "$GITHUB_OUTPUT"
+
   checks:
     runs-on: ubuntu-26.04
     timeout-minutes: 15
@@ -143,6 +189,8 @@ jobs:
           retention-days: 7
 
   component:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.browser != 'false' }}
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     steps:
@@ -186,6 +234,8 @@ jobs:
 
   e2e-root:
     name: e2e-root (${{ matrix.shard }})
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.browser != 'false' }}
     runs-on: ubuntu-26.04
     timeout-minutes: 20
     strategy:
@@ -235,6 +285,8 @@ jobs:
           retention-days: 7
 
   e2e-extras:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.browser != 'false' }}
     runs-on: ubuntu-26.04
     timeout-minutes: 20
     steps:
@@ -276,6 +328,8 @@ jobs:
           retention-days: 7
 
   journey:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.browser != 'false' }}
     runs-on: ubuntu-26.04
     timeout-minutes: 20
     steps:
@@ -323,23 +377,44 @@ jobs:
   # branch rules accept a skipped required check. It checks out and runs no
   # code of the pull request.
   lint-and-test:
-    needs: [checks, unit, component, e2e-root, e2e-extras, journey]
+    needs: [changes, checks, unit, component, e2e-root, e2e-extras, journey]
     if: ${{ always() }}
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     steps:
+      # A browser job may be skipped only when the changes job succeeded and
+      # said so. Any other result than success fails, such as a cancelled job.
       - name: Require every validation job to succeed
         env:
-          RESULTS: ${{ join(needs.*.result, ' ') }}
+          CHANGES: ${{ needs.changes.result }}
+          BROWSER: ${{ needs.changes.outputs.browser }}
+          REQUIRED: >-
+            checks=${{ needs.checks.result }}
+            unit=${{ needs.unit.result }}
+          SKIPPABLE: >-
+            component=${{ needs.component.result }}
+            e2e-root=${{ needs.e2e-root.result }}
+            e2e-extras=${{ needs.e2e-extras.result }}
+            journey=${{ needs.journey.result }}
         run: |
-          if [ -z "$RESULTS" ]; then
-            echo 'No validation job reported a result.' >&2
+          may_skip=false
+          if [ "$CHANGES" = success ] && [ "$BROWSER" = false ]; then
+            may_skip=true
+          fi
+          failed=0
+          for job in $REQUIRED; do
+            [ "${job#*=}" = success ] || failed=1
+          done
+          for job in $SKIPPABLE; do
+            case "${job#*=}" in
+              success) ;;
+              skipped) [ "$may_skip" = true ] || failed=1 ;;
+              *) failed=1 ;;
+            esac
+          done
+          echo "Results: changes=$CHANGES browser=$BROWSER $REQUIRED $SKIPPABLE"
+          if [ "$failed" = 1 ]; then
+            echo 'A validation job did not succeed, and no rule lets it skip.' >&2
             exit 1
           fi
-          for result in $RESULTS; do
-            if [ "$result" != success ]; then
-              echo "Not every validation job succeeded: $RESULTS" >&2
-              exit 1
-            fi
-          done
-          echo "Every validation job succeeded: $RESULTS"
+          echo 'Every validation job succeeded or was allowed to skip.'

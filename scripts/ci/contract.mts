@@ -5,12 +5,12 @@
 //
 // As a script, it says whether a change needs the browser jobs:
 //
-//   git diff --name-only --no-renames -z <base> <head> |
+//   git diff --raw --no-renames -z <base> <head> |
 //     node scripts/ci/contract.mts
 //
-// It prints `browser=true` or `browser=false`, a line for $GITHUB_OUTPUT. Only
-// `browser=false` lets the jobs skip: after an error it prints nothing.
-// --no-renames lists both paths of a renamed file.
+// It prints `browser=true` or `browser=false`. Only `browser=false` lets the
+// jobs skip: after an error it prints nothing. --raw lists the file modes, and
+// --no-renames both paths of a renamed file.
 import { text } from 'node:stream/consumers';
 import { pathToFileURL } from 'node:url';
 
@@ -19,9 +19,13 @@ export const workflowPath = '.github/workflows/ci.yaml';
 
 /**
  * The job, and therefore the check run name, that branch rules require. It is
- * not a validation job: it passes only when every validation job succeeded.
+ * not a validation job: it passes only when every validation job succeeded, or
+ * is a browser job that skipped because changesJob said that it may.
  */
 export const requiredJob = 'lint-and-test';
+
+/** The job that decides whether the browser jobs of a pull request may skip. */
+export const changesJob = 'changes';
 
 /** The GitHub Actions app, which creates the check run for each job. */
 export const githubActionsAppId = 15368;
@@ -239,6 +243,29 @@ const unreadByBrowserJobs: readonly RegExp[] = [
   /^scripts\/release\/health\.mts$/,
 ];
 
+/** A changed path, with its Git file mode before and after the change. */
+export interface ChangedFile {
+  path: string;
+  /** Six octal digits each, or absentMode on the side without the file. */
+  modes: readonly [before: string, after: string];
+}
+
+/** The mode that Git lists for a file on the side where it does not exist. */
+export const absentMode = '000000';
+
+/**
+ * Whether the path is a regular file on each side that has it. A symbolic link
+ * (120000) named docs/a.md can lead the scan of the dev server to HTML files,
+ * so it skips nothing, and neither does any other mode.
+ */
+const isRegularFile = ({ modes }: ChangedFile) => {
+  const present = modes.filter((mode) => mode !== absentMode);
+  return (
+    present.length > 0 &&
+    present.every((mode) => mode === '100644' || mode === '100755')
+  );
+};
+
 /**
  * Whether this is one path as Git lists it. The patterns read only its start
  * or its end, so they would match a list of paths, or one that leaves docs/.
@@ -252,20 +279,41 @@ const isPlainPath = (path: string) =>
  * every browser job, or none. An empty list, or one as long as a comparison
  * that GitHub cuts off, may hide a file, so it skips none.
  */
-export const skippableJobs = (changedPaths: readonly string[]): string[] =>
-  changedPaths.length > 0 &&
-  changedPaths.length < maxComparedFiles &&
-  changedPaths.every(
-    (path) =>
-      isPlainPath(path) &&
-      unreadByBrowserJobs.some((pattern) => pattern.test(path))
+export const skippableJobs = (changed: readonly ChangedFile[]): string[] =>
+  changed.length > 0 &&
+  changed.length < maxComparedFiles &&
+  changed.every(
+    (file) =>
+      isRegularFile(file) &&
+      isPlainPath(file.path) &&
+      unreadByBrowserJobs.some((pattern) => pattern.test(file.path))
   )
     ? validationJobs.filter((job) => job.browser).map((job) => job.id)
     : [];
 
+/**
+ * The files that `git diff --raw --no-renames -z` lists, as pairs of
+ * `:<mode> <mode> <object> <object> <status>` and a path that each end with a
+ * NUL. Returns none when any part of the input is not such a pair.
+ */
+const parseRawDiff = (input: string): ChangedFile[] => {
+  const parts = input.split('\0');
+  // What follows the last NUL. It is not empty when the input is cut off.
+  if (parts.pop() !== '' || parts.length % 2 !== 0) return [];
+  const files: ChangedFile[] = [];
+  for (let index = 0; index < parts.length; index += 2) {
+    const [, before, after] =
+      /^:([0-7]{6}) ([0-7]{6}) [0-9a-f]+ [0-9a-f]+ [A-Z]$/.exec(
+        parts[index] ?? ''
+      ) ?? [];
+    const path = parts[index + 1];
+    if (!before || !after || path === undefined) return [];
+    files.push({ path, modes: [before, after] });
+  }
+  return files;
+};
+
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-  const input = await text(process.stdin);
-  // -z ends every path with a NUL. Other input lacks -z or is cut off.
-  const paths = input.endsWith('\0') ? input.slice(0, -1).split('\0') : [];
-  process.stdout.write(`browser=${skippableJobs(paths).length === 0}\n`);
+  const files = parseRawDiff(await text(process.stdin));
+  process.stdout.write(`browser=${skippableJobs(files).length === 0}\n`);
 }

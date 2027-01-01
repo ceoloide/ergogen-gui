@@ -136,11 +136,11 @@ of an ESLint rule that reads types, in a file that did not change, when a
 changed type causes it. It also misses a changed file that a tool reads for
 every file it checks, when the rules in the script do not list that file. CI
 catches what the command misses: on each pull request, the validation jobs run
-every check in full in about two minutes, and the required `lint-and-test` check
-fails unless they all pass, as [CI and deployment](#ci-and-deployment)
-describes. So run `pnpm validate:changed` before every commit, as `AGENTS.md`
-requires, and run `pnpm precommit` when you want every check of
-`pnpm validate:fast` locally.
+every check in full in about two minutes, except for browser jobs that the
+change cannot affect, and the required `lint-and-test` check fails unless they
+all pass, as [CI and deployment](#ci-and-deployment) describes. So run
+`pnpm validate:changed` before every commit, as `AGENTS.md` requires, and run
+`pnpm precommit` when you want every check of `pnpm validate:fast` locally.
 
 A Vite build does not check types. Only the three steps of `pnpm typecheck`
 check types, and `pnpm validate:fast` runs each of them as a stage. Husky and
@@ -1240,15 +1240,18 @@ GitHub Actions runs validation and deployment under these rules:
   push to `main`, with a read-only token and unpersisted checkout credentials.
   Its `lint-and-test` job, which branch rules require, waits for the validation
   jobs, checks out nothing, and fails unless each one succeeded, also when the
-  run was cancelled. A newer push to the pull request cancels the run of the
-  older push, so a failed `lint-and-test` check on an older commit is expected.
-  A run on `main` is never cancelled and does not wait for another one. It tests
-  the merged commit, because a pull request may merge after CI tested it against
-  an older `main`. If it fails, fix `main` or revert the merge first. The
-  validation jobs run at the same time, each on a fresh checkout and install,
-  and each runs `pnpm test:reports --job <id>` and uploads `reports/` and
-  Playwright output, as [Pull request evidence](#pull-request-evidence)
-  describes. The browser jobs install only the headless Chromium shell.
+  run was cancelled. It accepts a skipped browser job only when the `changes`
+  job allowed it, as [Skipped browser jobs](#skipped-browser-jobs) describes. A
+  newer push to the pull request cancels the run of the older push, so a failed
+  `lint-and-test` check on an older commit is expected. A run on `main` is never
+  cancelled and does not wait for another one. It skips the `changes` job and
+  runs every validation job. It tests the merged commit, because a pull request
+  may merge after CI tested it against an older `main`. If it fails, fix `main`
+  or revert the merge first. The validation jobs run at the same time, each on a
+  fresh checkout and install, and each runs `pnpm test:reports --job <id>` and
+  uploads `reports/` and Playwright output, as [Pull request
+  evidence](#pull-request-evidence) describes. The browser jobs install only the
+  headless Chromium shell.
   - `checks` runs `pnpm check:version` as [Version](#version) describes, then
     `pnpm metrics` with every stage of `pnpm validate` except `test:unit`.
   - `unit (1)` and `unit (2)` each run half of the Vitest files with
@@ -1297,6 +1300,33 @@ GitHub Actions runs validation and deployment under these rules:
   cooldown. Update `tests/workflow-security.test.ts` with any workflow change.
   [CI background](docs/records/background.md#ci-and-deployment) lists what it
   checks.
+
+### Skipped browser jobs
+
+In a pull request to `main`, the browser jobs `component`, `e2e-root`,
+`e2e-extras`, and `journey` skip when every changed file is one that they never
+read, such as documentation. The `checks` and `unit` jobs always run.
+`skippableJobs` in `scripts/ci/contract.mts` holds the allowlist. Add a path only
+with proof that no browser job reads it.
+
+The `changes` job lists the files and their Git modes that differ between the
+tip of the base branch and the merge commit that CI tests. It runs the
+classifier of the base branch, so a pull request cannot change how it is
+classified, and it runs no file of the pull request. Its output `browser` is
+`false` only when the browser jobs may skip. They run in every other case:
+
+- A changed path is not on the allowlist. A renamed file counts with both of its
+  paths.
+- A changed file is not a regular file before or after the change. A symbolic
+  link, Git mode `120000`, can have the allowed name of a Markdown file and lead
+  the dependency scan of the dev server to HTML files.
+- The change holds no file, or 300 or more.
+- The pull request targets another branch than `main`. GitHub keeps its checks
+  when it is retargeted to `main`, where its change also holds the other branch.
+- The `changes` job fails, or does not run, as on a push to `main`.
+
+`pnpm assess:pr` decides again from the files and modes that GitHub lists, and
+rejects a skipped job that its own answer does not allow.
 
 ### Releases and rollback
 
@@ -1491,12 +1521,14 @@ expired.
 
 `scripts/ci/contract.mts` defines a passing pull request run as a list of
 jobs, `validationJobs`, with the shards, steps, and reports of each, and the
-required `lint-and-test` job, which passes only when they all succeeded. Every
-shard of a job must pass its named steps. Each unit shard must write
-`reports/unit.xml`, `component` must write `reports/component.xml`, and each
-browser shard `reports/browser.xml`, that holds at least one test and no failures, errors, or skipped tests. The browser
-reports of `e2e-root` must include the `chromium` project, and the browser
-report of `e2e-extras` each of the other three projects.
+required `lint-and-test` job, which passes only when they all succeeded, apart
+from [skipped browser jobs](#skipped-browser-jobs). Every shard of a job must
+pass its named steps. Each unit shard must write `reports/unit.xml`, `component`
+must write `reports/component.xml`, and each browser shard
+`reports/browser.xml`, that holds at least one test and no failures, errors, or
+skipped tests. The browser reports of `e2e-root` must include the `chromium`
+project, and the browser report of `e2e-extras` each of the other three
+projects.
 
 In CI, `pnpm test:reports` runs even after a failed step. It fails the job when
 the reports break the contract or when the validation, browser, or analytics

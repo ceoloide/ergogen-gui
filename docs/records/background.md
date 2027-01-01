@@ -190,7 +190,9 @@ and Playwright project groups in their commands, their steps, and their
 artifact names. It also checks that the `checks` and `unit` jobs together run
 every stage of `pnpm validate`. It runs the script of the `lint-and-test` job
 with the job results `success`, `failure`, `cancelled`, `skipped`, and none,
-the script of the gallery step of `gallery.yaml`, and the scripts of the steps
+each with and without leave of the `changes` job to skip the browser jobs, the
+script of the `changes` job on pull requests in local Git repositories, the
+script of the gallery step of `gallery.yaml`, and the scripts of the steps
 of `preview.yaml` that decide, check, install, deploy, and comment, with pull
 request events and stub commands, and the title check step of `title.yaml` with
 titles that hold shell syntax. It checks the groups and the ignored versions of
@@ -287,7 +289,10 @@ result only as the check that branch rules see.
   success, every job of its latest attempt succeeded, each job and shard that
   `validationJobs` in `scripts/ci/contract.mts` names ran exactly once with
   each of its required steps, and no newer run or re-run started during the
-  assessment.
+  assessment. A browser job may instead be skipped when `skippableJobs` of `main`
+  allows it for the changed files that GitHub lists. The assessor reads their
+  modes from the Git trees of the merge base and the head, because a comparison
+  leaves modes out, and allows no skip when GitHub cuts off a list.
 - The `lint-and-test` job is the only latest `lint-and-test` check on the head
   and was created by the GitHub Actions app (ID 15368), so a same-named check
   from another workflow or app fails the assessment.

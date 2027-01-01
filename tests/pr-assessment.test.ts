@@ -12,6 +12,7 @@ import {
   type GitHubReader,
 } from '../scripts/ci/assess-pr.mts';
 import {
+  changesJob,
   maxComparedFiles,
   requiredJob,
   skippableJobs,
@@ -85,6 +86,11 @@ interface Comparison {
   status: string;
   files: ChangedFile[];
 }
+/** The files of a commit, as the Git trees API lists them. */
+interface Tree {
+  truncated: boolean;
+  tree: { path: string; mode: string }[];
+}
 const recorded = <K extends keyof Responses>(name: K) =>
   api<Responses[K]>(name);
 
@@ -116,6 +122,11 @@ interface Upload {
 
 const files = (...paths: string[]): ChangedFile[] =>
   paths.map((filename) => ({ filename }));
+/** The tree of a commit that holds these paths, as regular files. */
+const treeOf = (paths: string[], mode = '100644'): Tree => ({
+  truncated: false,
+  tree: paths.map((path) => ({ path, mode })),
+});
 const manyFiles = (count: number) =>
   files(...Array.from({ length: count }, (_, index) => `docs/${index}.md`));
 
@@ -146,6 +157,7 @@ function scenario() {
   });
   const jobs = recorded('jobs');
   jobs.jobs = [
+    job(jobId - 1, changesJob, ['Classify the change']),
     ...contractRuns.map((run, index) =>
       job(jobId + 1 + index, run.name, run.job.steps)
     ),
@@ -188,6 +200,9 @@ function scenario() {
     baseMove: { status: 'ahead', files: files('README.md') } as Comparison,
     /** The files that the PR changes. */
     pullFiles: files('src/a.ts'),
+    /** The trees of the merge base and the head, when not of regular files. */
+    baseTree: undefined as Tree | undefined,
+    headTree: undefined as Tree | undefined,
     runs: recorded('runs'),
     /** The runs as read again at the end, or the error that read raises. */
     runsAfter: undefined as { workflow_runs: Run[] } | Error | undefined,
@@ -320,19 +335,35 @@ async function assess(world: Scenario, allowClosed = false) {
       ],
     ])
   );
+  const mergeBase = { merge_base_commit: { sha: base } };
   const { github, requests } = serve(
     {
       [`${at}/pulls/238`]: [world.pull, world.pullAfter ?? world.pull],
       [`${at}/git/ref/heads/main`]: [world.main, world.mainAfter ?? world.main]
         // GitHub answers with the commit that the branch points to.
         .map((sha) => ({ object: { type: 'commit', sha } })),
-      [`${at}/compare/${base}...${movedBase}`]: [world.baseMove],
+      [`${at}/compare/${base}...${movedBase}`]: [
+        { ...world.baseMove, ...mergeBase },
+      ],
       ...Object.fromEntries(
         [base, movedBase].map((from) => [
           `${at}/compare/${from}...${sha}`,
-          [{ status: 'diverged', files: world.pullFiles }],
+          [{ status: 'diverged', files: world.pullFiles, ...mergeBase }],
         ])
       ),
+      // A file that the PR renames is only in the tree of its side.
+      [`${at}/git/trees/${base}?recursive=1`]: [
+        world.baseTree ??
+          treeOf(
+            (world.pullFiles ?? []).map(
+              ({ filename, previous_filename }) => previous_filename ?? filename
+            )
+          ),
+      ],
+      [`${at}/git/trees/${sha}?recursive=1`]: [
+        world.headTree ??
+          treeOf((world.pullFiles ?? []).map(({ filename }) => filename)),
+      ],
       [`${at}/actions/workflows/ci.yaml/runs?head_sha=${sha}&event=pull_request&per_page=100`]:
         [world.runs, world.runsAfter ?? world.runs],
       [`${runPath}/attempts/${selected.run_attempt}/jobs?per_page=100`]: [
@@ -489,6 +520,25 @@ describe('PR assessment', () => {
     expect(result.skippedJobs).toEqual(['e2e-root']);
   });
 
+  it('passes when the browser jobs skipped for added, renamed and removed documentation', async () => {
+    // Arrange: each of these files is missing from one of the two trees.
+    const world = scenario();
+    skipBrowserJobs(world);
+    world.pullFiles = [
+      ...files('docs/added.md', 'docs/removed.md'),
+      { filename: 'docs/new.md', previous_filename: 'docs/old.md' },
+    ];
+    world.baseTree = treeOf(['docs/removed.md', 'docs/old.md']);
+    world.headTree = treeOf(['docs/added.md', 'docs/new.md']);
+
+    // Act
+    const { result } = await assess(world);
+
+    // Assert
+    expect(result.problems).toEqual([]);
+    expect(result.skippedJobs).toEqual(browserJobs);
+  });
+
   it('cannot run when GitHub lists no files of a PR with skipped jobs', async () => {
     // Arrange
     const world = scenario();
@@ -581,6 +631,53 @@ describe('PR assessment', () => {
       (world) => {
         skipBrowserJobs(world);
         world.pullFiles = manyFiles(300).fill({ filename: 'docs/a.md' });
+      },
+      'job component concluded skipped',
+    ],
+    [
+      'skipped browser jobs of a PR that adds a symbolic link to the docs',
+      (world) => {
+        skipBrowserJobs(world);
+        world.pullFiles = files('docs/link.md');
+        world.baseTree = treeOf([]);
+        world.headTree = treeOf(['docs/link.md'], '120000');
+      },
+      'job component concluded skipped',
+    ],
+    [
+      'skipped browser jobs of a PR that replaces a symbolic link in the docs',
+      (world) => {
+        skipBrowserJobs(world);
+        world.pullFiles = files('docs/link.md');
+        world.baseTree = treeOf(['docs/link.md'], '120000');
+      },
+      'job component concluded skipped',
+    ],
+    [
+      'skipped browser jobs of a PR with a changed file in neither tree',
+      (world) => {
+        skipBrowserJobs(world);
+        world.baseTree = treeOf(['README.md']);
+        world.headTree = treeOf(['README.md']);
+      },
+      'job component concluded skipped',
+    ],
+    [
+      'skipped browser jobs of a PR whose head tree GitHub cuts off',
+      (world) => {
+        skipBrowserJobs(world);
+        world.headTree = {
+          ...treeOf(['docs/state-machines.md']),
+          truncated: true,
+        };
+      },
+      'job component concluded skipped',
+    ],
+    [
+      'skipped browser jobs of a PR whose base tree GitHub cuts off',
+      (world) => {
+        skipBrowserJobs(world);
+        world.baseTree = { ...treeOf([]), truncated: true };
       },
       'job component concluded skipped',
     ],
@@ -1100,11 +1197,14 @@ function reachedFrom(entries: string[]): Set<string> {
 describe('jobs that a change may skip', () => {
   const list = (pattern: string | string[]) =>
     globSync(pattern, { cwd: projectRoot }).filter(isFile).sort();
-  const skips = (path: string) => skippableJobs([path]).length > 0;
+  /** The jobs that a change of these paths, as regular files, may skip. */
+  const skippable = (paths: string[]) =>
+    skippableJobs(paths.map((path) => ({ path, modes: ['100644', '100644'] })));
+  const skips = (path: string) => skippable([path]).length > 0;
 
   it('skips every browser job, and never checks or unit', () => {
     expect(
-      skippableJobs([
+      skippable([
         'README.md',
         'docs/records/background.md',
         '.agents/skills/verify-ergogen-gui/SKILL.md',
@@ -1177,8 +1277,8 @@ describe('jobs that a change may skip', () => {
     'scripts/ci/brand-new.mts',
     'brand-new-folder/file.ts',
   ])('skips nothing for %s', (path) => {
-    expect(skippableJobs([path])).toEqual([]);
-    expect(skippableJobs(['README.md', path])).toEqual([]);
+    expect(skippable([path])).toEqual([]);
+    expect(skippable(['README.md', path])).toEqual([]);
   });
 
   it.each([
@@ -1190,17 +1290,37 @@ describe('jobs that a change may skip', () => {
     'AGENTS.md\rpackage.json\rREADME.md',
     'docs/a.md\0src/README.md',
   ])('skips nothing for %j, which is not one plain path', (path) => {
-    expect(skippableJobs([path])).toEqual([]);
-    expect(skippableJobs(['README.md', path])).toEqual([]);
+    expect(skippable([path])).toEqual([]);
+    expect(skippable(['README.md', path])).toEqual([]);
   });
 
   it('skips nothing for an empty list or one that may be cut off', () => {
     const paths = (count: number) =>
       manyFiles(count).map(({ filename }) => filename);
 
-    expect(skippableJobs([])).toEqual([]);
-    expect(skippableJobs(paths(maxComparedFiles - 1))).toEqual(browserJobs);
-    expect(skippableJobs(paths(maxComparedFiles))).toEqual([]);
+    expect(skippable([])).toEqual([]);
+    expect(skippable(paths(maxComparedFiles - 1))).toEqual(browserJobs);
+    expect(skippable(paths(maxComparedFiles))).toEqual([]);
+  });
+
+  it.each([
+    ['an added file', '000000', '100644', browserJobs],
+    ['a removed script', '100755', '000000', browserJobs],
+    // Vite's scan for HTML files follows a link to a folder.
+    ['an added symbolic link', '000000', '120000', []],
+    ['a file that becomes a symbolic link', '100644', '120000', []],
+    ['a symbolic link that becomes a file', '120000', '100644', []],
+    ['a submodule', '000000', '160000', []],
+    ['a folder', '040000', '040000', []],
+    ['a file on neither side', '000000', '000000', []],
+    ['an empty mode', '100644', '', []],
+  ])('reads the modes of %s', (_case, before, after, jobs) => {
+    expect(
+      skippableJobs([
+        { path: 'README.md', modes: ['100644', '100644'] },
+        { path: 'docs/link.md', modes: [before, after] },
+      ])
+    ).toEqual(jobs);
   });
 
   it('skips for no file that a browser job reads', () => {
@@ -1250,14 +1370,29 @@ describe('jobs that a change may skip', () => {
     ]);
   });
 
+  /** One file as `git diff --raw --no-renames -z` lists it. */
+  const raw = (path: string, modes = '100644 100644') =>
+    `:${modes} 1f4d8afb 89df8913 M\0${path}\0`;
   it.each([
-    ['README.md\0tests/lint.test.ts\0', 'browser=false\n'],
-    ['README.md\0src/a b.ts\0', 'browser=true\n'],
+    [raw('README.md') + raw('tests/lint.test.ts'), 'browser=false\n'],
+    [raw('README.md') + raw('src/a b.ts'), 'browser=true\n'],
+    [raw('docs/link.md', '000000 120000'), 'browser=true\n'],
+    [raw('docs/link.md', '120000 100644'), 'browser=true\n'],
     ['', 'browser=true\n'],
-    // Without -z, or cut off inside a path.
-    ['docs/a.md\nsrc/App.tsx\n', 'browser=true\n'],
-    ['README.md\0docs/a', 'browser=true\n'],
-    ['README.md\0\0', 'browser=true\n'],
+    // Without -z, without --raw, and with a renamed file as one entry.
+    [':100644 100644 1f4d8afb 89df8913 M\tREADME.md\n', 'browser=true\n'],
+    ['README.md\0tests/lint.test.ts\0', 'browser=true\n'],
+    [
+      ':100644 100644 1f4d8afb 89df8913 R100\0docs/a.md\0docs/b.md\0',
+      'browser=true\n',
+    ],
+    // Cut off inside a path, before one, and with an empty one.
+    [raw('README.md') + raw('docs/a').slice(0, -1), 'browser=true\n'],
+    [
+      raw('README.md') + ':100644 100644 1f4d8afb 89df8913 M\0',
+      'browser=true\n',
+    ],
+    [raw('README.md') + raw(''), 'browser=true\n'],
   ])('answers a workflow that lists %j', (input, output) => {
     // Act
     const { stdout } = spawnSync('node', ['scripts/ci/contract.mts'], {
