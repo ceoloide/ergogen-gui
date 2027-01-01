@@ -577,6 +577,14 @@ describe('PR assessment', () => {
       'job component concluded skipped',
     ],
     [
+      'skipped browser jobs of a PR whose cut-off list repeats a file',
+      (world) => {
+        skipBrowserJobs(world);
+        world.pullFiles = manyFiles(300).fill({ filename: 'docs/a.md' });
+      },
+      'job component concluded skipped',
+    ],
+    [
       'a skipped unit job of a PR that changes only documentation',
       (world) => {
         skipBrowserJobs(world);
@@ -1167,6 +1175,19 @@ describe('jobs that a change may skip', () => {
     expect(skippableJobs(['README.md', path])).toEqual([]);
   });
 
+  it.each([
+    'docs/',
+    'docs/./a.md',
+    'docs/../src/App.tsx',
+    'docs/..\\src\\App.tsx',
+    'docs/a.md\nsrc/App.tsx',
+    'AGENTS.md\rpackage.json\rREADME.md',
+    'docs/a.md\0src/App.tsx',
+  ])('skips nothing for %j, which is not one plain path', (path) => {
+    expect(skippableJobs([path])).toEqual([]);
+    expect(skippableJobs(['README.md', path])).toEqual([]);
+  });
+
   it('skips nothing for an empty list or one that may be cut off', () => {
     const paths = (count: number) =>
       manyFiles(count).map(({ filename }) => filename);
@@ -1227,6 +1248,10 @@ describe('jobs that a change may skip', () => {
     ['README.md\0tests/lint.test.ts\0', 'browser=false\n'],
     ['README.md\0src/a b.ts\0', 'browser=true\n'],
     ['', 'browser=true\n'],
+    // Without -z, or cut off inside a path.
+    ['docs/a.md\nsrc/App.tsx\n', 'browser=true\n'],
+    ['README.md\0docs/a', 'browser=true\n'],
+    ['README.md\0\0', 'browser=true\n'],
   ])('answers a workflow that lists %j', (input, output) => {
     // Act
     const { stdout } = spawnSync('node', ['scripts/ci/contract.mts'], {

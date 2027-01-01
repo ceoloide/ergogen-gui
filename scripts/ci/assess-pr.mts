@@ -252,7 +252,8 @@ export async function assessPullRequest(
   const skipped = new Set<Json>();
   if (jobs.some((job) => job.conclusion === 'skipped')) {
     const changed = await compare(pr.baseSha, head);
-    for (const id of skippableJobs([...changed.paths])) {
+    const skippable = changed.complete ? skippableJobs([...changed.paths]) : [];
+    for (const id of skippable) {
       const found = jobs.filter(
         ({ name }) =>
           name === id ||

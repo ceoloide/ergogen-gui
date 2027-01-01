@@ -239,6 +239,14 @@ const unreadByBrowserJobs: readonly RegExp[] = [
 ];
 
 /**
+ * Whether this is one path as Git lists it. The patterns read only its start
+ * or its end, so they would match a list of paths, or one that leaves docs/.
+ */
+const isPlainPath = (path: string) =>
+  !/[\p{Cc}\\]/u.test(path) &&
+  path.split('/').every((part) => !['', '.', '..'].includes(part));
+
+/**
  * The ids of the validation jobs that a change of exactly these files may skip:
  * every browser job, or none. An empty list, or one as long as a comparison
  * that GitHub cuts off, may hide a file, so it skips none.
@@ -246,13 +254,17 @@ const unreadByBrowserJobs: readonly RegExp[] = [
 export const skippableJobs = (changedPaths: readonly string[]): string[] =>
   changedPaths.length > 0 &&
   changedPaths.length < maxComparedFiles &&
-  changedPaths.every((path) =>
-    unreadByBrowserJobs.some((pattern) => pattern.test(path))
+  changedPaths.every(
+    (path) =>
+      isPlainPath(path) &&
+      unreadByBrowserJobs.some((pattern) => pattern.test(path))
   )
     ? validationJobs.filter((job) => job.browser).map((job) => job.id)
     : [];
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-  const paths = (await text(process.stdin)).split('\0').filter(Boolean);
+  const input = await text(process.stdin);
+  // -z ends every path with a NUL. Other input lacks -z or is cut off.
+  const paths = input.endsWith('\0') ? input.slice(0, -1).split('\0') : [];
   process.stdout.write(`browser=${skippableJobs(paths).length === 0}\n`);
 }
