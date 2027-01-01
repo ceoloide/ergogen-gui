@@ -1,7 +1,7 @@
 // @vitest-environment node
 import type { Mock } from 'vitest';
 import JSZip from 'jszip';
-import { saveAs } from 'file-saver';
+import * as download from '../utils/download';
 import { exportConfigsProgressively } from './bulkExport';
 import type { RoutedEntry } from '../utils/autorouting';
 import {
@@ -15,9 +15,10 @@ import type {
 vi.mock('jszip', () => ({
   default: vi.fn(),
 }));
-vi.mock('file-saver', () => ({
-  saveAs: vi.fn(),
-}));
+// These tests run in Node.js, which has no page to click a download link in.
+const downloadBlob = vi
+  .spyOn(download, 'downloadBlob')
+  .mockImplementation(() => {});
 const mockCreateErgogenWorker = vi.fn<() => Worker | null>(() => null);
 const mockCreateJscadWorker = vi.fn<() => Worker | null>(() => null);
 const mockCreateAutorouterWorker = vi.fn<() => Worker | null>(() => null);
@@ -148,7 +149,7 @@ describe('exportConfigsProgressively', () => {
       'temp-1.js',
       'template-content'
     );
-    expect(saveAs).toHaveBeenCalledWith(
+    expect(downloadBlob).toHaveBeenCalledWith(
       expect.anything(),
       expect.stringMatching(/^ergogen-config-all-\d{4}-\d{2}-\d{2}\.zip$/)
     );
@@ -351,7 +352,7 @@ describe('exportConfigsProgressively', () => {
       expect(worker.terminate).toHaveBeenCalled();
       expect(await exporting).toBeUndefined();
       expect(consoleError).not.toHaveBeenCalled();
-      expect(saveAs).not.toHaveBeenCalled();
+      expect(downloadBlob).not.toHaveBeenCalled();
     });
   });
 
@@ -719,7 +720,7 @@ describe('exportConfigsProgressively', () => {
       // Assert
       expect(workers[0].terminate).toHaveBeenCalled();
       expect(summary).toBeUndefined();
-      expect(saveAs).not.toHaveBeenCalled();
+      expect(downloadBlob).not.toHaveBeenCalled();
     });
 
     it('cancels the whole export when only the signal aborts, and saves no archive', async () => {
@@ -758,7 +759,7 @@ describe('exportConfigsProgressively', () => {
       expect(workers[0].terminate).toHaveBeenCalled();
       expect(mockCreateErgogenWorker).toHaveBeenCalledTimes(1);
       expect(summary).toBeUndefined();
-      expect(saveAs).not.toHaveBeenCalled();
+      expect(downloadBlob).not.toHaveBeenCalled();
     });
 
     it.each([
@@ -793,7 +794,7 @@ describe('exportConfigsProgressively', () => {
         expect(summary).toBeUndefined();
         expect(mockCreateErgogenWorker).not.toHaveBeenCalled();
         expect(mockCreateAutorouterWorker).not.toHaveBeenCalled();
-        expect(saveAs).not.toHaveBeenCalled();
+        expect(downloadBlob).not.toHaveBeenCalled();
       }
     );
 
@@ -839,7 +840,7 @@ describe('exportConfigsProgressively', () => {
       // Assert
       expect(workers).toHaveLength(1);
       expect(await exporting).toBeUndefined();
-      expect(saveAs).not.toHaveBeenCalled();
+      expect(downloadBlob).not.toHaveBeenCalled();
     });
 
     it('terminates in-flight compile workers immediately when aborted via signal without waiting for timeout', async () => {
@@ -881,7 +882,7 @@ describe('exportConfigsProgressively', () => {
         'error.txt',
         expect.anything()
       );
-      expect(saveAs).not.toHaveBeenCalled();
+      expect(downloadBlob).not.toHaveBeenCalled();
     });
   });
 });

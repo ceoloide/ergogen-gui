@@ -1,14 +1,15 @@
 // @vitest-environment node
 import type { Mock } from 'vitest';
 import JSZip from 'jszip';
-import { saveAs } from 'file-saver';
+import * as download from './download';
 import { createZip } from './zip';
 vi.mock('jszip', () => ({
   default: vi.fn(),
 }));
-vi.mock('file-saver', () => ({
-  saveAs: vi.fn(),
-}));
+// These tests run in Node.js, which has no page to click a download link in.
+const downloadBlob = vi
+  .spyOn(download, 'downloadBlob')
+  .mockImplementation(() => {});
 // Mock Blob since it might not be available in the test environment as expected
 if (typeof Blob === 'undefined') {
   (global as any).Blob = class MockBlob {
@@ -280,7 +281,7 @@ describe('createZip', () => {
       compressionOptions: { level: 9 },
     });
 
-    expect(saveAs).toHaveBeenCalledWith(
+    expect(downloadBlob).toHaveBeenCalledWith(
       expect.anything(),
       expect.stringMatching(/^ergogen-\d{4}-\d{2}-\d{2}\.zip$/)
     );

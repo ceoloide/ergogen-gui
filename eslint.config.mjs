@@ -46,6 +46,12 @@ const RESTRICTED_BASE_URL = {
     'Only src/utils/assetUrl.ts reads BASE_URL. Build the URL of a file with assetUrl(path), or read BASE_PATH, both from src/utils/assetUrl.ts.',
 };
 
+const RESTRICTED_OBJECT_URL = {
+  property: 'createObjectURL',
+  message:
+    'Only src/utils/download.ts calls createObjectURL, so that each URL is revoked. Download a file with downloadBlob(blob, filename), or get the URL of a link with useObjectUrl(blob), both from src/utils/download.ts.',
+};
+
 // Without an object, the property rule finds the timer on window, globalThis and
 // self, and in const { setTimeout } = window.
 const RESTRICTED_TIMERS = ['setTimeout', 'setInterval'].map((name) => ({
@@ -262,6 +268,7 @@ export default tseslint.config(
         'error',
         RESTRICTED_LOCAL_STORAGE,
         RESTRICTED_BASE_URL,
+        RESTRICTED_OBJECT_URL,
         ...RESTRICTED_TIMER_PROPERTIES,
       ],
     },
@@ -275,6 +282,7 @@ export default tseslint.config(
       'no-restricted-properties': [
         'error',
         RESTRICTED_BASE_URL,
+        RESTRICTED_OBJECT_URL,
         ...RESTRICTED_TIMER_PROPERTIES,
       ],
     },
@@ -286,6 +294,19 @@ export default tseslint.config(
       'no-restricted-properties': [
         'error',
         RESTRICTED_LOCAL_STORAGE,
+        RESTRICTED_OBJECT_URL,
+        ...RESTRICTED_TIMER_PROPERTIES,
+      ],
+    },
+  },
+  {
+    // These options replace those above, so they repeat the other names.
+    files: ['src/utils/download.ts'],
+    rules: {
+      'no-restricted-properties': [
+        'error',
+        RESTRICTED_LOCAL_STORAGE,
+        RESTRICTED_BASE_URL,
         ...RESTRICTED_TIMER_PROPERTIES,
       ],
     },
@@ -302,6 +323,7 @@ export default tseslint.config(
         'error',
         RESTRICTED_LOCAL_STORAGE,
         RESTRICTED_BASE_URL,
+        RESTRICTED_OBJECT_URL,
       ],
     },
   },

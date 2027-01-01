@@ -1,6 +1,7 @@
-import { useEffect, useState, type JSX } from 'react';
+import { useMemo, type JSX } from 'react';
 import styled, { css } from 'styled-components';
 import { theme } from '../theme/theme';
+import { useObjectUrl } from '../utils/download';
 import { injectionFileExtension } from '../utils/svgOutline';
 
 /**
@@ -123,17 +124,11 @@ const InjectionRow = ({
   previewKey,
   'data-testid': dataTestId,
 }: Props): JSX.Element => {
-  const [downloadUrl, setDownloadUrl] = useState<string>('');
-
-  useEffect(() => {
-    const url = window.URL.createObjectURL(
-      new Blob([injection.content], { type: 'octet/stream' })
-    );
-    setDownloadUrl(url);
-    return () => {
-      window.URL.revokeObjectURL(url);
-    };
-  }, [injection.content]);
+  const file = useMemo(
+    () => new Blob([injection.content], { type: 'octet/stream' }),
+    [injection.content]
+  );
+  const downloadUrl = useObjectUrl(file);
 
   const downloadName =
     injection.name.split('/').reverse()[0] +
@@ -175,7 +170,7 @@ const InjectionRow = ({
           target={'_blank'}
           rel={'noopener noreferrer'}
           download={downloadName}
-          href={downloadUrl || undefined}
+          href={downloadUrl}
           aria-label={`download injection ${injection.name}`}
           data-testid={dataTestId && `${dataTestId}-download`}
         >
