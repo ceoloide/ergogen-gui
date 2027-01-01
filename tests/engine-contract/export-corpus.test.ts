@@ -1,4 +1,3 @@
-import { saveAs } from 'file-saver';
 import {
   assert,
   beforeAll,
@@ -9,6 +8,7 @@ import {
   vi,
 } from 'vitest';
 import { parseZipArchive } from '../../src/utils/ergogenBundleLoader';
+import * as download from '../../src/utils/download';
 import { createZip } from '../../src/utils/zip';
 import { exportConfigsProgressively } from '../../src/workers/bulkExport';
 import {
@@ -37,7 +37,9 @@ import {
 // Archives are built by the app's real export functions with real JSZip; only
 // the browser download and the Worker transport are replaced. Bulk export
 // compiles through the app's real worker handler (see inProcessWorker.ts).
-vi.mock('file-saver', () => ({ saveAs: vi.fn() }));
+const downloadBlob = vi
+  .spyOn(download, 'downloadBlob')
+  .mockImplementation(() => {});
 vi.mock('../../src/workers/workerFactory', async () => {
   const { InProcessErgogenWorker } = await import('./corpus/inProcessWorker');
   return {
@@ -71,7 +73,7 @@ const pcbPath = 'outputs/pcbs/board.kicad_pcb';
 const lastDownload = async (): Promise<
   ArchiveContents & { filename: string }
 > => {
-  const [blob, filename] = vi.mocked(saveAs).mock.lastCall as [Blob, string];
+  const [blob, filename] = downloadBlob.mock.lastCall as [Blob, string];
   return { ...(await readArchive(blob)), filename };
 };
 
@@ -145,7 +147,7 @@ const expectCorpusOutputs = async (
 };
 
 beforeEach(() => {
-  vi.mocked(saveAs).mockClear();
+  downloadBlob.mockClear();
 });
 
 describe('single-configuration archive (createZip)', () => {

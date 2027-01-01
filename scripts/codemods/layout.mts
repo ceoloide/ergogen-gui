@@ -252,6 +252,7 @@ export const LAYOUT: Layout = {
   'src/utils/platform.ts': 'src/shared/platform/platform.ts',
   // shared/lib
   'src/utils/assetUrl.ts': 'src/shared/lib/assetUrl.ts',
+  'src/utils/download.ts': 'src/shared/lib/download.ts',
   'src/utils/engineRequirements.ts': 'src/shared/lib/engineRequirements.ts',
   'src/utils/featureFlags.ts': 'src/shared/lib/featureFlags.ts',
   'src/utils/guiVersion.ts': 'src/shared/lib/guiVersion.ts',

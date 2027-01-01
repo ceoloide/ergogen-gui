@@ -508,6 +508,48 @@ describe('custom Ergogen ESLint rules', () => {
     );
   });
 
+  it('restricts createObjectURL in production code to src/utils/download.ts', async () => {
+    const createsUrl = [
+      'URL.createObjectURL(new Blob([]));',
+      'window.URL.createObjectURL(new Blob([]));',
+      'export const { createObjectURL: create } = URL;',
+    ];
+    const [direct] = createsUrl;
+    const code = defined(direct, 'a direct call');
+
+    for (const create of createsUrl) {
+      expect(await lintRuleIds(create, 'src/atoms/DevChip.tsx')).toEqual([
+        'no-restricted-properties',
+      ]);
+    }
+    for (const restricted of [
+      'src/service-worker.ts',
+      'src/storage/browserStorage.ts',
+      'src/utils/assetUrl.ts',
+      'src/utils/timers.ts',
+      'src/workers/ergogen.worker.ts',
+    ]) {
+      expect(await lintRuleIds(code, restricted)).toEqual([
+        'no-restricted-properties',
+      ]);
+    }
+    for (const allowed of [
+      'src/utils/download.ts',
+      'src/utils/analytics.test.ts',
+    ]) {
+      expect(await lintRuleIds(code, allowed)).toEqual([]);
+    }
+    for (const otherName of [
+      "window.localStorage.getItem('key');",
+      'export const base = import.meta.env.BASE_URL;',
+      'window.setTimeout(() => {}, 1);',
+    ]) {
+      expect(await lintRuleIds(otherName, 'src/utils/download.ts')).toEqual([
+        'no-restricted-properties',
+      ]);
+    }
+  });
+
   it('restricts the autorouter and the vendored bundles to the modules that wrap them', async () => {
     const autorouter =
       "import { route } from '@ceoloide/ergogen-autorouter';\nroute();\n";

@@ -29,6 +29,7 @@ import Title from './atoms/Title';
 import type { PwaState } from './App';
 
 import { classifyInjectionType, trackEvent } from './utils/analytics';
+import { downloadBlob } from './utils/download';
 import { reportRejection } from './utils/reportRejection';
 import ShareDialog from './molecules/ShareDialog';
 import { createZip } from './utils/zip';
@@ -288,16 +289,10 @@ const Ergogen = ({ pwaState }: ErgogenProps) => {
       download_type: 'yaml',
       source: 'editor',
     });
-    const element = document.createElement('a');
     const file = new Blob([getConfigs().realtimeConfigInput], {
       type: 'text/yaml',
     });
-    element.href = URL.createObjectURL(file);
-    element.download = 'config.yaml';
-    document.body.appendChild(element);
-    element.click();
-    URL.revokeObjectURL(element.href);
-    document.body.removeChild(element);
+    downloadBlob(file, 'config.yaml');
   };
 
   const handleShare = () => {

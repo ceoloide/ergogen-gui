@@ -703,6 +703,11 @@ Build the URL of a file that the app serves, such as `ergogen.png`, with
 path. ESLint rejects `BASE_URL` in other production code. Show the logo with
 `src/atoms/Logo.tsx`.
 
+Download a file with `downloadBlob(blob, filename)` from
+`src/utils/download.ts`. For a link that stays on the page, get its URL from
+`useObjectUrl(blob)` in the same file. Both revoke the URL that they create.
+ESLint rejects `createObjectURL` in other production code.
+
 `public/dependencies` contains KiCanvas, which `index.html` loads for PCB
 previews, and OpenJSCAD, which `jscad.worker.ts` uses for case previews and STL
 conversion. [`SOURCES.json`](public/dependencies/SOURCES.json) records the

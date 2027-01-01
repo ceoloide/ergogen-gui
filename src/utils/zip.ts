@@ -1,6 +1,6 @@
 import JSZip from 'jszip';
-import { saveAs } from 'file-saver';
 import { Results } from '../types/results';
+import { downloadBlob } from './download';
 import { injectionFileExtension } from './svgOutline';
 
 const sanitizeName = (name: string): string =>
@@ -165,7 +165,7 @@ export const generateAndSaveZip = async (
     .toISOString()
     .replace(/[:.]/g, '-')
     .split('T')[0];
-  saveAs(blob, `${filenamePrefix}-${timestamp}.zip`);
+  downloadBlob(blob, `${filenamePrefix}-${timestamp}.zip`);
 };
 
 export const createZip = async (

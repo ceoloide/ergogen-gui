@@ -1,6 +1,7 @@
 import styled, { keyframes } from 'styled-components';
 import { theme } from '../theme/theme';
 import { trackEvent } from '../utils/analytics';
+import { downloadBlob } from '../utils/download';
 import { Preview } from '../types/preview';
 import InfoPopover from './InfoPopover';
 
@@ -250,18 +251,8 @@ const DownloadRow = ({
       download_type: extension,
       source: 'downloads_panel',
     });
-    const element = document.createElement('a');
     const file = new Blob([content as BlobPart], { type: 'octet/stream' });
-    const url = URL.createObjectURL(file);
-    element.href = url;
-    element.download = `${fileName}.${extension}`;
-    document.body.appendChild(element);
-    try {
-      element.click();
-    } finally {
-      document.body.removeChild(element);
-      URL.revokeObjectURL(url);
-    }
+    downloadBlob(file, name);
   };
 
   const handlePreview = () => {
