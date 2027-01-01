@@ -7,6 +7,7 @@ import {
   generateUniqueInjectionName,
 } from '../utils/injections';
 import { trackEvent } from '../utils/analytics';
+import { logger } from '../utils/logger';
 
 /**
  * Callbacks for context operations that the hook needs to perform.
@@ -114,7 +115,7 @@ export const useInjectionConflictResolution = (
       // Filter out invalid injections
       const validInjections = newInjections.filter((inj) => {
         if (!isValidInjection(inj)) {
-          console.warn(
+          logger.warn(
             '[useInjectionConflictResolution] Skipping invalid injection format:',
             inj
           );

@@ -463,6 +463,31 @@ describe('custom Ergogen ESLint rules', () => {
     ).toEqual(['no-restricted-globals', 'no-restricted-properties']);
   });
 
+  it('restricts console in production code to src/utils/logger.ts and the workers', async () => {
+    const levels = ['log', 'debug', 'info', 'warn', 'error'];
+    const code = levels.map((level) => `console.${level}(1);`).join('\n');
+
+    for (const restricted of [
+      'src/atoms/DevChip.tsx',
+      'src/storage/browserStorage.ts',
+      'src/utils/platform.ts',
+      'src/workers/workerFactory.ts',
+      'src/service-worker.ts',
+    ]) {
+      expect(await lintRuleIds(code, restricted)).toEqual(
+        levels.map(() => 'no-console')
+      );
+    }
+    for (const allowed of [
+      'src/utils/logger.ts',
+      'src/workers/ergogen.worker.ts',
+      'src/utils/platform.test.ts',
+      'scripts/probe.mjs',
+    ]) {
+      expect(await lintRuleIds(code, allowed)).toEqual([]);
+    }
+  });
+
   it('restricts BASE_URL in production code to src/utils/assetUrl.ts', async () => {
     const readsBaseUrl = [
       'export const logo = `${import.meta.env.BASE_URL}ergogen.png`;',

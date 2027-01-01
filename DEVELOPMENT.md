@@ -168,11 +168,11 @@ computes twelve of the counts that `pnpm metrics` prints, with the same code. In
 the `.ts` and `.tsx` files of `src/` that are not tests, it counts files over
 600 lines outside `src/examples`, `useEffect(` calls, `setTimeout(` and
 `setInterval(` calls and calls of the [timer helpers](#timers) outside
-`src/utils/timers.ts`, `localStorage.` uses, `console` calls, `eslint-disable`
-comments, `as unknown as` casts, `data-testid` attributes, and hex colors
-outside `src/theme` and `src/examples`. In test files, it counts `ByTestId`
-queries in `src/` and `e2e/`, and `vi.mock(` calls in `src/`, `tests/`, and
-`scripts/`.
+`src/utils/timers.ts`, `localStorage.` uses, `console` calls outside
+`src/utils/logger.ts`, `eslint-disable` comments, `as unknown as` casts,
+`data-testid` attributes, and hex colors outside `src/theme` and
+`src/examples`. In test files, it counts `ByTestId` queries in `src/` and
+`e2e/`, and `vi.mock(` calls in `src/`, `tests/`, and `scripts/`.
 It matches text, so a match inside a comment or a string counts. Each count has
 a ceiling and a message in `budgets.json`. A count above its ceiling fails with
 the message, which names what to write instead. Replace the pattern instead of
@@ -749,6 +749,29 @@ nothing earlier in the list fits. `timer_helper_calls` in `budgets.json` caps
 the calls of all three helpers. Raise it only for such a call, and give the
 reason in the pull request.
 
+### Logs
+
+Print with `logger` from `src/utils/logger.ts`, the only module of the page that
+calls `console`:
+
+- `logger.error` and `logger.warn` always print. Use them for a failure, and for
+  input that the app skips.
+- `logger.info` and `logger.debug` print only while the address has `?debug`, or
+  in a build with `VITE_DEBUG_LOGS=true`. Use `info` for a step, and `debug` for
+  detail that repeats, such as each file of a repository. Chrome shows `debug`
+  only at the Verbose level of its console.
+
+An in-app navigation can remove `?debug` from the address, and the logs of the
+page then stop. `VITE_DEBUG_LOGS=true pnpm dev` keeps them on.
+
+`src/workers/workerFactory.ts` passes the flag to each worker in its `name`,
+which the worker can read before its first message. The Ergogen and JSCAD
+workers still call `console` and ignore the flag.
+
+ESLint rejects `console` in other production code of the page. To report an
+error with a code to analytics as well, call `trackError`, as
+[Diagnostics](docs/diagnostics.md) describes.
+
 ### KiCanvas
 
 `public/dependencies/kicanvas.js` is the build that KiCanvas publishes at
@@ -945,11 +968,11 @@ share links with these rules:
   names, at the commit that the repository pins for it. That commit comes from
   the listing of the folder that holds the submodule, so it costs no request.
   When the listing gives no commit, or the read at that commit fails or loads
-  no file, the console says so and the submodule is read from its branch
-  `main`, or from `master` when listing its root on `main` answers 404. A rate
-  limit stops the load instead. When only some files load at the commit, the
-  submodule keeps them and reads no branch, so that it never mixes files of two
-  commits. A submodule URL that starts with `./` or `../` resolves as in Git,
+  no file, a [debug log](#logs) says so and the submodule is read from its
+  branch `main`, or from `master` when listing its root on `main` answers 404. A
+  rate limit stops the load instead. When only some files load at the commit,
+  the submodule keeps them and reads no branch, so that it never mixes files of
+  two commits. A submodule URL that starts with `./` or `../` resolves as in Git,
   against the repository that holds the submodule, and is read from the host
   of that repository. An SSH URL, `<user>@<host>:<owner>/<repository>` or
   `ssh://<user>@<host>[:<port>]/<owner>/<repository>`, is read over HTTPS from
@@ -1001,7 +1024,8 @@ On load, `App.tsx` decodes the hash and shows `ShareVersionCompatibilityDialog`
 if the link names a custom engine or a newer GUI or Ergogen version than the
 running app. The decoder treats links without versions as GUI `0.9.0` and
 `github:ergogen/ergogen#v4.2.1` so older links still load. Decode errors and
-validation errors show distinct messages, and `?debug` logs the decoded payload.
+validation errors show distinct messages, and `?debug` [logs](#logs) the decoded
+payload.
 
 ## Feature flags
 

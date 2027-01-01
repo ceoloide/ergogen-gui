@@ -26,7 +26,7 @@ test.describe('GitHub Loading', () => {
     });
 
     // Navigate to the welcome page
-    await page.goto('/new');
+    await page.goto('/new?debug');
     await shoot('before-github-input');
 
     // Find the GitHub input and load button
@@ -120,7 +120,7 @@ test.describe('GitHub Loading', () => {
     });
 
     // A fresh profile has no saved config, so / redirects to /new first.
-    await page.goto('/?github=ceoloide/mr_useful');
+    await page.goto('/?debug&github=ceoloide/mr_useful');
     await shoot('loaded-with-url-param');
 
     // The loaded config opens in the editor and the parameter is consumed.
@@ -186,7 +186,7 @@ test.describe('GitHub Loading', () => {
     });
 
     // Navigate to the welcome page
-    await page.goto('/new');
+    await page.goto('/new?debug');
 
     // Find the GitHub input and load button
     const githubInput = page.getByTestId('repo-input');

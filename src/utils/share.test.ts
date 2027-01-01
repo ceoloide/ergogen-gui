@@ -219,7 +219,7 @@ describe('share utilities', () => {
       // Arrange
       const pageUrl = window.location.href;
       window.history.replaceState(null, '', '?debug');
-      vi.spyOn(console, 'log').mockImplementation(() => {});
+      const info = vi.spyOn(console, 'info').mockImplementation(() => {});
 
       // Act
       const decoded = decodeConfig(encodeConfig(testConfig));
@@ -227,6 +227,11 @@ describe('share utilities', () => {
 
       // Assert
       expect(decoded.success).toBe(true);
+      assert(decoded.success);
+      expect(info).toHaveBeenCalledExactlyOnceWith(
+        '[Share] DEBUG: Decoded configuration object',
+        expect.objectContaining({ fullObject: decoded.config })
+      );
     });
 
     it('uses fallback values for guiVersion and ergogenVersion when they are missing in payload', () => {

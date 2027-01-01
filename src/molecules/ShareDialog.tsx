@@ -15,6 +15,7 @@ import {
 } from '../workers/workerClient';
 import { createErgogenWorker } from '../workers/workerFactory';
 import { trackError, trackEvent } from '../utils/analytics';
+import { logger } from '../utils/logger';
 import { useTransientFlag } from '../utils/timers';
 import {
   Badge,
@@ -67,7 +68,7 @@ const copyToClipboardWithFallback = async (
     await navigator.clipboard.writeText(text);
     onSuccess();
   } catch (error) {
-    console.error('Failed to copy shareable URI to clipboard:', error);
+    logger.error('Failed to copy shareable URI to clipboard:', error);
     // Fallback: try using the older execCommand API
     try {
       const textArea = document.createElement('textarea');

@@ -6,6 +6,7 @@ import styled from 'styled-components';
 import { theme } from '../theme/theme';
 import * as THREE from 'three';
 import { trackError } from '../utils/analytics';
+import { hasDebugFlag, logger } from '../utils/logger';
 
 /**
  * Props for the StlPreview component.
@@ -46,7 +47,7 @@ class CanvasErrorBoundary extends React.Component<
   }
 
   componentDidCatch(error: Error, errorInfo: React.ErrorInfo) {
-    console.error('Canvas error:', error, errorInfo);
+    logger.error('Canvas error:', error, errorInfo);
     trackError(error, false, 'canvas_renderer', 'STL_PREVIEW_FAILED');
   }
 
@@ -250,8 +251,7 @@ const SceneContent: React.FC<{ stl: string | ArrayBuffer | Uint8Array }> = ({
   const [isDebug, setIsDebug] = React.useState(false);
 
   React.useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    setIsDebug(params.has('debug'));
+    setIsDebug(hasDebugFlag());
   }, []);
 
   React.useEffect(() => {
@@ -266,7 +266,7 @@ const SceneContent: React.FC<{ stl: string | ArrayBuffer | Uint8Array }> = ({
           (stlData instanceof ArrayBuffer && stlData.byteLength === 0) ||
           (ArrayBuffer.isView(stlData) && stlData.byteLength === 0)
         ) {
-          console.warn(
+          logger.warn(
             '[StlPreview] Empty STL data received, returning empty geometry.'
           );
           return {

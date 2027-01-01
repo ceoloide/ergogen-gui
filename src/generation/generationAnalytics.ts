@@ -8,6 +8,7 @@ import {
   analyzeConfiguration,
   type KeyboardAnalyticsPayload,
 } from '../utils/configAnalyzer';
+import { logger } from '../utils/logger';
 import { startTimer } from '../utils/timers';
 import type { ActiveGeneration } from './generationSession';
 
@@ -164,7 +165,7 @@ export const reportCompleted = (
     );
     pendingKeyboardEvent = { payload, cancelTimer };
   } catch (err) {
-    console.error('Failed to generate keyboard configuration analytics:', err);
+    logger.error('Failed to generate keyboard configuration analytics:', err);
   }
 };
 

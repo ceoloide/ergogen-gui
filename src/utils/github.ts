@@ -8,6 +8,7 @@ import {
   RateLimitError,
   tooManyRequestsMessage,
 } from './gitProvider';
+import { logger } from './logger';
 
 export type { GitInjection } from './gitProvider';
 
@@ -32,7 +33,7 @@ export const checkRateLimit = (
 
   if (isRawContent) {
     if (response.status === 429) {
-      console.warn(
+      logger.warn(
         '[GitHub] Raw content rate limit exceeded (429). Please wait 30 minutes and try again.'
       );
       return {
@@ -49,7 +50,7 @@ export const checkRateLimit = (
   const used = response.headers?.get('X-RateLimit-Used') || 'unknown';
   const reset = response.headers?.get('X-RateLimit-Reset') || 'unknown';
 
-  console.log(
+  logger.debug(
     `[GitHub Rate Limit] Limit: ${limit}, Remaining: ${remaining}, Used: ${used}, Reset: ${reset}`
   );
 
@@ -61,7 +62,7 @@ export const checkRateLimit = (
   }
 
   if (response.status === 403 && remaining === '0') {
-    console.warn(
+    logger.warn(
       '[GitHub] Rate limit exceeded. Please wait and try again in about an hour.'
     );
     return {
@@ -77,7 +78,7 @@ export const checkRateLimit = (
     const percentUsed = ((limitNum - remainingNum) / limitNum) * 100;
 
     if (percentUsed >= 80 && remainingNum > 0) {
-      console.warn(
+      logger.warn(
         `[GitHub] Approaching rate limit: ${percentUsed.toFixed(1)}% used`
       );
       return {

@@ -2,6 +2,7 @@ import { isFeatureEnabled } from './featureFlags';
 import { NotFoundError, RateLimitError } from './gitErrors';
 import type { GitInjection } from './gitProviderTypes';
 import type { GitRepositoryReader } from './gitRepositoryReader';
+import { logger } from './logger';
 
 /**
  * A repository and the provider and host that serve its files.
@@ -122,7 +123,7 @@ export const processSubmodules = async (
 
         const source = locateSubmodule(holder, submodule.url);
         if (!source) {
-          console.warn(
+          logger.warn(
             `Skipped submodule ${submodule.path}: the app cannot read its URL`
           );
           continue;
@@ -172,7 +173,7 @@ export const processSubmodules = async (
               // branch has, so only a 404 means that the branch is
               // missing.
               if (!(_e instanceof NotFoundError) || branch === 'master') {
-                console.warn(
+                logger.warn(
                   `Failed to fetch submodule footprints of ${submodule.path}`
                 );
                 break;
@@ -181,7 +182,7 @@ export const processSubmodules = async (
           }
         }
         if (readFrom) {
-          console.log(`[GitHub] Read submodule ${submodule.path} ${readFrom}`);
+          logger.info(`[GitHub] Read submodule ${submodule.path} ${readFrom}`);
         }
 
         const prefixedFootprints = submoduleFootprints.map((fp) => ({

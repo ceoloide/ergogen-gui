@@ -11,6 +11,8 @@
  * All functions operate on generic `[type, name, content]` injections.
  */
 
+import { logger } from './logger';
+
 /**
  * Represents a conflict resolution strategy for handling injection conflicts.
  * Used when merging injections of any type (footprints, templates, etc.).
@@ -159,7 +161,7 @@ export const mergeInjectionArraysWithResolution = (
   for (const newInj of newInjections) {
     // Validate injection format
     if (!isValidInjection(newInj)) {
-      console.warn(
+      logger.warn(
         '[mergeInjectionArraysWithResolution] Skipping invalid injection format:',
         newInj
       );

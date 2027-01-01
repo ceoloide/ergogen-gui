@@ -3,6 +3,7 @@ import {
   installedEngineVersion,
   type EngineFeature,
 } from './engineRequirements';
+import { logger } from './logger';
 
 /**
  * The build-variable override of each feature, read when called. The type
@@ -31,7 +32,7 @@ export const isFeatureEnabled = (feature: EngineFeature): boolean => {
       if (queryOverride === 'true') return true;
       if (queryOverride === 'false') return false;
     } catch (e) {
-      console.warn('[FeatureFlags] Failed to check URL query parameters:', e);
+      logger.warn('[FeatureFlags] Failed to check URL query parameters:', e);
     }
   }
 

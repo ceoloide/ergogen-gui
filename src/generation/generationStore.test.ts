@@ -667,7 +667,6 @@ describe('the images that an older release did not draw', () => {
         '"version":1'
       )
     );
-    vi.spyOn(console, 'log').mockImplementation(() => {});
   };
 
   /**
