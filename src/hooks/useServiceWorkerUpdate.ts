@@ -1,5 +1,6 @@
 import { useEffect, useState, useRef } from 'react';
 import * as serviceWorkerRegistration from '../serviceWorkerRegistration';
+import { startTimer } from '../utils/timers';
 
 /**
  * Top-level service worker registration. Placed here so it runs once when the
@@ -43,16 +44,14 @@ export function useServiceWorkerUpdate(): (() => void) | undefined {
     if (isUpdatingRef.current) return;
     isUpdatingRef.current = true;
 
-    let timeoutId: ReturnType<typeof setTimeout> | undefined;
+    let cancelFallback: (() => void) | undefined;
 
     if ('serviceWorker' in navigator) {
       let refreshing = false;
       navigator.serviceWorker.addEventListener('controllerchange', () => {
         if (!refreshing) {
           refreshing = true;
-          if (timeoutId) {
-            clearTimeout(timeoutId);
-          }
+          cancelFallback?.();
           window.location.reload();
         }
       });
@@ -63,9 +62,7 @@ export function useServiceWorkerUpdate(): (() => void) | undefined {
     if (worker) {
       worker.postMessage({ type: 'SKIP_WAITING' });
       // Safety fallback: if controllerchange doesn't trigger a reload within 1 second, reload anyway.
-      timeoutId = setTimeout(() => {
-        window.location.reload();
-      }, 1000);
+      cancelFallback = startTimer(1000, () => window.location.reload());
     } else {
       // Fallback: reload immediately if there is no waiting worker
       window.location.reload();

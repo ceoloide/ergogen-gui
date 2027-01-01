@@ -67,4 +67,35 @@ describe('Injections', () => {
       );
     }
   );
+
+  it.each([
+    ['Footprints', 'Load custom footprint files', '.js'],
+    ['Outlines', 'Load custom outline files', '.js,.svg'],
+    ['Templates', 'Load custom template files', '.js'],
+  ])(
+    'opens the picker of "%s" at once, for the files of that tab',
+    (tab, button, accept) => {
+      // Arrange
+      const opened: string[] = [];
+      vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(
+        function (this: HTMLInputElement) {
+          opened.push(this.accept);
+        }
+      );
+      render(
+        <Injections
+          setInjectionToEdit={vi.fn()}
+          deleteInjection={vi.fn()}
+          injectionToEdit={{ key: -1, type: '', name: '', content: '' }}
+        />
+      );
+
+      // Act
+      fireEvent.click(screen.getByRole('button', { name: tab }));
+      fireEvent.click(screen.getByRole('button', { name: button }));
+
+      // Assert
+      expect(opened).toEqual([accept]);
+    }
+  );
 });

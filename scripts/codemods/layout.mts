@@ -261,5 +261,6 @@ export const LAYOUT: Layout = {
   'src/utils/object.ts': 'src/shared/lib/object.ts',
   'src/utils/reportRejection.ts': 'src/shared/lib/reportRejection.ts',
   'src/utils/svgOutline.ts': 'src/shared/lib/svgOutline.ts',
+  'src/utils/timers.ts': 'src/shared/lib/timers.ts',
   'src/utils/version.ts': 'src/shared/lib/version.ts',
 };

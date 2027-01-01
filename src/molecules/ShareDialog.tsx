@@ -15,6 +15,7 @@ import {
 } from '../workers/workerClient';
 import { createErgogenWorker } from '../workers/workerFactory';
 import { trackError, trackEvent } from '../utils/analytics';
+import { useTransientFlag } from '../utils/timers';
 import {
   Badge,
   ButtonWrapper,
@@ -53,31 +54,18 @@ type ShareDialogProps = {
 
 /**
  * Copies text to the clipboard with fallback support.
- * Sets the copied state and manages timeout for resetting it.
  * It reports a failed copy itself, so its promise never rejects.
  *
  * @param text - The text to copy to the clipboard
- * @param setCopied - State setter function to update copied status
- * @param timeoutRef - Ref to store the timeout ID for cleanup
+ * @param onSuccess - Called when the text is in the clipboard
  */
 const copyToClipboardWithFallback = async (
   text: string,
-  setCopied: (value: boolean) => void,
-  timeoutRef: React.MutableRefObject<NodeJS.Timeout | null>,
-  onSuccess?: () => void
+  onSuccess: () => void
 ): Promise<void> => {
   try {
     await navigator.clipboard.writeText(text);
-    setCopied(true);
-    onSuccess?.();
-    // Clear any existing timeout
-    if (timeoutRef.current) {
-      clearTimeout(timeoutRef.current);
-    }
-    // Reset after 2.5 seconds
-    timeoutRef.current = setTimeout(() => {
-      setCopied(false);
-    }, 2500);
+    onSuccess();
   } catch (error) {
     console.error('Failed to copy shareable URI to clipboard:', error);
     // Fallback: try using the older execCommand API
@@ -100,14 +88,7 @@ const copyToClipboardWithFallback = async (
         );
         return;
       }
-      setCopied(true);
-      onSuccess?.();
-      if (timeoutRef.current) {
-        clearTimeout(timeoutRef.current);
-      }
-      timeoutRef.current = setTimeout(() => {
-        setCopied(false);
-      }, 2500);
+      onSuccess();
     } catch (fallbackError) {
       trackError(
         fallbackError instanceof Error ? fallbackError : String(fallbackError),
@@ -145,9 +126,10 @@ const ShareDialog: React.FC<ShareDialogProps> = ({
   >([]);
   const [hasAnalyzed, setHasAnalyzed] = useState(false);
 
-  const [copied, setCopied] = useState(false);
+  // The button confirms the copy for a moment. CSS cannot change its accessible
+  // name back, and no event marks the end.
+  const [copied, showCopied] = useTransientFlag(2500);
   const inputRef = useRef<HTMLInputElement>(null);
-  const timeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   // Background analysis effect
   useEffect(() => {
@@ -260,22 +242,24 @@ const ShareDialog: React.FC<ShareDialogProps> = ({
     ? selectionItems.filter((item) => item.checked).length
     : 0;
 
-  const trackShareCopy = useCallback((source: string) => {
-    trackEvent('share_link_copied', {
-      has_injections: checkedCountRef.current > 0,
-      injections_count: checkedCountRef.current,
-      source,
-    });
-  }, []);
+  const confirmCopy = useCallback(
+    (source: string) => {
+      showCopied();
+      trackEvent('share_link_copied', {
+        has_injections: checkedCountRef.current > 0,
+        injections_count: checkedCountRef.current,
+        source,
+      });
+    },
+    [showCopied]
+  );
 
   // Auto-copy on mount of Step 2
   useEffect(() => {
     if (step === 2 && shareLink) {
-      void copyToClipboardWithFallback(shareLink, setCopied, timeoutRef, () => {
-        trackShareCopy('auto');
-      });
+      void copyToClipboardWithFallback(shareLink, () => confirmCopy('auto'));
     }
-  }, [shareLink, step, trackShareCopy]);
+  }, [shareLink, step, confirmCopy]);
 
   // Handle Esc key press
   useEffect(() => {
@@ -298,16 +282,6 @@ const ShareDialog: React.FC<ShareDialogProps> = ({
       inputRef.current.select();
     }
   }, [step]);
-
-  // Cleanup timeout on unmount
-  useEffect(() => {
-    const currentTimeoutRef = timeoutRef;
-    return () => {
-      if (currentTimeoutRef.current) {
-        clearTimeout(currentTimeoutRef.current);
-      }
-    };
-  }, []);
 
   const handleToggleItem = (index: number) => {
     setSelectionItems((prev) =>
@@ -336,9 +310,7 @@ const ShareDialog: React.FC<ShareDialogProps> = ({
   };
 
   const copyToClipboard = () => {
-    void copyToClipboardWithFallback(shareLink, setCopied, timeoutRef, () => {
-      trackShareCopy('button');
-    });
+    void copyToClipboardWithFallback(shareLink, () => confirmCopy('button'));
   };
 
   return (

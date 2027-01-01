@@ -14,6 +14,7 @@ import {
 } from '../hooks/workspaceActions';
 import { setPanels } from '../panels/panelStore';
 import { trackEvent } from '../utils/analytics';
+import { startTimer } from '../utils/timers';
 import {
   ActionBar,
   ActionIconBtn,
@@ -182,12 +183,13 @@ const SideNavigation: React.FC<SideNavigationProps> = ({
   // Track search queries
   useEffect(() => {
     if (!searchQuery.trim()) return;
-    const timer = setTimeout(() => {
+    // The list filters on each keystroke, so no event marks a finished query.
+    // Report the query that stays for a second.
+    return startTimer(1000, () => {
       trackEvent('search_performed', {
         query_length: searchQuery.trim().length,
       });
-    }, 1000); // 1-second debounce to avoid firing on every keystroke
-    return () => clearTimeout(timer);
+    });
   }, [searchQuery]);
 
   // Handle resize
