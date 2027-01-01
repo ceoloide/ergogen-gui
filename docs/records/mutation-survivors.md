@@ -30,7 +30,10 @@ code of 4 of them, and the fix of
 [#433](https://github.com/ceoloide/ergogen-gui/issues/433) deleted the code of
 3, so 96 remain. The upgrade to Stryker 10.3.0 in
 [#610](https://github.com/ceoloide/ergogen-gui/pull/610) added the
-`BitwiseOperator` mutator, which left 3 more, for 99.
+`BitwiseOperator` mutator, which left 3 more, for 99. A run on 2027-01-01 at
+commit 98788fa left 93. The test
+`leaves out an injection without a name and writes an empty file for one without content`,
+added after that run, detects 2 of them, so 91 remain.
 
 ## Equivalent mutants
 
@@ -46,16 +49,16 @@ true. A second call for the same path returns a folder at the same path, so the
 folder cache in `writeInjections` saves calls but changes no entry of the
 archive.
 
-- `src/utils/zip.ts:39:9-39:21` ConditionalExpression `true`
-- `src/utils/zip.ts:47:13-47:24` ConditionalExpression `true`
-- `src/utils/zip.ts:49:11-49:48` CallExpression `;`
-- `src/utils/zip.ts:80:15-80:30` ConditionalExpression `true`
-- `src/utils/zip.ts:83:15-83:29` ConditionalExpression `true`
-- `src/utils/zip.ts:98:9-98:19` ConditionalExpression `true`
-- `src/utils/zip.ts:124:13-124:25` ConditionalExpression `true`
-- `src/utils/zip.ts:127:13-127:24` ConditionalExpression `true`
-- `src/utils/zip.ts:141:9-141:20` ConditionalExpression `true`
-- `src/utils/zip.ts:180:7-180:20` ConditionalExpression `true`
+- `src/utils/zip.ts:41:9-41:21` ConditionalExpression `true`
+- `src/utils/zip.ts:49:13-49:24` ConditionalExpression `true`
+- `src/utils/zip.ts:51:11-51:48` CallExpression `;`
+- `src/utils/zip.ts:82:15-82:30` ConditionalExpression `true`
+- `src/utils/zip.ts:85:15-85:29` ConditionalExpression `true`
+- `src/utils/zip.ts:100:9-100:19` ConditionalExpression `true`
+- `src/utils/zip.ts:126:13-126:25` ConditionalExpression `true`
+- `src/utils/zip.ts:129:13-129:24` ConditionalExpression `true`
+- `src/utils/zip.ts:143:9-143:20` ConditionalExpression `true`
+- `src/utils/zip.ts:182:7-182:20` ConditionalExpression `true`
 
 ### An empty list leads to the same result
 
@@ -64,14 +67,31 @@ nothing. `filterInjectionsForSharing` returns an empty list for an empty list,
 and `encodeConfig` leaves an empty injection list out of the link. The test
 `leaves an empty injection list out of the link` checks the last rule.
 
-- `src/utils/share.ts:237:34-237:55` ConditionalExpression `true`
-- `src/utils/share.ts:237:34-237:55` EqualityOperator `injections.length >= 0`
-- `src/utils/share.ts:244:5-244:54` ConditionalExpression `true`
-- `src/utils/share.ts:244:26-244:54` ConditionalExpression `true`
-- `src/utils/share.ts:244:26-244:54` EqualityOperator `injectionsToShare.length >= 0`
-- `src/utils/share.ts:397:22-397:45` ConditionalExpression `false`
-- `src/utils/zip.ts:184:21-184:42` ConditionalExpression `true`
-- `src/utils/zip.ts:184:21-184:42` EqualityOperator `injections.length >= 0`
+- `src/utils/share.ts:220:34-220:55` ConditionalExpression `true`
+- `src/utils/share.ts:220:34-220:55` EqualityOperator `injections.length >= 0`
+- `src/utils/share.ts:227:5-227:54` ConditionalExpression `true`
+- `src/utils/share.ts:227:26-227:54` ConditionalExpression `true`
+- `src/utils/share.ts:227:26-227:54` EqualityOperator `injectionsToShare.length >= 0`
+- `src/utils/share.ts:380:22-380:45` ConditionalExpression `false`
+- `src/utils/zip.ts:186:21-186:42` ConditionalExpression `true`
+- `src/utils/zip.ts:186:21-186:42` EqualityOperator `injections.length >= 0`
+
+### An injection without a type is a footprint
+
+`writeInjections` compares the type only with `outline` and `template`, and
+treats every other type as a footprint. An empty default type gives the same
+folder and the same file extension as the default `footprint`.
+
+- `src/utils/zip.ts:30:19-30:30` StringLiteral `""`
+
+### No set of used names holds undefined
+
+`extractUsedInjectionsFromCanonical` adds only strings to the sets of used
+names. Without the check for a missing name, `filterInjectionsForSharing` looks
+up `undefined` in one of these sets and does not find it, so it still leaves the
+injection out.
+
+- `src/utils/share.ts:387:7-387:25` ConditionalExpression `true`
 
 ### The date of an ISO timestamp has no colon or period
 
@@ -79,7 +99,7 @@ and `encodeConfig` leaves an empty injection list out of the link. The test
 only the date before `T`. The date has neither character, so the replacement
 text never reaches the file name.
 
-- `src/utils/zip.ts:164:23-164:26` StringLiteral `""`
+- `src/utils/zip.ts:166:23-166:26` StringLiteral `""`
 
 ### JSON has no undefined value
 
@@ -88,8 +108,8 @@ its value is not `undefined`. An object from `JSON.parse` has no `undefined`
 value and inherits no `injections` key, so each check alone gives the same
 result.
 
-- `src/utils/share.ts:149:7-150:47` LogicalOperator `'injections' in shareableConfig || shareableConfig.injections !== undefined`
-- `src/utils/share.ts:150:7-150:47` ConditionalExpression `true`
+- `src/utils/share.ts:138:7-139:47` LogicalOperator `'injections' in shareableConfig || shareableConfig.injections !== undefined`
+- `src/utils/share.ts:139:7-139:47` ConditionalExpression `true`
 
 ### The hash of a URL is empty or longer than one character
 
@@ -97,9 +117,9 @@ result.
 empty one. Otherwise it is `#` followed by the fragment. It is never `#` alone,
 so `hash.length <= 1` is true only when `!hash` is true.
 
-- `src/utils/share.ts:260:7-260:32` LogicalOperator `!hash && hash.length <= 1`
-- `src/utils/share.ts:260:16-260:32` ConditionalExpression `false`
-- `src/utils/share.ts:260:16-260:32` EqualityOperator `hash.length < 1`
+- `src/utils/share.ts:243:7-243:32` LogicalOperator `!hash && hash.length <= 1`
+- `src/utils/share.ts:243:16-243:32` ConditionalExpression `false`
+- `src/utils/share.ts:243:16-243:32` EqualityOperator `hash.length < 1`
 
 ### A string, number, or boolean has nothing for the next check to keep
 
@@ -119,12 +139,12 @@ zone name equals it, because zone names are strings.
 - `src/utils/configAnalyzer.ts:156:14-156:36` ConditionalExpression `false`
 - `src/utils/configAnalyzer.ts:158:16-158:40` ConditionalExpression `false`
 - `src/utils/configAnalyzer.ts:164:7-164:31` ConditionalExpression `true`
-- `src/utils/share.ts:328:21-328:50` ConditionalExpression `false`
-- `src/utils/share.ts:335:31-335:71` ConditionalExpression `true`
-- `src/utils/share.ts:337:19-337:42` ConditionalExpression `false`
-- `src/utils/share.ts:345:29-345:63` ConditionalExpression `true`
-- `src/utils/share.ts:361:5-361:49` ConditionalExpression `true`
-- `src/utils/share.ts:364:28-364:60` ConditionalExpression `false`
+- `src/utils/share.ts:311:21-311:50` ConditionalExpression `false`
+- `src/utils/share.ts:318:31-318:71` ConditionalExpression `true`
+- `src/utils/share.ts:320:19-320:42` ConditionalExpression `false`
+- `src/utils/share.ts:328:29-328:63` ConditionalExpression `true`
+- `src/utils/share.ts:344:5-344:49` ConditionalExpression `true`
+- `src/utils/share.ts:347:28-347:60` ConditionalExpression `false`
 
 ### Callers of checkForInjectionConflict read only hasConflict
 
@@ -137,15 +157,15 @@ Both callers read only `hasConflict`, which is falsy in `{}` and in
 `checkForInjectionConflict`, which finds no conflict, so the result is still an
 empty list.
 
-- `src/utils/injections.ts:58:7-58:61` ConditionalExpression `false`
-- `src/utils/injections.ts:58:7-58:61` LogicalOperator `!existingInjections && existingInjections.length === 0`
-- `src/utils/injections.ts:58:30-58:61` ConditionalExpression `false`
-- `src/utils/injections.ts:58:63-60:4` BlockStatement `{}`
-- `src/utils/injections.ts:59:12-59:34` ObjectLiteral `{}`
-- `src/utils/injections.ts:70:10-70:32` ObjectLiteral `{}`
-- `src/utils/injections.ts:83:7-83:61` ConditionalExpression `false`
-- `src/utils/injections.ts:83:30-83:61` ConditionalExpression `false`
-- `src/utils/injections.ts:83:63-85:4` BlockStatement `{}`
+- `src/utils/injections.ts:61:7-61:61` ConditionalExpression `false`
+- `src/utils/injections.ts:61:7-61:61` LogicalOperator `!existingInjections && existingInjections.length === 0`
+- `src/utils/injections.ts:61:30-61:61` ConditionalExpression `false`
+- `src/utils/injections.ts:61:63-63:4` BlockStatement `{}`
+- `src/utils/injections.ts:62:12-62:34` ObjectLiteral `{}`
+- `src/utils/injections.ts:73:10-73:32` ObjectLiteral `{}`
+- `src/utils/injections.ts:86:7-86:61` ConditionalExpression `false`
+- `src/utils/injections.ts:86:30-86:61` ConditionalExpression `false`
+- `src/utils/injections.ts:86:63-88:4` BlockStatement `{}`
 
 ### Each conflict strategy has one path
 
@@ -157,11 +177,11 @@ out. The type has three strategies, and after `skip` and `overwrite` only
 the injection with the same test that found the conflict, so `findIndex` never
 returns -1 there.
 
-- `src/utils/injections.ts:178:11-178:32` ConditionalExpression `false`
-- `src/utils/injections.ts:178:26-178:32` StringLiteral `""`
-- `src/utils/injections.ts:178:34-181:8` BlockStatement `{}`
-- `src/utils/injections.ts:186:13-186:33` ConditionalExpression `true`
-- `src/utils/injections.ts:189:18-189:44` ConditionalExpression `true`
+- `src/utils/injections.ts:181:11-181:32` ConditionalExpression `false`
+- `src/utils/injections.ts:181:26-181:32` StringLiteral `""`
+- `src/utils/injections.ts:181:34-184:8` BlockStatement `{}`
+- `src/utils/injections.ts:189:13-189:33` ConditionalExpression `true`
+- `src/utils/injections.ts:192:18-192:44` ConditionalExpression `true`
 
 ### SHA-256 writes each word before it reads it
 
@@ -174,10 +194,10 @@ next loop sets again before any read. One more step of the expansion loop sets
 `w[64]`, which the compression loop never reads.
 
 - `src/utils/configAnalyzer.ts:32:27-32:29` ArrayDeclaration `["Stryker was here"]`
-- `src/utils/configAnalyzer.ts:54:21-54:38` EqualityOperator `idx <= utf8.length`
-- `src/utils/configAnalyzer.ts:66:25-66:27` ArrayDeclaration `["Stryker was here"]`
-- `src/utils/configAnalyzer.ts:67:21-67:27` EqualityOperator `i <= 16`
-- `src/utils/configAnalyzer.ts:70:22-70:28` EqualityOperator `i <= 64`
+- `src/utils/configAnalyzer.ts:55:21-55:38` EqualityOperator `idx <= utf8.length`
+- `src/utils/configAnalyzer.ts:69:25-69:27` ArrayDeclaration `["Stryker was here"]`
+- `src/utils/configAnalyzer.ts:70:21-70:27` EqualityOperator `i <= 16`
+- `src/utils/configAnalyzer.ts:73:22-73:28` EqualityOperator `i <= 64`
 
 ### SHA-256 keeps one byte of each shifted word
 
@@ -213,51 +233,43 @@ object `meta`, so the checks of `pt` and `ptMeta` after it are always true.
 
 ### Error and warning text
 
-These mutants change only the text or the data of a `console.error` or
-`console.warn` call. No code reads the console.
+These mutants change only the text or the data of a `logger.error` or
+`logger.warn` call, or remove the call. The logger passes both to the console,
+and no code reads the console.
 
-- `src/utils/injections.ts:162:9-162:82` StringLiteral `""`
-- `src/utils/share.ts:81:9-81:68` StringLiteral `""`
-- `src/utils/share.ts:95:21-95:78` StringLiteral `""`
-- `src/utils/share.ts:95:80-99:8` ObjectLiteral `{}`
-- `src/utils/share.ts:98:30-98:60` MethodExpression `decompressed`
-- `src/utils/share.ts:115:7-122:10` CallExpression `;`
-- `src/utils/share.ts:115:21-115:73` StringLiteral `""`
-- `src/utils/share.ts:115:75-122:8` ObjectLiteral `{}`
-- `src/utils/share.ts:117:20-117:78` ConditionalExpression `false`
-- `src/utils/share.ts:117:20-117:78` ConditionalExpression `true`
-- `src/utils/share.ts:117:48-117:56` StringLiteral `""`
-- `src/utils/share.ts:117:60-117:68` StringLiteral `""`
-- `src/utils/share.ts:119:11-119:69` ConditionalExpression `false`
-- `src/utils/share.ts:119:39-119:47` StringLiteral `""`
-- `src/utils/share.ts:119:51-119:59` StringLiteral `""`
-- `src/utils/share.ts:121:15-121:20` StringLiteral `""`
-- `src/utils/share.ts:164:11-164:67` StringLiteral `""`
-- `src/utils/share.ts:165:11-168:12` ObjectLiteral `{}`
-- `src/utils/share.ts:191:19-191:75` StringLiteral `""`
-- `src/utils/share.ts:191:77-195:6` ObjectLiteral `{}`
+- `src/utils/injections.ts:165:9-165:82` StringLiteral `""`
+- `src/utils/share.ts:71:20-71:79` StringLiteral `""`
+- `src/utils/share.ts:84:20-84:77` StringLiteral `""`
+- `src/utils/share.ts:84:79-88:8` ObjectLiteral `{}`
+- `src/utils/share.ts:87:30-87:60` MethodExpression `decompressed`
+- `src/utils/share.ts:104:7-111:10` CallExpression `;`
+- `src/utils/share.ts:104:20-104:72` StringLiteral `""`
+- `src/utils/share.ts:104:74-111:8` ObjectLiteral `{}`
+- `src/utils/share.ts:106:20-106:78` ConditionalExpression `false`
+- `src/utils/share.ts:106:20-106:78` ConditionalExpression `true`
+- `src/utils/share.ts:106:48-106:56` StringLiteral `""`
+- `src/utils/share.ts:106:60-106:68` StringLiteral `""`
+- `src/utils/share.ts:108:11-108:69` ConditionalExpression `false`
+- `src/utils/share.ts:108:39-108:47` StringLiteral `""`
+- `src/utils/share.ts:108:51-108:59` StringLiteral `""`
+- `src/utils/share.ts:110:15-110:20` StringLiteral `""`
+- `src/utils/share.ts:152:22-152:78` StringLiteral `""`
+- `src/utils/share.ts:152:80-155:10` ObjectLiteral `{}`
+- `src/utils/share.ts:174:18-174:74` StringLiteral `""`
+- `src/utils/share.ts:174:76-178:6` ObjectLiteral `{}`
 
 ### The debug log
 
-These mutants change whether `decodeConfig` logs the decoded link when the page
-URL has `?debug`, or what the log holds. The test
+These mutants change only whether the `logger.info` call in `decodeConfig`
+reports injections, and how many. The logger prints the call only when debug
+logs are on. The test
 `decodes a link without injections when the page URL has ?debug` checks that
-the log does not stop the link from loading.
+the log appears with the decoded link and does not stop the link from loading.
 
-- `src/utils/share.ts:63:36-66:2` BlockStatement `{}`
-- `src/utils/share.ts:65:10-65:47` ConditionalExpression `false`
-- `src/utils/share.ts:65:10-65:47` ConditionalExpression `true`
-- `src/utils/share.ts:65:10-65:47` EqualityOperator `queryParameters.get('debug') === null`
-- `src/utils/share.ts:65:30-65:37` StringLiteral `""`
-- `src/utils/share.ts:180:9-180:14` ConditionalExpression `false`
-- `src/utils/share.ts:180:9-180:14` ConditionalExpression `true`
-- `src/utils/share.ts:180:16-187:6` BlockStatement `{}`
-- `src/utils/share.ts:181:19-181:64` StringLiteral `""`
-- `src/utils/share.ts:181:66-186:8` ObjectLiteral `{}`
-- `src/utils/share.ts:183:24-183:64` ConditionalExpression `false`
-- `src/utils/share.ts:183:24-183:64` ConditionalExpression `true`
-- `src/utils/share.ts:183:24-183:64` EqualityOperator `shareableConfig.injections === undefined`
-- `src/utils/share.ts:184:26-184:65` LogicalOperator `shareableConfig.injections?.length && 0`
+- `src/utils/share.ts:167:22-167:62` ConditionalExpression `false`
+- `src/utils/share.ts:167:22-167:62` ConditionalExpression `true`
+- `src/utils/share.ts:167:22-167:62` EqualityOperator `shareableConfig.injections === undefined`
+- `src/utils/share.ts:168:24-168:63` LogicalOperator `shareableConfig.injections?.length && 0`
 
 ## Unreachable mutants
 
