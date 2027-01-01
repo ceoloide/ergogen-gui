@@ -398,6 +398,51 @@ describe('custom Ergogen ESLint rules', () => {
     }
   });
 
+  it('restricts BASE_URL in production code to src/utils/assetUrl.ts', async () => {
+    const readsBaseUrl = [
+      'export const logo = `${import.meta.env.BASE_URL}ergogen.png`;',
+      "export const logo = import.meta.env.BASE_URL + 'ergogen.png';",
+      "export const base = import.meta.env['BASE_URL'];",
+      'export const { BASE_URL: base } = import.meta.env;',
+    ];
+    const [templateString] = readsBaseUrl;
+    const code = defined(templateString, 'a template string');
+
+    for (const read of readsBaseUrl) {
+      expect(await lintRuleIds(read, 'src/atoms/DevChip.tsx')).toEqual([
+        'no-restricted-properties',
+      ]);
+    }
+    for (const restricted of [
+      'src/service-worker.ts',
+      'src/storage/browserStorage.ts',
+      'src/workers/ergogen.worker.ts',
+    ]) {
+      expect(await lintRuleIds(code, restricted)).toEqual([
+        'no-restricted-properties',
+      ]);
+    }
+    for (const allowed of [
+      'src/utils/assetUrl.ts',
+      'src/utils/analytics.test.ts',
+    ]) {
+      expect(await lintRuleIds(code, allowed)).toEqual([]);
+    }
+    expect(
+      await lintRuleIds(
+        "window.localStorage.getItem('key');",
+        'src/utils/assetUrl.ts'
+      )
+    ).toEqual(['no-restricted-properties']);
+
+    const [result] = await eslint.lintText(code, {
+      filePath: join(root, 'src/atoms/DevChip.tsx'),
+    });
+    expect(defined(result, 'a lint result').messages[0]?.message).toContain(
+      'assetUrl'
+    );
+  });
+
   it('restricts the autorouter and the vendored bundles to the modules that wrap them', async () => {
     const autorouter =
       "import { route } from '@ceoloide/ergogen-autorouter';\nroute();\n";

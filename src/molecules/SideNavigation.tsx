@@ -324,10 +324,7 @@ const SideNavigation: React.FC<SideNavigationProps> = ({
               aria-label="Go to home page"
               data-testid="side-nav-logo-button"
             >
-              <LogoImage
-                src={`${import.meta.env.BASE_URL}ergogen.png`}
-                alt="Ergogen logo"
-              />
+              <LogoImage />
             </LogoButton>
             <AppName onClick={onClose}>
               Ergogen

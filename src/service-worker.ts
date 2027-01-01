@@ -36,6 +36,7 @@ import { precacheAndRoute, createHandlerBoundToURL } from 'workbox-precaching';
 import { registerRoute } from 'workbox-routing';
 import { CacheFirst, StaleWhileRevalidate } from 'workbox-strategies';
 import { CacheableResponsePlugin } from 'workbox-cacheable-response';
+import { assetUrl, BASE_PATH } from './utils/assetUrl';
 
 declare const self: ServiceWorkerGlobalScope;
 
@@ -54,10 +55,10 @@ class Expiration extends ExpirationPlugin {
   declare cacheDidUpdate: NonNullable<WorkboxPlugin['cacheDidUpdate']>;
 }
 
-// The app's path with a trailing slash, such as `/` or `/ergogen-gui/`. Vite's
-// BASE_URL already ends with a slash; resolving it against this worker's own
+// The app's path with a trailing slash, such as `/` or `/ergogen-gui/`.
+// BASE_PATH already ends with a slash; resolving it against this worker's own
 // URL also covers a relative base.
-const basePath = new URL(import.meta.env.BASE_URL, self.location.href).pathname;
+const basePath = new URL(BASE_PATH, self.location.href).pathname;
 
 // --------------------------------------------------------------------------
 // Core: claim clients and set up skip-waiting message handler
@@ -97,7 +98,7 @@ registerRoute(
     if (url.pathname.match(fileExtensionRegexp)) return false;
     return true;
   },
-  createHandlerBoundToURL(import.meta.env.BASE_URL + 'index.html')
+  createHandlerBoundToURL(assetUrl('index.html'))
 );
 
 // --------------------------------------------------------------------------

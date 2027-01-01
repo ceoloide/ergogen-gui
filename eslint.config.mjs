@@ -35,6 +35,17 @@ const LAYER_EXCEPTIONS = [];
 const LOCAL_STORAGE_MESSAGE =
   'Only src/storage reads and writes localStorage. Use readJson and writeJson from src/storage/browserStorage.ts, with a key from src/storage/keys.ts.';
 
+const RESTRICTED_LOCAL_STORAGE = {
+  property: 'localStorage',
+  message: LOCAL_STORAGE_MESSAGE,
+};
+
+const RESTRICTED_BASE_URL = {
+  property: 'BASE_URL',
+  message:
+    'Only src/utils/assetUrl.ts reads BASE_URL. Build the URL of a file with assetUrl(path), or read BASE_PATH, both from src/utils/assetUrl.ts.',
+};
+
 const today = new Date().toISOString().slice(0, 10);
 const activeLayerExceptions = LAYER_EXCEPTIONS.filter(
   ({ expires }) => today <= expires
@@ -237,9 +248,21 @@ export default tseslint.config(
       ],
       'no-restricted-properties': [
         'error',
-        { property: 'localStorage', message: LOCAL_STORAGE_MESSAGE },
+        RESTRICTED_LOCAL_STORAGE,
+        RESTRICTED_BASE_URL,
       ],
     },
+  },
+  {
+    // src/storage may use localStorage, and is left out of the options above.
+    files: ['src/storage/**/*.{ts,tsx}'],
+    ignores: ['src/**/*.test.{ts,tsx}'],
+    rules: { 'no-restricted-properties': ['error', RESTRICTED_BASE_URL] },
+  },
+  {
+    // These options replace those above, so they repeat localStorage.
+    files: ['src/utils/assetUrl.ts'],
+    rules: { 'no-restricted-properties': ['error', RESTRICTED_LOCAL_STORAGE] },
   },
   {
     files: [

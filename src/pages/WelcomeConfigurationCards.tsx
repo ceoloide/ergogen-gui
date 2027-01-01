@@ -1,6 +1,7 @@
 import { theme } from '../theme/theme';
 import { SavedConfig } from '../storage/configStorage';
 import { ConfigOption } from '../examples';
+import { assetUrl } from '../utils/assetUrl';
 import {
   ExampleCard,
   ExampleImage,
@@ -87,7 +88,9 @@ const WelcomeConfigurationCards = ({
               data-testid={`example-${example.label.toLowerCase().replace(/\s+/g, '-')}`}
             >
               <ExampleImage
-                src={`${import.meta.env.BASE_URL}images/previews/${example.label.toLowerCase().replace(/[\s()]/g, '_')}.svg`}
+                src={assetUrl(
+                  `images/previews/${example.label.toLowerCase().replace(/[\s()]/g, '_')}.svg`
+                )}
                 alt={`${example.label} preview`}
               />
               <ExampleName>{example.label}</ExampleName>

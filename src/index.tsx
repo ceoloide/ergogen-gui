@@ -4,6 +4,7 @@ import { BrowserRouter } from 'react-router-dom';
 import styled, { createGlobalStyle } from 'styled-components';
 import { loader, type Monaco } from '@monaco-editor/react';
 import App from './App';
+import { assetUrl, BASE_PATH } from './utils/assetUrl';
 import { defineErgogenTheme } from './utils/monaco';
 import { initAnalytics, trackError } from './utils/analytics';
 import { theme } from './theme/theme';
@@ -85,7 +86,7 @@ const GlobalStyle = createGlobalStyle`
 `;
 
 // Serve the pinned editor and workers from this build, including under a base path.
-loader.config({ paths: { vs: `${import.meta.env.BASE_URL}monaco/vs` } });
+loader.config({ paths: { vs: assetUrl('monaco/vs') } });
 const renderApp = (monaco: Monaco) => {
   defineErgogenTheme(monaco);
 
@@ -96,13 +97,7 @@ const renderApp = (monaco: Monaco) => {
   const root = createRoot(container!); // createRoot(container!) if you use TypeScript
   root.render(
     <React.StrictMode>
-      <BrowserRouter
-        basename={
-          import.meta.env.BASE_URL.startsWith('.')
-            ? '/'
-            : import.meta.env.BASE_URL
-        }
-      >
+      <BrowserRouter basename={BASE_PATH.startsWith('.') ? '/' : BASE_PATH}>
         <AppContainer>
           <GlobalStyle />
           <App />

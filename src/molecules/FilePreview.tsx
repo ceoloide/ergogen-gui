@@ -2,6 +2,7 @@ import { lazy, Suspense } from 'react';
 import styled from 'styled-components';
 const PcbPreview = lazy(() => import('../atoms/PcbPreview'));
 const StlPreview = lazy(() => import('../atoms/StlPreview'));
+import Logo from '../atoms/Logo';
 import SvgPreview from '../atoms/SvgPreview';
 import TextPreview from '../atoms/TextPreview';
 import { theme } from '../theme/theme';
@@ -16,7 +17,7 @@ const PlaceholderContainer = styled.div`
   background-color: ${theme.colors.background};
 `;
 
-const PlaceholderLogo = styled.img`
+const PlaceholderLogo = styled(Logo)`
   width: 96px;
   height: 96px;
   opacity: 0.12;
@@ -35,11 +36,7 @@ const LoaderText = styled.span`
 
 const PreviewLoader = () => (
   <PlaceholderContainer>
-    <PlaceholderLogo
-      src={`${import.meta.env.BASE_URL}ergogen.png`}
-      alt="Ergogen Logo"
-      draggable="false"
-    />
+    <PlaceholderLogo alt="Ergogen Logo" draggable="false" />
     <LoaderText>Loading preview...</LoaderText>
   </PlaceholderContainer>
 );
@@ -98,11 +95,7 @@ const FilePreview = ({
         data-testid={dataTestId}
         aria-label={ariaLabel}
       >
-        <PlaceholderLogo
-          src={`${import.meta.env.BASE_URL}ergogen.png`}
-          alt="Ergogen Logo"
-          draggable="false"
-        />
+        <PlaceholderLogo alt="Ergogen Logo" draggable="false" />
       </PlaceholderContainer>
     );
   }
