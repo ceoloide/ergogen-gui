@@ -60,6 +60,7 @@ interface Job {
 }
 
 interface Workflow {
+  name: string;
   on: Record<string, unknown>;
   permissions: Record<string, string>;
   concurrency?: { group: string; 'cancel-in-progress': boolean | string };
@@ -103,6 +104,11 @@ const deploy = jobOf(deployment, 'deploy');
 const rollback = jobOf(deployment, 'rollback');
 const smoke = jobOf(deployment, 'smoke');
 const writeJobs = ['deploy', 'rollback'];
+// A run that CI starts may release only the head of main, and only after CI
+// passed on the push of that commit. github.sha is the head of main when CI
+// ended, so it is also the commit that the run builds.
+const passedCi =
+  "(github.event_name != 'workflow_run' || (github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_sha == github.sha))";
 // Every job whose token may do more than read the repository, and what it may
 // do. Every other job runs with { contents: 'read' }.
 const widerAccess = new Map<Job, Record<string, string>>([
@@ -213,10 +219,14 @@ describe('HC-013a deployment policy', () => {
       'title.yaml',
     ]);
   });
-  it('keeps deployment off PR events while retaining PR validation', () => {
+  it('deploys after CI on main, never on a push or PR event, while retaining PR validation', () => {
     // Assert
     expect(deployment.on).toEqual({
-      push: { branches: ['main'] },
+      workflow_run: {
+        workflows: ['CI'],
+        types: ['completed'],
+        branches: ['main'],
+      },
       workflow_dispatch: {
         inputs: {
           rollback_to: {
@@ -239,6 +249,11 @@ describe('HC-013a deployment policy', () => {
       'rollback',
       'smoke',
     ]);
+  });
+
+  it('names one workflow CI, so no other one can start a deployment', () => {
+    // Assert: workflow_run selects the workflow by its name.
+    expect(workflows.filter(({ name }) => name === 'CI')).toEqual([ci]);
   });
 
   it('uses read-only defaults and grants write only to publishing', () => {
@@ -432,9 +447,9 @@ describe('HC-013a deployment policy', () => {
     // Deliberately assert the reviewed declarations; actionlint validates their
     // syntax. We do not implement another GitHub expression interpreter.
     expect(deploy.if).toBe(
-      "github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event_name == 'repository_dispatch')"
+      "github.ref == 'refs/heads/main' && (github.event_name == 'workflow_run' || github.event_name == 'workflow_dispatch' || github.event_name == 'repository_dispatch')"
     );
-    expect(build.if).toBe('${{ !inputs.rollback_to }}');
+    expect(build.if).toBe(`\${{ !inputs.rollback_to && ${passedCi} }}`);
     expect(rollback.needs).toBeUndefined();
     expect(rollback.if).toBe(
       "github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.rollback_to"
@@ -519,6 +534,9 @@ describe('HC-013a deployment policy', () => {
       ARTIFACT_ID: '${{ needs.build.outputs.artifact-id }}',
       ARTIFACT_DIGEST: '${{ needs.build.outputs.artifact-digest }}',
       SOURCE_COMMIT: '${{ github.sha }}',
+      EVENT_NAME: '${{ github.event_name }}',
+      CI_RUN:
+        "${{ format('{0} {1} {2} {3}', github.event.workflow_run.event, github.event.workflow_run.head_branch, github.event.workflow_run.conclusion, github.event.workflow_run.head_sha) }}",
       RUN_URL:
         '${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}',
       REMOTE_URL: '${{ github.server_url }}/${{ github.repository }}.git',
@@ -614,7 +632,7 @@ describe('HC-013a deployment policy', () => {
     }
   });
 
-  it('keeps PRs and non-main builds outside production serialization', () => {
+  it('keeps PRs, non-main builds and runs that cannot release outside production serialization', () => {
     // Assert
     // Each push to main has a group of its own, so no run waits for another
     // one or cancels it.
@@ -628,8 +646,7 @@ describe('HC-013a deployment policy', () => {
     // Keep this reviewed policy declaration explicit rather than simulating
     // GitHub's concurrency evaluator locally.
     expect(deployment.concurrency).toEqual({
-      group:
-        "${{ github.ref == 'refs/heads/main' && 'pages' || format('pages-build-only-{0}', github.run_id) }}",
+      group: `\${{ github.ref == 'refs/heads/main' && ${passedCi} && 'pages' || format('pages-build-only-{0}', github.run_id) }}`,
       'cancel-in-progress': false,
     });
   });

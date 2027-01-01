@@ -7,8 +7,15 @@ name: Build and deploy on GitHub Pages
 # write-scoped publish jobs or the production concurrency group.
 # DEVELOPMENT.md ("Releases and rollback") describes what each job checks.
 on:
-  # Runs on pushes targeting the default branch
-  push:
+  # Runs when a run of ci.yaml on a push to main ends, also when it is re-run.
+  # The branch filter also matches a pull request from a branch named main in a
+  # fork, so the build job checks the event, the result and the commit of the CI
+  # run. zizmor warns about workflow_run because it can give the code of a pull
+  # request a write token. No job here uses a file of the CI run, and each one
+  # checks out main or gh-pages only.
+  workflow_run: # zizmor: ignore[dangerous-triggers]
+    workflows: ['CI']
+    types: [completed]
     branches: ['main']
 
   # Allows you to run this workflow manually from the Actions tab
@@ -29,18 +36,32 @@ permissions:
 # Allow only one concurrent deployment, skipping runs queued between the run in-progress and latest queued.
 # However, do NOT cancel in-progress runs as we want to allow these production deployments to complete.
 # Only runs on main can publish, so only they join the production "pages" group; a manual run on another
-# branch builds in its own group and can never displace a queued production deployment.
+# branch builds in its own group and can never displace a queued production deployment. Neither can a run
+# that the build job skips, because CI failed, tested a pull request, or tested an older commit of main.
 # The group is not a queue: the publish job itself refuses a commit that is no longer the head of main.
 concurrency:
-  group: ${{ github.ref == 'refs/heads/main' && 'pages' || format('pages-build-only-{0}', github.run_id) }}
+  group: >-
+    ${{ github.ref == 'refs/heads/main' &&
+    (github.event_name != 'workflow_run' ||
+    (github.event.workflow_run.event == 'push' &&
+    github.event.workflow_run.conclusion == 'success' &&
+    github.event.workflow_run.head_sha == github.sha)) &&
+    'pages' || format('pages-build-only-{0}', github.run_id) }}
   cancel-in-progress: false
 
 jobs:
   # Installs dependencies and builds the site with a read-only token, then hands
   # the result to the publish job as a short-lived artifact of this run, with
-  # the Git tree ID of its exact contents.
+  # the Git tree ID of its exact contents. After a CI run, it builds only the
+  # commit that CI passed on: github.sha is the head of main when CI ended. A
+  # manual run or a repository_dispatch does not wait for CI.
   build:
-    if: ${{ !inputs.rollback_to }}
+    if: >-
+      ${{ !inputs.rollback_to &&
+      (github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_sha == github.sha)) }}
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     permissions:
@@ -90,8 +111,10 @@ jobs:
         run: node scripts/ci/deploy-engine.mts verify
         env:
           ERGOGEN_VERSION: ${{ steps.engine.outputs.specifier }}
+      # zizmor warns about GITHUB_PATH in a workflow with workflow_run, but this
+      # path is fixed and holds only the pinned tools of main.
       - name: Install validation tools
-        run: |
+        run: | # zizmor: ignore[github-env]
           pnpm tools:install
           echo "$PWD/.tools/bin" >> "$GITHUB_PATH"
       - name: Validate production build
@@ -147,7 +170,7 @@ jobs:
   # out, installs or runs repository code: the step below is fixed shell.
   deploy:
     needs: build
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event_name == 'repository_dispatch')
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_run' || github.event_name == 'workflow_dispatch' || github.event_name == 'repository_dispatch')
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     permissions:
@@ -166,7 +189,8 @@ jobs:
           path: ./site
           digest-mismatch: error
       # Publishes only the validated tree, only while this run's commit is the
-      # head of main, and only as a fast-forward of the gh-pages it read.
+      # head of main, and only as a fast-forward of the gh-pages it read. When
+      # a CI run started this one, CI must have passed on the push of that commit.
       - name: Publish validated site
         id: publish
         shell: bash
@@ -177,12 +201,16 @@ jobs:
           ARTIFACT_ID: ${{ needs.build.outputs.artifact-id }}
           ARTIFACT_DIGEST: ${{ needs.build.outputs.artifact-digest }}
           SOURCE_COMMIT: ${{ github.sha }}
+          EVENT_NAME: ${{ github.event_name }}
+          CI_RUN: ${{ format('{0} {1} {2} {3}', github.event.workflow_run.event, github.event.workflow_run.head_branch, github.event.workflow_run.conclusion, github.event.workflow_run.head_sha) }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}
           REMOTE_URL: ${{ github.server_url }}/${{ github.repository }}.git
           PUBLISH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           fail() { echo "::error::$1 Nothing was published."; exit 1; }
           [[ $SOURCE_COMMIT =~ ^[0-9a-f]{40}$ ]] || fail "Invalid source commit '$SOURCE_COMMIT'."
+          [ "$EVENT_NAME" != workflow_run ] || [ "$CI_RUN" = "push main success $SOURCE_COMMIT" ] ||
+            fail "CI did not pass on the push of $SOURCE_COMMIT to main (CI run: $CI_RUN)."
           [[ $RELEASE_TREE =~ ^[0-9a-f]{40}$ ]] || fail "The build job recorded no release tree."
           [ -n "$BUILD_ID" ] || fail "The build job recorded no build ID."
           [ -d "$SITE_DIR" ] || fail "The site artifact was not downloaded."

@@ -203,14 +203,18 @@ titles that hold shell syntax. It checks the groups and the ignored versions of
 [Releases and rollback](../../DEVELOPMENT.md#releases-and-rollback) directly
 from `deploy.yaml` against local Git repositories and a loopback server that
 answers like GitHub Pages at both the root and a subpath. It covers
-out-of-order runs, altered, missing, and extra files, a concurrent `gh-pages`
-change, byte identity, rollback, and the smoke check.
+runs that CI did not pass, out-of-order runs, altered, missing, and extra files,
+a concurrent `gh-pages` change, byte identity, rollback, and the smoke check.
 
 ## Release checks
 
 This section explains what each check in
 [Releases and rollback](../../DEVELOPMENT.md#releases-and-rollback) prevents.
 
+- After a CI run, the `deploy` job publishes only the commit that CI passed on
+  as a push to `main`, so a commit that fails a browser test is not released.
+  `deploy.yaml` uses `workflow_run` for this instead of a job that waits for CI,
+  because a waiting run would hold the `pages` group and block a rollback.
 - The `deploy` job publishes only while its run's commit is still the head of
   `main`, so a late or re-run obsolete job never replaces a newer release.
 - The push must fast-forward the `gh-pages` commit that `deploy` read, so a

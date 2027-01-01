@@ -231,6 +231,8 @@ const deploy = (
     ARTIFACT_ID: '4242',
     ARTIFACT_DIGEST: 'ab'.repeat(32),
     SOURCE_COMMIT: from.commit,
+    EVENT_NAME: 'workflow_run',
+    CI_RUN: `push main success ${from.commit}`,
     RUN_URL: 'https://github.test/o/r/actions/runs/1/attempts/1',
     REMOTE_URL: origin,
     PUBLISH_TOKEN: 'test-token',
@@ -482,6 +484,53 @@ describe('release publication (deploy.yaml)', () => {
     expect(result.log).toContain('Nothing was published.');
     expect(ghPages()).toBeUndefined();
   });
+
+  it.each([
+    ['failed', (commit: string) => `push main failure ${commit}`],
+    ['was cancelled', (commit: string) => `push main cancelled ${commit}`],
+    ['tested a pull request', (c: string) => `pull_request main success ${c}`],
+    [
+      'tested another branch',
+      (commit: string) => `push other success ${commit}`,
+    ],
+    ['tested another commit', () => `push main success ${'a'.repeat(40)}`],
+    ['is unknown', () => '   '],
+  ])(
+    'blocks publication of the head of main when its CI run %s',
+    (_, ciRun) => {
+      // Arrange
+      const validated = build(pushToMain('first'));
+
+      // Act
+      const result = deploy(validated, () => {}, {
+        CI_RUN: ciRun(validated.commit),
+      });
+
+      // Assert
+      expect(result.status).toBe(1);
+      expect(result.log).toContain('CI did not pass');
+      expect(result.log).toContain('Nothing was published.');
+      expect(ghPages()).toBeUndefined();
+    }
+  );
+
+  it.each(['workflow_dispatch', 'repository_dispatch'])(
+    'publishes the head of main on %s, which no CI run starts',
+    (eventName) => {
+      // Arrange
+      const validated = build(pushToMain('first'));
+
+      // Act: outside workflow_run, each property of the CI run is empty.
+      const result = deploy(validated, () => {}, {
+        EVENT_NAME: eventName,
+        CI_RUN: '   ',
+      });
+
+      // Assert
+      expect(result.status, result.log).toBe(0);
+      expect(trailer(ghPages()!, 'Source-Commit')).toBe(validated.commit);
+    }
+  );
 
   it('refuses to overwrite gh-pages if it changes while the release is prepared', () => {
     // Arrange: another writer moves gh-pages after the step read it, just

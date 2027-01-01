@@ -21,11 +21,13 @@ PCB, or as a 3D model.
 - `preview-jscad` shows a case `<name>.jscad` as read-only text. Outputs lists
   it while `STL Preview` is off or `Debug` is on.
 - `preview-stl` shows a case `<name>.stl` as a 3D model while `STL Preview` is
-  on, which is the default.
+  on, which is the default. It frames the model again when the preview changes
+  size, until the user turns, pans, or zooms.
 - `preview-pcb` shows a PCB `<name>.kicad_pcb` in KiCanvas while
   `KiCad Preview` is on, which is the default, for a PCB in the format of
-  KiCad 8 or later. It frames the board outline when it loads, and shows the
-  whole drawing sheet for a board without an outline.
+  KiCad 8 or later. It fills the panel, frames the board outline when it loads,
+  and shows the whole drawing sheet for a board without an outline. It frames
+  the board again when the preview changes size, until the user pans or zooms.
 - `preview-routing` shows a routed board `<name>_routed.kicad_pcb` like any
   PCB, and with `Debug` on the files `<name>.dsn` and `<name>.ses` of the
   router as read-only text. See [Autorouting](./autorouting.md).
@@ -36,7 +38,7 @@ PCB, or as a 3D model.
 - Choose the name of an output in Outputs, such as `board.dxf`.
 - Choose `Show settings panel`, then turn on `Debug` to list the debug files
   in Outputs. Turn `KiCad Preview` and `STL Preview` on or off under
-  `Previews (Experimental)`.
+  `Previews`.
 - At widths below 640 px, choose the button `Show outputs panel`, which shows
   `Outputs`, in the bar above the editor. The bar then has the button
   `Show downloads panel` or `Hide downloads panel`, which shows or hides
@@ -77,7 +79,8 @@ Preconditions:
   `code` in the label `YAML preview for points-<n>` contains
   `matrix_left_bottom:`, the first point, which Ergogen names after the zone,
   the column, and the row of the configuration. The name is kept as
-  `observed.pointsPreview`.
+  `observed.pointsPreview`. The box of the label equals the box of its parent,
+  and its bottom is at the bottom of the window, so the text fills its panel.
 - **Proof.** `reports/verify/preview/` holds a screenshot and an ARIA snapshot
   after each step, and `result.json` with the observed sizes and outputs.
 
@@ -95,11 +98,17 @@ previews of the Reviung41 example, which has no outline, and of the A. dux
 example, whose outline KiCanvas measures as kilometres wide, show the whole
 drawing sheet. With a case added to Tiny20, it checks that the end of the STL
 conversion keeps the PCB preview and its zoom, and that an edit that moves the
-board loads the moved board and frames it.
+board loads the moved board and frames it. At 360 × 732 and at 1280 × 720, it
+checks that KiCanvas fills the preview panel. It also checks that the board
+stays framed when a desktop window shrinks and when a phone turns to landscape,
+and that a view that the user zoomed keeps its center and scale when the window
+grows.
 `e2e/stl-preview.spec.ts` checks `preview-stl`: the preview of the STL of a
 case draws the model, and the wheel zooms in on it. With `?debug` in the
 address, the preview shows the orientation of the camera, which a sideways
-drag turns.
+drag turns. It also checks that the model stays framed when the window shrinks,
+and that a view that the user turned, panned, and zoomed stays when the window
+grows.
 
 ## Gotchas
 

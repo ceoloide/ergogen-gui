@@ -52,9 +52,13 @@ const GlobalStyle = createGlobalStyle`
     font-family: ${theme.fonts.code};
   }
 
-  /* KiCanvas paints an aqua :host background, which this rule overrides. */
+  /*
+   * KiCanvas paints an aqua :host background, and takes its height from its
+   * width with an aspect ratio. This rule overrides both.
+   */
   kicanvas-embed {
     background-color: transparent;
+    height: 100%;
   }
 
   @media (max-width: 639px) {
