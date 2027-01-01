@@ -8,6 +8,7 @@ import {
   analyzeConfiguration,
   type KeyboardAnalyticsPayload,
 } from '../utils/configAnalyzer';
+import { startTimer } from '../utils/timers';
 import type { ActiveGeneration } from './generationSession';
 
 type GenerationEventName = 'generation_completed' | 'generation_failed';
@@ -28,13 +29,13 @@ const ANALYTICS_DEBOUNCE_DELAY = 5000;
 let pendingGenerationEvent: {
   name: GenerationEventName;
   payload: GenerationEventPayload;
-  timeoutId: ReturnType<typeof setTimeout>;
+  cancelTimer: () => void;
 } | null = null;
 
 /** The latest keyboard_generated event waiting out the debounce. */
 let pendingKeyboardEvent: {
   payload: KeyboardAnalyticsPayload;
-  timeoutId: ReturnType<typeof setTimeout>;
+  cancelTimer: () => void;
 } | null = null;
 
 /** The `config_id` of the last keyboard_generated event of this lineage. */
@@ -42,13 +43,13 @@ let lastTrackedConfigId: string | undefined;
 
 const cancelPendingGenerationEvent = () => {
   if (!pendingGenerationEvent) return;
-  clearTimeout(pendingGenerationEvent.timeoutId);
+  pendingGenerationEvent.cancelTimer();
   pendingGenerationEvent = null;
 };
 
 const cancelPendingKeyboardEvent = () => {
   if (!pendingKeyboardEvent) return;
-  clearTimeout(pendingKeyboardEvent.timeoutId);
+  pendingKeyboardEvent.cancelTimer();
   pendingKeyboardEvent = null;
 };
 
@@ -102,11 +103,12 @@ const queueGenerationEvent = (
     trackEvent(name, payload);
     return;
   }
-  const timeoutId = setTimeout(
-    flushPendingGenerationEvent,
-    ANALYTICS_DEBOUNCE_DELAY
+  // No event marks the end of a series of edits, only a pause does.
+  const cancelTimer = startTimer(
+    ANALYTICS_DEBOUNCE_DELAY,
+    flushPendingGenerationEvent
   );
-  pendingGenerationEvent = { name, payload, timeoutId };
+  pendingGenerationEvent = { name, payload, cancelTimer };
 };
 
 /** Reports a generation that failed. */
@@ -156,11 +158,11 @@ export const reportCompleted = (
     );
     if (payload.config_id === lastTrackedConfigId) return;
     cancelPendingKeyboardEvent();
-    const timeoutId = setTimeout(
-      () => sendKeyboardEvent(payload),
-      ANALYTICS_DEBOUNCE_DELAY
+    // No event marks the end of a series of edits, only a pause does.
+    const cancelTimer = startTimer(ANALYTICS_DEBOUNCE_DELAY, () =>
+      sendKeyboardEvent(payload)
     );
-    pendingKeyboardEvent = { payload, timeoutId };
+    pendingKeyboardEvent = { payload, cancelTimer };
   } catch (err) {
     console.error('Failed to generate keyboard configuration analytics:', err);
   }

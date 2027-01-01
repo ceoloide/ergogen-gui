@@ -72,6 +72,25 @@ describe('DevChip', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('stays open while the pointer moves between the popover and the chip', () => {
+    // Arrange
+    render(<DevChip versionInfo={mockVersionInfo} />);
+    const chip = screen.getByLabelText('Custom Ergogen version indicator');
+    fireEvent.mouseEnter(chip);
+    const popover = screen.getByText('Custom Ergogen Version');
+
+    // Act: cross the gap to the popover, then go straight back to the chip.
+    fireEvent.mouseLeave(chip);
+    fireEvent.mouseEnter(popover);
+    fireEvent.mouseLeave(popover, { relatedTarget: chip });
+    act(() => {
+      vi.advanceTimersByTime(1000);
+    });
+
+    // Assert
+    expect(popover).toBeInTheDocument();
+  });
+
   it('toggles the popover modal on click', () => {
     // Arrange
     render(

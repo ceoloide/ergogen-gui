@@ -46,6 +46,17 @@ const RESTRICTED_BASE_URL = {
     'Only src/utils/assetUrl.ts reads BASE_URL. Build the URL of a file with assetUrl(path), or read BASE_PATH, both from src/utils/assetUrl.ts.',
 };
 
+// Without an object, the property rule finds the timer on window, globalThis and
+// self, and in const { setTimeout } = window.
+const RESTRICTED_TIMERS = ['setTimeout', 'setInterval'].map((name) => ({
+  name,
+  message: `Only src/utils/timers.ts calls ${name}. Wait for the event itself with CSS, an observer, a native event, or AbortSignal.timeout(ms). If nothing else marks the moment, use startTimer or useTransientFlag from src/utils/timers.ts and write the reason in a comment.`,
+}));
+
+const RESTRICTED_TIMER_PROPERTIES = RESTRICTED_TIMERS.map(
+  ({ name, message }) => ({ property: name, message })
+);
+
 const today = new Date().toISOString().slice(0, 10);
 const activeLayerExceptions = LAYER_EXCEPTIONS.filter(
   ({ expires }) => today <= expires
@@ -245,11 +256,13 @@ export default tseslint.config(
       'no-restricted-globals': [
         'error',
         { name: 'localStorage', message: LOCAL_STORAGE_MESSAGE },
+        ...RESTRICTED_TIMERS,
       ],
       'no-restricted-properties': [
         'error',
         RESTRICTED_LOCAL_STORAGE,
         RESTRICTED_BASE_URL,
+        ...RESTRICTED_TIMER_PROPERTIES,
       ],
     },
   },
@@ -257,12 +270,40 @@ export default tseslint.config(
     // src/storage may use localStorage, and is left out of the options above.
     files: ['src/storage/**/*.{ts,tsx}'],
     ignores: ['src/**/*.test.{ts,tsx}'],
-    rules: { 'no-restricted-properties': ['error', RESTRICTED_BASE_URL] },
+    rules: {
+      'no-restricted-globals': ['error', ...RESTRICTED_TIMERS],
+      'no-restricted-properties': [
+        'error',
+        RESTRICTED_BASE_URL,
+        ...RESTRICTED_TIMER_PROPERTIES,
+      ],
+    },
   },
   {
-    // These options replace those above, so they repeat localStorage.
+    // These options replace those above, so they repeat the other names.
     files: ['src/utils/assetUrl.ts'],
-    rules: { 'no-restricted-properties': ['error', RESTRICTED_LOCAL_STORAGE] },
+    rules: {
+      'no-restricted-properties': [
+        'error',
+        RESTRICTED_LOCAL_STORAGE,
+        ...RESTRICTED_TIMER_PROPERTIES,
+      ],
+    },
+  },
+  {
+    // These options replace those above, so they repeat the other names.
+    files: ['src/utils/timers.ts'],
+    rules: {
+      'no-restricted-globals': [
+        'error',
+        { name: 'localStorage', message: LOCAL_STORAGE_MESSAGE },
+      ],
+      'no-restricted-properties': [
+        'error',
+        RESTRICTED_LOCAL_STORAGE,
+        RESTRICTED_BASE_URL,
+      ],
+    },
   },
   {
     files: [
@@ -380,10 +421,11 @@ export default tseslint.config(
     rules: {
       '@typescript-eslint/no-explicit-any': 'off',
       '@typescript-eslint/no-unused-vars': 'warn',
-      // These options replace those above, so they repeat localStorage.
+      // These options replace those above, so they repeat the other names.
       'no-restricted-globals': [
         'error',
         { name: 'localStorage', message: LOCAL_STORAGE_MESSAGE },
+        ...RESTRICTED_TIMERS,
         {
           name: 'window',
           message:

@@ -384,6 +384,15 @@ describe('custom Ergogen ESLint rules', () => {
     for (const [code, rule] of wayPastStorage) {
       expect(await lintRuleIds(code, 'src/atoms/DevChip.tsx')).toEqual([rule]);
     }
+    const [[bare, bareRule]] = wayPastStorage;
+    for (const worker of [
+      'src/workers/ergogen.worker.ts',
+      'src/service-worker.ts',
+    ]) {
+      // The worker options also reject `window`, so only the bare name proves
+      // that they repeat localStorage.
+      expect(await lintRuleIds(bare, worker)).toEqual([bareRule]);
+    }
     expect(await lintRuleIds(direct, 'src/workers/ergogen.worker.ts')).toEqual(
       expect.arrayContaining([
         'no-restricted-globals',
@@ -396,6 +405,62 @@ describe('custom Ergogen ESLint rules', () => {
     ]) {
       expect(await lintRuleIds(direct, allowed)).toEqual([]);
     }
+  });
+
+  it('restricts setTimeout and setInterval in production code to src/utils/timers.ts', async () => {
+    const bare = ['setTimeout(() => {}, 1);', 'setInterval(() => {}, 1);'];
+    const onObject = [
+      'window.setTimeout(() => {}, 1);',
+      'window.setInterval(() => {}, 1);',
+    ];
+    const production = [
+      'src/atoms/DevChip.tsx',
+      'src/storage/browserStorage.ts',
+      'src/utils/assetUrl.ts',
+    ];
+    const workers = ['src/workers/ergogen.worker.ts', 'src/service-worker.ts'];
+
+    for (const path of [...production, ...workers]) {
+      for (const code of bare) {
+        expect(await lintRuleIds(code, path)).toEqual([
+          'no-restricted-globals',
+        ]);
+      }
+    }
+    for (const code of onObject) {
+      for (const path of production) {
+        expect(await lintRuleIds(code, path)).toEqual([
+          'no-restricted-properties',
+        ]);
+      }
+      for (const path of workers) {
+        // The worker options also reject `window` itself.
+        expect((await lintRuleIds(code, path)).sort()).toEqual([
+          'no-restricted-globals',
+          'no-restricted-properties',
+        ]);
+      }
+    }
+    expect(
+      await lintRuleIds(
+        'export const { setTimeout: later } = globalThis;',
+        'src/atoms/DevChip.tsx'
+      )
+    ).toEqual(['no-restricted-properties']);
+    for (const allowed of [
+      'src/utils/timers.ts',
+      'src/utils/platform.test.ts',
+    ]) {
+      expect(
+        await lintRuleIds([...bare, ...onObject].join('\n'), allowed)
+      ).toEqual([]);
+    }
+    expect(
+      await lintRuleIds(
+        "localStorage.getItem('key');\nwindow.localStorage.getItem('key');",
+        'src/utils/timers.ts'
+      )
+    ).toEqual(['no-restricted-globals', 'no-restricted-properties']);
   });
 
   it('restricts BASE_URL in production code to src/utils/assetUrl.ts', async () => {

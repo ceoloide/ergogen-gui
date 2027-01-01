@@ -164,9 +164,11 @@ Make a check cover the file, or add it to `UNCHECKED` in that test with the
 reason.
 
 The budget check, `pnpm lint:budgets`, is the last step of `pnpm lint`. It
-computes ten of the counts that `pnpm metrics` prints, with the same code. In
-the `.ts` and `.tsx` files of `src/` that are not tests, it counts `useEffect(`
-and `setTimeout(` calls, `localStorage.` uses, `console` calls, `eslint-disable`
+computes twelve of the counts that `pnpm metrics` prints, with the same code. In
+the `.ts` and `.tsx` files of `src/` that are not tests, it counts files over
+600 lines outside `src/examples`, `useEffect(` calls, `setTimeout(` and
+`setInterval(` calls and calls of the [timer helpers](#timers) outside
+`src/utils/timers.ts`, `localStorage.` uses, `console` calls, `eslint-disable`
 comments, `as unknown as` casts, `data-testid` attributes, and hex colors
 outside `src/theme` and `src/examples`. In test files, it counts `ByTestId`
 queries in `src/` and `e2e/`, and `vi.mock(` calls in `src/`, `tests/`, and
@@ -709,6 +711,38 @@ source, version, size, and SHA-256 of both bundles, and
 bundles Ergogen's dependencies, including Maker.js, Bezier, hull, and the KLE
 parser, into the Ergogen worker from installed packages. They need no separate
 browser-global scripts.
+
+### Timers
+
+A timer guesses when something happens. It is late on a slow machine, and it
+can fire after the component is gone. Use the first of these that fits:
+
+1. Do the work at once, in the event handler or in the render that causes it. A
+   zero-delay timer that waits for a render is not needed when the value is
+   computed during the render.
+2. Use CSS for a change of style: a transition, an animation, or a
+   `transition-delay`.
+3. Use an observer, such as `ResizeObserver` or `IntersectionObserver`, for a
+   change of size or visibility.
+4. Use a native event, such as `transitionend`, `visibilitychange`, or the
+   message of a worker.
+5. Pass `AbortSignal.timeout(ms)` to stop waiting for a request.
+6. Use `src/utils/timers.ts` when only the time itself marks the moment.
+
+`src/utils/timers.ts` has three helpers:
+
+- `openFilePicker(input)` opens the picker of a file input at once, with no
+  timer, because the browser allows it only during an action of the user.
+- `useTransientFlag(ms)` returns a flag that turns itself off, and the function
+  that raises it. It stops its timer on unmount.
+- `startTimer(ms, fn)` calls `fn` once and returns the function that cancels it.
+  Return that function from an effect, or call it on unmount.
+
+ESLint rejects `setTimeout` and `setInterval` in other production code. For each
+new call of `startTimer` or `useTransientFlag`, write a comment that says why
+nothing earlier in the list fits. `timer_helper_calls` in `budgets.json` caps
+the calls of all three helpers. Raise it only for such a call, and give the
+reason in the pull request.
 
 ### KiCanvas
 

@@ -46,6 +46,18 @@ const files = [
     'src/utils/syntheticArchive.ts',
     `import worker from '../workers/zip';\n${'line\n'.repeat(600)}`
   ),
+  file(
+    'src/utils/timers.ts',
+    'setTimeout(fn, ms);\nsetInterval(fn, ms);\nstartTimer(ms, fn);\n'
+  ),
+  file(
+    'src/hooks/syntheticTimers.ts',
+    'setTimeout(fn, 1); window.setInterval(fn, 1);\nopenFilePicker(input); useTransientFlag(1); startTimer(1, fn); restartTimer();\n'
+  ),
+  file(
+    'src/hooks/syntheticTimers.test.ts',
+    'setTimeout(fn, 1); startTimer(1);\n'
+  ),
   file('src/atoms/Header.tsx', "import Dialog from '../molecules/Dialog';\n"),
   file(
     'e2e/app.spec.ts',
@@ -62,12 +74,14 @@ describe('pattern counts', () => {
 
     // Assert
     expect(counts).toMatchObject({
-      production_files: 5,
-      production_lines: 1306,
+      production_files: 7,
+      production_lines: 1311,
       files_over_600_lines: 1,
       config_context_lines: 0,
       config_context_effects: 0,
       use_effect: 2,
+      set_timeout: 2,
+      timer_helper_calls: 3,
       local_storage: 1,
       local_storage_files: 1,
       hex_colors_outside_theme: 1,

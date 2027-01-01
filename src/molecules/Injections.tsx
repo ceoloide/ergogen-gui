@@ -18,6 +18,7 @@ import { isValidInjection } from '../utils/injections';
 import { reportRejection } from '../utils/reportRejection';
 import { isFeatureEnabled } from '../utils/featureFlags';
 import { newOutlineCode } from '../utils/svgOutline';
+import { openFilePicker } from '../utils/timers';
 
 const ActionsContainer = styled.div`
   display: flex;
@@ -71,6 +72,13 @@ const TabButton = styled.button<{ $active: boolean }>`
 
 // Use the shared Title component from atoms
 
+/** The type of the injections that each tab lists and loads. */
+const UPLOAD_TYPES = {
+  footprints: 'footprint',
+  outlines: 'outline',
+  templates: 'template',
+} as const;
+
 /**
  * Props for the Injections component.
  * @typedef {object} Props
@@ -119,12 +127,9 @@ const Injections = ({
     }
   }, []);
   const injectionInput = useInjections();
-  const [activeUploadType, setActiveUploadType] = useState<
-    'footprint' | 'outline' | 'template'
-  >('footprint');
-  const [activeTab, setActiveTab] = useState<
-    'footprints' | 'outlines' | 'templates'
-  >('footprints');
+  const [activeTab, setActiveTab] =
+    useState<keyof typeof UPLOAD_TYPES>('footprints');
+  const activeUploadType = UPLOAD_TYPES[activeTab];
 
   // Use the injection conflict resolution hook
   const {
@@ -314,10 +319,7 @@ const Injections = ({
       <TabsContainer>
         <TabButton
           $active={activeTab === 'footprints'}
-          onClick={() => {
-            setActiveTab('footprints');
-            setActiveUploadType('footprint');
-          }}
+          onClick={() => setActiveTab('footprints')}
           data-testid="tab-footprints"
         >
           Footprints
@@ -325,10 +327,7 @@ const Injections = ({
         {isFeatureEnabled('outlines') && (
           <TabButton
             $active={activeTab === 'outlines'}
-            onClick={() => {
-              setActiveTab('outlines');
-              setActiveUploadType('outline');
-            }}
+            onClick={() => setActiveTab('outlines')}
             data-testid="tab-outlines"
           >
             Outlines
@@ -337,10 +336,7 @@ const Injections = ({
         {isFeatureEnabled('templates') && (
           <TabButton
             $active={activeTab === 'templates'}
-            onClick={() => {
-              setActiveTab('templates');
-              setActiveUploadType('template');
-            }}
+            onClick={() => setActiveTab('templates')}
             data-testid="tab-templates"
           >
             Templates
@@ -382,10 +378,7 @@ const Injections = ({
               <span className="material-symbols-outlined">add</span>
             </GrowButton>
             <IconButton
-              onClick={() => {
-                setActiveUploadType('footprint');
-                setTimeout(() => fileInputRef.current?.click(), 0);
-              }}
+              onClick={() => openFilePicker(fileInputRef.current)}
               data-testid="load-footprint-files"
               aria-label="Load custom footprint files"
               title="Load footprint files"
@@ -393,10 +386,7 @@ const Injections = ({
               <span className="material-symbols-outlined">upload_file</span>
             </IconButton>
             <IconButton
-              onClick={() => {
-                setActiveUploadType('footprint');
-                setTimeout(() => folderInputRef.current?.click(), 0);
-              }}
+              onClick={() => openFilePicker(folderInputRef.current)}
               data-testid="load-footprint-folder"
               aria-label="Load custom footprint folder"
               title="Load footprint folder"
@@ -443,10 +433,7 @@ const Injections = ({
               <span className="material-symbols-outlined">add</span>
             </GrowButton>
             <IconButton
-              onClick={() => {
-                setActiveUploadType('outline');
-                setTimeout(() => fileInputRef.current?.click(), 0);
-              }}
+              onClick={() => openFilePicker(fileInputRef.current)}
               data-testid="load-outline-files"
               aria-label="Load custom outline files"
               title="Load outline files"
@@ -454,10 +441,7 @@ const Injections = ({
               <span className="material-symbols-outlined">upload_file</span>
             </IconButton>
             <IconButton
-              onClick={() => {
-                setActiveUploadType('outline');
-                setTimeout(() => folderInputRef.current?.click(), 0);
-              }}
+              onClick={() => openFilePicker(folderInputRef.current)}
               data-testid="load-outline-folder"
               aria-label="Load custom outline folder"
               title="Load outline folder"
@@ -504,10 +488,7 @@ const Injections = ({
               <span className="material-symbols-outlined">add</span>
             </GrowButton>
             <IconButton
-              onClick={() => {
-                setActiveUploadType('template');
-                setTimeout(() => fileInputRef.current?.click(), 0);
-              }}
+              onClick={() => openFilePicker(fileInputRef.current)}
               data-testid="load-template-files"
               aria-label="Load custom template files"
               title="Load template files"
@@ -515,10 +496,7 @@ const Injections = ({
               <span className="material-symbols-outlined">upload_file</span>
             </IconButton>
             <IconButton
-              onClick={() => {
-                setActiveUploadType('template');
-                setTimeout(() => folderInputRef.current?.click(), 0);
-              }}
+              onClick={() => openFilePicker(folderInputRef.current)}
               data-testid="load-template-folder"
               aria-label="Load custom template folder"
               title="Load template folder"

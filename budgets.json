@@ -8,8 +8,12 @@
     "message": "Compute the value during render, or do the work in the event handler that causes it. To subscribe to a store outside React, use useSyncExternalStore."
   },
   "set_timeout": {
-    "ceiling": 14,
-    "message": "Call the function in the event handler instead of on a zero-delay timer. To stop waiting after a delay, pass AbortSignal.timeout(ms). To delay a change in a component, use useTimeoutFn from react-use, which clears its timer on unmount."
+    "ceiling": 0,
+    "message": "Only src/utils/timers.ts calls setTimeout and setInterval. Call the function in the event handler instead of on a zero-delay timer, and follow the order in the Timers section of DEVELOPMENT.md."
+  },
+  "timer_helper_calls": {
+    "ceiling": 12,
+    "message": "Wait for the event itself with CSS, an observer, a native event, or AbortSignal.timeout(ms), as the Timers section of DEVELOPMENT.md describes. Raise this ceiling only for a call that nothing else can replace, and give the reason in a comment at the call and in the pull request."
   },
   "local_storage": {
     "ceiling": 4,

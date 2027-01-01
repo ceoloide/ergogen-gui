@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import styled from 'styled-components';
 import { theme } from '../theme/theme';
+import { startTimer } from '../utils/timers';
 import { VersionInfo } from '../utils/version';
 
 interface DevChipProps {
@@ -13,31 +14,19 @@ export const DevChip: React.FC<DevChipProps> = ({
   'data-testid': dataTestId,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
-  const timeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const cancelCloseRef = useRef<(() => void) | null>(null);
 
+  // The popover is inside the wrapper, so these two handlers cover it too.
   const handleMouseEnter = () => {
-    if (timeoutRef.current) {
-      clearTimeout(timeoutRef.current);
-    }
+    cancelCloseRef.current?.();
     setIsOpen(true);
   };
 
   const handleMouseLeave = () => {
-    timeoutRef.current = setTimeout(() => {
-      setIsOpen(false);
-    }, 250);
-  };
-
-  const handlePopoverMouseEnter = () => {
-    if (timeoutRef.current) {
-      clearTimeout(timeoutRef.current);
-    }
-  };
-
-  const handlePopoverMouseLeave = () => {
-    timeoutRef.current = setTimeout(() => {
-      setIsOpen(false);
-    }, 250);
+    cancelCloseRef.current?.();
+    // The pointer crosses a gap between the chip and the popover, and no event
+    // tells whether it will arrive, so the popover stays open for a moment.
+    cancelCloseRef.current = startTimer(250, () => setIsOpen(false));
   };
 
   const handleChipClick = (e: React.MouseEvent) => {
@@ -59,14 +48,7 @@ export const DevChip: React.FC<DevChipProps> = ({
     };
   }, [isOpen]);
 
-  // Clean up timeout on unmount
-  useEffect(() => {
-    return () => {
-      if (timeoutRef.current) {
-        clearTimeout(timeoutRef.current);
-      }
-    };
-  }, []);
+  useEffect(() => () => cancelCloseRef.current?.(), []);
 
   return (
     <ChipWrapper
@@ -84,8 +66,6 @@ export const DevChip: React.FC<DevChipProps> = ({
 
       {isOpen && (
         <PopoverCard
-          onMouseEnter={handlePopoverMouseEnter}
-          onMouseLeave={handlePopoverMouseLeave}
           onClick={(e) => e.stopPropagation()}
           data-testid={dataTestId && `${dataTestId}-popover`}
         >

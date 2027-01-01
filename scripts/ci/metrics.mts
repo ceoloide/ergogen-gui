@@ -101,6 +101,9 @@ function selectFiles(files: readonly SourceFile[]) {
     production,
     productionInside,
     productionOutsideExamples: outside('src/examples'),
+    productionOutsideTimers: production.filter(
+      ({ path }) => path !== 'src/utils/timers.ts'
+    ),
     productionOutsideThemeAndExamples: outside('src/theme', 'src/examples'),
     file: (path: string) => files.filter((file) => file.path === path),
     unitAndBrowserTests: inside('src', 'e2e').filter(({ path }) =>
@@ -136,8 +139,9 @@ const layerImports = (sets: FileSets, directory: string, layers: string) =>
   );
 
 /**
- * One entry per line of measure.sh, in its order. "Production code" means the
- * .ts and .tsx files in src, without test files.
+ * One entry per line of measure.sh, in its order, and the timer helpers of
+ * src/utils/timers.ts. "Production code" means the .ts and .tsx files in src,
+ * without test files.
  */
 export const countDefinitions = {
   production_files: {
@@ -166,8 +170,19 @@ export const countDefinitions = {
     count: ({ production }) => matches(/useEffect\(/, production),
   },
   set_timeout: {
-    description: 'setTimeout calls in production code',
-    count: ({ production }) => matches(/setTimeout\(/, production),
+    description:
+      'setTimeout and setInterval calls in production code outside src/utils/timers.ts',
+    count: ({ productionOutsideTimers }) =>
+      matches(/set(Timeout|Interval)\(/, productionOutsideTimers),
+  },
+  timer_helper_calls: {
+    description:
+      'openFilePicker, useTransientFlag and startTimer calls in production code outside src/utils/timers.ts',
+    count: ({ productionOutsideTimers }) =>
+      matches(
+        /\b(openFilePicker|useTransientFlag|startTimer)\(/,
+        productionOutsideTimers
+      ),
   },
   local_storage: {
     description: 'localStorage uses in production code',

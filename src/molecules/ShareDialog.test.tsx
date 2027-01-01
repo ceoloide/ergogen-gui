@@ -484,6 +484,37 @@ describe('ShareDialog', () => {
     );
   });
 
+  it('confirms a copy for 2.5 seconds', async () => {
+    // Arrange
+    vi.useFakeTimers();
+    Object.assign(navigator, {
+      clipboard: { writeText: vi.fn().mockResolvedValue(undefined) },
+    });
+    try {
+      render(
+        <ShareDialog config={mockConfig} injections={[]} onClose={mockClose} />
+      );
+
+      // Act
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Share' }));
+      });
+
+      // Assert
+      expect(
+        screen.getByRole('button', { name: 'Link copied' })
+      ).toBeInTheDocument();
+      act(() => {
+        vi.advanceTimersByTime(2500);
+      });
+      expect(
+        screen.getByRole('button', { name: 'Copy link' })
+      ).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   describe('when the Clipboard API rejects', () => {
     const originalExecCommand = document.execCommand;
 
