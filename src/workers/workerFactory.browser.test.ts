@@ -31,6 +31,7 @@ describe.each([
   },
 ])('$name', ({ createWorker, message, answer, failure }) => {
   afterEach(() => {
+    vi.unstubAllEnvs();
     vi.unstubAllGlobals();
   });
 
@@ -70,6 +71,7 @@ describe.each([
     'should name the worker "$workerName" when the address has "$search"',
     ({ search, workerName }) => {
       // Arrange
+      vi.stubEnv('VITE_DEBUG_LOGS', undefined);
       const pageUrl = window.location.href;
       window.history.replaceState(null, '', search);
       onTestFinished(() => window.history.replaceState(null, '', pageUrl));

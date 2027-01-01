@@ -12,8 +12,10 @@ export const hasDebugFlag = (): boolean => {
   return new URLSearchParams(query).has('debug');
 };
 
+// Only Vite sets `import.meta.env`. It is undefined in a native module worker
+// or in Node.js.
 const printsDebugLogs = (): boolean =>
-  import.meta.env.VITE_DEBUG_LOGS === 'true' || hasDebugFlag();
+  import.meta.env?.VITE_DEBUG_LOGS === 'true' || hasDebugFlag();
 
 /**
  * The `name` option of a new `Worker`. It passes on whether debug logs are on,
