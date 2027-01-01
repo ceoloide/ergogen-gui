@@ -2,6 +2,7 @@
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
+  copyFileSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -19,6 +20,7 @@ import { describe, expect, it } from 'vitest';
 import yaml from 'js-yaml';
 import {
   artifactName,
+  changesJob,
   githubActionsAppId,
   requiredJob,
   validationJobs,
@@ -122,9 +124,10 @@ const widerAccess = new Map<Job, Record<string, string>>([
 ]);
 const action = (job: Job, name: string) =>
   job.steps.find((step) => step.uses?.startsWith(name + '@'));
-// The validation jobs of the contract, then the required job.
+// The job that decides on skips, the validation jobs of the contract, then the
+// required job.
 const validationIds = validationJobs.map(({ id }) => id);
-const ciJobIds = [...validationIds, requiredJob];
+const ciJobIds = [changesJob, ...validationIds, requiredJob];
 const contractJob = (id: string) =>
   validationJobs.find((job) => job.id === id)!;
 const checksValidation =
@@ -339,7 +342,7 @@ describe('HC-013a deployment policy', () => {
     }
   });
 
-  it('requires shared PR validation without conditional skips', () => {
+  it('requires shared PR validation, which skips only a browser job that the changes job names', () => {
     // Arrange
     const commands = Object.entries(validationSteps).map(
       ([id, { run }]) => [id, run] as const
@@ -354,8 +357,18 @@ describe('HC-013a deployment policy', () => {
     expect(commands.map(([id]) => id)).toEqual(validationIds);
     for (const [id, command] of commands) {
       const job = jobOf(ci, id);
-      expect(job.if).toBeUndefined();
-      expect(job.needs).toBeUndefined();
+      // A push to main skips the changes job, and its output is then empty, as
+      // after an error. !cancelled() replaces the implied success(), which
+      // would skip the browser jobs in both cases.
+      if (contractJob(id).browser) {
+        expect(job.needs, id).toBe(changesJob);
+        expect(job.if, id).toBe(
+          "${{ !cancelled() && needs.changes.outputs.browser != 'false' }}"
+        );
+      } else {
+        expect(job.needs, id).toBeUndefined();
+        expect(job.if, id).toBeUndefined();
+      }
       expect(job['continue-on-error']).toBeUndefined();
       const step = job.steps.find((candidate) => candidate.run === command);
       expect(step).toBeDefined();
@@ -2086,7 +2099,7 @@ describe('HC-014 validation evidence contract', () => {
   const gate = jobOf(ci, requiredJob);
   const gateStep = defined(gate.steps[0], 'the step of the required job');
 
-  it('runs the jobs of the contract and then the required job', () => {
+  it('runs the changes job, the jobs of the contract and the required job', () => {
     // Assert: the required job is the check name that branch rules require.
     expect(Object.keys(ci.jobs)).toEqual(ciJobIds);
     expect(validationIds).not.toContain(requiredJob);
@@ -2222,49 +2235,338 @@ describe('HC-014 validation evidence contract', () => {
     }
   );
 
-  it('passes the required job only when every validation job succeeded, also after a failure or a cancel', () => {
+  it('reads the result of every other job in the required job, also after a failure or a cancel', () => {
+    // Arrange
+    const results = (jobsOfKind: typeof validationJobs) =>
+      jobsOfKind.map(({ id }) => `${id}=\${{ needs.${id}.result }}`).join(' ');
+
     // Assert: always() runs the job also when a validation job failed or the
     // run was cancelled, so it fails instead of being skipped. GitHub reports
     // a skipped required check as passing.
-    expect(gate.needs).toEqual(validationIds);
+    expect(gate.needs).toEqual([changesJob, ...validationIds]);
     expect(gate.if).toBe('${{ always() }}');
     expect(gate.strategy).toBeUndefined();
     expect(gate.steps).toHaveLength(1);
     expect(gateStep.uses).toBeUndefined();
     expect(gateStep.env).toEqual({
-      RESULTS: "${{ join(needs.*.result, ' ') }}",
+      CHANGES: '${{ needs.changes.result }}',
+      BROWSER: '${{ needs.changes.outputs.browser }}',
+      REQUIRED: results(validationJobs.filter(({ browser }) => !browser)),
+      SKIPPABLE: results(validationJobs.filter(({ browser }) => browser)),
     });
   });
 
   describe('required job script', () => {
-    /** Runs the script as GitHub runs a step without a shell, `bash -e`. */
-    const runGate = (results: string) =>
-      spawnSync('bash', ['-e', '-c', gateStep.run!], {
-        env: { PATH: process.env.PATH, RESULTS: results },
+    const skippedBrowserJobs = Object.fromEntries(
+      browserJobs.map((id) => [id, 'skipped'])
+    );
+    /**
+     * Runs the script as GitHub runs a step without a shell, `bash -e`. Every
+     * job succeeded, unless `results` gives it another result.
+     */
+    const runGate = (
+      changes: string,
+      browser: string,
+      results: Record<string, string> = {}
+    ) => {
+      const fill = (names: string | undefined) =>
+        defined(names, 'the results').replace(
+          /\$\{\{ needs\.([\w-]+)\.result \}\}/g,
+          (_match, id: string) => results[id] ?? 'success'
+        );
+      return spawnSync('bash', ['-e', '-c', gateStep.run!], {
+        env: {
+          PATH: process.env.PATH,
+          CHANGES: changes,
+          BROWSER: browser,
+          REQUIRED: fill(gateStep.env?.REQUIRED),
+          SKIPPABLE: fill(gateStep.env?.SKIPPABLE),
+        },
         encoding: 'utf8',
       });
+    };
 
-    it('passes when every validation job succeeded', () => {
+    it.each([
+      ['every job succeeded in a pull request', 'success', 'true', {}],
+      ['every job succeeded in a push to main', 'skipped', '', {}],
+      ['the changes job failed and every job ran', 'failure', '', {}],
+      [
+        'the browser jobs skipped as decided',
+        'success',
+        'false',
+        skippedBrowserJobs,
+      ],
+    ])('passes when %s', (_case, changes, browser, results) => {
       // Act
-      const result = runGate('success success success success success');
+      const result = runGate(changes, browser, results);
 
       // Assert
       expect(result.status, result.stderr).toBe(0);
-      expect(result.stdout).toContain('Every validation job succeeded');
     });
+
+    it.each(validationIds)('fails for any other result of %s', (id) => {
+      // Assert: also when the changes job lets the browser jobs skip.
+      for (const conclusion of ['failure', 'cancelled', '']) {
+        const results = { ...skippedBrowserJobs, [id]: conclusion };
+        expect(
+          runGate('success', 'false', results).status,
+          `"${conclusion}"`
+        ).toBe(1);
+      }
+      expect(runGate('success', 'true', { [id]: 'skipped' }).status).toBe(1);
+    });
+
+    it.each(validationIds.filter((id) => !browserJobs.includes(id)))(
+      'fails for a skipped %s job when the browser jobs may skip',
+      (id) => {
+        // Assert
+        const results = { ...skippedBrowserJobs, [id]: 'skipped' };
+        expect(runGate('success', 'false', results).status).toBe(1);
+      }
+    );
 
     it.each([
-      ['a failed job', 'success failure success success success'],
-      ['a cancelled job', 'success success success cancelled success'],
-      ['a skipped job', 'skipped success success success success'],
-      ['no result at all', ''],
-    ])('fails for %s', (_case, results) => {
-      // Act
-      const result = runGate(results);
-
+      ['in a push to main', 'skipped', ''],
+      ['after the changes job failed', 'failure', 'false'],
+      ['after the changes job was cancelled', 'cancelled', 'false'],
+      ['without an answer of the changes job', 'success', ''],
+      ['against the answer of the changes job', 'success', 'true'],
+    ])('fails for skipped browser jobs %s', (_case, changes, browser) => {
       // Assert
-      expect(result.status).toBe(1);
+      expect(runGate(changes, browser, skippedBrowserJobs).status).toBe(1);
     });
+
+    it.each(['cancelled', ''])(
+      'fails for the result "%s" of the changes job when every validation job succeeded',
+      (changes) => {
+        // Assert
+        for (const browser of ['', 'true', 'false']) {
+          expect(runGate(changes, browser).status, `"${browser}"`).toBe(1);
+        }
+      }
+    );
+  });
+});
+
+describe('changes job', () => {
+  const job = jobOf(ci, changesJob);
+  const classify = defined(
+    job.steps.find((step) => step.id === 'classify'),
+    'the classify step'
+  );
+
+  it('runs only for a pull request, with a read-only token', () => {
+    // Assert
+    expect(job.if).toBe("github.event_name == 'pull_request'");
+    expect(job.needs).toBeUndefined();
+    expect(job.permissions ?? ci.permissions).toEqual({ contents: 'read' });
+    expect(JSON.stringify(job)).not.toMatch(/secrets\.|github\.token/);
+    expect(job.outputs).toEqual({
+      browser: '${{ steps.classify.outputs.browser }}',
+    });
+  });
+
+  it('checks out the base and installs nothing, so it runs no file of the pull request', () => {
+    // Assert
+    expect(job.steps.map((step) => step.uses?.split('@')[0])).toEqual([
+      'actions/checkout',
+      'actions/setup-node',
+      undefined,
+    ]);
+    expect(action(job, 'actions/checkout')?.with).toEqual({
+      ref: '${{ github.event.pull_request.base.sha }}',
+      'persist-credentials': false,
+    });
+    expect(action(job, 'actions/setup-node')?.with).toEqual({
+      'node-version-file': '.node-version',
+    });
+    expect(classify.env).toEqual({
+      BASE_REF: '${{ github.event.pull_request.base.ref }}',
+    });
+    expect(classify.run).not.toMatch(
+      /\b(?:pnpm|npm|npx|checkout|switch|restore|reset|worktree)\b/
+    );
+  });
+
+  /** Long enough for Git to see that a file moved although a line changed. */
+  const longDocument = (lastLine: string) =>
+    `${'a line that stays the same\n'.repeat(20)}${lastLine}\n`;
+  type Git = (cwd: string, ...args: string[]) => string;
+  type Change = (root: string, git: Git) => void;
+  interface ClassifyOptions {
+    /** What `main` changes after the pull request branched off. */
+    onMain?: Change;
+    baseRef?: string;
+    lostMerge?: boolean;
+  }
+  /**
+   * Runs the classify step in a shallow clone of the base, as the job checks it
+   * out, on the merge commit of a pull request that `change` makes in `root`.
+   */
+  const runClassify = (
+    change: Change,
+    { onMain, baseRef = 'main', lostMerge = false }: ClassifyOptions = {}
+  ) => {
+    const temporary = mkdtempSync(join(tmpdir(), 'changes-job-'));
+    const origin = join(temporary, 'origin');
+    const clone = join(temporary, 'clone');
+    const output = join(temporary, 'output');
+    const env = {
+      PATH: process.env.PATH,
+      HOME: temporary,
+      GIT_CONFIG_NOSYSTEM: '1',
+    };
+    const git: Git = (cwd, ...args) => {
+      const result = spawnSync(
+        'git',
+        ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args],
+        { cwd, env, encoding: 'utf8' }
+      );
+      expect(result.status, result.stderr).toBe(0);
+      return result.stdout.trim();
+    };
+    try {
+      for (const folder of ['docs/pages', 'scripts/ci', 'src']) {
+        mkdirSync(join(origin, folder), { recursive: true });
+      }
+      const contract = 'scripts/ci/contract.mts';
+      copyFileSync(join(projectRoot, contract), join(origin, contract));
+      writeFileSync(join(origin, 'docs/a.md'), 'a\n');
+      writeFileSync(join(origin, 'docs/long.md'), longDocument('a'));
+      writeFileSync(join(origin, 'docs/pages/index.html'), '<p>a</p>\n');
+      writeFileSync(join(origin, 'src/a.ts'), 'export {};\n');
+      git(origin, 'init', '--quiet', '--initial-branch=main');
+      git(origin, 'add', '.');
+      git(origin, 'commit', '--quiet', '-m', 'base');
+      git(origin, 'switch', '--quiet', '-c', 'pull');
+      change(origin, git);
+      git(origin, 'add', '.');
+      git(origin, 'commit', '--quiet', '--allow-empty', '-m', 'change');
+      git(origin, 'switch', '--quiet', 'main');
+      if (onMain) {
+        onMain(origin, git);
+        git(origin, 'add', '.');
+        git(origin, 'commit', '--quiet', '-m', 'main moves on');
+      }
+      git(origin, 'switch', '--quiet', '-c', 'merge');
+      git(origin, 'merge', '--quiet', '--no-ff', '-m', 'merge', 'pull');
+      const merge = git(origin, 'rev-parse', 'HEAD');
+      git(
+        temporary,
+        'clone',
+        '--quiet',
+        '--depth=1',
+        '--branch=main',
+        `file://${origin}`,
+        clone
+      );
+      // The options with which GitHub runs a step with `shell: bash`.
+      expect(classify.shell).toBe('bash');
+      const result = spawnSync(
+        'bash',
+        ['--noprofile', '--norc', '-eo', 'pipefail', '-c', classify.run!],
+        {
+          cwd: clone,
+          env: {
+            ...env,
+            BASE_REF: baseRef,
+            GITHUB_SHA: lostMerge ? 'a'.repeat(40) : merge,
+            GITHUB_OUTPUT: output,
+          },
+          encoding: 'utf8',
+        }
+      );
+      expect(result.status, result.stderr).toBe(0);
+      return readFileSync(output, 'utf8');
+    } finally {
+      rmSync(temporary, { recursive: true, force: true });
+    }
+  };
+  const editDocument = (root: string) =>
+    writeFileSync(join(root, 'docs/a.md'), 'b\n');
+  const linkToHtml = (root: string) =>
+    symlinkSync('pages', join(root, 'docs/link.md'));
+  const commitFile = (root: string, git: Git, path: string) => {
+    writeFileSync(join(root, path), `${path}\n`);
+    git(root, 'add', path);
+    git(root, 'commit', '--quiet', '-m', path);
+  };
+
+  it('lets the browser jobs skip for a change of documentation', () => {
+    expect(runClassify(editDocument)).toBe('browser=false\n');
+  });
+
+  it('finds the merge base behind several commits of the pull request and main', () => {
+    // Arrange
+    const commits = (folder: string) => (root: string, git: Git) => {
+      for (const name of ['b', 'c', 'd']) {
+        commitFile(root, git, `${folder}/${name}.md`);
+      }
+      writeFileSync(join(root, folder, 'e.md'), 'e\n');
+    };
+
+    // Act
+    const answer = runClassify(commits('docs'), { onMain: commits('src') });
+
+    // Assert
+    expect(answer).toBe('browser=false\n');
+  });
+
+  it.each<[string, Change, ClassifyOptions?]>([
+    [
+      'a change that also edits the app',
+      (root) => {
+        editDocument(root);
+        writeFileSync(join(root, 'src/a.ts'), 'export const a = 1;\n');
+      },
+    ],
+    ['a symbolic link named as a document that leads to HTML', linkToHtml],
+    [
+      // Merging leaves the link as main has it, so only the comparison of
+      // the pull request with its merge base lists the link.
+      'a symbolic link that main added too',
+      (root) => {
+        editDocument(root);
+        linkToHtml(root);
+      },
+      { onMain: linkToHtml },
+    ],
+    [
+      // Merging applies the edit to src/a.md, which only the comparison of
+      // the merge commit with main lists.
+      'an edit of a document that main moved into the app',
+      (root) => writeFileSync(join(root, 'docs/long.md'), longDocument('b')),
+      { onMain: (root, git) => git(root, 'mv', 'docs/long.md', 'src/a.md') },
+    ],
+    [
+      'a pull request with two merge bases',
+      (root, git) => {
+        commitFile(root, git, 'docs/b.md');
+        git(root, 'switch', '--quiet', 'main');
+        commitFile(root, git, 'docs/c.md');
+        git(root, 'merge', '--quiet', '-m', 'merge the pull request', 'pull');
+        git(root, 'switch', '--quiet', 'pull');
+        git(root, 'merge', '--quiet', '-m', 'merge main', 'main^1');
+        editDocument(root);
+      },
+    ],
+    [
+      'a change that makes the classifier allow everything',
+      (root) =>
+        writeFileSync(
+          join(root, 'scripts/ci/contract.mts'),
+          "process.stdout.write('browser=false\\n');\n"
+        ),
+    ],
+    ['a change of no file', () => undefined],
+    [
+      'a pull request that targets another branch',
+      editDocument,
+      { baseRef: 'feature' },
+    ],
+    ['a merge commit that it cannot fetch', editDocument, { lostMerge: true }],
+  ])('runs the browser jobs for %s', (_case, change, options) => {
+    expect(runClassify(change, options)).toBe('browser=true\n');
   });
 });
 

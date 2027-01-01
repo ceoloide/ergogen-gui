@@ -13,6 +13,7 @@ import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 import JSZip from 'jszip';
 import {
+  absentMode,
   evidencePath,
   githubActionsAppId,
   maxComparedFiles,
@@ -139,8 +140,11 @@ export async function assessPullRequest(
       'comparison'
     );
     const files = list(comparison, 'files', 'comparison');
+    const mergeBase = object(comparison.merge_base_commit, 'merge base');
     return {
       status: field(comparison, 'status', 'string', 'comparison'),
+      /** The commit that GitHub compares `to` with. */
+      mergeBase: field(mergeBase, 'sha', 'string', 'merge base'),
       complete: files.length < maxComparedFiles,
       // A renamed file changes both of its paths.
       paths: new Set(
@@ -151,6 +155,40 @@ export async function assessPullRequest(
         })
       ),
     };
+  };
+
+  /** The Git mode of each path of a commit, which a comparison leaves out. */
+  const fileModes = async (sha: string) => {
+    const tree = object(
+      await github.json(`${api}/git/trees/${sha}?recursive=1`),
+      'tree'
+    );
+    return {
+      complete: !field(tree, 'truncated', 'boolean', 'tree'),
+      modes: new Map(
+        list(tree, 'tree', 'tree').map((entry) => [
+          field(entry, 'path', 'string', 'tree entry'),
+          field(entry, 'mode', 'string', 'tree entry'),
+        ])
+      ),
+    };
+  };
+  /** The ids of the jobs that the PR may skip: none when a list is cut off. */
+  const skippableByPullRequest = async (from: string, to: string) => {
+    const changed = await compare(from, to);
+    if (!changed.complete) return [];
+    const before = await fileModes(changed.mergeBase);
+    const after = await fileModes(to);
+    if (!before.complete || !after.complete) return [];
+    return skippableJobs(
+      [...changed.paths].map((path) => ({
+        path,
+        modes: [
+          before.modes.get(path) ?? absentMode,
+          after.modes.get(path) ?? absentMode,
+        ],
+      }))
+    );
   };
 
   // 1. The PR as it is now. GitHub leaves base.sha of an open PR at the tip
@@ -251,9 +289,7 @@ export async function assessPullRequest(
   // when it has shards, without steps, artifact or reports.
   const skipped = new Set<Json>();
   if (jobs.some((job) => job.conclusion === 'skipped')) {
-    const changed = await compare(pr.baseSha, head);
-    const skippable = changed.complete ? skippableJobs([...changed.paths]) : [];
-    for (const id of skippable) {
+    for (const id of await skippableByPullRequest(pr.baseSha, head)) {
       const found = jobs.filter(
         ({ name }) =>
           name === id ||
