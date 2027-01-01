@@ -220,6 +220,7 @@ export const LAYOUT: Layout = {
   'src/atoms/InfoPopover.tsx': 'src/shared/ui/InfoPopover.tsx',
   'src/atoms/Input.tsx': 'src/shared/ui/Input.tsx',
   'src/atoms/LoadingBar.tsx': 'src/shared/ui/LoadingBar.tsx',
+  'src/atoms/Logo.tsx': 'src/shared/ui/Logo.tsx',
   'src/atoms/OutlineIconButton.tsx': 'src/shared/ui/OutlineIconButton.tsx',
   'src/atoms/SettingsLayout.tsx': 'src/shared/ui/SettingsLayout.tsx',
   'src/atoms/Title.tsx': 'src/shared/ui/Title.tsx',
@@ -250,6 +251,7 @@ export const LAYOUT: Layout = {
   // shared/platform
   'src/utils/platform.ts': 'src/shared/platform/platform.ts',
   // shared/lib
+  'src/utils/assetUrl.ts': 'src/shared/lib/assetUrl.ts',
   'src/utils/engineRequirements.ts': 'src/shared/lib/engineRequirements.ts',
   'src/utils/featureFlags.ts': 'src/shared/lib/featureFlags.ts',
   'src/utils/guiVersion.ts': 'src/shared/lib/guiVersion.ts',

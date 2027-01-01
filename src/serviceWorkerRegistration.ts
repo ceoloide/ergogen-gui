@@ -13,6 +13,7 @@
  */
 
 import { trackError } from './utils/analytics';
+import { assetUrl, BASE_PATH } from './utils/assetUrl';
 
 type Config = {
   onSuccess?: (registration: ServiceWorkerRegistration) => void;
@@ -136,14 +137,14 @@ export function register(config?: Config): void {
   if (process.env.NODE_ENV !== 'production') return;
   if (!('serviceWorker' in navigator)) return;
 
-  const publicUrl = new URL(import.meta.env.BASE_URL, window.location.href);
+  const publicUrl = new URL(BASE_PATH, window.location.href);
   if (publicUrl.origin !== window.location.origin) {
     // Serving from a CDN — service workers won't work cross-origin.
     return;
   }
 
   const startRegistration = () => {
-    const swUrl = `${import.meta.env.BASE_URL}service-worker.js`;
+    const swUrl = assetUrl('service-worker.js');
 
     if (isLocalhost()) {
       // On localhost, verify the SW still exists and is valid before registering.

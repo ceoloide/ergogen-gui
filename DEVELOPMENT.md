@@ -696,6 +696,11 @@ where an error is already caught, or add `.catch(reportRejection(...))` from
 `src/utils/reportRejection.ts`, which shows the error to the user and reports
 it.
 
+Build the URL of a file that the app serves, such as `ergogen.png`, with
+`assetUrl` from `src/utils/assetUrl.ts`, so that it also works below a base
+path. ESLint rejects `BASE_URL` in other production code. Show the logo with
+`src/atoms/Logo.tsx`.
+
 `public/dependencies` contains KiCanvas, which `index.html` loads for PCB
 previews, and OpenJSCAD, which `jscad.worker.ts` uses for case previews and STL
 conversion. [`SOURCES.json`](public/dependencies/SOURCES.json) records the

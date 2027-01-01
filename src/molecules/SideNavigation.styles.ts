@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import styled from 'styled-components';
+import Logo from '../atoms/Logo';
 import { theme } from '../theme/theme';
 
 export const Overlay = styled.div<{ $isOpen: boolean; $isOpening: boolean }>`
@@ -72,7 +73,7 @@ export const LogoButton = styled(Link)`
   flex-shrink: 0;
 `;
 
-export const LogoImage = styled.img`
+export const LogoImage = styled(Logo)`
   width: 100%;
   height: 100%;
   border-radius: 6px;

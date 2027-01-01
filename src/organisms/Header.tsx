@@ -219,10 +219,7 @@ const Header = ({ onUpdate }: HeaderProps): JSX.Element => {
               aria-label="Go to home page"
               data-testid="logo-button"
             >
-              <LogoImage
-                src={`${import.meta.env.BASE_URL}ergogen.png`}
-                alt="Ergogen logo"
-              />
+              <LogoImage />
             </LogoButton>
             <AppName>
               Ergogen
