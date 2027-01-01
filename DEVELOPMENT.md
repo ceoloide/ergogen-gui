@@ -1310,20 +1310,25 @@ read, such as documentation. The `checks` and `unit` jobs always run.
 `skippableJobs` in `scripts/ci/contract.mts` holds the allowlist. Add a path only
 with proof that no browser job reads it.
 
-The `changes` job lists the files and their Git modes that differ between the
-tip of the base branch and the merge commit that CI tests. It runs the
-classifier of the base branch, so a pull request cannot change how it is
-classified, and it runs no file of the pull request. Its output `browser` is
-`false` only when the browser jobs may skip. They run in every other case:
+The `changes` job lists changed files and their Git modes in two comparisons, and
+both must allow a skip. One compares the tip of the base branch with the merge
+commit that CI tests. The other compares the merge base with the head of the pull
+request, as `pnpm assess:pr` does, and so includes a change that `main` made too.
+The job runs the classifier of the base branch, so a pull request cannot change
+how it is classified, and it runs no file of the pull request. Its output
+`browser` is `false` only when the browser jobs may skip. They run in every other
+case:
 
 - A changed path is not on the allowlist. A renamed file counts with both of its
   paths.
 - A changed file is not a regular file before or after the change. A symbolic
   link, Git mode `120000`, can have the allowed name of a Markdown file and lead
   the dependency scan of the dev server to HTML files.
-- The change holds no file, or 300 or more.
-- The classifier does not recognize the list of files, for example because a
-  status is unknown or contradicts the file modes.
+- A comparison holds no file, or 300 or more.
+- The pull request has no merge base with the base branch, or more than one.
+- The classifier does not recognize the list of files, for example because an
+  object ID is not a full SHA-1, or a status is unknown or contradicts the file
+  modes.
 - The pull request targets another branch than `main`. GitHub keeps its checks
   when it is retargeted to `main`, where its change also holds the other branch.
 - The `changes` job fails, or does not run, as on a push to `main`.

@@ -1370,9 +1370,19 @@ describe('jobs that a change may skip', () => {
     ]);
   });
 
-  /** One file as `git diff --raw --no-renames -z` lists it. */
-  const raw = (path: string, modes = '100644 100644', status = 'M') =>
-    `:${modes} 1f4d8afb 89df8913 ${status}\0${path}\0`;
+  const oldId = '1f4d8afb'.repeat(5);
+  const newId = '89df8913'.repeat(5);
+  const noId = '0'.repeat(40);
+  /** One file as `git diff --raw --no-abbrev --no-renames -z` lists it. */
+  const raw = (
+    path: string,
+    modes = '100644 100644',
+    status = 'M',
+    ids = [
+      modes.startsWith('000000') ? noId : oldId,
+      modes.endsWith('000000') ? noId : newId,
+    ].join(' ')
+  ) => `:${modes} ${ids} ${status}\0${path}\0`;
   it.each([
     [raw('README.md') + raw('tests/lint.test.ts'), 'browser=false\n'],
     [raw('README.md') + raw('src/a b.ts'), 'browser=true\n'],
@@ -1395,18 +1405,39 @@ describe('jobs that a change may skip', () => {
     [raw('docs/a.md', '000000 100644', 'D'), 'browser=true\n'],
     [raw('docs/a.md', '100644 000000', 'A'), 'browser=true\n'],
     [raw('docs/a.md', '000000 000000', 'A'), 'browser=true\n'],
+    // An object ID that is not a full SHA-1: of one digit, abbreviated, one
+    // digit too short or too long, and of SHA-256.
+    ...['1', '1f4d8afb', oldId.slice(1), `${oldId}1`, '1'.repeat(64)].flatMap(
+      (id) => [
+        [raw('README.md', undefined, 'M', `${id} ${newId}`), 'browser=true\n'],
+        [raw('README.md', undefined, 'M', `${oldId} ${id}`), 'browser=true\n'],
+      ]
+    ),
+    [raw('README.md', undefined, 'M', oldId), 'browser=true\n'],
+    // Zeros, which mean that Git does not know the object, for a file that is
+    // there, and an object for a file that is not.
+    [raw('docs/a.md', undefined, 'M', `${oldId} ${noId}`), 'browser=true\n'],
+    [raw('docs/a.md', undefined, 'M', `${noId} ${newId}`), 'browser=true\n'],
+    [
+      raw('docs/a.md', '000000 100644', 'A', `${oldId} ${newId}`),
+      'browser=true\n',
+    ],
+    [
+      raw('docs/a.md', '100644 000000', 'D', `${oldId} ${newId}`),
+      'browser=true\n',
+    ],
     ['', 'browser=true\n'],
     // Without -z, without --raw, and with a renamed file as one entry.
-    [':100644 100644 1f4d8afb 89df8913 M\tREADME.md\n', 'browser=true\n'],
+    [`:100644 100644 ${oldId} ${newId} M\tREADME.md\n`, 'browser=true\n'],
     ['README.md\0tests/lint.test.ts\0', 'browser=true\n'],
     [
-      ':100644 100644 1f4d8afb 89df8913 R100\0docs/a.md\0docs/b.md\0',
+      `:100644 100644 ${oldId} ${newId} R100\0docs/a.md\0docs/b.md\0`,
       'browser=true\n',
     ],
     // Cut off inside a path, before one, and with an empty one.
     [raw('README.md') + raw('docs/a').slice(0, -1), 'browser=true\n'],
     [
-      raw('README.md') + ':100644 100644 1f4d8afb 89df8913 M\0',
+      raw('README.md') + `:100644 100644 ${oldId} ${newId} M\0`,
       'browser=true\n',
     ],
     [raw('README.md') + raw(''), 'browser=true\n'],

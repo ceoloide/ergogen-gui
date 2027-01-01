@@ -54,25 +54,35 @@ jobs:
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
-      # GITHUB_SHA is the merge commit that the validation jobs test, and its
-      # first parent is the tip of the base branch. The fetch adds both to the
-      # object store and leaves the checkout as it is. A stacked pull request
-      # always runs the browser jobs: when it is retargeted to main, its check
-      # stays green, but its change then also holds that of the other branch.
+      # GITHUB_SHA is the merge commit that the validation jobs test. Its parents
+      # are the tip of the base branch and the head of the pull request. The
+      # fetch adds them, with the history that a merge base needs, to the object
+      # store and leaves the checkout as it is. Two comparisons must both allow a
+      # skip: what the merge changes in the base branch, and what the pull
+      # request changes since its merge base, which `pnpm assess:pr` reads. The
+      # first leaves out a change that the base branch made too, and the second a
+      # file that the base branch moved. --merge-base fails unless there is
+      # exactly one merge base. A stacked pull request always runs the browser
+      # jobs: when it is retargeted to main, its check stays green, but its
+      # change then also holds that of the other branch.
       - name: Classify the change
         id: classify
         shell: bash
         env:
           BASE_REF: ${{ github.event.pull_request.base.ref }}
         run: |
+          classify() {
+            git diff --raw --no-abbrev --no-renames -z "$@" |
+              node scripts/ci/contract.mts
+          }
           browser=true
           if [ "$BASE_REF" != main ]; then
             echo "The pull request targets $BASE_REF, not main."
-          elif ! git fetch --quiet --no-tags --depth=2 origin "$GITHUB_SHA" ||
-            ! answer=$(git diff --raw --no-renames -z "$GITHUB_SHA^1" "$GITHUB_SHA" |
-              node scripts/ci/contract.mts); then
+          elif ! git fetch --quiet --no-tags --unshallow origin "$GITHUB_SHA" ||
+            ! merged=$(classify "$GITHUB_SHA^1" "$GITHUB_SHA") ||
+            ! pull=$(classify --merge-base "$GITHUB_SHA^1" "$GITHUB_SHA^2"); then
             echo '::warning::Could not classify the change, so the browser jobs run.'
-          elif [ "$answer" = browser=false ]; then
+          elif [ "$merged" = browser=false ] && [ "$pull" = browser=false ]; then
             browser=false
           fi
           echo "browser=$browser" | tee -a "$GITHUB_OUTPUT"

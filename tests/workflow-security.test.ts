@@ -2388,13 +2388,24 @@ describe('changes job', () => {
     );
   });
 
+  /** Long enough for Git to see that a file moved although a line changed. */
+  const longDocument = (lastLine: string) =>
+    `${'a line that stays the same\n'.repeat(20)}${lastLine}\n`;
+  type Git = (cwd: string, ...args: string[]) => string;
+  type Change = (root: string, git: Git) => void;
+  interface ClassifyOptions {
+    /** What `main` changes after the pull request branched off. */
+    onMain?: Change;
+    baseRef?: string;
+    lostMerge?: boolean;
+  }
   /**
    * Runs the classify step in a shallow clone of the base, as the job checks it
    * out, on the merge commit of a pull request that `change` makes in `root`.
    */
   const runClassify = (
-    change: (root: string) => void,
-    { baseRef = 'main', lostMerge = false } = {}
+    change: Change,
+    { onMain, baseRef = 'main', lostMerge = false }: ClassifyOptions = {}
   ) => {
     const temporary = mkdtempSync(join(tmpdir(), 'changes-job-'));
     const origin = join(temporary, 'origin');
@@ -2405,7 +2416,7 @@ describe('changes job', () => {
       HOME: temporary,
       GIT_CONFIG_NOSYSTEM: '1',
     };
-    const git = (cwd: string, ...args: string[]) => {
+    const git: Git = (cwd, ...args) => {
       const result = spawnSync(
         'git',
         ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args],
@@ -2421,16 +2432,23 @@ describe('changes job', () => {
       const contract = 'scripts/ci/contract.mts';
       copyFileSync(join(projectRoot, contract), join(origin, contract));
       writeFileSync(join(origin, 'docs/a.md'), 'a\n');
+      writeFileSync(join(origin, 'docs/long.md'), longDocument('a'));
       writeFileSync(join(origin, 'docs/pages/index.html'), '<p>a</p>\n');
       writeFileSync(join(origin, 'src/a.ts'), 'export {};\n');
       git(origin, 'init', '--quiet', '--initial-branch=main');
       git(origin, 'add', '.');
       git(origin, 'commit', '--quiet', '-m', 'base');
       git(origin, 'switch', '--quiet', '-c', 'pull');
-      change(origin);
+      change(origin, git);
       git(origin, 'add', '.');
       git(origin, 'commit', '--quiet', '--allow-empty', '-m', 'change');
-      git(origin, 'switch', '--quiet', '-c', 'merge', 'main');
+      git(origin, 'switch', '--quiet', 'main');
+      if (onMain) {
+        onMain(origin, git);
+        git(origin, 'add', '.');
+        git(origin, 'commit', '--quiet', '-m', 'main moves on');
+      }
+      git(origin, 'switch', '--quiet', '-c', 'merge');
       git(origin, 'merge', '--quiet', '--no-ff', '-m', 'merge', 'pull');
       const merge = git(origin, 'rev-parse', 'HEAD');
       git(
@@ -2466,45 +2484,88 @@ describe('changes job', () => {
   };
   const editDocument = (root: string) =>
     writeFileSync(join(root, 'docs/a.md'), 'b\n');
+  const linkToHtml = (root: string) =>
+    symlinkSync('pages', join(root, 'docs/link.md'));
+  const commitFile = (root: string, git: Git, path: string) => {
+    writeFileSync(join(root, path), `${path}\n`);
+    git(root, 'add', path);
+    git(root, 'commit', '--quiet', '-m', path);
+  };
 
   it('lets the browser jobs skip for a change of documentation', () => {
     expect(runClassify(editDocument)).toBe('browser=false\n');
   });
 
-  it.each<[string, (root: string) => void, Parameters<typeof runClassify>[1]?]>(
+  it('finds the merge base behind several commits of the pull request and main', () => {
+    // Arrange
+    const commits = (folder: string) => (root: string, git: Git) => {
+      for (const name of ['b', 'c', 'd']) {
+        commitFile(root, git, `${folder}/${name}.md`);
+      }
+      writeFileSync(join(root, folder, 'e.md'), 'e\n');
+    };
+
+    // Act
+    const answer = runClassify(commits('docs'), { onMain: commits('src') });
+
+    // Assert
+    expect(answer).toBe('browser=false\n');
+  });
+
+  it.each<[string, Change, ClassifyOptions?]>([
     [
-      [
-        'a change that also edits the app',
-        (root) => {
-          editDocument(root);
-          writeFileSync(join(root, 'src/a.ts'), 'export const a = 1;\n');
-        },
-      ],
-      [
-        'a symbolic link named as a document that leads to HTML',
-        (root) => symlinkSync('pages', join(root, 'docs/link.md')),
-      ],
-      [
-        'a change that makes the classifier allow everything',
-        (root) =>
-          writeFileSync(
-            join(root, 'scripts/ci/contract.mts'),
-            "process.stdout.write('browser=false\\n');\n"
-          ),
-      ],
-      ['a change of no file', () => undefined],
-      [
-        'a pull request that targets another branch',
-        editDocument,
-        { baseRef: 'feature' },
-      ],
-      [
-        'a merge commit that it cannot fetch',
-        editDocument,
-        { lostMerge: true },
-      ],
-    ]
-  )('runs the browser jobs for %s', (_case, change, options) => {
+      'a change that also edits the app',
+      (root) => {
+        editDocument(root);
+        writeFileSync(join(root, 'src/a.ts'), 'export const a = 1;\n');
+      },
+    ],
+    ['a symbolic link named as a document that leads to HTML', linkToHtml],
+    [
+      // Merging leaves the link as main has it, so only the comparison of
+      // the pull request with its merge base lists the link.
+      'a symbolic link that main added too',
+      (root) => {
+        editDocument(root);
+        linkToHtml(root);
+      },
+      { onMain: linkToHtml },
+    ],
+    [
+      // Merging applies the edit to src/a.md, which only the comparison of
+      // the merge commit with main lists.
+      'an edit of a document that main moved into the app',
+      (root) => writeFileSync(join(root, 'docs/long.md'), longDocument('b')),
+      { onMain: (root, git) => git(root, 'mv', 'docs/long.md', 'src/a.md') },
+    ],
+    [
+      'a pull request with two merge bases',
+      (root, git) => {
+        commitFile(root, git, 'docs/b.md');
+        git(root, 'switch', '--quiet', 'main');
+        commitFile(root, git, 'docs/c.md');
+        git(root, 'merge', '--quiet', '-m', 'merge the pull request', 'pull');
+        git(root, 'switch', '--quiet', 'pull');
+        git(root, 'merge', '--quiet', '-m', 'merge main', 'main^1');
+        editDocument(root);
+      },
+    ],
+    [
+      'a change that makes the classifier allow everything',
+      (root) =>
+        writeFileSync(
+          join(root, 'scripts/ci/contract.mts'),
+          "process.stdout.write('browser=false\\n');\n"
+        ),
+    ],
+    ['a change of no file', () => undefined],
+    [
+      'a pull request that targets another branch',
+      editDocument,
+      { baseRef: 'feature' },
+    ],
+    ['a merge commit that it cannot fetch', editDocument, { lostMerge: true }],
+  ])('runs the browser jobs for %s', (_case, change, options) => {
     expect(runClassify(change, options)).toBe('browser=true\n');
   });
 });

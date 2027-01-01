@@ -5,12 +5,12 @@
 //
 // As a script, it says whether a change needs the browser jobs:
 //
-//   git diff --raw --no-renames -z <base> <head> |
+//   git diff --raw --no-abbrev --no-renames -z <base> <head> |
 //     node scripts/ci/contract.mts
 //
 // It prints `browser=true` or `browser=false`. Only `browser=false` lets the
-// jobs skip: after an error it prints nothing. --raw lists the file modes, and
-// --no-renames both paths of a renamed file.
+// jobs skip: after an error it prints nothing. --raw lists the file modes,
+// --no-abbrev full object IDs, and --no-renames both paths of a renamed file.
 import { text } from 'node:stream/consumers';
 import { pathToFileURL } from 'node:url';
 
@@ -291,13 +291,18 @@ export const skippableJobs = (changed: readonly ChangedFile[]): string[] =>
     ? validationJobs.filter((job) => job.browser).map((job) => job.id)
     : [];
 
+/** The object ID that Git lists for a file that is absent or not stored. */
+const nullId = '0'.repeat(40);
+
 /**
- * The files that `git diff --raw --no-renames -z` lists, as pairs of
- * `:<mode> <mode> <object> <object> <status>` and a path that each end with a
- * NUL. Returns none when any part of the input is not such a pair, or when a
- * status is not the one that its modes call for: A for an added file, D for a
- * deleted one and M for a modified one. T, a changed file type, also returns
- * none, because one of its sides is not a regular file.
+ * The files that `git diff --raw --no-abbrev --no-renames -z` lists, as pairs
+ * of `:<mode> <mode> <object> <object> <status>` and a path that each end with
+ * a NUL. Returns none when any part of the input is not such a pair, when an
+ * object ID is not a full SHA-1 of 40 digits, or is null on a side that has the
+ * file or the reverse, or when a status is not the one that its modes call for:
+ * A for an added file, D for a deleted one and M for a modified one. T, a
+ * changed file type, also returns none, because one of its sides is not a
+ * regular file.
  */
 const parseRawDiff = (input: string): ChangedFile[] => {
   const parts = input.split('\0');
@@ -305,12 +310,14 @@ const parseRawDiff = (input: string): ChangedFile[] => {
   if (parts.pop() !== '' || parts.length % 2 !== 0) return [];
   const files: ChangedFile[] = [];
   for (let index = 0; index < parts.length; index += 2) {
-    const [, before, after, status] =
-      /^:([0-7]{6}) ([0-7]{6}) [0-9a-f]+ [0-9a-f]+ ([ADM])$/.exec(
+    const [, before, after, oldId, newId, status] =
+      /^:([0-7]{6}) ([0-7]{6}) ([0-9a-f]{40}) ([0-9a-f]{40}) ([ADM])$/.exec(
         parts[index] ?? ''
       ) ?? [];
     const path = parts[index + 1];
     if (!before || !after || path === undefined) return [];
+    if ((before === absentMode) !== (oldId === nullId)) return [];
+    if ((after === absentMode) !== (newId === nullId)) return [];
     const expected =
       before === absentMode ? 'A' : after === absentMode ? 'D' : 'M';
     if (status !== expected) return [];
