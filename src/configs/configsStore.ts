@@ -29,7 +29,8 @@ import {
 interface ConfigsChange extends ConfigsTransition {
   /**
    * Whether the browser stored the change, or `ok` when it had nothing to
-   * store. The app shows a change that the browser refused to store.
+   * store. The app shows a change that the browser refused to store, except a
+   * deletion, which then changes nothing.
    */
   stored: StorageResult<void>;
 }
@@ -116,9 +117,21 @@ export const dispatchConfigs = (action: ConfigsAction): ConfigsChange => {
   const { state, shouldPersist, deletedConfig } = transition;
   if (state === current.state) return { ...transition, stored: OK };
 
-  loaded = { ...current, state };
   const stored = shouldPersist ? store(state) : OK;
-  if (deletedConfig && stored.ok) {
+  if (deletedConfig && !stored.ok) {
+    // Keep the configuration, or a later write would store its deletion without
+    // a backup and leave its routed boards behind.
+    return {
+      state: current.state,
+      shouldPersist: false,
+      shouldResetLineage: false,
+      shouldClearResults: false,
+      stored,
+    };
+  }
+
+  loaded = { ...current, state };
+  if (deletedConfig) {
     reportStorageFailure(saveDeletedConfig(deletedConfig, now));
   }
   for (const listener of listeners) listener();

@@ -249,6 +249,29 @@ describe('the copies of deleted configurations', () => {
     expect(storage.has(DELETED_KEY)).toBe(false);
   });
 
+  it('changes nothing when the browser refuses to store a deletion', () => {
+    storeConfigs([A, B]);
+    const before = getConfigs();
+    const bytes = storage.get(CONFIGS_KEY);
+    const listener = vi.fn();
+    const unsubscribe = subscribeToConfigs(listener);
+    refused.add(CONFIGS_KEY);
+
+    const change = deleteA();
+    unsubscribe();
+
+    expect(change).toEqual({
+      state: before,
+      shouldPersist: false,
+      shouldResetLineage: false,
+      shouldClearResults: false,
+      stored: { ok: false, error: expect.objectContaining({ kind: 'write' }) },
+    });
+    expect(getConfigs()).toBe(before);
+    expect(storage.get(CONFIGS_KEY)).toBe(bytes);
+    expect(listener).not.toHaveBeenCalled();
+  });
+
   it('deletes a configuration also when it cannot keep a copy, and reports it', () => {
     storeConfigs([A, B]);
     refused.add(DELETED_KEY);

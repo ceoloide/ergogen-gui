@@ -20,7 +20,7 @@ import {
 import { getSetting } from '../settings/settingsStore';
 import type { SavedConfig } from '../storage/configStorage';
 import * as analytics from '../utils/analytics';
-import { loadRoutedPcbs } from '../utils/routedStorage';
+import { loadRoutedPcbs, saveRoutedPcbs } from '../utils/routedStorage';
 import {
   createNewConfig,
   deleteConfig,
@@ -204,6 +204,51 @@ describe('workspaceActions', () => {
     expect(getConfigs().activeConfigId).toBe('b');
     expect(generationAnalytics.resetLineage).toHaveBeenCalledTimes(1);
     expect(analytics.trackEvent).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['the open configuration', 'a'],
+    ['another configuration', 'b'],
+  ])(
+    'keeps everything when the browser refuses to delete %s',
+    async (_, id) => {
+      await routeBoard();
+      await saveRoutedPcbs(id, getRouting().routedPcbs);
+      const configs = getConfigs();
+      const generation = getGeneration();
+      const routing = getRouting();
+      const bytes = [...storage];
+      isRefused = true;
+
+      expect(() => deleteConfig(id)).toThrow('The quota is full');
+
+      expect(getConfigs()).toBe(configs);
+      expect([...storage]).toEqual(bytes);
+      expect(getGeneration()).toBe(generation);
+      expect(getRouting()).toBe(routing);
+      expect(await storedBoards(id)).toEqual(['board_routed']);
+      expect(generationAnalytics.resetLineage).not.toHaveBeenCalled();
+      expect(analytics.trackEvent).not.toHaveBeenCalledWith(
+        'config_deleted',
+        expect.anything()
+      );
+    }
+  );
+
+  it('stores a configuration again with the next edit after the browser refused to delete it', () => {
+    getConfigs();
+    isRefused = true;
+    expect(() => deleteConfig('b')).toThrow('The quota is full');
+    isRefused = false;
+
+    setConfigInput('edited text');
+
+    expect(
+      JSON.parse(storage.get('ergogen:multi-config') ?? 'null').configs
+    ).toEqual([
+      expect.objectContaining({ id: 'a', config: 'edited text' }),
+      saved('b'),
+    ]);
   });
 
   it('hides the routed boards while autorouting is off, and shows the stored ones again', async () => {
