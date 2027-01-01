@@ -128,7 +128,6 @@ export const LAYOUT: Layout = {
     'src/features/autorouting/autorouter.worker.types.ts',
   // preview
   'src/atoms/PcbPreview.tsx': 'src/features/preview/PcbPreview.tsx',
-  'src/atoms/PreviewLoader.tsx': 'src/features/preview/PreviewLoader.tsx',
   'src/atoms/StlPreview.tsx': 'src/features/preview/StlPreview.tsx',
   'src/atoms/SvgPreview.tsx': 'src/features/preview/SvgPreview.tsx',
   'src/atoms/TextPreview.tsx': 'src/features/preview/TextPreview.tsx',
@@ -136,7 +135,6 @@ export const LAYOUT: Layout = {
   'src/types/preview.ts': 'src/features/preview/previewTypes.ts',
   'src/utils/preview.ts': 'src/features/preview/preview.ts',
   // offline
-  'src/atoms/InstallChip.tsx': 'src/features/offline/InstallChip.tsx',
   'src/atoms/OfflineOption.tsx': 'src/features/offline/OfflineOption.tsx',
   'src/atoms/UpdateChip.tsx': 'src/features/offline/UpdateChip.tsx',
   'src/hooks/usePwaInstallPrompt.ts':
