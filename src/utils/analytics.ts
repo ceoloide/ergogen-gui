@@ -12,6 +12,7 @@ import {
   SETTINGS_STORAGE_KEY,
 } from '../storage/keys';
 import { GUI_VERSION } from './guiVersion';
+import { logger } from './logger';
 import { getFullErgogenVersion } from './version';
 
 interface NavigatorStandalone extends Navigator {
@@ -405,7 +406,7 @@ export const trackError = (
 ): void => {
   const code = error instanceof DiagnosticError ? error.code : fallbackCode;
 
-  console.error(formatDiagnostic(code, location, diagnosticDetail(error)));
+  logger.error(formatDiagnostic(code, location, diagnosticDetail(error)));
   trackEvent('exception', {
     description: `[${location}] ${code}`,
     fatal,

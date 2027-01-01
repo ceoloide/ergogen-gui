@@ -1,5 +1,6 @@
 import { useEffect, useState, useRef } from 'react';
 import { trackEvent } from '../utils/analytics';
+import { logger } from '../utils/logger';
 
 interface BeforeInstallPromptEvent extends Event {
   readonly platforms: string[];
@@ -53,11 +54,11 @@ export function usePwaInstallPrompt(): PwaState {
       e.preventDefault();
       // Stash the event so it can be triggered later.
       setDeferredPrompt(e as BeforeInstallPromptEvent);
-      console.log('[PWA] beforeinstallprompt event fired and captured.');
+      logger.info('[PWA] beforeinstallprompt event fired and captured.');
     };
 
     const handleAppInstalled = () => {
-      console.log('[PWA] appinstalled event fired.');
+      logger.info('[PWA] appinstalled event fired.');
       setIsInstalled(true);
       isInstallingRef.current = false;
       setIsInstalling(false);
@@ -89,11 +90,11 @@ export function usePwaInstallPrompt(): PwaState {
         .then(() => promptEvent.userChoice)
         .then((choiceResult: { outcome: string }) => {
           if (choiceResult.outcome === 'accepted') {
-            console.log('[PWA] User accepted the install prompt');
+            logger.info('[PWA] User accepted the install prompt');
             trackEvent('pwa_install_accepted');
             setIsInstalled(true);
           } else {
-            console.log('[PWA] User dismissed the install prompt');
+            logger.info('[PWA] User dismissed the install prompt');
             trackEvent('pwa_install_dismissed');
           }
         })
@@ -106,7 +107,7 @@ export function usePwaInstallPrompt(): PwaState {
           setDeferredPrompt(null);
         });
     } else {
-      console.log(
+      logger.info(
         '[PWA] Install prompt triggered (deferredPrompt is not available on this device/browser)'
       );
       alert(

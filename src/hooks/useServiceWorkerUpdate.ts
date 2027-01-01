@@ -1,5 +1,6 @@
 import { useEffect, useState, useRef } from 'react';
 import * as serviceWorkerRegistration from '../serviceWorkerRegistration';
+import { logger } from '../utils/logger';
 import { startTimer } from '../utils/timers';
 
 /**
@@ -31,7 +32,7 @@ export function useServiceWorkerUpdate(): (() => void) | undefined {
 
   if (isForceUpdate) {
     return () => {
-      console.log(
+      logger.info(
         '[SW] Force-update triggered via ?force_update URL parameter.'
       );
       window.location.reload();

@@ -259,6 +259,7 @@ export const LAYOUT: Layout = {
   'src/utils/injections.ts': 'src/shared/lib/injections.ts',
   'src/utils/jlcpcbRules.ts': 'src/shared/lib/jlcpcbRules.ts',
   'src/utils/monaco.ts': 'src/shared/lib/monaco.ts',
+  'src/utils/logger.ts': 'src/shared/lib/logger.ts',
   'src/utils/object.ts': 'src/shared/lib/object.ts',
   'src/utils/reportRejection.ts': 'src/shared/lib/reportRejection.ts',
   'src/utils/svgOutline.ts': 'src/shared/lib/svgOutline.ts',

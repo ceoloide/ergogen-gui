@@ -1,3 +1,5 @@
+import { debugWorkerName, logger } from '../utils/logger';
+
 /**
  * Factory function for creating the Ergogen worker.
  * This is separated to make it easier to mock in tests.
@@ -13,9 +15,10 @@ export const createErgogenWorker = (): Worker | null => {
     // Use the new URL syntax to let Webpack bundle the worker
     return new Worker(new URL('./ergogen.worker.ts', import.meta.url), {
       type: 'module',
+      name: debugWorkerName(),
     });
   } catch (e) {
-    console.error('Failed to create worker:', e);
+    logger.error('Failed to create worker:', e);
     return null;
   }
 };
@@ -33,9 +36,10 @@ export const createJscadWorker = (): Worker | null => {
     // Use the new URL syntax to let Webpack bundle the worker
     return new Worker(new URL('./jscad.worker.ts', import.meta.url), {
       type: 'module',
+      name: debugWorkerName(),
     });
   } catch (e) {
-    console.error('Failed to create JSCAD worker:', e);
+    logger.error('Failed to create JSCAD worker:', e);
     return null;
   }
 };
@@ -54,6 +58,7 @@ export const createAutorouterWorker = (): Worker | null => {
   try {
     return new Worker(new URL('./autorouter.worker.ts', import.meta.url), {
       type: 'module',
+      name: debugWorkerName(),
     });
   } catch {
     return null;

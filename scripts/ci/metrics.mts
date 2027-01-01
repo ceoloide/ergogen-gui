@@ -104,6 +104,9 @@ function selectFiles(files: readonly SourceFile[]) {
     productionOutsideTimers: production.filter(
       ({ path }) => path !== 'src/utils/timers.ts'
     ),
+    productionOutsideLogger: production.filter(
+      ({ path }) => path !== 'src/utils/logger.ts'
+    ),
     productionOutsideThemeAndExamples: outside('src/theme', 'src/examples'),
     file: (path: string) => files.filter((file) => file.path === path),
     unitAndBrowserTests: inside('src', 'e2e').filter(({ path }) =>
@@ -194,9 +197,9 @@ export const countDefinitions = {
       production.filter((file) => matches(/localStorage\./, [file]) > 0).length,
   },
   console: {
-    description: 'console calls in production code',
-    count: ({ production }) =>
-      matches(/console\.(log|warn|error|debug|info)/, production),
+    description: 'console calls in production code outside src/utils/logger.ts',
+    count: ({ productionOutsideLogger }) =>
+      matches(/console\.(log|warn|error|debug|info)/, productionOutsideLogger),
   },
   eslint_disable: {
     description: 'eslint-disable comments in production code',

@@ -1,5 +1,6 @@
 import { RateLimitError } from './gitErrors';
 import type { GitFileItem, GitInjection } from './gitProviderTypes';
+import { logger } from './logger';
 
 /**
  * The part of a Git provider that reads the files of one repository. Each
@@ -77,12 +78,12 @@ export abstract class GitRepositoryReader {
                 const cleanName = dirPath
                   ? itemPath.slice(dirPath.length + 1).replace(/\.[^/.]+$/, '')
                   : itemPath.replace(/\.[^/.]+$/, '');
-                console.log(`[GitHub] Loaded footprint: ${cleanName}`);
+                logger.debug(`[GitHub] Loaded footprint: ${cleanName}`);
                 result.push({ name: cleanName, content });
               } catch (err: unknown) {
                 if (err instanceof RateLimitError) throw err;
                 const error = err as Error;
-                console.warn(
+                logger.warn(
                   `Failed to fetch file content: ${itemPath}`,
                   error.stack || error
                 );

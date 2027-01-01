@@ -20,6 +20,7 @@ import {
   getSkippedInjectionsWarning,
   preparePreviewConfig,
 } from '../utils/generationHelpers';
+import { logger } from '../utils/logger';
 import { reportRejection } from '../utils/reportRejection';
 import type {
   WorkerRequest as ErgogenWorkerRequest,
@@ -463,14 +464,14 @@ const drawMissingImages = () => {
   if (!client) return;
   for (const { id, name, config } of upgradeStoredConfigs()) {
     if (id === loadGenerationConfigId) continue;
-    console.log(`Triggering background preview generation for: ${name}`);
+    logger.debug(`Triggering background preview generation for: ${name}`);
     const preview = client.request(
       { type: 'generate', inputConfig: config, options: { debug: true } },
       { requestIdPrefix: `background-preview-${id}-` }
     );
     void preview.response.then((answer) => {
       if (answer.type === 'error') {
-        console.warn(
+        logger.warn(
           `Background generation failed for config ${id}:`,
           answer.error
         );

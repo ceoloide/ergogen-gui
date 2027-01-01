@@ -14,6 +14,7 @@
 
 import { trackError } from './utils/analytics';
 import { assetUrl, BASE_PATH } from './utils/assetUrl';
+import { logger } from './utils/logger';
 
 type Config = {
   onSuccess?: (registration: ServiceWorkerRegistration) => void;
@@ -45,13 +46,13 @@ function waitForActivation(
       if (navigator.serviceWorker.controller) {
         // A new SW has been installed alongside an existing one — this is an
         // update. Notify the UI so it can show a reload prompt.
-        console.log(
+        logger.info(
           '[SW] New content is available. Will be used when all existing tabs are closed or you reload.'
         );
         config?.onUpdate?.(registration);
       } else {
         // First-time install — content is now cached for offline use.
-        console.log('[SW] Content is cached for offline use.');
+        logger.info('[SW] Content is cached for offline use.');
         config?.onSuccess?.(registration);
       }
     }
@@ -121,7 +122,7 @@ async function checkValidServiceWorker(
       await registerValidSW(swUrl, config);
     }
   } catch {
-    console.log(
+    logger.info(
       '[SW] No internet connection found. App is running in offline mode.'
     );
   }
@@ -151,7 +152,7 @@ export function register(config?: Config): void {
       void checkValidServiceWorker(swUrl, config);
       // Log extra info for developers.
       void navigator.serviceWorker.ready.then(() => {
-        console.log(
+        logger.info(
           '[SW] This web app is being served cache-first by a service worker. ' +
             'See https://cra.link/PWA for more details.'
         );

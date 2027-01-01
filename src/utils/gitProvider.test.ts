@@ -875,7 +875,11 @@ describe('the host of a link', () => {
     'reader:secret@git.example/owner/keyboard',
   ])('prints neither the user name nor the password of %s', async (link) => {
     // Arrange
-    const consoleMethods = ['log', 'info', 'warn', 'error'] as const;
+    vi.stubEnv('VITE_DEBUG_LOGS', 'true');
+    onTestFinished(() => {
+      vi.unstubAllEnvs();
+    });
+    const consoleMethods = ['log', 'debug', 'info', 'warn', 'error'] as const;
     const printers = consoleMethods.map((method) =>
       vi.spyOn(console, method).mockImplementation(() => {})
     );
@@ -1118,13 +1122,16 @@ describe('the branch of a submodule', () => {
 });
 
 describe('the commit that a repository pins for a submodule', () => {
-  let log: MockInstance<typeof console.log>;
+  let info: MockInstance<typeof console.info>;
   let warn: MockInstance<typeof console.warn>;
   beforeEach(() => {
-    log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    vi.stubEnv('VITE_DEBUG_LOGS', 'true');
+    vi.spyOn(console, 'debug').mockImplementation(() => {});
+    info = vi.spyOn(console, 'info').mockImplementation(() => {});
     warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
   });
   afterEach(() => {
+    vi.unstubAllEnvs();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
@@ -1194,7 +1201,7 @@ describe('the commit that a repository pins for a submodule', () => {
       );
       expect(bundle.footprints).toEqual([switchFootprint, sharedFootprint]);
       expect(warn).not.toHaveBeenCalled();
-      expect(log).toHaveBeenCalledWith(
+      expect(info).toHaveBeenCalledWith(
         `[GitHub] Read submodule footprints/shared at its pinned commit ${pinned}`
       );
     }
@@ -1282,7 +1289,7 @@ describe('the commit that a repository pins for a submodule', () => {
         switchFootprint,
         { name: 'shared/diode', content: 'newer diode footprint' },
       ]);
-      expect(log).toHaveBeenCalledWith(
+      expect(info).toHaveBeenCalledWith(
         expect.stringContaining('gives no pinned commit')
       );
     }
@@ -1314,7 +1321,7 @@ describe('the commit that a repository pins for a submodule', () => {
         switchFootprint,
         { name: 'shared/diode', content: 'newer diode footprint' },
       ]);
-      expect(log).toHaveBeenCalledWith(
+      expect(info).toHaveBeenCalledWith(
         expect.stringContaining(`has no commit ${pinned}`)
       );
     }
@@ -1373,7 +1380,7 @@ describe('the commit that a repository pins for a submodule', () => {
         switchFootprint,
         newerSharedFootprint,
       ]);
-      expect(log).toHaveBeenCalledWith(
+      expect(info).toHaveBeenCalledWith(
         expect.stringContaining(
           'Read submodule footprints/shared from its branch main'
         )
@@ -1411,7 +1418,7 @@ describe('the commit that a repository pins for a submodule', () => {
         switchFootprint,
         newerSharedFootprint,
       ]);
-      expect(log).toHaveBeenCalledWith(
+      expect(info).toHaveBeenCalledWith(
         expect.stringContaining(
           'Read submodule footprints/shared from its branch master'
         )
@@ -1451,7 +1458,7 @@ describe('the commit that a repository pins for a submodule', () => {
         switchFootprint,
         newerSharedFootprint,
       ]);
-      expect(log).toHaveBeenCalledWith(
+      expect(info).toHaveBeenCalledWith(
         expect.stringContaining(
           'Read submodule footprints/shared from its branch main'
         )
@@ -1491,7 +1498,7 @@ describe('the commit that a repository pins for a submodule', () => {
         pinnedLed,
       ]);
       expect(bundle.footprints).toEqual([switchFootprint, sharedFootprint]);
-      expect(log).toHaveBeenCalledWith(
+      expect(info).toHaveBeenCalledWith(
         `[GitHub] Read submodule footprints/shared at its pinned commit ${pinned}`
       );
     }
@@ -1540,7 +1547,6 @@ describe('the commit that a repository pins for a submodule', () => {
 
 describe('a rate limit of the host', () => {
   beforeEach(() => {
-    vi.spyOn(console, 'log').mockImplementation(() => {});
     vi.spyOn(console, 'warn').mockImplementation(() => {});
   });
   afterEach(() => {

@@ -58,6 +58,15 @@ const files = [
     'src/hooks/syntheticTimers.test.ts',
     'setTimeout(fn, 1); startTimer(1);\n'
   ),
+  file(
+    'src/utils/logger.ts',
+    'console.debug(data);\nconsole.info(data);\nconsole.warn(data);\n'
+  ),
+  file(
+    'src/workers/synthetic.worker.ts',
+    'console.log(1); console.info(2);\nconsole.debug(3);\nlogger.error(4);\nconsole.warn(5);\nconsole.error(6);\n'
+  ),
+  file('src/workers/synthetic.test.ts', 'console.log(1);\n'),
   file('src/atoms/Header.tsx', "import Dialog from '../molecules/Dialog';\n"),
   file(
     'e2e/app.spec.ts',
@@ -74,8 +83,8 @@ describe('pattern counts', () => {
 
     // Assert
     expect(counts).toMatchObject({
-      production_files: 7,
-      production_lines: 1311,
+      production_files: 9,
+      production_lines: 1319,
       files_over_600_lines: 1,
       config_context_lines: 0,
       config_context_effects: 0,
@@ -84,6 +93,7 @@ describe('pattern counts', () => {
       timer_helper_calls: 3,
       local_storage: 1,
       local_storage_files: 1,
+      console: 5,
       hex_colors_outside_theme: 1,
       by_test_id: 1,
       by_role: 1,

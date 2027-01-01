@@ -9,6 +9,7 @@ import {
   processSubmodules,
   type RepositoryLocation,
 } from './gitSubmodules';
+import { logger } from './logger';
 
 export {
   NotFoundError,
@@ -145,7 +146,7 @@ export abstract class BaseGitProvider
     const parsed = this.parseUrl(url);
     const { owner, repo, branch, filePath, isRepoRoot } = parsed;
     const host = parsed.host;
-    console.log(`[GitHub] Starting fetch of ${owner}/${repo}`);
+    logger.info(`[GitHub] Starting fetch of ${owner}/${repo}`);
 
     // 1. If it's a direct file URL, load it directly
     if (!isRepoRoot) {

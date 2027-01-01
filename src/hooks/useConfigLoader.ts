@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { trackError } from '../utils/analytics';
 import { fetchConfigFromUrl } from '../utils/github';
 import { mapSeparateToInjectionsArray } from '../utils/ergogenBundleLoader';
+import { logger } from '../utils/logger';
 import { repositoryParameter, repositoryUrl } from '../utils/repositoryUrl';
 import '../utils/codeberg';
 import '../utils/forgejo';
@@ -66,11 +67,11 @@ export const useConfigLoader = ({
         }
 
         setIsLoading(true);
-        console.log('[useConfigLoader] Loading from URL parameter:', remoteUrl);
+        logger.info('[useConfigLoader] Loading from URL parameter:', remoteUrl);
 
         try {
           const result = await fetchConfigFromUrl(remoteUrl);
-          console.log('[useConfigLoader] Fetch result:', {
+          logger.debug('[useConfigLoader] Fetch result:', {
             configLength: result.config.length,
             footprintsCount: result.footprints.length,
             outlinesCount: result.outlines.length,

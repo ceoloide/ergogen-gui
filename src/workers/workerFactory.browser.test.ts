@@ -31,6 +31,7 @@ describe.each([
   },
 ])('$name', ({ createWorker, message, answer, failure }) => {
   afterEach(() => {
+    vi.unstubAllEnvs();
     vi.unstubAllGlobals();
   });
 
@@ -62,6 +63,31 @@ describe.each([
     // Assert
     await expect(answered).resolves.toMatchObject(answer);
   });
+
+  it.each([
+    { search: '?debug', workerName: '?debug' },
+    { search: '?', workerName: '' },
+  ])(
+    'should name the worker "$workerName" when the address has "$search"',
+    ({ search, workerName }) => {
+      // Arrange
+      vi.stubEnv('VITE_DEBUG_LOGS', undefined);
+      const pageUrl = window.location.href;
+      window.history.replaceState(null, '', search);
+      onTestFinished(() => window.history.replaceState(null, '', pageUrl));
+      const construct = vi.fn(class {});
+      vi.stubGlobal('Worker', construct);
+
+      // Act
+      createWorker();
+
+      // Assert
+      expect(construct).toHaveBeenCalledExactlyOnceWith(expect.any(URL), {
+        type: 'module',
+        name: workerName,
+      });
+    }
+  );
 
   it('should return null when the constructor throws', () => {
     // Arrange
