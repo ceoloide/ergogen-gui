@@ -1371,13 +1371,30 @@ describe('jobs that a change may skip', () => {
   });
 
   /** One file as `git diff --raw --no-renames -z` lists it. */
-  const raw = (path: string, modes = '100644 100644') =>
-    `:${modes} 1f4d8afb 89df8913 M\0${path}\0`;
+  const raw = (path: string, modes = '100644 100644', status = 'M') =>
+    `:${modes} 1f4d8afb 89df8913 ${status}\0${path}\0`;
   it.each([
     [raw('README.md') + raw('tests/lint.test.ts'), 'browser=false\n'],
     [raw('README.md') + raw('src/a b.ts'), 'browser=true\n'],
-    [raw('docs/link.md', '000000 120000'), 'browser=true\n'],
-    [raw('docs/link.md', '120000 100644'), 'browser=true\n'],
+    [raw('docs/a.md', '000000 100644', 'A'), 'browser=false\n'],
+    [raw('docs/a.md', '100644 000000', 'D'), 'browser=false\n'],
+    [raw('docs/link.md', '000000 120000', 'A'), 'browser=true\n'],
+    [raw('docs/link.md', '120000 000000', 'D'), 'browser=true\n'],
+    [raw('docs/link.md', '100644 120000', 'T'), 'browser=true\n'],
+    [raw('docs/link.md', '120000 100644', 'T'), 'browser=true\n'],
+    // A status that Git does not define, or that two regular files cannot have.
+    [raw('README.md') + raw('docs/a.md', undefined, 'Z'), 'browser=true\n'],
+    [raw('docs/a.md', undefined, 'X'), 'browser=true\n'],
+    [raw('docs/a.md', undefined, 'U'), 'browser=true\n'],
+    [raw('docs/a.md', undefined, 'T'), 'browser=true\n'],
+    // A status that contradicts the modes.
+    [raw('docs/a.md', undefined, 'A'), 'browser=true\n'],
+    [raw('docs/a.md', undefined, 'D'), 'browser=true\n'],
+    [raw('docs/a.md', '000000 100644', 'M'), 'browser=true\n'],
+    [raw('docs/a.md', '100644 000000', 'M'), 'browser=true\n'],
+    [raw('docs/a.md', '000000 100644', 'D'), 'browser=true\n'],
+    [raw('docs/a.md', '100644 000000', 'A'), 'browser=true\n'],
+    [raw('docs/a.md', '000000 000000', 'A'), 'browser=true\n'],
     ['', 'browser=true\n'],
     // Without -z, without --raw, and with a renamed file as one entry.
     [':100644 100644 1f4d8afb 89df8913 M\tREADME.md\n', 'browser=true\n'],

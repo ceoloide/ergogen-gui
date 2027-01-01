@@ -1241,9 +1241,10 @@ GitHub Actions runs validation and deployment under these rules:
   Its `lint-and-test` job, which branch rules require, waits for the validation
   jobs, checks out nothing, and fails unless each one succeeded, also when the
   run was cancelled. It accepts a skipped browser job only when the `changes`
-  job allowed it, as [Skipped browser jobs](#skipped-browser-jobs) describes. A
-  newer push to the pull request cancels the run of the older push, so a failed
-  `lint-and-test` check on an older commit is expected. A run on `main` is never
+  job allowed it, as [Skipped browser jobs](#skipped-browser-jobs) describes, and
+  fails when the `changes` job was cancelled. A newer push to the pull request
+  cancels the run of the older push, so a failed `lint-and-test` check on an
+  older commit is expected. A run on `main` is never
   cancelled and does not wait for another one. It skips the `changes` job and
   runs every validation job. It tests the merged commit, because a pull request
   may merge after CI tested it against an older `main`. If it fails, fix `main`
@@ -1321,6 +1322,8 @@ classified, and it runs no file of the pull request. Its output `browser` is
   link, Git mode `120000`, can have the allowed name of a Markdown file and lead
   the dependency scan of the dev server to HTML files.
 - The change holds no file, or 300 or more.
+- The classifier does not recognize the list of files, for example because a
+  status is unknown or contradicts the file modes.
 - The pull request targets another branch than `main`. GitHub keeps its checks
   when it is retargeted to `main`, where its change also holds the other branch.
 - The `changes` job fails, or does not run, as on a push to `main`.

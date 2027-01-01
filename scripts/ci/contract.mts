@@ -294,7 +294,10 @@ export const skippableJobs = (changed: readonly ChangedFile[]): string[] =>
 /**
  * The files that `git diff --raw --no-renames -z` lists, as pairs of
  * `:<mode> <mode> <object> <object> <status>` and a path that each end with a
- * NUL. Returns none when any part of the input is not such a pair.
+ * NUL. Returns none when any part of the input is not such a pair, or when a
+ * status is not the one that its modes call for: A for an added file, D for a
+ * deleted one and M for a modified one. T, a changed file type, also returns
+ * none, because one of its sides is not a regular file.
  */
 const parseRawDiff = (input: string): ChangedFile[] => {
   const parts = input.split('\0');
@@ -302,12 +305,15 @@ const parseRawDiff = (input: string): ChangedFile[] => {
   if (parts.pop() !== '' || parts.length % 2 !== 0) return [];
   const files: ChangedFile[] = [];
   for (let index = 0; index < parts.length; index += 2) {
-    const [, before, after] =
-      /^:([0-7]{6}) ([0-7]{6}) [0-9a-f]+ [0-9a-f]+ [A-Z]$/.exec(
+    const [, before, after, status] =
+      /^:([0-7]{6}) ([0-7]{6}) [0-9a-f]+ [0-9a-f]+ ([ADM])$/.exec(
         parts[index] ?? ''
       ) ?? [];
     const path = parts[index + 1];
     if (!before || !after || path === undefined) return [];
+    const expected =
+      before === absentMode ? 'A' : after === absentMode ? 'D' : 'M';
+    if (status !== expected) return [];
     files.push({ path, modes: [before, after] });
   }
   return files;

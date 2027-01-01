@@ -384,6 +384,8 @@ jobs:
     steps:
       # A browser job may be skipped only when the changes job succeeded and
       # said so. Any other result than success fails, such as a cancelled job.
+      # The changes job itself may also fail, because the browser jobs then run,
+      # or be skipped, as in a push to main, but it may not be cancelled.
       - name: Require every validation job to succeed
         env:
           CHANGES: ${{ needs.changes.result }}
@@ -402,6 +404,10 @@ jobs:
             may_skip=true
           fi
           failed=0
+          case "$CHANGES" in
+            success | failure | skipped) ;;
+            *) failed=1 ;;
+          esac
           for job in $REQUIRED; do
             [ "${job#*=}" = success ] || failed=1
           done
@@ -414,7 +420,7 @@ jobs:
           done
           echo "Results: changes=$CHANGES browser=$BROWSER $REQUIRED $SKIPPABLE"
           if [ "$failed" = 1 ]; then
-            echo 'A validation job did not succeed, and no rule lets it skip.' >&2
+            echo 'A job was cancelled, or did not succeed and may not skip.' >&2
             exit 1
           fi
           echo 'Every validation job succeeded or was allowed to skip.'

@@ -2335,6 +2335,16 @@ describe('HC-014 validation evidence contract', () => {
       // Assert
       expect(runGate(changes, browser, skippedBrowserJobs).status).toBe(1);
     });
+
+    it.each(['cancelled', ''])(
+      'fails for the result "%s" of the changes job when every validation job succeeded',
+      (changes) => {
+        // Assert
+        for (const browser of ['', 'true', 'false']) {
+          expect(runGate(changes, browser).status, `"${browser}"`).toBe(1);
+        }
+      }
+    );
   });
 });
 
@@ -2405,12 +2415,13 @@ describe('changes job', () => {
       return result.stdout.trim();
     };
     try {
-      for (const folder of ['docs', 'scripts/ci', 'src']) {
+      for (const folder of ['docs/pages', 'scripts/ci', 'src']) {
         mkdirSync(join(origin, folder), { recursive: true });
       }
       const contract = 'scripts/ci/contract.mts';
       copyFileSync(join(projectRoot, contract), join(origin, contract));
       writeFileSync(join(origin, 'docs/a.md'), 'a\n');
+      writeFileSync(join(origin, 'docs/pages/index.html'), '<p>a</p>\n');
       writeFileSync(join(origin, 'src/a.ts'), 'export {};\n');
       git(origin, 'init', '--quiet', '--initial-branch=main');
       git(origin, 'add', '.');
@@ -2471,10 +2482,7 @@ describe('changes job', () => {
       ],
       [
         'a symbolic link named as a document that leads to HTML',
-        (root) => {
-          mkdirSync(join(root, 'docs/pages'));
-          symlinkSync('pages', join(root, 'docs/link.md'));
-        },
+        (root) => symlinkSync('pages', join(root, 'docs/link.md')),
       ],
       [
         'a change that makes the classifier allow everything',
