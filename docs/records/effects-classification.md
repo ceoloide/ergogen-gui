@@ -253,6 +253,14 @@ In StrictMode, the second mount must load the shared configuration again,
 because `disconnectGeneration` drops the generation of the first. So the ref
 that allows only one load must go too.
 
+Both loads must merge into the injections from before the import. Otherwise the
+second load finds the injections that the first one stored, asks about a
+conflict with them, and generates nothing. `AppContent` can read them once with
+`useState(getInjections)`, because StrictMode keeps the state between the two
+mounts. A configuration that the user accepts later, or that a new hash brings,
+still merges into the current injections. `src/App.shareLink.test.tsx` does not
+catch a second load that conflicts, because it renders without StrictMode.
+
 ### P34c: `useAppLifecycle.ts`
 
 `src/hooks/useAppLifecycle.ts`
