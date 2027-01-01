@@ -15,7 +15,10 @@ import JSZip from 'jszip';
 import {
   evidencePath,
   githubActionsAppId,
+  maxComparedFiles,
   requiredJob,
+  skippableJobs,
+  validationJobs,
   validationRuns,
   workflowPath,
 } from './contract.mts';
@@ -46,6 +49,8 @@ export interface Assessment {
   run?: { id: number; attempt: number; url: string };
   /** The jobs of the contract, by check run name. */
   jobs: { name: string; id: number; url: string }[];
+  /** The ids of the jobs that skipped because the PR cannot affect them. */
+  skippedJobs: string[];
   artifacts: { id: number; name: string; digest: string }[];
   /** The reports of each job, by check run name. */
   reports: { job: string; path: string; summary?: JUnitSummary | undefined }[];
@@ -54,9 +59,6 @@ export interface Assessment {
 
 /** Artifacts beyond this size are refused rather than downloaded. */
 export const maxArtifactBytes = 100 * 1024 * 1024;
-
-/** GitHub lists at most this many changed files of a comparison. */
-const maxComparedFiles = 300;
 
 // Small typed views of the REST responses. `read` rejects a response whose
 // fields have unexpected types, so a changed API fails closed.
@@ -124,12 +126,32 @@ export async function assessPullRequest(
     repo,
     pullRequest,
     jobs: [],
+    skippedJobs: [],
     artifacts: [],
     reports: [],
     problems: [],
   };
   const problem = (text: string) => result.problems.push(text);
   const api = `repos/${repo}`;
+  const compare = async (from: string, to: string) => {
+    const comparison = object(
+      await github.json(`${api}/compare/${from}...${to}`),
+      'comparison'
+    );
+    const files = list(comparison, 'files', 'comparison');
+    return {
+      status: field(comparison, 'status', 'string', 'comparison'),
+      complete: files.length < maxComparedFiles,
+      // A renamed file changes both of its paths.
+      paths: new Set(
+        files.flatMap((file) => {
+          const path = field(file, 'filename', 'string', 'file');
+          const earlier = optionalString(file, 'previous_filename');
+          return earlier === null ? [path] : [path, earlier];
+        })
+      ),
+    };
+  };
 
   // 1. The PR as it is now. GitHub leaves base.sha of an open PR at the tip
   // that its base branch had when the PR was last pushed to, so the current
@@ -224,19 +246,43 @@ export async function assessPullRequest(
     'jobs',
     'jobs'
   );
+  // A browser job may skip when the files that the PR changes, read here and
+  // not from the run, cannot affect it. GitHub then lists one job for it, also
+  // when it has shards, without steps, artifact or reports.
+  const skipped = new Set<Json>();
+  if (jobs.some((job) => job.conclusion === 'skipped')) {
+    const changed = await compare(pr.baseSha, head);
+    const skippable = changed.complete ? skippableJobs([...changed.paths]) : [];
+    for (const id of skippable) {
+      const found = jobs.filter(
+        ({ name }) =>
+          name === id ||
+          (typeof name === 'string' && name.startsWith(`${id} (`))
+      );
+      const [job] = found;
+      if (found.length === 1 && job?.conclusion === 'skipped') {
+        skipped.add(job);
+        result.skippedJobs.push(id);
+      }
+    }
+  }
   for (const job of jobs) {
     const name = field(job, 'name', 'string', 'job');
     if (job.run_attempt !== attempt || job.head_sha !== head) {
       problem(`job ${name} is not from attempt ${attempt} of ${head}`);
     }
-    if (job.conclusion !== 'success') {
+    if (job.conclusion !== 'success' && !skipped.has(job)) {
       problem(`job ${name} concluded ${String(job.conclusion ?? job.status)}`);
     }
   }
-  // Exactly one job for each check run that the contract names, with its
+  // Exactly one job for each other check run that the contract names, with its
   // steps. Without them the run is not of this contract, so nothing else of
   // it is checked.
-  const expected = validationRuns(head, attempt);
+  const expected = validationRuns(
+    head,
+    attempt,
+    validationJobs.filter(({ id }) => !result.skippedJobs.includes(id))
+  );
   for (const contractRun of expected) {
     const found = jobs.filter((job) => job.name === contractRun.name);
     const [job] = found;
@@ -397,25 +443,6 @@ export async function assessPullRequest(
   // 7. The tested commit, verified as a merge of this head into the PR's base.
   // Every job must have tested the same one. The base may have moved on since,
   // but only in files that the PR does not change.
-  const compare = async (from: string, to: string) => {
-    const comparison = object(
-      await github.json(`${api}/compare/${from}...${to}`),
-      'comparison'
-    );
-    const files = list(comparison, 'files', 'comparison');
-    return {
-      status: field(comparison, 'status', 'string', 'comparison'),
-      complete: files.length < maxComparedFiles,
-      // A renamed file changes both of its paths.
-      paths: new Set(
-        files.flatMap((file) => {
-          const path = field(file, 'filename', 'string', 'file');
-          const earlier = optionalString(file, 'previous_filename');
-          return earlier === null ? [path] : [path, earlier];
-        })
-      ),
-    };
-  };
   const checkMovedBase = async (testedBase: string) => {
     const moved = await compare(testedBase, pr.baseSha);
     if (moved.status !== 'ahead') {
@@ -499,6 +526,9 @@ export function renderAssessment(result: Assessment): string {
     `  Tested merge:   ${result.testedSha ?? '-'} (base ${result.testedBaseSha ?? '-'})`,
     `  Run:            ${result.run ? `${result.run.url} attempt ${result.run.attempt}` : '-'}`,
     ...result.jobs.map(({ name, url }) => `  Job:            ${name} ${url}`),
+    ...result.skippedJobs.map(
+      (id) => `  Skipped:        ${id} (the PR changes nothing that it reads)`
+    ),
     ...result.artifacts.map(
       ({ id, name, digest }) => `  Artifact:       ${name} (${id}, ${digest})`
     ),

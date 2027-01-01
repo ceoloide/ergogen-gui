@@ -1,6 +1,7 @@
 // @vitest-environment node
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { globSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import JSZip from 'jszip';
@@ -10,7 +11,12 @@ import {
   renderAssessment,
   type GitHubReader,
 } from '../scripts/ci/assess-pr.mts';
-import { requiredJob, validationRuns } from '../scripts/ci/contract.mts';
+import {
+  maxComparedFiles,
+  requiredJob,
+  skippableJobs,
+  validationRuns,
+} from '../scripts/ci/contract.mts';
 import { defined } from './defined';
 
 // tests/ci/github holds real GitHub REST responses, reduced to the fields the
@@ -218,6 +224,45 @@ const changeEvidence = (
   );
 };
 
+const browserJobs = ['component', 'e2e-root', 'e2e-extras', 'journey'];
+/** The job that GitHub lists for a skipped job, with or without shards. */
+const skippedNames: Record<string, string> = {
+  component: 'component',
+  // GitHub skips a matrix job before it reads the matrix.
+  'e2e-root': 'e2e-root (${{ matrix.shard }})',
+  'e2e-extras': 'e2e-extras',
+  journey: 'journey',
+};
+/**
+ * Skips a job as GitHub does: one job without steps replaces its check runs,
+ * and it uploads no artifact.
+ */
+const skipJob = (
+  world: Scenario,
+  id: string,
+  name = skippedNames[id] ?? id
+) => {
+  const runs = contractRuns.filter(({ job }) => job.id === id);
+  const names = runs.map((run) => run.name);
+  const skipped: Job = {
+    ...structuredClone(jobOf(world, defined(names[0], 'a check run'))),
+    name,
+    conclusion: 'skipped',
+    steps: [],
+  };
+  world.jobs.jobs = [
+    ...world.jobs.jobs.filter((job) => !names.includes(job.name)),
+    skipped,
+  ];
+  world.uploads = world.uploads.filter(({ run }) => !names.includes(run));
+  return skipped;
+};
+/** A PR of a document whose browser jobs CI skipped. */
+const skipBrowserJobs = (world: Scenario) => {
+  world.pullFiles = files('docs/state-machines.md');
+  browserJobs.forEach((id) => skipJob(world, id));
+};
+
 /** Answers exactly these REST paths, in order for repeated reads. */
 function serve(
   responses: Record<string, unknown[]>,
@@ -282,9 +327,12 @@ async function assess(world: Scenario, allowClosed = false) {
         // GitHub answers with the commit that the branch points to.
         .map((sha) => ({ object: { type: 'commit', sha } })),
       [`${at}/compare/${base}...${movedBase}`]: [world.baseMove],
-      [`${at}/compare/${base}...${sha}`]: [
-        { status: 'diverged', files: world.pullFiles },
-      ],
+      ...Object.fromEntries(
+        [base, movedBase].map((from) => [
+          `${at}/compare/${from}...${sha}`,
+          [{ status: 'diverged', files: world.pullFiles }],
+        ])
+      ),
       [`${at}/actions/workflows/ci.yaml/runs?head_sha=${sha}&event=pull_request&per_page=100`]:
         [world.runs, world.runsAfter ?? world.runs],
       [`${runPath}/attempts/${selected.run_attempt}/jobs?per_page=100`]: [
@@ -399,6 +447,60 @@ describe('PR assessment', () => {
     expect(audit.result.passed).toBe(true);
   });
 
+  it.each([
+    ['documentation', files('docs/rule-checks.md', 'README.md')],
+    [
+      'a node-only test and its script',
+      files('tests/lint.test.ts', 'scripts/ci/lint.mts'),
+    ],
+  ])('passes when the browser jobs skipped for %s', async (_case, changed) => {
+    // Arrange: main moved on, so the change is read against its current tip.
+    const world = scenario();
+    skipBrowserJobs(world);
+    world.pullFiles = changed;
+    moveBase(world, { files: files('src/a.ts') });
+
+    // Act
+    const { result } = await assess(world);
+
+    // Assert
+    expect(result.problems).toEqual([]);
+    expect(result.passed).toBe(true);
+    expect(result.skippedJobs).toEqual(browserJobs);
+    expect(result.jobs.map(({ name }) => name)).toEqual([
+      'checks',
+      'unit (1)',
+      'unit (2)',
+    ]);
+    expect(renderAssessment(result)).toContain('Skipped:        journey');
+  });
+
+  it('passes when a browser job that could skip ran', async () => {
+    // Arrange: one skipped job named as its first shard, and the rest ran.
+    const world = scenario();
+    world.pullFiles = files('docs/state-machines.md');
+    skipJob(world, 'e2e-root', 'e2e-root (1)');
+
+    // Act
+    const { result } = await assess(world);
+
+    // Assert
+    expect(result.problems).toEqual([]);
+    expect(result.skippedJobs).toEqual(['e2e-root']);
+  });
+
+  it('cannot run when GitHub lists no files of a PR with skipped jobs', async () => {
+    // Arrange
+    const world = scenario();
+    skipBrowserJobs(world);
+    world.pullFiles = undefined as unknown as ChangedFile[];
+
+    // Act and assert
+    await expect(assess(world)).rejects.toThrow(
+      'comparison.files is not an array'
+    );
+  });
+
   type Case = [string, (world: Scenario) => void, string];
   const cases: Case[] = [
     [
@@ -439,6 +541,106 @@ describe('PR assessment', () => {
         jobOf(world, requiredJob).conclusion = 'skipped';
       },
       'job lint-and-test concluded skipped',
+    ],
+    [
+      'skipped browser jobs of a PR that also changes the app',
+      (world) => {
+        skipBrowserJobs(world);
+        world.pullFiles = files('docs/state-machines.md', 'src/a.ts');
+      },
+      'job component concluded skipped',
+    ],
+    [
+      'skipped browser jobs of a PR that moves an app file to the docs',
+      (world) => {
+        skipBrowserJobs(world);
+        world.pullFiles = [
+          { filename: 'docs/a.md', previous_filename: 'public/a.md' },
+        ];
+      },
+      'job journey concluded skipped',
+    ],
+    [
+      'skipped browser jobs of a PR without changed files',
+      (world) => {
+        skipBrowserJobs(world);
+        world.pullFiles = [];
+      },
+      'job component concluded skipped',
+    ],
+    [
+      'skipped browser jobs of a PR with as many files as GitHub lists at most',
+      (world) => {
+        skipBrowserJobs(world);
+        world.pullFiles = manyFiles(300);
+      },
+      'job component concluded skipped',
+    ],
+    [
+      'skipped browser jobs of a PR whose cut-off list repeats a file',
+      (world) => {
+        skipBrowserJobs(world);
+        world.pullFiles = manyFiles(300).fill({ filename: 'docs/a.md' });
+      },
+      'job component concluded skipped',
+    ],
+    [
+      'a skipped unit job of a PR that changes only documentation',
+      (world) => {
+        skipBrowserJobs(world);
+        skipJob(world, 'unit', 'unit (${{ matrix.shard }})');
+      },
+      'job unit (${{ matrix.shard }}) concluded skipped',
+    ],
+    [
+      'a skipped checks job of a PR that changes only documentation',
+      (world) => {
+        skipBrowserJobs(world);
+        skipJob(world, 'checks');
+      },
+      'job checks concluded skipped',
+    ],
+    [
+      'a skipped job that the contract does not name',
+      (world) => {
+        skipBrowserJobs(world);
+        skipJob(world, 'journey', 'journey-extra');
+      },
+      'job journey-extra concluded skipped',
+    ],
+    [
+      'a browser job that skipped twice',
+      (world) => {
+        skipBrowserJobs(world);
+        world.jobs.jobs.push(structuredClone(jobOf(world, 'component')));
+      },
+      'job component concluded skipped',
+    ],
+    [
+      'a skipped shard beside a green one',
+      (world) => {
+        world.pullFiles = files('docs/state-machines.md');
+        jobOf(world, 'e2e-root (1)').conclusion = 'skipped';
+      },
+      'job e2e-root (1) concluded skipped',
+    ],
+    [
+      'a cancelled browser job that could have skipped',
+      (world) => {
+        skipBrowserJobs(world);
+        jobOf(world, 'component').conclusion = 'cancelled';
+      },
+      'job component concluded cancelled',
+    ],
+    [
+      'a browser job that could skip and is missing',
+      (world) => {
+        skipBrowserJobs(world);
+        world.jobs.jobs = world.jobs.jobs.filter(
+          ({ name }) => name !== 'journey'
+        );
+      },
+      'attempt 1 has 0 journey jobs',
     ],
     [
       'a failed shard behind a green required job',
@@ -863,5 +1065,208 @@ describe('PR assessment', () => {
     await expect(assess(world)).rejects.toThrow(
       'run.run_attempt is not a number'
     );
+  });
+});
+
+const isFile = (path: string) =>
+  statSync(join(projectRoot, path), { throwIfNoEntry: false })?.isFile() ??
+  false;
+
+/**
+ * The repository files that `entries` reach, when each file reaches every file
+ * whose path its code names: from its own folder or from the root, as one
+ * string or as the arguments of join().
+ */
+function reachedFrom(entries: string[]): Set<string> {
+  const reached = new Set(entries);
+  for (const file of reached) {
+    if (!/\.(?:[cm]?[jt]sx?|sh|html)$/.test(file)) continue;
+    const code = readFileSync(join(projectRoot, file), 'utf8')
+      .replace(/^\s*(?:\/\/|\/?\*|#).*$/gm, '')
+      .replace(/['"],\s*['"]/g, '/');
+    for (const [path] of code.matchAll(/[\w@.-]*(?:\/[\w@.-]+)+/g)) {
+      for (const folder of [dirname(file), '.']) {
+        ['', '.ts', '.tsx', '.mts', '.js']
+          .map((extension) => join(folder, path + extension))
+          .filter((found) => !/^(?:\.\.|\/|node_modules)/.test(found))
+          .filter(isFile)
+          .forEach((found) => reached.add(found));
+      }
+    }
+  }
+  return reached;
+}
+
+describe('jobs that a change may skip', () => {
+  const list = (pattern: string | string[]) =>
+    globSync(pattern, { cwd: projectRoot }).filter(isFile).sort();
+  const skips = (path: string) => skippableJobs([path]).length > 0;
+
+  it('skips every browser job, and never checks or unit', () => {
+    expect(
+      skippableJobs([
+        'README.md',
+        'docs/records/background.md',
+        '.agents/skills/verify-ergogen-gui/SKILL.md',
+        'tests/engine-contract/engine-corpus.test.ts',
+        'scripts/ci/assess-pr.mts',
+      ])
+    ).toEqual(browserJobs);
+  });
+
+  it('skips for exactly these scripts', () => {
+    expect(list('scripts/**/*').filter(skips)).toEqual([
+      'scripts/ci/assess-pr.mts',
+      'scripts/ci/check-budgets.mts',
+      'scripts/ci/check-bundle.mts',
+      'scripts/ci/check-declarations.mts',
+      'scripts/ci/check-deploy-engine.mts',
+      'scripts/ci/check-settings.mts',
+      'scripts/ci/check-survivors.mts',
+      'scripts/ci/check-title.mts',
+      'scripts/ci/deploy-engine.mts',
+      'scripts/ci/lint-shell.mts',
+      'scripts/ci/lint.mts',
+      'scripts/ci/metrics.mts',
+      'scripts/ci/setup-worktree.mts',
+      'scripts/ci/smoke-site.mts',
+      'scripts/ci/validate-changed.mts',
+      'scripts/ci/validate.mts',
+      'scripts/ci/without-git-env.sh',
+      'scripts/eslint/ergogen-rules.mjs',
+      'scripts/ga/collect-event-parameters.mjs',
+      'scripts/ga/collect-event-parameters.test.mjs',
+      'scripts/ga/ga-admin.mjs',
+      'scripts/ga/ga-admin.test.mjs',
+      'scripts/ga/ga-config.mjs',
+      'scripts/ga/ga-config.test.mjs',
+      'scripts/ga/plan.mjs',
+      'scripts/ga/plan.test.mjs',
+      'scripts/generate-previews.js',
+      'scripts/install-ci-tools.sh',
+      'scripts/release/health.mts',
+    ]);
+  });
+
+  it.each([
+    'src/App.tsx',
+    'src/Ergogen.test.tsx',
+    'src/README.md',
+    'public/llms.txt',
+    'e2e/app.spec.ts',
+    'index.html',
+    'patch/patch_ergogen.sh',
+    'package.json',
+    'pnpm-lock.yaml',
+    'vite.config.mts',
+    'vitest.config.mts',
+    'playwright.config.mts',
+    '.github/workflows/ci.yaml',
+    '.github/README.md',
+    '.agents/skills/ergogen-gui-release-image/background.png',
+    // Vite's dev server scans every HTML file in the repository.
+    'docs/probe.html',
+    'docs/records/probe.html',
+    'docs/records/a.md.html',
+    'docs/a.png',
+    'docs/a.mts',
+    'tests/browser-setup.ts',
+    'tests/fakeGeneration.ts',
+    'tests/ci/reports/browser.xml',
+    'scripts/ci/contract.mts',
+    'scripts/ci/brand-new.mts',
+    'brand-new-folder/file.ts',
+  ])('skips nothing for %s', (path) => {
+    expect(skippableJobs([path])).toEqual([]);
+    expect(skippableJobs(['README.md', path])).toEqual([]);
+  });
+
+  it.each([
+    'docs//a.md',
+    'docs/./a.md',
+    'docs/../src/README.md',
+    'docs/..\\src\\README.md',
+    'AGENTS.md\npackage.json\nREADME.md',
+    'AGENTS.md\rpackage.json\rREADME.md',
+    'docs/a.md\0src/README.md',
+  ])('skips nothing for %j, which is not one plain path', (path) => {
+    expect(skippableJobs([path])).toEqual([]);
+    expect(skippableJobs(['README.md', path])).toEqual([]);
+  });
+
+  it('skips nothing for an empty list or one that may be cut off', () => {
+    const paths = (count: number) =>
+      manyFiles(count).map(({ filename }) => filename);
+
+    expect(skippableJobs([])).toEqual([]);
+    expect(skippableJobs(paths(maxComparedFiles - 1))).toEqual(browserJobs);
+    expect(skippableJobs(paths(maxComparedFiles))).toEqual([]);
+  });
+
+  it('skips for no file that a browser job reads', () => {
+    // Arrange: what the steps of the browser jobs start in ci.yaml. Vite and
+    // Vitest load src/, and Playwright loads e2e/.
+    const { scripts } = JSON.parse(
+      readFileSync(join(projectRoot, 'package.json'), 'utf8')
+    ) as { scripts: Record<string, string> };
+    const commands = [
+      'preinstall',
+      'postinstall',
+      'build-ergogen',
+      'verify',
+      'test:reports',
+      // e2e/release-image.spec.ts runs it.
+      'release:image',
+    ].map((name) => defined(scripts[name], name));
+    const entries = [
+      ...commands.join(' ').matchAll(/[\w-]+(?:\/[\w.-]+)+/g),
+    ].map(([path]) => path);
+
+    // Act
+    const reached = reachedFrom([
+      ...entries,
+      ...list(['src/**/*', 'e2e/**/*', 'public/*', 'index.html']),
+      ...list([
+        '{vite,vitest,playwright}.config.mts',
+        'tests/browser-setup.ts',
+      ]),
+    ]);
+
+    // Assert: it finds imports, commands, URLs and the arguments of join().
+    expect([...reached]).toEqual(
+      expect.arrayContaining([
+        '.agents/skills/ergogen-gui-release-image/background.png',
+        'scripts/ci/check-version.mts',
+        'scripts/ci/junit.mts',
+        'scripts/ci/stamp-build-id.mts',
+        'scripts/community-footprints.js',
+        'scripts/llms/engine-link.mts',
+        'scripts/verify/servers-ready.mts',
+      ])
+    );
+    // The app names this file in the text of a diagnostic and never reads it.
+    expect([...reached].filter(skips)).toEqual([
+      '.agents/skills/ergogen-gui-diagnostics/SKILL.md',
+    ]);
+  });
+
+  it.each([
+    ['README.md\0tests/lint.test.ts\0', 'browser=false\n'],
+    ['README.md\0src/a b.ts\0', 'browser=true\n'],
+    ['', 'browser=true\n'],
+    // Without -z, or cut off inside a path.
+    ['docs/a.md\nsrc/App.tsx\n', 'browser=true\n'],
+    ['README.md\0docs/a', 'browser=true\n'],
+    ['README.md\0\0', 'browser=true\n'],
+  ])('answers a workflow that lists %j', (input, output) => {
+    // Act
+    const { stdout } = spawnSync('node', ['scripts/ci/contract.mts'], {
+      cwd: projectRoot,
+      input,
+      encoding: 'utf8',
+    });
+
+    // Assert
+    expect(stdout).toBe(output);
   });
 });
