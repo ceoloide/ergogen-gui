@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import type { Browser, Locator, Page } from '@playwright/test';
 import { blockOtherHosts } from '../utils/blockOtherHosts';
+import { printWorkerLogs } from '../utils/readiness';
 
 // Google Analytics and Google Tag Manager, on any subdomain.
 export const isAnalyticsHost = (hostname: string) =>
@@ -171,10 +172,12 @@ export function pcbFootprints(kicadPcb: string) {
 }
 
 // A page in a new browser context, with empty storage, that blocks each
-// request to another host than `baseURL`, as e2e/fixtures.ts does for the
-// page of a journey. Close its context at the end of the journey.
+// request to another host than `baseURL` and prints the logs of its workers, as
+// e2e/fixtures.ts does for the page of a journey. Close its context at the end
+// of the journey.
 export async function newContextPage(browser: Browser, baseURL: string) {
   const context = await browser.newContext({ baseURL });
   await blockOtherHosts(context, baseURL);
+  await printWorkerLogs(context);
   return context.newPage();
 }

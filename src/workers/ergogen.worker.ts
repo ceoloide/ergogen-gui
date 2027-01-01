@@ -11,8 +11,9 @@ import {
   loadOutline,
 } from '../utils/injectionEvaluator';
 import { isValidInjection } from '../utils/injections';
+import { logger } from '../utils/logger';
 
-console.log('<-> Ergogen worker module starting...');
+logger.info('<-> Ergogen worker module starting...');
 
 // Once per worker, before any request, so that the injections of a user win.
 registerCommunityFootprints(ergogen);
@@ -23,7 +24,7 @@ let activeRequestId: string | undefined;
  * Error handler for uncaught errors in the worker.
  */
 self.onerror = (error) => {
-  console.error('>>> Uncaught error in Ergogen worker:', error);
+  logger.error('>>> Uncaught error in Ergogen worker:', error);
   const errorMessage =
     error instanceof ErrorEvent ? error.message : String(error);
   self.postMessage({
@@ -74,12 +75,12 @@ const injectOutline = (name: string, text: string, warnings: string[]) => {
 self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
   const { type, inputConfig, injectionInput, requestId } = event.data || {};
 
-  console.log(
+  logger.debug(
     `<<< Ergogen worker received a message: ${JSON.stringify(event.data)}`
   );
 
   if (type !== 'generate') {
-    console.log('>>> Unknown message type:', type);
+    logger.info('>>> Unknown message type:', type);
     self.postMessage({
       type: 'error',
       error: `Unknown message type: ${type}`,
@@ -120,13 +121,13 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
     }
 
     // Run Ergogen generation
-    console.log('<-> Running Ergogen in worker');
+    logger.info('<-> Running Ergogen in worker');
     const results = await ergogen.process(
       inputConfig,
       { debug: true, svg: true }, // Debug option enabled to ensure `demo.dxf` is generated
-      (m: string) => console.log(m) // logger
+      (m: string) => logger.debug(m) // logger
     );
-    console.log('>>> Ergogen finished in worker');
+    logger.info('>>> Ergogen finished in worker');
 
     // Post success message with results and warnings
     self.postMessage({
@@ -136,7 +137,7 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
       requestId,
     });
   } catch (error: unknown) {
-    console.error('>>> Ergogen encountered an error: ', error);
+    logger.error('>>> Ergogen encountered an error: ', error);
     const errorMessage =
       error instanceof ErrorEvent ? error.message : String(error);
     self.postMessage({

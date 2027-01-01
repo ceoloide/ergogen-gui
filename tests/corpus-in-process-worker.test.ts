@@ -11,7 +11,6 @@ const worker = {
 const workerModule = () => {
   self.onmessage = (event) => worker.handler(event);
   self.onerror = () => true;
-  console.log('worker module starting');
   if (worker.importError) throw worker.importError;
   return {};
 };
@@ -88,7 +87,7 @@ describe('in-process Ergogen worker adapter', () => {
     // Arrange
     const onmessage = self.onmessage;
     const onerror = self.onerror;
-    const log = console.log;
+    const consoleError = console.error;
     const importError = new Error('import failed');
     worker.importError = importError;
     const { generate } = await loadAdapter();
@@ -97,7 +96,6 @@ describe('in-process Ergogen worker adapter', () => {
     // Assert
     expect(self.onmessage).toBe(onmessage);
     expect(self.onerror).toBe(onerror);
-    expect(console.log).toBe(log);
     // Act: the next request imports the module again.
     worker.importError = undefined;
     worker.handler = (event: MessageEvent<WorkerRequest>) =>
@@ -111,5 +109,6 @@ describe('in-process Ergogen worker adapter', () => {
       type: 'error',
       error: 'retried',
     });
+    expect(console.error).toBe(consoleError);
   }, 1000);
 });

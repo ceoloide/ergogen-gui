@@ -224,8 +224,9 @@ You can also override settings on a running page with URL query parameters:
 - `?github=`, `?codeberg=`, `?forgejo=`, and `?gitea=` load a public repository
   from that host. A `forgejo` or `gitea` value starts with the host, such as
   `?forgejo=git.example/owner/repo`.
-- `?debug` prints debug logs in the browser console, such as decoded share links
-  and the repositories that the app loads, and shows 3D preview diagnostics.
+- `?debug` prints debug logs in the browser console, such as decoded share links,
+  the repositories that the app loads, and the steps of each generation, and
+  shows 3D preview diagnostics.
 
 To install a different engine locally for development, follow
 [Engine experiments in DEVELOPMENT.md](DEVELOPMENT.md#engine-experiments).

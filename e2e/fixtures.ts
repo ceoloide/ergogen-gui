@@ -1,7 +1,7 @@
 import { test as base, expect } from '@playwright/test';
 import { blockOtherHosts } from './utils/blockOtherHosts';
 import { resolveNoHostName } from './utils/hostNames';
-import { ReadinessLog } from './utils/readiness';
+import { printWorkerLogs, ReadinessLog } from './utils/readiness';
 
 // App assets and workers must come from this run's production server. Provider
 // tests register narrower page routes with deterministic fixtures before goto.
@@ -12,6 +12,7 @@ export const test = base.extend({
       baseURL!,
       launchOptions.args?.includes(resolveNoHostName)
     );
+    await printWorkerLogs(context);
     await use(context);
   },
   // A failed test gets a "readiness" attachment: the app's worker milestones
