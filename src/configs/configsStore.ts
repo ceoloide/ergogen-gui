@@ -172,6 +172,7 @@ export const upgradeStoredConfigs = (): SavedConfig[] => {
   const { state, isFromOlderRelease } = getLoaded();
   if (!isFromOlderRelease) return [];
   valueOrThrow(store(state));
+  loaded = { state, isFromOlderRelease: false };
   return state.configs.filter(({ previewSvg }) => !previewSvg);
 };
 

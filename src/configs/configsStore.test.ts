@@ -365,6 +365,30 @@ describe('the images of configurations from an older release', () => {
     }
   );
 
+  it('upgrades storage once, and names no image a second time', () => {
+    storeConfigs([A, B], 'a', 1);
+    upgradeStoredConfigs();
+    storage.clear();
+
+    const again = upgradeStoredConfigs();
+
+    expect(again).toEqual([]);
+    expect(storage.size).toBe(0);
+  });
+
+  it('tries the upgrade again after the browser refuses to store it', () => {
+    storeConfigs([A, B], 'a', 1);
+    getConfigs();
+    refused.add(CONFIGS_KEY);
+    expect(upgradeStoredConfigs).toThrow('Full');
+    refused.clear();
+
+    const retried = upgradeStoredConfigs();
+
+    expect(retried).toEqual([A, B]);
+    expect(stored().version).toBe(2);
+  });
+
   it.each([
     ['a shared preview is open', openPreview],
     [
