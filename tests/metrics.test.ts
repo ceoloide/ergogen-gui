@@ -33,17 +33,17 @@ const file = (path: string, text: string): SourceFile => ({
 // Each file holds a case where measure.sh includes, excludes or counts twice.
 const files = [
   file(
-    'src/App.tsx',
+    'src/Synthetic.tsx',
     "useEffect(() => {}); useEffect(() => {});\nlocalStorage.getItem('a');\nconst color = '#fff';\n"
   ),
   file(
-    'src/App.test.tsx',
+    'src/Synthetic.test.tsx',
     "useEffect(() => {});\nscreen.getByTestId('a'); screen.getAllByRole('button');\nconst value: any = 1;\n"
   ),
-  file('src/theme/theme.ts', "export const color = '#123456';\n"),
+  file('src/theme/syntheticTheme.ts', "export const color = '#123456';\n"),
   file('src/examples/big.ts', `${'\n'.repeat(700)}'#abcdef'`),
   file(
-    'src/utils/zip.ts',
+    'src/utils/syntheticArchive.ts',
     `import worker from '../workers/zip';\n${'line\n'.repeat(600)}`
   ),
   file('src/atoms/Header.tsx', "import Dialog from '../molecules/Dialog';\n"),
@@ -292,10 +292,11 @@ describe('mutation score', () => {
     });
 
   it('scores detected mutants against detected and undetected ones, as Stryker does', () => {
-    // Arrange: share.ts has 3 detected and 1 undetected mutants, and one of
-    // each status that the score leaves out. zip.ts has 1 and 2.
+    // Arrange: syntheticLink.ts has 3 detected and 1 undetected mutants, and
+    // one of each status that the score leaves out. syntheticArchive.ts has 1
+    // and 2.
     const json = report({
-      'src/utils/share.ts': [
+      'src/utils/syntheticLink.ts': [
         'Killed',
         'Killed',
         'Timeout',
@@ -305,7 +306,7 @@ describe('mutation score', () => {
         'Ignored',
         'Pending',
       ],
-      'src/utils/zip.ts': ['Killed', 'NoCoverage', 'Survived'],
+      'src/utils/syntheticArchive.ts': ['Killed', 'NoCoverage', 'Survived'],
     });
 
     // Act
@@ -317,8 +318,12 @@ describe('mutation score', () => {
       detected: 4,
       undetected: 3,
       files: {
-        'src/utils/share.ts': { score: 75, detected: 3, undetected: 1 },
-        'src/utils/zip.ts': { score: 33.33, detected: 1, undetected: 2 },
+        'src/utils/syntheticLink.ts': { score: 75, detected: 3, undetected: 1 },
+        'src/utils/syntheticArchive.ts': {
+          score: 33.33,
+          detected: 1,
+          undetected: 2,
+        },
       },
     });
   });
@@ -327,14 +332,14 @@ describe('mutation score', () => {
     // Act
     const mutation = summarizeMutation(
       report({
-        'src/utils/share.ts': ['Killed'],
-        'src/utils/zip.ts': ['Ignored', 'CompileError'],
+        'src/utils/syntheticLink.ts': ['Killed'],
+        'src/utils/syntheticArchive.ts': ['Ignored', 'CompileError'],
       })
     );
 
     // Assert
     expect(mutation.score).toBe(100);
-    expect(mutation.files['src/utils/zip.ts']).toEqual({
+    expect(mutation.files['src/utils/syntheticArchive.ts']).toEqual({
       score: null,
       detected: 0,
       undetected: 0,
@@ -343,7 +348,9 @@ describe('mutation score', () => {
 
   it('fails on a status that the score does not know', () => {
     // Arrange
-    const json = report({ 'src/utils/share.ts': ['Killed', 'Equivalent'] });
+    const json = report({
+      'src/utils/syntheticLink.ts': ['Killed', 'Equivalent'],
+    });
 
     // Act and assert
     expect(() => summarizeMutation(json)).toThrow(
@@ -361,7 +368,9 @@ describe('mutation score', () => {
       unitTests: null,
       bundle: null,
       mutation: summarizeMutation(
-        report({ 'src/utils/share.ts': ['Killed', 'Killed', 'Survived'] })
+        report({
+          'src/utils/syntheticLink.ts': ['Killed', 'Killed', 'Survived'],
+        })
       ),
       stages: [],
       totalMilliseconds: 0,
