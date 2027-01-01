@@ -10,6 +10,7 @@
   ],
   "reporters": ["clear-text", "progress", "html", "json"],
   "tempDirName": "reports/stryker-tmp",
+  "ignorePatterns_comment": "The sandbox copy has no Git repository, so leave out the tests directly in tests/, which check the repository rather than the mutated files.",
   "ignorePatterns": [
     "/reports",
     "/dist*",
@@ -18,6 +19,7 @@
     "/coverage",
     "/playwright-report",
     "/test-results",
-    "/e2e/screenshots"
+    "/e2e/screenshots",
+    "/tests/*.test.ts"
   ]
 }
