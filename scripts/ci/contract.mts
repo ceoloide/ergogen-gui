@@ -212,11 +212,12 @@ export const maxComparedFiles = 300;
  * they reach a path that matches. Every other path, also a new one, runs them.
  */
 const unreadByBrowserJobs: readonly RegExp[] = [
-  // Documentation. The app and the browser tests only link to it. .agents/ also
-  // holds the background.png that e2e/release-image.spec.ts draws, so only its
-  // Markdown files match.
+  // Documentation. The app and the browser tests only link to it. Only Markdown
+  // files match. The dev server of e2e-extras scans every HTML file in the
+  // repository for dependencies, a glob that the test cannot follow, and
+  // .agents/ holds the background.png that e2e/release-image.spec.ts draws.
   /^[^/]+\.md$/,
-  /^docs\//,
+  /^docs\/.+\.md$/,
   /^\.agents\/.+\.md$/,
   // Tests that only the unit job runs. `pnpm test:browser` includes only
   // src/**/*.browser.test.*, and Playwright reads its tests from e2e/. The

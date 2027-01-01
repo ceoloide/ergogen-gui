@@ -1164,6 +1164,12 @@ describe('jobs that a change may skip', () => {
     '.github/workflows/ci.yaml',
     '.github/README.md',
     '.agents/skills/ergogen-gui-release-image/background.png',
+    // Vite's dev server scans every HTML file in the repository.
+    'docs/probe.html',
+    'docs/records/probe.html',
+    'docs/records/a.md.html',
+    'docs/a.png',
+    'docs/a.mts',
     'tests/browser-setup.ts',
     'tests/fakeGeneration.ts',
     'tests/ci/reports/browser.xml',
@@ -1176,13 +1182,13 @@ describe('jobs that a change may skip', () => {
   });
 
   it.each([
-    'docs/',
+    'docs//a.md',
     'docs/./a.md',
-    'docs/../src/App.tsx',
-    'docs/..\\src\\App.tsx',
-    'docs/a.md\nsrc/App.tsx',
+    'docs/../src/README.md',
+    'docs/..\\src\\README.md',
+    'AGENTS.md\npackage.json\nREADME.md',
     'AGENTS.md\rpackage.json\rREADME.md',
-    'docs/a.md\0src/App.tsx',
+    'docs/a.md\0src/README.md',
   ])('skips nothing for %j, which is not one plain path', (path) => {
     expect(skippableJobs([path])).toEqual([]);
     expect(skippableJobs(['README.md', path])).toEqual([]);
