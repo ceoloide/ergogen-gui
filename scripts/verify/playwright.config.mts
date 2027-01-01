@@ -35,6 +35,9 @@
 // proof goes to the folder of that size. Without it, the journeys run at the
 // desktop size.
 //
+// VERIFY_GUI_VERSION, which `pnpm verify --gallery` sets for the runs of its
+// base, is the version that the builds show. vite.config.mts reads it.
+//
 // VERIFY_RENDERS, which `pnpm verify --renders` sets, runs no journey. It counts
 // the renders of the app (see e2e/journeys/typing.renders.ts) on the dev
 // server of Vite, because a production build shortens the component names.

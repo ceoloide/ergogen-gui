@@ -51,6 +51,43 @@ it('gives the app the version computed from Git, whatever the environment says',
   ).toBe(readGuiVersion(projectRoot));
 });
 
+const versionOfBuild = async () => {
+  const loaded = await loadConfigFromFile(
+    { command: 'build', mode: 'test' },
+    resolve(projectRoot, 'vite.config.mts')
+  );
+  return JSON.parse(loaded!.config.define!['import.meta.env.VITE_GUI_VERSION']);
+};
+
+it('gives the app the version of VERIFY_GUI_VERSION in a run of pnpm verify', async () => {
+  // Arrange
+  vi.stubEnv('VERIFY_BUILD_ID', 'test-build');
+  vi.stubEnv('VERIFY_GUI_VERSION', '99.0.0');
+  // Act and assert
+  expect(await versionOfBuild()).toBe('99.0.0');
+});
+
+it('ignores VERIFY_GUI_VERSION outside a run of pnpm verify', async () => {
+  // Arrange
+  vi.stubEnv('VERIFY_BUILD_ID', undefined);
+  vi.stubEnv('VERIFY_GUI_VERSION', '99.0.0');
+  // Act and assert
+  expect(await versionOfBuild()).toBe(readGuiVersion(projectRoot));
+});
+
+it.each(['', '1.2', 'v1.2.3', '1.2.3-beta'])(
+  'fails the build when VERIFY_GUI_VERSION is "%s"',
+  async (version) => {
+    // Arrange
+    vi.stubEnv('VERIFY_BUILD_ID', 'test-build');
+    vi.stubEnv('VERIFY_GUI_VERSION', version);
+    // Act and assert
+    await expect(versionOfBuild()).rejects.toThrow(
+      'VERIFY_GUI_VERSION must be three numbers separated by dots'
+    );
+  }
+);
+
 it.each(versionKeys)(
   'preserves an explicit %s compatibility override',
   async (key) => {
