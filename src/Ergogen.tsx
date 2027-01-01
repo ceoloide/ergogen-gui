@@ -181,7 +181,11 @@ const Ergogen = ({ pwaState }: ErgogenProps) => {
     if (nextIndex === 0 || nextIndex === injectionToEdit.key) {
       // This is a new injection to add
       injections.push(editedInjection);
-      setInjectionToEdit({ ...injectionToEdit, key: nextIndex });
+      // A new object runs this effect again, which would retry without end when
+      // the browser refuses to store the injections.
+      if (injectionToEdit.key !== nextIndex) {
+        setInjectionToEdit({ ...injectionToEdit, key: nextIndex });
+      }
     } else {
       const existingInjection = injections[injectionToEdit.key];
       if (!existingInjection) {
