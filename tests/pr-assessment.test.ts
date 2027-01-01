@@ -46,9 +46,9 @@ interface Run {
 }
 interface Step {
   name: string;
-  status: string;
+  status?: string;
   conclusion: string;
-  number: number;
+  number?: number;
 }
 interface Job {
   id: number;
@@ -278,6 +278,79 @@ const skipBrowserJobs = (world: Scenario) => {
   browserJobs.forEach((id) => skipJob(world, id));
 };
 
+/**
+ * One job as GitHub listed it for CI run 53182009088, attempt 1, of PR #809,
+ * which added only a document, reduced to the fields the assessor reads. Every
+ * listed step succeeded.
+ */
+const listedJob = (
+  id: number,
+  name: string,
+  conclusion: 'success' | 'skipped',
+  steps: string[] = []
+) => ({
+  id,
+  name,
+  status: 'completed',
+  conclusion,
+  run_attempt: 1,
+  head_sha: '4f5d1c0d188acb26c9475e3afebe79563a691742',
+  html_url: `https://github.com/ceoloide/ergogen-gui/actions/runs/53182009088/job/${id}`,
+  steps: steps.map((step) => ({ name: step, conclusion: 'success' })),
+});
+const unitSteps = [
+  'Set up job',
+  'Checkout',
+  'Install pnpm',
+  'Setup Node',
+  'Install locked dependencies',
+  'Unit tests',
+  'Check test reports',
+  'Upload validation reports',
+  'Post Setup Node',
+  'Post Install pnpm',
+  'Post Checkout',
+  'Complete job',
+];
+const listedJobs = [
+  listedJob(164687655117, 'changes', 'success', [
+    'Set up job',
+    'Checkout the base',
+    'Setup Node',
+    'Classify the change',
+    'Post Setup Node',
+    'Post Checkout the base',
+    'Complete job',
+  ]),
+  listedJob(164687655331, 'unit (2)', 'success', unitSteps),
+  listedJob(164687655343, 'unit (1)', 'success', unitSteps),
+  listedJob(164687655529, 'checks', 'success', [
+    'Set up job',
+    'Checkout',
+    'Install pnpm',
+    'Setup Node',
+    'Install locked dependencies',
+    'Check version',
+    'Install validation tools',
+    'Validate',
+    'Check test reports',
+    'Upload validation reports',
+    'Post Setup Node',
+    'Post Install pnpm',
+    'Post Checkout',
+    'Complete job',
+  ]),
+  listedJob(164687754729, 'journey', 'skipped'),
+  listedJob(164687755305, 'component', 'skipped'),
+  listedJob(164687755323, 'e2e-root (${{ matrix.shard }})', 'skipped'),
+  listedJob(164687756216, 'e2e-extras', 'skipped'),
+  listedJob(164688265147, 'lint-and-test', 'success', [
+    'Set up job',
+    'Require every validation job to succeed',
+    'Complete job',
+  ]),
+];
+
 /** Answers exactly these REST paths, in order for repeated reads. */
 function serve(
   responses: Record<string, unknown[]>,
@@ -504,6 +577,30 @@ describe('PR assessment', () => {
       'unit (2)',
     ]);
     expect(renderAssessment(result)).toContain('Skipped:        journey');
+  });
+
+  it('passes the jobs that GitHub listed for a documentation-only PR', async () => {
+    // Arrange: the listed jobs, moved to the head of the scenario, with the
+    // check run of their required job.
+    const world = scenario();
+    skipBrowserJobs(world);
+    world.pullFiles = files('docs/records/ci-skip-probe.md');
+    world.jobs.jobs = listedJobs.map((job) => ({ ...job, head_sha: head }));
+    defined(world.checks.check_runs[0], 'the check run').id = jobOf(
+      world,
+      requiredJob
+    ).id;
+
+    // Act
+    const { result } = await assess(world);
+
+    // Assert
+    expect(result.problems).toEqual([]);
+    expect(result.passed).toBe(true);
+    expect(result.skippedJobs).toEqual(browserJobs);
+    expect(result.jobs.map(({ id }) => id)).toEqual([
+      164687655529, 164687655343, 164687655331,
+    ]);
   });
 
   it('passes when a browser job that could skip ran', async () => {
