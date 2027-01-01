@@ -201,7 +201,7 @@ development when it mounts together with the scene, as its comment explains.
 | ------------------------------------------------------------------------- | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `Welcome`: close the list of providers, and drop an import at the unmount | Subscription  | Replaced by `useEventListener` on `document` while the list is open, and `useMountEffect` for the import                                                    |
 | `Welcome`: open the editor when a configuration is ready                  | Derived state | Deleted. The handler that loads the configuration navigates. For an address that names a repository, the render returns `<Navigate>`, as `src/App.tsx` does |
-| `Welcome`: prune the backups of deleted configurations                    | Load on mount | Deleted. `useAppLifecycle` prunes them each time the app starts                                                                                             |
+| `Welcome`: prune the backups of deleted configurations                    | Load on mount | Replaced by `useMountEffect`. `useAppLifecycle` prunes only when the app starts, and this also prunes on each later visit to the page                       |
 
 ### P33c: `editor`
 
@@ -235,7 +235,7 @@ development when it mounts together with the scene, as its comment explains.
 | Effect                                                  | Group         | Result                                                                                                                  |
 | ------------------------------------------------------- | ------------- | ----------------------------------------------------------------------------------------------------------------------- |
 | `Ergogen`: follow the width of the window               | Subscription  | Deleted. `useSyncExternalStore` reads the width and subscribes to `resize`                                              |
-| `Ergogen`: store the injection that the user edits      | Derived state | Deleted. The handlers of the name field and the injection editor store it                                               |
+| `Ergogen`: store the injection that the user edits      | Derived state | Deleted. The handlers that create an injection, or change its name or its code, store it                                |
 | `Ergogen`: report to analytics that the preview changed | Derived state | Replaced by `useMountEffect` in a component that has the preview as its `key`, and renders only while there are results |
 
 ### P34b: `App.tsx`
@@ -303,14 +303,14 @@ The slices merge in this order. Each pull request sets `use_effect` in
 | P32b  | `configurations`     |       5 |        4 |       1 |     0 |    0 |    5 |      29 |
 | P32c  | `sharing`            |       4 |        2 |       2 |     0 |    0 |    4 |      25 |
 | P33a  | `preview`            |       4 |        1 |       1 |     0 |    2 |    2 |      23 |
-| P33b  | `welcome`            |       3 |        1 |       2 |     0 |    0 |    3 |      20 |
+| P33b  | `welcome`            |       3 |        2 |       1 |     0 |    0 |    3 |      20 |
 | P33c  | `editor`             |       2 |        2 |       0 |     0 |    0 |    2 |      18 |
 | P33d  | `downloads`          |       1 |        1 |       0 |     0 |    0 |    1 |      17 |
 | P33e  | `repository`         |       1 |        1 |       0 |     0 |    0 |    1 |      16 |
 | P34a  | `Ergogen.tsx`        |       3 |        1 |       2 |     0 |    0 |    3 |      13 |
 | P34b  | `App.tsx`            |       4 |        3 |       1 |     0 |    0 |    4 |       9 |
 | P34c  | `useAppLifecycle.ts` |       7 |        5 |       1 |     0 |    1 |    6 |       3 |
-| Total |                      |      41 |       26 |      10 |     2 |    3 |   38 |       3 |
+| Total |                      |      41 |       27 |       9 |     2 |    3 |   38 |       3 |
 
 The last 3 are the exceptions in feature code that use `useEffect`. The
 `useLayoutEffect` of `PcbPreview` is not in these numbers.
