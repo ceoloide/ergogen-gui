@@ -535,6 +535,7 @@ describe('planStages', () => {
       './src/utils/object.ts',
       './scripts/ga/ga-config.test.mjs',
       './scripts/ga/collect-event-parameters.test.mjs',
+      './tests/import-graph.test.ts',
     ]);
     expect(lines).toEqual([
       'format:check runs Prettier on 1 changed file.',
@@ -546,6 +547,7 @@ describe('planStages', () => {
       'test:unit runs the tests that import 1 changed file.',
       'test:unit runs scripts/ga/ga-config.test.mjs: it reads src/utils/object.ts without importing it.',
       'test:unit runs scripts/ga/collect-event-parameters.test.mjs: it reads src/utils/object.ts without importing it.',
+      'test:unit runs tests/import-graph.test.ts: it reads src/utils/object.ts without importing it.',
     ]);
   });
 
@@ -931,6 +933,7 @@ describe('planStages', () => {
       [
         'scripts/ga/ga-config.test.mjs',
         'scripts/ga/collect-event-parameters.test.mjs',
+        'tests/import-graph.test.ts',
       ],
     ],
     [
@@ -938,6 +941,7 @@ describe('planStages', () => {
       [
         'scripts/ga/ga-config.test.mjs',
         'scripts/ga/collect-event-parameters.test.mjs',
+        'tests/import-graph.test.ts',
         'tests/feature-map.test.ts',
       ],
     ],
