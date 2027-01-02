@@ -2,7 +2,7 @@ import { memo } from 'react';
 import styled from 'styled-components';
 
 import OutlineIconButton from './atoms/OutlineIconButton';
-import ConfigEditor from './molecules/ConfigEditor';
+import { ConfigEditor } from './features/editor';
 import { FilePreview } from './features/preview';
 import { theme } from './theme/theme';
 

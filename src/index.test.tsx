@@ -23,7 +23,7 @@ vi.mock('@monaco-editor/react', () => ({
   },
 }));
 
-vi.mock('./utils/monaco', () => ({
+vi.mock('./features/editor/monaco', () => ({
   defineErgogenTheme: vi.fn(),
 }));
 

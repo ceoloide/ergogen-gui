@@ -34,7 +34,7 @@ vi.mock('react-hotkeys-hook', () => ({
 }));
 
 // Mock sub-components
-vi.mock('./molecules/ConfigEditor', () => {
+vi.mock('./features/editor/ConfigEditor', () => {
   const MockConfigEditor = () => <div data-testid="mock-config-editor" />;
   MockConfigEditor.displayName = 'MockConfigEditor';
   return { default: MockConfigEditor };

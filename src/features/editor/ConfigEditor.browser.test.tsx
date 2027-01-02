@@ -7,18 +7,15 @@ import {
   dispatchConfigs,
   getConfigs,
   resetConfigs,
-} from '../features/configurations/configsStore';
-import { disconnectGeneration } from '../features/generation/generationStore';
-import {
-  resetInjections,
-  setInjections,
-} from '../features/injections/injectionStore';
-import { setConfigInput } from '../hooks/workspaceActions';
-import { saveStoredConfigs } from '../features/configurations/configStorage';
-import { trackEvent } from '../utils/analytics';
+} from '../configurations/configsStore';
+import { disconnectGeneration } from '../generation/generationStore';
+import { resetInjections, setInjections } from '../injections/injectionStore';
+import { setConfigInput } from '../../hooks/workspaceActions';
+import { saveStoredConfigs } from '../configurations/configStorage';
+import { trackEvent } from '../../utils/analytics';
 
-vi.mock('../utils/analytics', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../utils/analytics')>()),
+vi.mock('../../utils/analytics', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../utils/analytics')>()),
   trackEvent: vi.fn(),
   trackError: vi.fn(),
 }));

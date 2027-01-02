@@ -700,8 +700,8 @@ ESLint enforces the layer order `types`, `theme`, `diagnostics`, `storage`,
 `utils`, `notifications`, `features/settings`, `panels`,
 `features/configurations`, `features/injections`, `features/generation`,
 `features/autorouting`, `features/preview`, `features/offline`,
-`features/local-files`, `features/repository`, `features/downloads`, `hooks`,
-`atoms`, `molecules`, `organisms`, and `pages`.
+`features/local-files`, `features/repository`, `features/downloads`,
+`features/editor`, `hooks`, `atoms`, `molecules`, `organisms`, and `pages`.
 `import/no-restricted-paths` checks that a folder in `src` imports only from the
 folders before it. When code in two layers needs the same thing, move it to the
 earlier layer, such as a shared type to `src/types`. `LAYER_EXCEPTIONS` in

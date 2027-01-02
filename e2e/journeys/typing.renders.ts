@@ -15,7 +15,7 @@ const TYPED = ' # twenty characters';
 const KEY_INTERVAL_MS = 50;
 
 // The editor hands its text to the app this long after the last key
-// (src/molecules/ConfigEditor.tsx). A longer pause while the test types would
+// (src/features/editor/ConfigEditor.tsx). A longer pause while the test types would
 // start a generation in the middle of the typing.
 const EDITOR_DEBOUNCE_MS = 500;
 
