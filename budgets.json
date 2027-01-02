@@ -20,7 +20,7 @@
     "message": "Read and write the value through src/storage, with readJson and writeJson from src/storage/browserStorage.ts and a key from src/storage/keys.ts."
   },
   "console": {
-    "ceiling": 17,
+    "ceiling": 0,
     "message": "Show an error to the user with notify from src/notifications/notificationStore.ts, or throw it to the caller. Print with logger from src/utils/logger.ts, and delete debug output before you commit."
   },
   "eslint_disable": {

@@ -1,4 +1,5 @@
 import os from 'node:os';
+import type { BrowserContext } from '@playwright/test';
 
 /** Machine state: CPU time summed over all CPUs (ms) and the 1-minute load. */
 export interface MachineSample {
@@ -15,6 +16,23 @@ export const sampleMachine = (): MachineSample => {
   const [load = 0] = os.loadavg();
   return { cpu, load };
 };
+
+/**
+ * Makes the workers of the app print the milestones that `ReadinessLog` records.
+ * It gives them the name that `?debug` in the address would
+ * (src/workers/workerFactory.ts), and leaves the address and the logs of the
+ * page alone. Call it before a page of the context opens the app.
+ */
+export const printWorkerLogs = (
+  context: Pick<BrowserContext, 'addInitScript'>
+) =>
+  context.addInitScript(() => {
+    window.Worker = class extends Worker {
+      constructor(url: string | URL, options?: WorkerOptions) {
+        super(url, { ...options, name: options?.name || '?debug' });
+      }
+    };
+  });
 
 // The app's own console lines for worker start-up, generation and STL work, and
 // the diagnostic that it prints for an error, which starts with the code.

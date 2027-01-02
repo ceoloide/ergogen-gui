@@ -366,7 +366,9 @@ worker milestones. It helps separate CPU starvation from an app fault but does
 not prove the cause. A request still
 running near 100% CPU fits a starved machine. A finished generation without the
 expected outputs points to an app fault, even at 100% CPU. The console prints
-its first 300 characters, and the HTML report includes all of it.
+its first 300 characters, and the HTML report includes all of it. The fixture
+turns on the debug [logs](#logs) of the workers, which print the milestones, and
+leaves those of the page off.
 
 #### Local build cache
 
@@ -751,8 +753,8 @@ reason in the pull request.
 
 ### Logs
 
-Print with `logger` from `src/utils/logger.ts`, the only module of the page that
-calls `console`:
+Print with `logger` from `src/utils/logger.ts`, the only module of the page and
+its workers that calls `console`:
 
 - `logger.error` and `logger.warn` always print. Use them for a failure, and for
   input that the app skips.
@@ -765,11 +767,11 @@ An in-app navigation can remove `?debug` from the address, and the logs of the
 page then stop. `VITE_DEBUG_LOGS=true pnpm dev` keeps them on.
 
 `src/workers/workerFactory.ts` passes the flag to each worker in its `name`,
-which the worker can read before its first message. The Ergogen and JSCAD
-workers still call `console` and ignore the flag.
+which the worker can read before its first message. A worker keeps its name, so
+it prints the same levels until it ends.
 
-ESLint rejects `console` in other production code of the page. To report an
-error with a code to analytics as well, call `trackError`, as
+ESLint rejects `console` in other production code. To report an error with a
+code to analytics as well, call `trackError`, as
 [Diagnostics](docs/diagnostics.md) describes.
 
 ### KiCanvas

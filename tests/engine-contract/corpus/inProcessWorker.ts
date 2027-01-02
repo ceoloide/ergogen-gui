@@ -29,13 +29,10 @@ const loadWorkerHandler = (): Promise<WorkerHandler> => {
     // tests see a clean window.
     const previousOnMessage = self.onmessage;
     const previousOnError = self.onerror;
-    const originalLog = console.log;
-    console.log = () => undefined;
     try {
       await import('../../../src/workers/ergogen.worker');
       return self.onmessage as unknown as WorkerHandler;
     } finally {
-      console.log = originalLog;
       self.onmessage = previousOnMessage;
       self.onerror = previousOnError;
     }
@@ -54,20 +51,17 @@ const runWorkerRequest = (request: WorkerRequest): Promise<WorkerResponse> => {
     const handler = await loadWorkerHandler();
     const replies: WorkerResponse[] = [];
     const originalPostMessage = self.postMessage;
-    const originalLog = console.log;
     const originalError = console.error;
     self.postMessage = ((message: WorkerResponse) => {
       replies.push(message);
     }) as typeof self.postMessage;
-    // The worker logs every request in full; failures still come back as
-    // replies, so silencing its console loses no information.
-    console.log = () => undefined;
+    // Failures still come back as replies, so silencing the errors that the
+    // worker prints loses no information.
     console.error = () => undefined;
     try {
       await handler({ data: request } as MessageEvent<WorkerRequest>);
     } finally {
       self.postMessage = originalPostMessage;
-      console.log = originalLog;
       console.error = originalError;
     }
     const [reply] = replies;

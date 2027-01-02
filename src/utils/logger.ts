@@ -25,11 +25,11 @@ export const debugWorkerName = (): string =>
   printsDebugLogs() ? '?debug' : '';
 
 /**
- * Use this instead of `console`, which ESLint rejects in the page. `warn` and
- * `error` always print. `debug` and `info` print only with `?debug` in the
- * address, or in a build with `VITE_DEBUG_LOGS=true`. Chrome hides `debug` until
- * its console shows the Verbose level, so use `debug` for repeated detail and
- * `info` for steps.
+ * Use this instead of `console`, which ESLint rejects in production code.
+ * `warn` and `error` always print. `debug` and `info` print only with `?debug`
+ * in the address, or in a build with `VITE_DEBUG_LOGS=true`. Chrome hides
+ * `debug` until its console shows the Verbose level, so use `debug` for
+ * repeated detail and `info` for steps.
  */
 export const logger = {
   debug: (...data: unknown[]): void => {

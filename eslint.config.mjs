@@ -255,11 +255,10 @@ export default tseslint.config(
   },
   {
     // src/utils/logger.ts prints debug and info logs only when debug logs are
-    // on. The workers still call console.
+    // on, also in a worker.
     files: ['src/**/*.{ts,tsx}'],
     ignores: [
       'src/utils/logger.ts',
-      'src/**/*.worker.ts',
       'src/**/*.test.{ts,tsx}',
       'src/setupTests.tsx',
     ],

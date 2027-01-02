@@ -3,9 +3,10 @@
 import { JscadWorkerRequest, JscadWorkerResponse } from './jscad.worker.types';
 import { Results } from '../types/results';
 import { formatDiagnostic } from '../diagnostics/diagnostic';
+import { logger } from '../utils/logger';
 import { getConvertFunction, type ConvertFunction } from './openjscad';
 
-console.log('<-> JSCAD worker module starting...');
+logger.info('<-> JSCAD worker module starting...');
 
 let convertFn: ConvertFunction | null = null;
 let initializationError: Error | null = null;
@@ -13,11 +14,11 @@ let activeConfigVersion: number | undefined;
 
 try {
   convertFn = getConvertFunction();
-  console.log('<-> OpenJSCAD convert API loaded in worker');
+  logger.info('<-> OpenJSCAD convert API loaded in worker');
 } catch (error) {
   initializationError =
     error instanceof Error ? error : new Error(String(error));
-  console.error(
+  logger.error(
     '>>> Failed to load OpenJSCAD convert API:',
     initializationError
   );
@@ -27,7 +28,7 @@ try {
  * Error handler for uncaught errors in the worker.
  */
 self.onerror = (error) => {
-  console.error('>>> Uncaught error in JSCAD worker:', error);
+  logger.error('>>> Uncaught error in JSCAD worker:', error);
   const errorMessage =
     error instanceof ErrorEvent ? error.message : String(error);
   self.postMessage({
@@ -104,9 +105,9 @@ self.onmessage = async (event: MessageEvent<JscadWorkerRequest>) => {
 
       try {
         // Convert JSCAD to STL
-        console.log('[JSCAD Worker] Converting case:', name, 'format stlb');
+        logger.debug('[JSCAD Worker] Converting case:', name, 'format stlb');
         const result = convertFn({ source: jscad, format: 'stlb' });
-        console.log(
+        logger.debug(
           '[JSCAD Worker] Convert result:',
           result
             ? { mimeType: result.mimeType, dataLength: result.data?.length }
@@ -118,7 +119,7 @@ self.onmessage = async (event: MessageEvent<JscadWorkerRequest>) => {
           // Calculate total byte length
           let totalLength = 0;
           const buffers = result.data.map((part: unknown, index: number) => {
-            console.log(
+            logger.debug(
               `[JSCAD Worker] Part ${index}:`,
               part,
               'type:',
@@ -158,7 +159,7 @@ self.onmessage = async (event: MessageEvent<JscadWorkerRequest>) => {
         }
 
         if (!stlContent || stlContent.byteLength === 0) {
-          console.warn(`Generated STL content is empty for case: ${name}`);
+          logger.warn(`Generated STL content is empty for case: ${name}`);
           continue;
         }
 
@@ -171,7 +172,7 @@ self.onmessage = async (event: MessageEvent<JscadWorkerRequest>) => {
           caseError instanceof Error ? caseError.message : String(caseError);
         // Continue with other cases even if one fails. The worker has no
         // analytics, so it prints the diagnostic itself.
-        console.error(
+        logger.error(
           formatDiagnostic(
             'STL_CONVERSION_FAILED',
             'jscad_worker',
