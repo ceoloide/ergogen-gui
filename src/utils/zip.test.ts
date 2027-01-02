@@ -269,6 +269,26 @@ describe('createZip', () => {
     expect(deepFolder.file).toHaveBeenCalledWith('foot.js', 'deep-content');
   });
 
+  // The app does not check the entries of the injections that it loads from
+  // browser storage, so an entry can lack its name or its content.
+  it('leaves out an injection without a name and writes an empty file for one without content', async () => {
+    // Arrange
+    const injections = [
+      ['footprint'],
+      ['footprint', 'no_content'],
+      ['footprint', 'complete', 'content'],
+    ];
+
+    // Act
+    await createZip({}, '', injections, false, false);
+
+    // Assert
+    expect(mockFolders['footprints'].file.mock.calls).toEqual([
+      ['no_content.js', ''],
+      ['complete.js', 'content'],
+    ]);
+  });
+
   it('should call generateAsync with correct options and trigger download', async () => {
     const results = {};
     const config = '';
