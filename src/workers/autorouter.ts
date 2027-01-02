@@ -16,7 +16,7 @@ import type {
   AutorouterWorkerResponse,
   AutorouterWorkerResult,
 } from './autorouter.worker.types';
-import { createAutorouterWorker } from './workerFactory';
+import { createAutorouterWorker } from './autorouterWorkerFactory';
 
 /**
  * Why routing failed. These fixed values are the only part of a failure that

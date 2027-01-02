@@ -84,8 +84,7 @@ export const LAYOUT: Layout = {
   'src/hooks/useInjections.ts': 'src/features/injections/useInjections.ts',
   'src/storage/injectionStorage.ts':
     'src/features/injections/injectionStorage.ts',
-  // generation. workerFactory.ts also creates the worker of the autorouter, so
-  // the order check stops this move until that function has a file of its own.
+  // generation
   'src/generation/generationAnalytics.ts':
     'src/features/generation/generationAnalytics.ts',
   'src/generation/generationReducer.ts':
@@ -126,6 +125,8 @@ export const LAYOUT: Layout = {
     'src/features/autorouting/autorouter.worker.ts',
   'src/workers/autorouter.worker.types.ts':
     'src/features/autorouting/autorouter.worker.types.ts',
+  'src/workers/autorouterWorkerFactory.ts':
+    'src/features/autorouting/autorouterWorkerFactory.ts',
   // preview
   'src/atoms/PcbPreview.tsx': 'src/features/preview/PcbPreview.tsx',
   'src/atoms/StlPreview.tsx': 'src/features/preview/StlPreview.tsx',

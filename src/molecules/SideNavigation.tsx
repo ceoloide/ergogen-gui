@@ -7,11 +7,6 @@ import DiscordIcon from '../atoms/DiscordIcon';
 import { GithubVersionButton } from './GithubVersionButton';
 import { renameConfig } from '../configs/configsStore';
 import { useConfigs } from '../configs/useConfigs';
-import {
-  deleteConfig,
-  duplicateConfig,
-  selectConfig,
-} from '../hooks/workspaceActions';
 import { setPanels } from '../panels/panelStore';
 import { trackEvent } from '../utils/analytics';
 import { startTimer } from '../utils/timers';
@@ -54,6 +49,10 @@ import {
 type SideNavigationProps = {
   isOpen: boolean;
   onClose: () => void;
+  deleteConfig: (id: string) => void;
+  duplicateConfig: (id: string) => void;
+  /** Opens a saved configuration, or an empty editor with `null`. */
+  selectConfig: (id: string | null) => void;
   'data-testid'?: string;
 };
 
@@ -64,6 +63,9 @@ type SideNavigationProps = {
 const SideNavigation: React.FC<SideNavigationProps> = ({
   isOpen,
   onClose,
+  deleteConfig,
+  duplicateConfig,
+  selectConfig,
   'data-testid': dataTestId,
 }) => {
   const prevIsOpenRef = useRef(isOpen);

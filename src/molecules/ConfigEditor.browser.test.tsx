@@ -10,6 +10,7 @@ import {
 } from '../configs/configsStore';
 import { disconnectGeneration } from '../generation/generationStore';
 import { resetInjections, setInjections } from '../hooks/injectionStore';
+import { setConfigInput } from '../hooks/workspaceActions';
 import { saveStoredConfigs } from '../storage/configStorage';
 import { trackEvent } from '../utils/analytics';
 
@@ -81,7 +82,7 @@ describe('ConfigEditor', () => {
     const updatedInjections = [
       ['footprint', 'custom_sw', 'module.exports = {}'],
     ];
-    render(<Editor />);
+    render(<Editor setConfigInput={setConfigInput} />);
     await typeAfter(A, ' # edited');
     setInjections(updatedInjections);
 
@@ -105,7 +106,7 @@ describe('ConfigEditor', () => {
 
   it('cancels a pending debounced edit when switching configurations so the old text cannot overwrite the new config', async () => {
     // Arrange
-    render(<Editor />);
+    render(<Editor setConfigInput={setConfigInput} />);
 
     // Act: type in cfg-a, then switch to cfg-b before the 500ms debounce fires
     await typeAfter(A, ' # edited');
@@ -118,7 +119,7 @@ describe('ConfigEditor', () => {
 
   it('drops a blur-flushed edit when the document version advances before Monaco unmounts', async () => {
     // Arrange: a blur saves the edit at once, without the 500ms debounce
-    render(<Editor />);
+    render(<Editor setConfigInput={setConfigInput} />);
     const blur = () => (document.activeElement as HTMLElement).blur();
     await typeAfter(A, ' # one');
     blur();
@@ -142,7 +143,7 @@ describe('ConfigEditor', () => {
   it('drops a pending debounced edit when switching from one shared preview to another', async () => {
     // Arrange: both share links are previews, with no configuration of their own
     openPreview('points: { link1: {} }');
-    render(<Editor />);
+    render(<Editor setConfigInput={setConfigInput} />);
 
     // Act: user types in link 1, then link 2 loads before the 500ms timer fires
     await typeAfter('points: { link1: {} }', ' # edited');

@@ -24,7 +24,6 @@ vi.mock('../workers/workerFactory', () => ({
     terminate: vi.fn(),
     onmessage: (_e: any) => {},
   }),
-  createAutorouterWorker: () => null,
 }));
 
 // Wrap each DownloadRow in an element that names its file and extension

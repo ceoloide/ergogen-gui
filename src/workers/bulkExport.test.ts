@@ -12,6 +12,7 @@ import type {
   AutorouterWorkerRequest,
   AutorouterWorkerResponse,
 } from './autorouter.worker.types';
+import * as autorouterWorkerFactory from './autorouterWorkerFactory';
 vi.mock('jszip', () => ({
   default: vi.fn(),
 }));
@@ -21,11 +22,13 @@ const downloadBlob = vi
   .mockImplementation(() => {});
 const mockCreateErgogenWorker = vi.fn<() => Worker | null>(() => null);
 const mockCreateJscadWorker = vi.fn<() => Worker | null>(() => null);
-const mockCreateAutorouterWorker = vi.fn<() => Worker | null>(() => null);
+const mockCreateAutorouterWorker = vi.spyOn(
+  autorouterWorkerFactory,
+  'createAutorouterWorker'
+);
 vi.mock('./workerFactory', () => ({
   createErgogenWorker: () => mockCreateErgogenWorker(),
   createJscadWorker: () => mockCreateJscadWorker(),
-  createAutorouterWorker: () => mockCreateAutorouterWorker(),
 }));
 
 // Mock Blob since it might not be available in the test environment as expected

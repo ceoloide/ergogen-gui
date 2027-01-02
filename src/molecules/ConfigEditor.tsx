@@ -5,7 +5,6 @@ import { getConfigs, updateRealtimeConfigInput } from '../configs/configsStore';
 import { useConfigs } from '../configs/useConfigs';
 import { generateNow } from '../generation/generationStore';
 import { getInjections } from '../hooks/injectionStore';
-import { setConfigInput } from '../hooks/workspaceActions';
 import { showError } from '../notifications/notificationStore';
 import { trackEvent } from '../utils/analytics';
 import { reportRejection } from '../utils/reportRejection';
@@ -13,10 +12,12 @@ import { reportRejection } from '../utils/reportRejection';
 /**
  * Props for the ConfigEditor component.
  * @typedef {object} Props
+ * @property {(config: string) => void} setConfigInput - Function to save the text. The editor keeps the one from its first render.
  * @property {string} [className] - An optional CSS class name for the component's container.
  * @property {string} [data-testid] - An optional data-testid attribute for testing purposes.
  */
 type Props = {
+  setConfigInput: (config: string) => void;
   className?: string;
   'data-testid'?: string;
   'aria-label'?: string;
@@ -25,12 +26,13 @@ type Props = {
 /**
  * A component that provides a YAML editor for configuring Ergogen settings.
  * It uses the Monaco Editor for a rich editing experience and shows the document
- * of src/configs, which it changes through src/hooks/workspaceActions.ts.
+ * of src/configs, which it changes through `setConfigInput`.
  *
  * @param {Props} props - The props for the component.
  * @returns {JSX.Element} A container with the Monaco Editor instance.
  */
 const ConfigEditor = ({
+  setConfigInput,
   className,
   'data-testid': dataTestId,
   'aria-label': ariaLabel,

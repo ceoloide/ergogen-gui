@@ -5,6 +5,7 @@ import EmptyYAML from '../examples/empty_yaml';
 import { isGenerating } from '../generation/generationReducer';
 import * as generationStore from '../generation/generationStore';
 import { setInjections } from '../hooks/injectionStore';
+import { createNewConfig, selectConfig } from '../hooks/workspaceActions';
 import { getNotifications } from '../notifications/notificationStore';
 import { trackError } from '../utils/analytics';
 import { installedEngineVersion } from '../utils/engineRequirements';
@@ -20,6 +21,11 @@ vi.mock('../utils/analytics', async (importOriginal) => ({
 
 const savedTexts = () => getConfigs().configs.map(({ config }) => config);
 const isBarVisible = () => isGenerating(generationStore.getGeneration());
+
+const renderWelcome = () =>
+  render(
+    <Welcome createNewConfig={createNewConfig} selectConfig={selectConfig} />
+  );
 
 // The example cards are labelled cards (aria-label), not buttons, so they are
 // found by their accessible name.
@@ -37,7 +43,7 @@ describe('Welcome examples', () => {
 
   it('offers every example on the canonical engine', () => {
     // Act
-    render(<Welcome />);
+    renderWelcome();
 
     // Assert
     expect(screen.getByLabelText('Load Willy 50 example')).toBeInTheDocument();
@@ -49,7 +55,7 @@ describe('Welcome examples', () => {
     vi.mocked(installedEngineVersion).mockReturnValue('4.2.1');
 
     // Act
-    render(<Welcome />);
+    renderWelcome();
 
     // Assert
     expect(
@@ -65,7 +71,7 @@ describe('Welcome examples', () => {
 
   it('starts the empty configuration on the canonical engine', async () => {
     // Act
-    render(<Welcome />);
+    renderWelcome();
     fireEvent.click(
       screen.getByRole('button', { name: 'Start with empty configuration' })
     );
@@ -76,7 +82,7 @@ describe('Welcome examples', () => {
 
   it('reports a dropped file of a type that it cannot load', () => {
     // Arrange
-    render(<Welcome />);
+    renderWelcome();
 
     // Act
     fireEvent.drop(
@@ -98,7 +104,7 @@ describe('Welcome examples', () => {
     vi.mocked(installedEngineVersion).mockReturnValue('4.2.1');
 
     // Act
-    render(<Welcome />);
+    renderWelcome();
     fireEvent.click(
       screen.getByRole('button', { name: 'Start with empty configuration' })
     );
@@ -122,7 +128,7 @@ describe('Welcome examples', () => {
       configPath: 'config.yaml',
     });
 
-    render(<Welcome />);
+    renderWelcome();
     fireEvent.change(screen.getByLabelText('Repository URL or path'), {
       target: { value: 'owner/repo' },
     });
@@ -158,7 +164,7 @@ describe('Welcome examples', () => {
         })
     );
 
-    render(<Welcome />);
+    renderWelcome();
     fireEvent.change(screen.getByLabelText('Repository URL or path'), {
       target: { value: 'owner/slow-repo' },
     });
@@ -200,7 +206,7 @@ describe('Welcome examples', () => {
         })
     );
 
-    const view = render(<Welcome />);
+    const view = renderWelcome();
     fireEvent.change(screen.getByLabelText('Repository URL or path'), {
       target: { value: 'owner/in-flight-repo' },
     });
@@ -240,7 +246,7 @@ describe('Welcome examples', () => {
       configPath: 'config.yaml',
     });
 
-    render(<Welcome />);
+    renderWelcome();
     fireEvent.change(screen.getByLabelText('Repository URL or path'), {
       target: { value: 'owner/conflicting-repo' },
     });
@@ -275,7 +281,7 @@ describe('Welcome provider menu', () => {
   /** Renders the page and moves the focus to the trigger with the Tab key. */
   const tabToTrigger = async () => {
     const user = userEvent.setup();
-    render(<Welcome />);
+    renderWelcome();
     while (document.activeElement !== trigger('GitHub')) {
       await user.tab();
       if (document.activeElement === document.body) {
@@ -362,7 +368,7 @@ describe('Welcome provider menu', () => {
   it('chooses a provider with the mouse and returns the focus', async () => {
     // Arrange
     const user = userEvent.setup();
-    render(<Welcome />);
+    renderWelcome();
 
     // Act
     await user.click(trigger('GitHub'));

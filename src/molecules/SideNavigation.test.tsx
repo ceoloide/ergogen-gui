@@ -3,6 +3,11 @@ import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
 import SideNavigation from './SideNavigation';
 import { dispatchConfigs, getConfigs } from '../configs/configsStore';
+import {
+  deleteConfig,
+  duplicateConfig,
+  selectConfig,
+} from '../hooks/workspaceActions';
 import { getPanels } from '../panels/panelStore';
 import { saveStoredConfigs, type SavedConfig } from '../storage/configStorage';
 import guiPkg from '../../package.json';
@@ -18,6 +23,8 @@ vi.mock('react-router-dom', () => ({
   ),
   useNavigate: () => mockNavigate,
 }));
+
+const actions = { deleteConfig, duplicateConfig, selectConfig };
 
 describe('SideNavigation', () => {
   const mockConfigs = [
@@ -51,7 +58,9 @@ describe('SideNavigation', () => {
   afterEach(() => localStorage.clear());
 
   const renderComponent = () => {
-    return render(<SideNavigation isOpen={true} onClose={vi.fn()} />);
+    return render(
+      <SideNavigation isOpen={true} onClose={vi.fn()} {...actions} />
+    );
   };
 
   it('renders list of configurations and search input', () => {
@@ -189,7 +198,7 @@ describe('SideNavigation', () => {
 
   it('cancels active renaming when the side navigation is closed', () => {
     const { rerender } = render(
-      <SideNavigation isOpen={true} onClose={vi.fn()} />
+      <SideNavigation isOpen={true} onClose={vi.fn()} {...actions} />
     );
 
     // Start renaming
@@ -200,10 +209,10 @@ describe('SideNavigation', () => {
     expect(screen.getByLabelText('Rename input')).toBeInTheDocument();
 
     // Close side navigation
-    rerender(<SideNavigation isOpen={false} onClose={vi.fn()} />);
+    rerender(<SideNavigation isOpen={false} onClose={vi.fn()} {...actions} />);
 
     // Re-open side navigation
-    rerender(<SideNavigation isOpen={true} onClose={vi.fn()} />);
+    rerender(<SideNavigation isOpen={true} onClose={vi.fn()} {...actions} />);
 
     // Renaming input should be gone, showing original static name
     expect(screen.queryByLabelText('Rename input')).not.toBeInTheDocument();
@@ -282,7 +291,7 @@ describe('SideNavigation', () => {
 
   it('resizes the panel with a touch drag', () => {
     // Arrange
-    render(<SideNavigation isOpen={true} onClose={vi.fn()} />);
+    render(<SideNavigation isOpen={true} onClose={vi.fn()} {...actions} />);
     const resizeHandle = screen.getByRole('button', {
       name: 'Close navigation panel',
     }).parentElement?.previousElementSibling;
@@ -303,7 +312,7 @@ describe('SideNavigation', () => {
   it('resets body drag styles if unmounted while resizing', () => {
     // Arrange
     const { unmount } = render(
-      <SideNavigation isOpen={true} onClose={vi.fn()} />
+      <SideNavigation isOpen={true} onClose={vi.fn()} {...actions} />
     );
     const resizeHandle = screen.getByRole('button', {
       name: 'Close navigation panel',
@@ -325,7 +334,7 @@ describe('SideNavigation', () => {
     // Arrange
     dispatchConfigs({ type: 'loadPreview', config: 'points: {}' });
     const onClose = vi.fn();
-    render(<SideNavigation isOpen={true} onClose={onClose} />);
+    render(<SideNavigation isOpen={true} onClose={onClose} {...actions} />);
 
     // Act
     fireEvent.click(

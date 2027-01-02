@@ -25,6 +25,8 @@ describe('Injections', () => {
         setInjectionToEdit={vi.fn()}
         deleteInjection={vi.fn()}
         injectionToEdit={{ key: -1, type: '', name: '', content: '' }}
+        setConfigInput={vi.fn()}
+        generateNow={vi.fn()}
       />
     );
 
@@ -48,6 +50,8 @@ describe('Injections', () => {
           setInjectionToEdit={vi.fn()}
           deleteInjection={vi.fn()}
           injectionToEdit={{ key: -1, type: '', name: '', content: '' }}
+          setConfigInput={vi.fn()}
+          generateNow={vi.fn()}
         />
       );
 
@@ -87,6 +91,8 @@ describe('Injections', () => {
           setInjectionToEdit={vi.fn()}
           deleteInjection={vi.fn()}
           injectionToEdit={{ key: -1, type: '', name: '', content: '' }}
+          setConfigInput={vi.fn()}
+          generateNow={vi.fn()}
         />
       );
 
