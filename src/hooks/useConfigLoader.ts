@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { trackError } from '../utils/analytics';
 import { fetchConfigFromUrl } from '../utils/github';
-import { mapSeparateToInjectionsArray } from '../utils/ergogenBundleLoader';
+import { mapSeparateToInjectionsArray } from '../features/local-files';
 import { logger } from '../utils/logger';
 import { repositoryParameter, repositoryUrl } from '../utils/repositoryUrl';
 import '../utils/codeberg';

@@ -2,9 +2,9 @@
 import type { Mock } from 'vitest';
 import { loadLocalFile } from './localFiles';
 import JSZip from 'jszip';
-import { isFeatureEnabled } from './featureFlags';
+import { isFeatureEnabled } from '../../utils/featureFlags';
 
-vi.mock('./featureFlags', () => ({
+vi.mock('../../utils/featureFlags', () => ({
   isFeatureEnabled: vi.fn(() => true),
 }));
 

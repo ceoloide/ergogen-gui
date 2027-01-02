@@ -11,11 +11,11 @@ import {
   MAX_ARCHIVE_SIZE_BYTES,
   MAX_TEXT_FILE_SIZE_BYTES,
 } from './ergogenBundleLoader';
-import { isFeatureEnabled } from './featureFlags';
-import { writeInjections } from './zip';
+import { isFeatureEnabled } from '../../utils/featureFlags';
+import { writeInjections } from '../../utils/zip';
 
 // Mock featureFlags
-vi.mock('./featureFlags', () => ({
+vi.mock('../../utils/featureFlags', () => ({
   isFeatureEnabled: vi.fn(),
 }));
 

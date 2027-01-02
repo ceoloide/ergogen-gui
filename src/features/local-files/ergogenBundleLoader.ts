@@ -1,5 +1,5 @@
 import JSZip from 'jszip';
-import { isFeatureEnabled } from './featureFlags';
+import { isFeatureEnabled } from '../../utils/featureFlags';
 
 interface ErgogenInjection {
   type: 'footprint' | 'outline' | 'template';

@@ -4,7 +4,7 @@ import * as engineIo from 'ergogen/src/io';
 import JSZip from 'jszip';
 import { afterEach, assert, describe, expect, it, vi } from 'vitest';
 import Tiny20 from '../../src/examples/tiny20';
-import { mapSeparateToInjectionsArray } from '../../src/utils/ergogenBundleLoader';
+import { mapSeparateToInjectionsArray } from '../../src/features/local-files/ergogenBundleLoader';
 import { fetchConfigFromUrl } from '../../src/utils/github';
 import '../../src/utils/forgejo';
 import { newOutlineCode } from '../../src/utils/svgOutline';

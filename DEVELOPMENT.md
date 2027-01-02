@@ -698,8 +698,8 @@ test may import any file of a feature.
 ESLint enforces the layer order `types`, `theme`, `diagnostics`, `storage`,
 `utils`, `workers`, `notifications`, `features/settings`, `panels`,
 `features/configurations`, `features/injections`, `features/generation`,
-`features/autorouting`, `features/preview`, `features/offline`, `hooks`,
-`atoms`, `molecules`, `organisms`, and `pages`.
+`features/autorouting`, `features/preview`, `features/offline`,
+`features/local-files`, `hooks`, `atoms`, `molecules`, `organisms`, and `pages`.
 `import/no-restricted-paths` checks that a folder in `src` imports only from the
 folders before it. When code in two layers needs the same thing, move it to the
 earlier layer, such as a shared type to `src/types`. `LAYER_EXCEPTIONS` in
@@ -1017,7 +1017,7 @@ share links with these rules:
   path exists, and follow matching Git submodules. Each injection name is its
   path inside the folder without its `.js` extension, or its `.svg` extension
   for an outline. ZIP and `.ekb` archives use the same layout, within the size
-  limits in `src/utils/ergogenBundleLoader.ts`.
+  limits in `src/features/local-files/ergogenBundleLoader.ts`.
 - **SVG outlines.** An `.svg` outline from a repository, an archive, or an
   upload is stored as the text of its file. `isSvgOutline` in
   `src/utils/svgOutline.ts` tells it from JavaScript by its first character,
