@@ -9,7 +9,10 @@ import {
   resetConfigs,
 } from '../features/configurations/configsStore';
 import { disconnectGeneration } from '../generation/generationStore';
-import { resetInjections, setInjections } from '../hooks/injectionStore';
+import {
+  resetInjections,
+  setInjections,
+} from '../features/injections/injectionStore';
 import { setConfigInput } from '../hooks/workspaceActions';
 import { saveStoredConfigs } from '../features/configurations/configStorage';
 import { trackEvent } from '../utils/analytics';

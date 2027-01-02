@@ -88,6 +88,7 @@ afterEach(async () => {
   const { resetConfigs } =
     await import('./features/configurations/configsStore');
   resetConfigs();
-  const { resetInjections } = await import('./hooks/injectionStore');
+  const { resetInjections } =
+    await import('./features/injections/injectionStore');
   resetInjections();
 });

@@ -4,7 +4,7 @@ import { getConfigs } from '../features/configurations/configsStore';
 import EmptyYAML from '../examples/empty_yaml';
 import { isGenerating } from '../generation/generationReducer';
 import * as generationStore from '../generation/generationStore';
-import { setInjections } from '../hooks/injectionStore';
+import { setInjections } from '../features/injections/injectionStore';
 import { createNewConfig, selectConfig } from '../hooks/workspaceActions';
 import { getNotifications } from '../notifications/notificationStore';
 import { trackError } from '../utils/analytics';

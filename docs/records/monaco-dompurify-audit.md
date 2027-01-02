@@ -140,7 +140,7 @@ lists `'Monaco'` in the monospace font stack):
    listener. Does not register any YAML language server, schema, hover, or
    completion provider; Monaco's `yaml` support in `basic-languages/yaml` is a
    Monarch tokenizer only.
-4. **[src/molecules/InjectionEditor.tsx](../../src/molecules/InjectionEditor.tsx):**
+4. **[src/molecules/InjectionEditor.tsx](../../src/features/injections/InjectionEditor.tsx):**
    Mounts `<Editor language={language} theme="ergogen-theme" options={options} ... />`
    where `options` only passes `{ readOnly }` and `language` is `'xml'` for SVG
    outlines (Monarch tokenizer only, `basic-languages/xml`) or `'javascript'`

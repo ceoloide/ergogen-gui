@@ -11,7 +11,7 @@ import {
 } from '../notifications/notificationStore';
 import { getSetting } from '../features/settings';
 import { valueOrThrow } from '../storage/browserStorage';
-import { saveStoredInjections } from '../storage/injectionStorage';
+import { saveStoredInjections } from '../features/injections';
 import type { Results } from '../types/results';
 import { trackError } from '../utils/analytics';
 import {

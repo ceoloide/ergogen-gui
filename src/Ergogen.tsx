@@ -1,9 +1,15 @@
 import { useEffect, useRef, useState, ChangeEvent } from 'react';
 import { useHotkeys } from 'react-hotkeys-hook';
 
-import InjectionEditor from './molecules/InjectionEditor';
+import {
+  InjectionEditor,
+  Injections,
+  getInjections,
+  setInjections,
+  useInjections,
+  Injection,
+} from './features/injections';
 import Downloads from './molecules/Downloads';
-import Injections from './molecules/Injections';
 import ResizablePanel from './molecules/ResizablePanel';
 import { Preview } from './types/preview';
 
@@ -11,8 +17,6 @@ import { getConfigs, useLatestConfigInput } from './features/configurations';
 import { isGenerating } from './generation/generationReducer';
 import { generateNow } from './generation/generationStore';
 import { useGeneration } from './generation/useGeneration';
-import { getInjections, setInjections } from './hooks/injectionStore';
-import { useInjections } from './hooks/useInjections';
 import { setConfigInput } from './hooks/workspaceActions';
 import { showError } from './notifications/notificationStore';
 import { setPanels } from './panels/panelStore';
@@ -22,7 +26,6 @@ import { useSetting } from './features/settings';
 import { previewKind, resolvePreview } from './utils/preview';
 import { isMacOS } from './utils/platform';
 import Input from './atoms/Input';
-import { Injection } from './atoms/InjectionRow';
 import OutlineIconButton from './atoms/OutlineIconButton';
 import GrowButton from './atoms/GrowButton';
 import Title from './atoms/Title';

@@ -1,8 +1,8 @@
 import { useMemo, type JSX } from 'react';
 import styled, { css } from 'styled-components';
-import { theme } from '../theme/theme';
-import { useObjectUrl } from '../utils/download';
-import { injectionFileExtension } from '../utils/svgOutline';
+import { theme } from '../../theme/theme';
+import { useObjectUrl } from '../../utils/download';
+import { injectionFileExtension } from '../../utils/svgOutline';
 
 /**
  * Interface representing a code injection.

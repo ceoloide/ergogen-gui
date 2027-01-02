@@ -1,22 +1,22 @@
-import InjectionRow from '../atoms/InjectionRow';
-import { Injection } from '../atoms/InjectionRow';
+import InjectionRow from './InjectionRow';
+import { Injection } from './InjectionRow';
 import styled from 'styled-components';
-import { theme } from '../theme/theme';
-import { getConfigs } from '../features/configurations';
+import { theme } from '../../theme/theme';
+import { getConfigs } from '../configurations';
 import { useCallback, useRef, useState } from 'react';
-import GrowButton from '../atoms/GrowButton';
-import { getInjections, setInjections } from '../hooks/injectionStore';
-import { useInjectionConflictResolution } from '../hooks/useInjectionConflictResolution';
-import { useInjections } from '../hooks/useInjections';
-import { showError } from '../notifications/notificationStore';
+import GrowButton from '../../atoms/GrowButton';
+import { getInjections, setInjections } from './injectionStore';
+import { useInjectionConflictResolution } from './useInjectionConflictResolution';
+import { useInjections } from './useInjections';
+import { showError } from '../../notifications/notificationStore';
 import ConflictResolutionDialog from './ConflictResolutionDialog';
-import Title from '../atoms/Title';
-import { classifyInjectionType, trackEvent } from '../utils/analytics';
-import { isValidInjection } from '../utils/injections';
-import { reportRejection } from '../utils/reportRejection';
-import { isFeatureEnabled } from '../utils/featureFlags';
-import { newOutlineCode } from '../utils/svgOutline';
-import { openFilePicker } from '../utils/timers';
+import Title from '../../atoms/Title';
+import { classifyInjectionType, trackEvent } from '../../utils/analytics';
+import { isValidInjection } from '../../utils/injections';
+import { reportRejection } from '../../utils/reportRejection';
+import { isFeatureEnabled } from '../../utils/featureFlags';
+import { newOutlineCode } from '../../utils/svgOutline';
+import { openFilePicker } from '../../utils/timers';
 
 const ActionsContainer = styled.div`
   display: flex;
@@ -83,7 +83,7 @@ const UPLOAD_TYPES = {
  * @property {(injection: Injection) => void} setInjectionToEdit - Function to set the injection to be edited.
  * @property {(injection: Injection) => void} deleteInjection - Function to delete an injection.
  * @property {(config: string) => void} setConfigInput - Function to save the text of the configuration.
- * @property {(config: string, injections: string[][]) => Promise<void>} generateNow - Function to generate with the loaded injections.
+ * @property {(config: string, injections: string[][], options?: { pointsonly: boolean }) => Promise<void>} generateNow - Function to generate with the loaded injections.
  * @property {() => void} [onInjectionSelect] - Optional callback when an injection is selected (for mobile).
  */
 type Props = {
@@ -91,7 +91,11 @@ type Props = {
   deleteInjection: (injection: Injection) => void;
   injectionToEdit: Injection;
   setConfigInput: (config: string) => void;
-  generateNow: (config: string, injections: string[][]) => Promise<void>;
+  generateNow: (
+    config: string,
+    injections: string[][],
+    options?: { pointsonly: boolean }
+  ) => Promise<void>;
   onInjectionSelect?: () => void;
   'data-testid'?: string;
 };

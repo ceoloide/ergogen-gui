@@ -9,7 +9,7 @@ import {
 } from '../features/configurations';
 import { isGenerating } from '../generation/generationReducer';
 import { useGeneration } from '../generation/useGeneration';
-import { useInjections } from '../hooks/useInjections';
+import { useInjections } from '../features/injections';
 import {
   deleteConfig,
   duplicateConfig,

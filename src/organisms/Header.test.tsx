@@ -7,7 +7,7 @@ import {
   getConfigs,
   updateRealtimeConfigInput,
 } from '../features/configurations/configsStore';
-import { setInjections } from '../hooks/injectionStore';
+import { setInjections } from '../features/injections/injectionStore';
 import { getNotifications } from '../notifications/notificationStore';
 import { getPanels } from '../panels/panelStore';
 import { saveStoredConfigs } from '../features/configurations/configStorage';

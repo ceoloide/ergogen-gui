@@ -677,10 +677,11 @@ messages. Read a part of the state with
 `deleteRoutedPcb`. `src/hooks/workspaceActions.ts` does what also changes other
 folders: it resets the routing when the outputs are cleared or **Autorouting**
 is turned off, and saves or deletes the stored boards with their configuration.
-`src/hooks` holds what connects these stores. `src/hooks/injectionStore.ts`
-holds the injections, and `src/hooks/useAppLifecycle.ts` runs what lives as long
-as the app: the workers, the autorouter, the settings analytics, and the load of
-a repository in the page address. `src/App.tsx` calls it once, beside the page.
+`src/hooks` holds what connects these stores.
+`src/features/injections/injectionStore.ts` holds the injections, and
+`src/hooks/useAppLifecycle.ts` runs what lives as long as the app: the workers,
+the autorouter, the settings analytics, and the load of a repository in the page
+address. `src/App.tsx` calls it once, beside the page.
 `src/diagnostics` gives each error that the app reports a code. The
 [diagnostics page](docs/diagnostics.md) lists the codes and how to add one.
 
@@ -876,7 +877,7 @@ Configuration generation and preview updates work as follows:
   component reads it with `useLatestConfigInput()`. Inside Monaco, the shortcut
   reads `editor.getValue()` and flushes immediately.
 - After downloads, `src/atoms/DownloadRow.tsx` revokes blob URLs and removes
-  temporary anchors. `src/atoms/InjectionRow.tsx` revokes its blob URLs on
+  temporary anchors. `src/features/injections/InjectionRow.tsx` revokes its blob URLs on
   content change or unmount. `src/atoms/StlPreview.tsx` disposes replaced
   geometries on update or unmount.
 

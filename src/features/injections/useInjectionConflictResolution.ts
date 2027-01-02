@@ -5,9 +5,9 @@ import {
   ConflictResolutionStrategy,
   isValidInjection,
   generateUniqueInjectionName,
-} from '../utils/injections';
-import { trackEvent } from '../utils/analytics';
-import { logger } from '../utils/logger';
+} from '../../utils/injections';
+import { trackEvent } from '../../utils/analytics';
+import { logger } from '../../utils/logger';
 
 /**
  * Callbacks for context operations that the hook needs to perform.

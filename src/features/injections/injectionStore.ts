@@ -1,7 +1,4 @@
-import {
-  readStoredInjections,
-  saveStoredInjections,
-} from '../storage/injectionStorage';
+import { readStoredInjections, saveStoredInjections } from './injectionStorage';
 
 /** The custom footprints, outlines and templates, each as `[type, name, content]`. */
 type Injections = string[][] | undefined;

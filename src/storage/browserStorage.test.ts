@@ -10,7 +10,10 @@ import {
   pruneDeletedConfigs,
   saveDeletedConfig,
 } from '../features/configurations/deletedConfigs';
-import { readStoredInjections, saveStoredInjections } from './injectionStorage';
+import {
+  readStoredInjections,
+  saveStoredInjections,
+} from '../features/injections/injectionStorage';
 
 // Key names are literal text here: browsers of existing users hold data under
 // them, so a test that imports the constants would not notice a rename.
