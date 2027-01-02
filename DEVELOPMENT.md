@@ -642,18 +642,20 @@ with its default and the check of a stored value. Read and change one with
 `autorouting` only with `setAutorouting` from `src/hooks/workspaceActions.ts`,
 which also stops the router. To report a new setting to analytics, add it to
 `AppSettings` in `src/hooks/useAppLifecycle.ts`.
-`src/configs` holds the saved configurations and the document in the editor,
-which can be a shared preview, in a store outside React that
-`ergogen:multi-config` keeps. `src/configs/configsReducer.ts` is a pure reducer
-with every transition, and `src/configs/configsStore.ts` applies them and stores
-the result. Read a part of the state with
-`useConfigs(({ configs }) => configs)`, or outside a render with `getConfigs()`,
-which is up to date as soon as an action returns. A component changes the state
-with the functions of `src/hooks/workspaceActions.ts`, such as `selectConfig`,
-which also clear the outputs and keep the routed boards. `ConfigEditor`,
-`Injections`, `SideNavigation`, and `Welcome` get these functions as props. Only
-`renameConfig` and `updateRealtimeConfigInput`, which affect nothing else, come
-from the store.
+`src/features/configurations` holds the saved configurations and the document in
+the editor, which can be a shared preview, in a store outside React that
+`ergogen:multi-config` keeps, and `SideNavigation`, the list of saved
+configurations. `src/features/configurations/configsReducer.ts` is a pure
+reducer with every transition, and
+`src/features/configurations/configsStore.ts` applies them and stores the
+result. Read a part of the state with `useConfigs(({ configs }) => configs)`, or
+outside a render with `getConfigs()`, both from `src/features/configurations`.
+`getConfigs()` is up to date as soon as an action returns. A component changes
+the state with the functions of `src/hooks/workspaceActions.ts`, such as
+`selectConfig`, which also clear the outputs and keep the routed boards.
+`ConfigEditor`, `Injections`, `SideNavigation`, and `Welcome` get these
+functions as props. Only `renameConfig` and `updateRealtimeConfigInput`, which
+affect nothing else, come from the store.
 `src/generation` holds the current [generation](#generation) and its results, in
 a store outside React. `src/generation/generationReducer.ts` is a pure reducer
 with every transition, and `src/generation/generationStore.ts` runs the Ergogen
@@ -693,9 +695,9 @@ Production code outside a feature imports it only through its entry, such as
 test may import any file of a feature.
 
 ESLint enforces the layer order `types`, `theme`, `diagnostics`, `storage`,
-`utils`, `workers`, `notifications`, `features/settings`, `panels`, `configs`,
-`generation`, `routing`, `hooks`, `atoms`, `molecules`, `organisms`, and
-`pages`.
+`utils`, `workers`, `notifications`, `features/settings`, `panels`,
+`features/configurations`, `generation`, `routing`, `hooks`, `atoms`,
+`molecules`, `organisms`, and `pages`.
 `import/no-restricted-paths` checks that a folder in `src` imports only from the
 folders before it. When code in two layers needs the same thing, move it to the
 earlier layer, such as a shared type to `src/types`. `LAYER_EXCEPTIONS` in
@@ -867,10 +869,10 @@ Configuration generation and preview updates work as follows:
   imported repositories runs in a same-origin worker with no further isolation,
   so load only injections that you trust.
 - The Monaco editor is uncontrolled. Each keystroke sets `realtimeConfigInput`
-  in `src/configs`, which renders nothing. `configInput` and the saved
-  configuration follow after a 500 ms debounce, and editor blur flushes pending
-  edits. **Share**, **Archive**, **Generate**, the `Ctrl+Enter` or `Cmd+Enter`
-  shortcut, and the single-file YAML download read `realtimeConfigInput`. A
+  in `src/features/configurations`, which renders nothing. `configInput` and the
+  saved configuration follow after a 500 ms debounce, and editor blur flushes
+  pending edits. **Share**, **Archive**, **Generate**, the `Ctrl+Enter` or
+  `Cmd+Enter` shortcut, and the single-file YAML download read `realtimeConfigInput`. A
   component reads it with `useLatestConfigInput()`. Inside Monaco, the shortcut
   reads `editor.getValue()` and flushes immediately.
 - After downloads, `src/atoms/DownloadRow.tsx` revokes blob URLs and removes
@@ -1093,9 +1095,9 @@ A deployment running an older engine then hides the feature.
 
 ## Configurations and storage
 
-`src/configs/configsStore.ts` stores multiple configurations in `localStorage`
-under `ergogen:multi-config` and migrates older single-configuration keys on
-startup.
+`src/features/configurations/configsStore.ts` stores multiple configurations in
+`localStorage` under `ergogen:multi-config` and migrates older
+single-configuration keys on startup.
 Storage version 2 stores an SVG preview per configuration. Deleting an inactive
 configuration keeps the active configuration and its results. Deleting the
 active or last configuration clears them. When the app opens configurations

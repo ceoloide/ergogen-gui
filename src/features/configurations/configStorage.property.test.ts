@@ -2,10 +2,11 @@
 import * as fc from 'fast-check';
 import { migrateConfigStorage, type StoredConfigs } from './configStorage';
 
-// Property tests for the storage migration that src/configs runs on load. It
-// reads the container under `ergogen:multi-config` (storage version 1 or 2)
-// and the two keys of releases before the container, `LOCAL_STORAGE_CONFIG`
-// (`legacyConfig`) and `ergogen:config` (`singleConfig`).
+// Property tests for the storage migration that src/features/configurations runs
+// on load. It reads the container under `ergogen:multi-config` (storage version
+// 1 or 2) and the two keys of releases before the container,
+// `LOCAL_STORAGE_CONFIG` (`legacyConfig`) and `ergogen:config`
+// (`singleConfig`).
 
 // 200 inputs per property keep the file at about one second of test time.
 const runs = { numRuns: 200 };

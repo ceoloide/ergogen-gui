@@ -7,9 +7,11 @@ import Welcome from './pages/Welcome';
 import Header from './organisms/Header';
 import LoadingBar from './atoms/LoadingBar';
 import Banners from './organisms/Banners';
-import SideNavigation from './molecules/SideNavigation';
-import { getConfigs } from './configs/configsStore';
-import { useConfigs } from './configs/useConfigs';
+import {
+  SideNavigation,
+  getConfigs,
+  useConfigs,
+} from './features/configurations';
 import { isGenerating } from './generation/generationReducer';
 import { generateNow } from './generation/generationStore';
 import { useGeneration } from './generation/useGeneration';

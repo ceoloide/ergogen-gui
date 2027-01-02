@@ -1,8 +1,12 @@
 import { useState, useMemo, type JSX } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { documentName } from '../configs/configsReducer';
-import { getConfigs, renameConfig } from '../configs/configsStore';
-import { useConfigs, useLatestConfigInput } from '../configs/useConfigs';
+import {
+  documentName,
+  getConfigs,
+  renameConfig,
+  useConfigs,
+  useLatestConfigInput,
+} from '../features/configurations';
 import { isGenerating } from '../generation/generationReducer';
 import { useGeneration } from '../generation/useGeneration';
 import { useInjections } from '../hooks/useInjections';

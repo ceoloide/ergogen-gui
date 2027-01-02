@@ -4,7 +4,7 @@ import {
   getConfigs,
   savePreviewSvg,
   upgradeStoredConfigs,
-} from '../configs/configsStore';
+} from '../features/configurations';
 import {
   clearGenerationNotifications,
   notify,

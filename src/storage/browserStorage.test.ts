@@ -5,8 +5,11 @@ import {
   saveStoredConfigs,
   writeMigratedConfigs,
   type SavedConfig,
-} from './configStorage';
-import { pruneDeletedConfigs, saveDeletedConfig } from './deletedConfigs';
+} from '../features/configurations/configStorage';
+import {
+  pruneDeletedConfigs,
+  saveDeletedConfig,
+} from '../features/configurations/deletedConfigs';
 import { readStoredInjections, saveStoredInjections } from './injectionStorage';
 
 // Key names are literal text here: browsers of existing users hold data under

@@ -1,4 +1,4 @@
-import { getConfigs } from '../configs/configsStore';
+import { getConfigs } from '../features/configurations';
 import { dismiss, notify } from '../notifications/notificationStore';
 import { getSetting } from '../features/settings';
 import { trackError, trackEvent } from '../utils/analytics';

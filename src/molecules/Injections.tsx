@@ -2,7 +2,7 @@ import InjectionRow from '../atoms/InjectionRow';
 import { Injection } from '../atoms/InjectionRow';
 import styled from 'styled-components';
 import { theme } from '../theme/theme';
-import { getConfigs } from '../configs/configsStore';
+import { getConfigs } from '../features/configurations';
 import { useCallback, useRef, useState } from 'react';
 import GrowButton from '../atoms/GrowButton';
 import { getInjections, setInjections } from '../hooks/injectionStore';

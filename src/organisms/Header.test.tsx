@@ -6,11 +6,11 @@ import {
   dispatchConfigs,
   getConfigs,
   updateRealtimeConfigInput,
-} from '../configs/configsStore';
+} from '../features/configurations/configsStore';
 import { setInjections } from '../hooks/injectionStore';
 import { getNotifications } from '../notifications/notificationStore';
 import { getPanels } from '../panels/panelStore';
-import { saveStoredConfigs } from '../storage/configStorage';
+import { saveStoredConfigs } from '../features/configurations/configStorage';
 
 const mockCreateZip = vi.fn().mockResolvedValue(undefined);
 vi.mock('../utils/zip', () => ({

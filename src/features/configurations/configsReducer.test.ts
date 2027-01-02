@@ -1,5 +1,5 @@
 // @vitest-environment node
-import type { SavedConfig } from '../storage/configStorage';
+import type { SavedConfig } from './configStorage';
 import {
   documentName,
   configsReducer,

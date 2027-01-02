@@ -6,7 +6,7 @@ import {
   DEFAULT_AUTOROUTING_SETTINGS,
   serializeAutoroutingSettings,
 } from '../utils/jlcpcbRules';
-import { dispatchConfigs } from '../configs/configsStore';
+import { dispatchConfigs } from '../features/configurations/configsStore';
 import { initialRoutingState } from '../routing/routingReducer';
 import * as routingStore from '../routing/routingStore';
 import { setSetting } from '../features/settings/settingsStore';

@@ -87,8 +87,10 @@ The journey does not drive `config-rename-header`, `config-rename-rules`,
 editor. Do not report them as verified by this journey.
 
 No browser spec of `pnpm test:e2e` renames, switches, or deletes a
-configuration. The unit tests `src/molecules/SideNavigation.test.tsx`,
-`src/organisms/Header.test.tsx`, `src/configs/configsStore.test.ts`, and
+configuration. The unit tests
+`src/features/configurations/SideNavigation.test.tsx`,
+`src/organisms/Header.test.tsx`,
+`src/features/configurations/configsStore.test.ts`, and
 `src/hooks/workspaceActions.test.ts` cover the controls and the storage without
 a browser.
 

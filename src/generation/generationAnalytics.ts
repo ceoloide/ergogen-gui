@@ -1,5 +1,5 @@
 import yaml from 'js-yaml';
-import { getConfigs } from '../configs/configsStore';
+import { getConfigs } from '../features/configurations';
 import { diagnosticCatalog, type DiagnosticCode } from '../diagnostics/catalog';
 import { getSetting } from '../features/settings';
 import type { Results } from '../types/results';

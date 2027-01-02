@@ -8,12 +8,12 @@ import {
   writeText,
   type StorageError,
   type StorageResult,
-} from './browserStorage';
+} from '../../storage/browserStorage';
 import {
   CONFIG_LOCAL_STORAGE_KEY,
   LEGACY_STORAGE_CONFIG_KEY,
   MULTI_CONFIG_STORAGE_KEY,
-} from './keys';
+} from '../../storage/keys';
 
 /** A configuration that the app keeps in storage. */
 export interface SavedConfig {
