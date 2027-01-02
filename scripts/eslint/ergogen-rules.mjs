@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { FEATURES } from '../codemods/layout.mts';
 
 const CSS_IMPORT_RE = /\.(?:css|scss|sass|less|styl)(?:\?.*)?$/i;
 const HEX_COLOR_RE =
@@ -353,6 +354,24 @@ const isLocalStorageObject = (node) =>
       node.object.name === 'globalThis' ||
       node.object.name === 'self'));
 
+/** Calls `check(node, source)` for each literal module path of a file. */
+const importSourceVisitor = (check) => {
+  const checkLiteral = (node) => {
+    if (node?.type === 'Literal') check(node, node.value);
+  };
+  return {
+    ImportDeclaration: (node) => checkLiteral(node.source),
+    ExportNamedDeclaration: (node) => checkLiteral(node.source),
+    ExportAllDeclaration: (node) => checkLiteral(node.source),
+    ImportExpression: (node) => checkLiteral(node.source),
+    CallExpression(node) {
+      if (node.callee.type === 'Identifier' && node.callee.name === 'require') {
+        checkLiteral(node.arguments[0]);
+      }
+    },
+  };
+};
+
 const noCssImports = {
   meta: {
     type: 'problem',
@@ -371,31 +390,7 @@ const noCssImports = {
         });
       }
     };
-    return {
-      ImportDeclaration(node) {
-        checkSource(node.source, node.source.value);
-      },
-      ExportNamedDeclaration(node) {
-        if (node.source) checkSource(node.source, node.source.value);
-      },
-      ExportAllDeclaration(node) {
-        if (node.source) checkSource(node.source, node.source.value);
-      },
-      ImportExpression(node) {
-        if (node.source.type === 'Literal') {
-          checkSource(node.source, node.source.value);
-        }
-      },
-      CallExpression(node) {
-        if (
-          node.callee.type === 'Identifier' &&
-          node.callee.name === 'require' &&
-          node.arguments[0]?.type === 'Literal'
-        ) {
-          checkSource(node.arguments[0], node.arguments[0].value);
-        }
-      },
-    };
+    return importSourceVisitor(checkSource);
   },
 };
 
@@ -664,8 +659,93 @@ const noSetStateActionTypes = {
   },
 };
 
+const REPOSITORY_ROOT = path.resolve(import.meta.dirname, '../..');
+const TEST_FILE_RE = /\.(?:test|spec)\.tsx?$/;
+const WORKER_FILE_RE = /(?:\.worker|^service-worker)\.ts$/;
+
+/**
+ * The folder of src/ that a path belongs to, with its rank in the import order:
+ * src/shared and src/examples, each feature, then src/app and src/index.tsx.
+ * Null for other files, such as src/emptyEngineModule.ts.
+ */
+const sourceFolderOf = (file) => {
+  const [root, top, feature, ...rest] = path
+    .relative(REPOSITORY_ROOT, file)
+    .split(path.sep);
+  if (root !== 'src') return null;
+  if (top === 'shared' || top === 'examples') {
+    return { name: `src/${top}`, rank: -1 };
+  }
+  if (top === 'features' && feature) {
+    const order = FEATURES.indexOf(feature);
+    return {
+      name: `src/features/${feature}`,
+      // A folder that FEATURES does not list is later than each one it lists.
+      rank: order === -1 ? FEATURES.length : order,
+      isInternal: !/^(?:index(?:\.[jt]s)?)?$/.test(rest.join('/')),
+    };
+  }
+  if (top === 'app' || top === 'index' || top === 'index.tsx') {
+    return {
+      name: top === 'app' ? 'src/app' : 'src/index.tsx',
+      rank: Infinity,
+    };
+  }
+  return null;
+};
+
+const featureImports = {
+  meta: {
+    type: 'problem',
+    docs: {
+      description:
+        'Let src/ import a feature only through its index.ts, and only from the features before it in FEATURES of scripts/codemods/layout.mts. Workers import no other feature, and src/shared and src/examples import none. Type-only imports follow the same rules.',
+    },
+    schema: [],
+  },
+  create(context) {
+    const { filename } = context;
+    if (filename.endsWith('.d.ts')) return {};
+    const importer = sourceFolderOf(filename);
+    const isWorker = WORKER_FILE_RE.test(path.basename(filename));
+    const isTest = TEST_FILE_RE.test(filename);
+    if (!importer && !isWorker) return {};
+
+    const findProblem = (imported) => {
+      if (isWorker) {
+        return imported.name === 'src/shared'
+          ? null
+          : `A worker must not import ${imported.name}. It imports only files of its own feature and of src/shared, so move what it needs to one of them.`;
+      }
+      if (imported.rank > importer.rank) {
+        return `${importer.name} must not import ${imported.name}, which is later in the import order: src/shared and src/examples, the features in the order of FEATURES in scripts/codemods/layout.mts, then src/app. Move what both need to the earlier folder.`;
+      }
+      if (imported.isInternal && !isTest) {
+        return `Import ${imported.name} only through its entry, ${imported.name}/index.ts. Export what you need there.`;
+      }
+      return null;
+    };
+    const checkSource = (node, source) => {
+      if (typeof source !== 'string' || !source.startsWith('.')) return;
+      const [importedPath] = source.split('?');
+      const imported = sourceFolderOf(
+        path.resolve(path.dirname(filename), importedPath)
+      );
+      if (!imported || imported.name === importer?.name) return;
+      const message = findProblem(imported);
+      if (message) context.report({ node, message });
+    };
+
+    return {
+      ...importSourceVisitor(checkSource),
+      TSImportType: (node) => checkSource(node.source, node.source.value),
+    };
+  },
+};
+
 export const ergogenPlugin = {
   rules: {
+    'feature-imports': featureImports,
     'no-css-imports': noCssImports,
     'no-hardcoded-hex-colors': noHardcodedHexColors,
     'no-inline-eslint-config': noInlineEslintConfig,
