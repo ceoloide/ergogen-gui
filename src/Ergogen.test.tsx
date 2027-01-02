@@ -110,7 +110,7 @@ vi.mock('./features/injections/Injections', () => {
   MockInjections.displayName = 'MockInjections';
   return { default: MockInjections };
 });
-vi.mock('./molecules/FilePreview', () => {
+vi.mock('./features/preview/FilePreview', () => {
   const MockFilePreview = ({
     previewExtension,
     previewKey,

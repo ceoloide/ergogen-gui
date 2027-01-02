@@ -3,10 +3,10 @@ import { Canvas, useThree, _roots } from '@react-three/fiber';
 import { OrbitControls, Html } from '@react-three/drei';
 import { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import styled from 'styled-components';
-import { theme } from '../theme/theme';
+import { theme } from '../../theme/theme';
 import * as THREE from 'three';
-import { trackError } from '../utils/analytics';
-import { hasDebugFlag, logger } from '../utils/logger';
+import { trackError } from '../../utils/analytics';
+import { hasDebugFlag, logger } from '../../utils/logger';
 
 /**
  * Props for the StlPreview component.

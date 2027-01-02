@@ -301,11 +301,11 @@ describe('custom Ergogen ESLint rules', () => {
   it('allows three.js element props in StlPreview.tsx and rejects unknown props', async () => {
     const threeProps = await lintRuleIds(
       'export const Light = () => <ambientLight intensity={1} position={[0, 0, 0]} />;\n',
-      'src/atoms/StlPreview.tsx'
+      'src/features/preview/StlPreview.tsx'
     );
     const typo = await lintRuleIds(
       'export const Box = () => <div class="box" />;\n',
-      'src/atoms/StlPreview.tsx'
+      'src/features/preview/StlPreview.tsx'
     );
     const otherFile = await lintRuleIds(
       'export const Light = () => <div intensity={1} />;\n',

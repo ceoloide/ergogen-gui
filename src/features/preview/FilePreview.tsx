@@ -1,11 +1,11 @@
 import { lazy, Suspense } from 'react';
 import styled from 'styled-components';
-const PcbPreview = lazy(() => import('../atoms/PcbPreview'));
-const StlPreview = lazy(() => import('../atoms/StlPreview'));
-import Logo from '../atoms/Logo';
-import SvgPreview from '../atoms/SvgPreview';
-import TextPreview from '../atoms/TextPreview';
-import { theme } from '../theme/theme';
+const PcbPreview = lazy(() => import('./PcbPreview'));
+const StlPreview = lazy(() => import('./StlPreview'));
+import Logo from '../../atoms/Logo';
+import SvgPreview from './SvgPreview';
+import TextPreview from './TextPreview';
+import { theme } from '../../theme/theme';
 
 const PlaceholderContainer = styled.div`
   display: flex;

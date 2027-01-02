@@ -1,5 +1,5 @@
 import DownloadRow from '../atoms/DownloadRow';
-import { Preview } from '../types/preview';
+import { Preview } from '../features/preview';
 import yaml from 'js-yaml';
 import styled from 'styled-components';
 import { useConfigs } from '../features/configurations';

@@ -1,6 +1,6 @@
 import yaml from 'js-yaml';
-import { Preview } from '../types/preview';
-import { Results } from '../types/results';
+import { Preview } from './previewTypes';
+import { Results } from '../../types/results';
 import { findResult } from './object';
 
 /**

@@ -4,7 +4,7 @@ import StlPreview from './StlPreview';
 import {
   removeGlobalErrorTracking,
   setupGlobalErrorTracking,
-} from '../utils/analytics';
+} from '../../utils/analytics';
 
 const stl = `solid test
   facet normal 0 0 1

@@ -2,7 +2,7 @@ import styled, { keyframes } from 'styled-components';
 import { theme } from '../theme/theme';
 import { trackEvent } from '../utils/analytics';
 import { downloadBlob } from '../utils/download';
-import { Preview } from '../types/preview';
+import { Preview } from '../features/preview';
 import InfoPopover from './InfoPopover';
 
 const spin = keyframes`
