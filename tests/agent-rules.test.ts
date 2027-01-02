@@ -83,6 +83,7 @@ const STATIC_AGENT_AND_CONTRIBUTOR_DOCS = [
 const agentAndContributorDocs = (): string[] => [
   ...new Set([
     ...STATIC_AGENT_AND_CONTRIBUTOR_DOCS,
+    ...listedFiles('docs/internals').filter((f) => f.endsWith('.md')),
     ...listedFiles('.agents/skills/verify-ergogen-gui/features').filter((f) =>
       f.endsWith('.md')
     ),
@@ -255,6 +256,17 @@ describe('repository rules from AGENTS.md and DEVELOPMENT.md', () => {
 
     expect(Object.keys(actual).sort()).toEqual(['kicanvas.js', 'openjscad.js']);
     expect(actual).toEqual(recorded);
+  });
+
+  it('checks every docs/internals/*.md page for commands and repository paths', () => {
+    const internalsDocs = listedFiles('docs/internals').filter((file) =>
+      file.endsWith('.md')
+    );
+
+    const checkedDocs = agentAndContributorDocs();
+
+    expect(internalsDocs).not.toEqual([]);
+    expect(checkedDocs).toEqual(expect.arrayContaining(internalsDocs));
   });
 
   it('references only real package.json scripts in pnpm commands across agent and contributor docs', () => {
