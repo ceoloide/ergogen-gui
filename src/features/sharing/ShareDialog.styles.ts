@@ -1,5 +1,5 @@
 import styled from 'styled-components';
-import { theme } from '../theme/theme';
+import { theme } from '../../theme/theme';
 
 export const Overlay = styled.div`
   position: fixed;

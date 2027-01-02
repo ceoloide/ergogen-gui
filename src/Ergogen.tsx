@@ -31,7 +31,7 @@ import type { PwaState } from './App';
 import { classifyInjectionType, trackEvent } from './utils/analytics';
 import { downloadBlob } from './utils/download';
 import { reportRejection } from './utils/reportRejection';
-import ShareDialog from './molecules/ShareDialog';
+import { ShareDialog } from './features/sharing';
 import { createZip } from './utils/zip';
 import ErgogenSettings from './ErgogenSettings';
 import {

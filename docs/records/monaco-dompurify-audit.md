@@ -259,7 +259,7 @@ against the languages active in `ergogen-gui`:
   - Remaining internal UI widgets (`button.js` labels, editor message banners)
     pass static or escaped internal strings.
 - **External inputs (URL share links and GitHub imports):**
-  [src/utils/share.ts](../../src/utils/share.ts) decodes lz-string hash
+  [src/utils/share.ts](../../src/features/sharing/share.ts) decodes lz-string hash
   fragments with `JSON.parse` and validates shallow fields (`config` string and
   `injections` `[type, name, content]` string tuples) without recursive object
   merging. Shared configs load into `ConfigEditor` (`yaml`, where URLs or

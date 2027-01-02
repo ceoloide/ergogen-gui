@@ -32,6 +32,19 @@ const LAYER_ORDER = [
 
 const LAYER_EXCEPTIONS = [];
 
+// src/ moves into these folders one feature at a time. Until the last move,
+// these zones apply beside LAYER_ORDER. They do not check the order of the
+// features, which scripts/codemods/layout.mts has.
+const FEATURE_FOLDER_ZONES = [
+  ['shared', 'features'],
+  ['shared', 'app'],
+  ['features', 'app'],
+].map(([folder, laterFolder]) => ({
+  target: `src/${folder}`,
+  from: `src/${laterFolder}`,
+  message: `src/${folder} must not import src/${laterFolder}. src/app imports from src/features, and both import from src/shared. Move what both need to the earlier folder.`,
+}));
+
 const LOCAL_STORAGE_MESSAGE =
   'Only src/storage reads and writes localStorage. Use readJson and writeJson from src/storage/browserStorage.ts, with a key from src/storage/keys.ts.';
 
@@ -82,7 +95,13 @@ function layerOrderRule(exceptions) {
       };
     })
   );
-  return ['error', { basePath: import.meta.dirname, zones }];
+  return [
+    'error',
+    {
+      basePath: import.meta.dirname,
+      zones: [...zones, ...FEATURE_FOLDER_ZONES],
+    },
+  ];
 }
 
 export default tseslint.config(

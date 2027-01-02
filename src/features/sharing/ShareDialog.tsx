@@ -2,21 +2,21 @@ import React, { useCallback, useEffect, useState, useRef } from 'react';
 import {
   createShareableUri,
   extractUsedInjectionsFromCanonical,
-} from '../utils/share';
-import { isValidInjection } from '../utils/injections';
-import type { Results } from '../types/results';
+} from './share';
+import { isValidInjection } from '../../utils/injections';
+import type { Results } from '../../types/results';
 import type {
   WorkerRequest,
   WorkerResponse,
-} from '../workers/ergogen.worker.types';
+} from '../../workers/ergogen.worker.types';
 import {
   createWorkerClient,
   WorkerRequestError,
-} from '../workers/workerClient';
-import { createErgogenWorker } from '../workers/workerFactory';
-import { trackError, trackEvent } from '../utils/analytics';
-import { logger } from '../utils/logger';
-import { useTransientFlag } from '../utils/timers';
+} from '../../workers/workerClient';
+import { createErgogenWorker } from '../../workers/workerFactory';
+import { trackError, trackEvent } from '../../utils/analytics';
+import { logger } from '../../utils/logger';
+import { useTransientFlag } from '../../utils/timers';
 import {
   Badge,
   ButtonWrapper,

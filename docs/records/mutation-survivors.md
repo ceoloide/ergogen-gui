@@ -1,7 +1,7 @@
 # Undetected mutants
 
-`pnpm test:mutation` runs Stryker on `share.ts`, `zip.ts`, `injections.ts`, and
-`configAnalyzer.ts` in `src/utils/`, as
+`pnpm test:mutation` runs Stryker on `src/features/sharing/share.ts`, and on
+`zip.ts`, `injections.ts`, and `configAnalyzer.ts` in `src/utils/`, as
 [Mutation testing in DEVELOPMENT.md](../../DEVELOPMENT.md#mutation-testing)
 describes. This file names each mutant that no unit test detects, under the
 reason why it stays undetected. The mutant behaves like the original code, it
@@ -67,12 +67,12 @@ nothing. `filterInjectionsForSharing` returns an empty list for an empty list,
 and `encodeConfig` leaves an empty injection list out of the link. The test
 `leaves an empty injection list out of the link` checks the last rule.
 
-- `src/utils/share.ts:220:34-220:55` ConditionalExpression `true`
-- `src/utils/share.ts:220:34-220:55` EqualityOperator `injections.length >= 0`
-- `src/utils/share.ts:227:5-227:54` ConditionalExpression `true`
-- `src/utils/share.ts:227:26-227:54` ConditionalExpression `true`
-- `src/utils/share.ts:227:26-227:54` EqualityOperator `injectionsToShare.length >= 0`
-- `src/utils/share.ts:380:22-380:45` ConditionalExpression `false`
+- `src/features/sharing/share.ts:220:34-220:55` ConditionalExpression `true`
+- `src/features/sharing/share.ts:220:34-220:55` EqualityOperator `injections.length >= 0`
+- `src/features/sharing/share.ts:227:5-227:54` ConditionalExpression `true`
+- `src/features/sharing/share.ts:227:26-227:54` ConditionalExpression `true`
+- `src/features/sharing/share.ts:227:26-227:54` EqualityOperator `injectionsToShare.length >= 0`
+- `src/features/sharing/share.ts:380:22-380:45` ConditionalExpression `false`
 - `src/utils/zip.ts:186:21-186:42` ConditionalExpression `true`
 - `src/utils/zip.ts:186:21-186:42` EqualityOperator `injections.length >= 0`
 
@@ -91,7 +91,7 @@ names. Without the check for a missing name, `filterInjectionsForSharing` looks
 up `undefined` in one of these sets and does not find it, so it still leaves the
 injection out.
 
-- `src/utils/share.ts:387:7-387:25` ConditionalExpression `true`
+- `src/features/sharing/share.ts:387:7-387:25` ConditionalExpression `true`
 
 ### The date of an ISO timestamp has no colon or period
 
@@ -108,8 +108,8 @@ its value is not `undefined`. An object from `JSON.parse` has no `undefined`
 value and inherits no `injections` key, so each check alone gives the same
 result.
 
-- `src/utils/share.ts:138:7-139:47` LogicalOperator `'injections' in shareableConfig || shareableConfig.injections !== undefined`
-- `src/utils/share.ts:139:7-139:47` ConditionalExpression `true`
+- `src/features/sharing/share.ts:138:7-139:47` LogicalOperator `'injections' in shareableConfig || shareableConfig.injections !== undefined`
+- `src/features/sharing/share.ts:139:7-139:47` ConditionalExpression `true`
 
 ### The hash of a URL is empty or longer than one character
 
@@ -117,9 +117,9 @@ result.
 empty one. Otherwise it is `#` followed by the fragment. It is never `#` alone,
 so `hash.length <= 1` is true only when `!hash` is true.
 
-- `src/utils/share.ts:243:7-243:32` LogicalOperator `!hash && hash.length <= 1`
-- `src/utils/share.ts:243:16-243:32` ConditionalExpression `false`
-- `src/utils/share.ts:243:16-243:32` EqualityOperator `hash.length < 1`
+- `src/features/sharing/share.ts:243:7-243:32` LogicalOperator `!hash && hash.length <= 1`
+- `src/features/sharing/share.ts:243:16-243:32` ConditionalExpression `false`
+- `src/features/sharing/share.ts:243:16-243:32` EqualityOperator `hash.length < 1`
 
 ### A string, number, or boolean has nothing for the next check to keep
 
@@ -139,12 +139,12 @@ zone name equals it, because zone names are strings.
 - `src/utils/configAnalyzer.ts:156:14-156:36` ConditionalExpression `false`
 - `src/utils/configAnalyzer.ts:158:16-158:40` ConditionalExpression `false`
 - `src/utils/configAnalyzer.ts:164:7-164:31` ConditionalExpression `true`
-- `src/utils/share.ts:311:21-311:50` ConditionalExpression `false`
-- `src/utils/share.ts:318:31-318:71` ConditionalExpression `true`
-- `src/utils/share.ts:320:19-320:42` ConditionalExpression `false`
-- `src/utils/share.ts:328:29-328:63` ConditionalExpression `true`
-- `src/utils/share.ts:344:5-344:49` ConditionalExpression `true`
-- `src/utils/share.ts:347:28-347:60` ConditionalExpression `false`
+- `src/features/sharing/share.ts:311:21-311:50` ConditionalExpression `false`
+- `src/features/sharing/share.ts:318:31-318:71` ConditionalExpression `true`
+- `src/features/sharing/share.ts:320:19-320:42` ConditionalExpression `false`
+- `src/features/sharing/share.ts:328:29-328:63` ConditionalExpression `true`
+- `src/features/sharing/share.ts:344:5-344:49` ConditionalExpression `true`
+- `src/features/sharing/share.ts:347:28-347:60` ConditionalExpression `false`
 
 ### Callers of checkForInjectionConflict read only hasConflict
 
@@ -238,25 +238,25 @@ These mutants change only the text or the data of a `logger.error` or
 and no code reads the console.
 
 - `src/utils/injections.ts:165:9-165:82` StringLiteral `""`
-- `src/utils/share.ts:71:20-71:79` StringLiteral `""`
-- `src/utils/share.ts:84:20-84:77` StringLiteral `""`
-- `src/utils/share.ts:84:79-88:8` ObjectLiteral `{}`
-- `src/utils/share.ts:87:30-87:60` MethodExpression `decompressed`
-- `src/utils/share.ts:104:7-111:10` CallExpression `;`
-- `src/utils/share.ts:104:20-104:72` StringLiteral `""`
-- `src/utils/share.ts:104:74-111:8` ObjectLiteral `{}`
-- `src/utils/share.ts:106:20-106:78` ConditionalExpression `false`
-- `src/utils/share.ts:106:20-106:78` ConditionalExpression `true`
-- `src/utils/share.ts:106:48-106:56` StringLiteral `""`
-- `src/utils/share.ts:106:60-106:68` StringLiteral `""`
-- `src/utils/share.ts:108:11-108:69` ConditionalExpression `false`
-- `src/utils/share.ts:108:39-108:47` StringLiteral `""`
-- `src/utils/share.ts:108:51-108:59` StringLiteral `""`
-- `src/utils/share.ts:110:15-110:20` StringLiteral `""`
-- `src/utils/share.ts:152:22-152:78` StringLiteral `""`
-- `src/utils/share.ts:152:80-155:10` ObjectLiteral `{}`
-- `src/utils/share.ts:174:18-174:74` StringLiteral `""`
-- `src/utils/share.ts:174:76-178:6` ObjectLiteral `{}`
+- `src/features/sharing/share.ts:71:20-71:79` StringLiteral `""`
+- `src/features/sharing/share.ts:84:20-84:77` StringLiteral `""`
+- `src/features/sharing/share.ts:84:79-88:8` ObjectLiteral `{}`
+- `src/features/sharing/share.ts:87:30-87:60` MethodExpression `decompressed`
+- `src/features/sharing/share.ts:104:7-111:10` CallExpression `;`
+- `src/features/sharing/share.ts:104:20-104:72` StringLiteral `""`
+- `src/features/sharing/share.ts:104:74-111:8` ObjectLiteral `{}`
+- `src/features/sharing/share.ts:106:20-106:78` ConditionalExpression `false`
+- `src/features/sharing/share.ts:106:20-106:78` ConditionalExpression `true`
+- `src/features/sharing/share.ts:106:48-106:56` StringLiteral `""`
+- `src/features/sharing/share.ts:106:60-106:68` StringLiteral `""`
+- `src/features/sharing/share.ts:108:11-108:69` ConditionalExpression `false`
+- `src/features/sharing/share.ts:108:39-108:47` StringLiteral `""`
+- `src/features/sharing/share.ts:108:51-108:59` StringLiteral `""`
+- `src/features/sharing/share.ts:110:15-110:20` StringLiteral `""`
+- `src/features/sharing/share.ts:152:22-152:78` StringLiteral `""`
+- `src/features/sharing/share.ts:152:80-155:10` ObjectLiteral `{}`
+- `src/features/sharing/share.ts:174:18-174:74` StringLiteral `""`
+- `src/features/sharing/share.ts:174:76-178:6` ObjectLiteral `{}`
 
 ### The debug log
 
@@ -266,10 +266,10 @@ logs are on. The test
 `decodes a link without injections when the page URL has ?debug` checks that
 the log appears with the decoded link and does not stop the link from loading.
 
-- `src/utils/share.ts:167:22-167:62` ConditionalExpression `false`
-- `src/utils/share.ts:167:22-167:62` ConditionalExpression `true`
-- `src/utils/share.ts:167:22-167:62` EqualityOperator `shareableConfig.injections === undefined`
-- `src/utils/share.ts:168:24-168:63` LogicalOperator `shareableConfig.injections?.length && 0`
+- `src/features/sharing/share.ts:167:22-167:62` ConditionalExpression `false`
+- `src/features/sharing/share.ts:167:22-167:62` ConditionalExpression `true`
+- `src/features/sharing/share.ts:167:22-167:62` EqualityOperator `shareableConfig.injections === undefined`
+- `src/features/sharing/share.ts:168:24-168:63` LogicalOperator `shareableConfig.injections?.length && 0`
 
 ## Unreachable mutants
 
