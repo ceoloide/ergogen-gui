@@ -9,17 +9,29 @@ import jsxA11y from 'eslint-plugin-jsx-a11y';
 import importPlugin from 'eslint-plugin-import';
 import { ergogenPlugin } from './scripts/eslint/ergogen-rules.mjs';
 
-// These zones do not check the order of the features, which
-// scripts/codemods/layout.mts has.
-const FEATURE_FOLDER_ZONES = [
-  ['shared', 'features'],
-  ['shared', 'app'],
-  ['features', 'app'],
-].map(([folder, laterFolder]) => ({
-  target: `src/${folder}`,
-  from: `src/${laterFolder}`,
-  message: `src/${folder} must not import src/${laterFolder}. src/app imports from src/features, and both import from src/shared. Move what both need to the earlier folder.`,
-}));
+const PURE_LIB_MESSAGE =
+  'src/shared/lib holds pure helpers, which import only other files of src/shared/lib and the types of the autorouter. Pass in what the helper needs, or move the code to another folder of src/shared or to a feature.';
+
+// ergogen/feature-imports checks the order of the features and their entries.
+const FOLDER_ZONES = [
+  ...[
+    ['shared', 'features'],
+    ['shared', 'app'],
+    ['examples', 'features'],
+    ['examples', 'app'],
+    ['features', 'app'],
+  ].map(([folder, laterFolder]) => ({
+    target: `src/${folder}`,
+    from: `src/${laterFolder}`,
+    message: `src/${folder} must not import src/${laterFolder}. src/app imports from src/features, and both import from src/shared and src/examples. Move what both need to the earlier folder.`,
+  })),
+  {
+    target: 'src/shared/lib',
+    from: 'src',
+    except: ['shared/lib'],
+    message: PURE_LIB_MESSAGE,
+  },
+];
 
 const LOCAL_STORAGE_MESSAGE =
   'Only src/shared/storage reads and writes localStorage. Use readJson and writeJson from src/shared/storage/browserStorage.ts, with a key from src/shared/storage/keys.ts.';
@@ -51,6 +63,13 @@ const RESTRICTED_TIMERS = ['setTimeout', 'setInterval'].map((name) => ({
 const RESTRICTED_TIMER_PROPERTIES = RESTRICTED_TIMERS.map(
   ({ name, message }) => ({ property: name, message })
 );
+
+const RESTRICTED_AUTOROUTER = {
+  group: ['@ceoloide/ergogen-autorouter', '@ceoloide/ergogen-autorouter/*'],
+  allowTypeImports: true,
+  message:
+    'Only src/features/autorouting/autorouter.worker.ts imports the autorouter. Use `import type` here, or route the board with createAutorouter from src/features/autorouting/autorouter.ts.',
+};
 
 export default tseslint.config(
   {
@@ -183,8 +202,9 @@ export default tseslint.config(
       'jsx-a11y/control-has-associated-label': 'error',
       'import/no-restricted-paths': [
         'error',
-        { basePath: import.meta.dirname, zones: FEATURE_FOLDER_ZONES },
+        { basePath: import.meta.dirname, zones: FOLDER_ZONES },
       ],
+      'ergogen/feature-imports': 'error',
       'ergogen/no-css-imports': 'error',
       'ergogen/no-hardcoded-hex-colors': 'error',
       'ergogen/no-set-state-action-types': 'error',
@@ -215,7 +235,10 @@ export default tseslint.config(
       'src/features/offline/useServiceWorkerUpdate.test.ts',
       'src/features/welcome/Welcome.test.tsx',
     ],
-    rules: { 'import/no-restricted-paths': 'off' },
+    rules: {
+      'import/no-restricted-paths': 'off',
+      'ergogen/feature-imports': 'off',
+    },
   },
   {
     // Theme definitions, example configs, and vendored SVG brand marks define
@@ -372,19 +395,40 @@ export default tseslint.config(
     rules: {
       '@typescript-eslint/no-restricted-imports': [
         'error',
+        { patterns: [RESTRICTED_AUTOROUTER] },
+      ],
+    },
+  },
+  {
+    // FOLDER_ZONES rejects the other folders of src/. These rules reject
+    // packages, the globals of the page, and import(), which the rule for
+    // packages does not read. These options replace those above, so they repeat
+    // the other names.
+    files: ['src/shared/lib/**/*.{ts,tsx}'],
+    ignores: ['src/**/*.test.{ts,tsx}'],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
         {
           patterns: [
+            RESTRICTED_AUTOROUTER,
             {
-              group: [
-                '@ceoloide/ergogen-autorouter',
-                '@ceoloide/ergogen-autorouter/*',
-              ],
-              allowTypeImports: true,
-              message:
-                'Only src/features/autorouting/autorouter.worker.ts imports the autorouter. Use `import type` here, or route the board with createAutorouter from src/features/autorouting/autorouter.ts.',
+              regex: '^(?!@ceoloide/ergogen-autorouter(/|$))[^.]',
+              message: PURE_LIB_MESSAGE,
             },
           ],
         },
+      ],
+      'no-restricted-syntax': [
+        'error',
+        { selector: 'ImportExpression', message: PURE_LIB_MESSAGE },
+      ],
+      'no-restricted-globals': [
+        'error',
+        { name: 'localStorage', message: LOCAL_STORAGE_MESSAGE },
+        ...RESTRICTED_TIMERS,
+        { name: 'window', message: PURE_LIB_MESSAGE },
+        { name: 'document', message: PURE_LIB_MESSAGE },
       ],
     },
   },

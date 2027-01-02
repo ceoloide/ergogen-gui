@@ -863,6 +863,7 @@ describe('planStages', () => {
     ['.gitignore', ['format:check', 'test:unit']],
     ['src/.editorconfig', ['format:check', 'test:unit']],
     ['eslint.config.mjs', ['lint', 'test:unit']],
+    ['scripts/codemods/layout.mts', ['lint', 'test:unit']],
     ['vitest.config.mts', ['test:unit']],
     ['vite.config.mts', ['test:unit']],
     ['tsconfig.json', ['lint', 'test:unit']],

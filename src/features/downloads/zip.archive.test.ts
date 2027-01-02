@@ -1,5 +1,7 @@
 // @vitest-environment node
 import JSZip from 'jszip';
+import * as featureFlags from '../../shared/platform/featureFlags';
+import { parseZipArchive } from '../local-files/ergogenBundleLoader';
 import { addResultsToZip, getUniqueName, writeInjections } from './zip';
 
 // JSZip lists each folder as an entry of its own, with a trailing slash, so an
@@ -158,6 +160,37 @@ describe('archive entries', () => {
 
     // Assert
     expect(entries(zip)).toEqual(['footprints/', 'footprints/switches/']);
+  });
+
+  it('reads back the SVG and JavaScript outlines of an archive that the app wrote', async () => {
+    // Arrange: parseZipArchive skips outlines when the engine is too old.
+    vi.spyOn(featureFlags, 'isFeatureEnabled').mockReturnValue(true);
+    const frame = '<svg><path d="M 0 0 L 1 0 L 1 1 Z" /></svg>';
+    const bracket = "module.exports = require('../svg').outline([])";
+    const zip = new JSZip();
+    zip.file('config.yaml', 'points: {}');
+    writeInjections(zip, [
+      ['outline', 'shapes/frame', frame],
+      ['outline', 'bracket', bracket],
+    ]);
+    const arrayBuffer = await zip.generateAsync({ type: 'arraybuffer' });
+
+    // Act
+    const result = await parseZipArchive(arrayBuffer);
+
+    // Assert
+    expect(Object.keys(zip.files)).toEqual(
+      expect.arrayContaining([
+        'outlines/shapes/frame.svg',
+        'outlines/bracket.js',
+      ])
+    );
+    expect(
+      [...result.injections].sort((a, b) => a.name.localeCompare(b.name))
+    ).toEqual([
+      { type: 'outline', name: 'bracket', content: bracket },
+      { type: 'outline', name: 'shapes/frame', content: frame },
+    ]);
   });
 });
 

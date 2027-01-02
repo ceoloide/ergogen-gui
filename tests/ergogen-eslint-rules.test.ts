@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ESLint, type Linter } from 'eslint';
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -634,10 +634,10 @@ describe('custom Ergogen ESLint rules', () => {
     expect(wrapper).not.toContain('no-restricted-imports');
   });
 
-  it('keeps src/shared below src/features, and src/features below src/app', async () => {
+  it('keeps src/shared/lib pure, src/shared and src/examples below src/features, and src/features below src/app', async () => {
     // The rule skips an import that leads to no file. So lint a folder that has
     // a file for each import, with the same zones.
-    const folders = ['shared', 'features', 'app'];
+    const folders = ['shared/lib', 'shared/ui', 'examples', 'features', 'app'];
     const config: Linter.Config = await eslint.calculateConfigForFile(
       join(root, 'src/shared/platform/platform.ts')
     );
@@ -671,7 +671,7 @@ describe('custom Ergogen ESLint rules', () => {
       for (const importer of folders) {
         for (const imported of folders) {
           const [result] = await copyEslint.lintText(
-            `import '../../${imported}/part';\n`,
+            `import '${relative(join('src', importer, 'part'), join('src', imported, 'part'))}';\n`,
             { filePath: join(copy, 'src', importer, 'part/index.ts') }
           );
           if (defined(result, 'a lint result').errorCount > 0) {
@@ -681,13 +681,60 @@ describe('custom Ergogen ESLint rules', () => {
       }
 
       expect(rejected).toEqual([
-        'shared -> features',
-        'shared -> app',
+        'shared/lib -> shared/ui',
+        'shared/lib -> examples',
+        'shared/lib -> features',
+        'shared/lib -> app',
+        'shared/ui -> features',
+        'shared/ui -> app',
+        'examples -> features',
+        'examples -> app',
         'features -> app',
       ]);
     } finally {
       rmSync(copy, { recursive: true });
     }
+  });
+
+  it.each([
+    ["import 'react';", '@typescript-eslint/no-restricted-imports'],
+    [
+      "import type { FC } from 'react';\nexport type A = FC;",
+      '@typescript-eslint/no-restricted-imports',
+    ],
+    [
+      "export { createPortal } from 'react-dom';",
+      '@typescript-eslint/no-restricted-imports',
+    ],
+    ["import 'styled-components';", '@typescript-eslint/no-restricted-imports'],
+    [
+      "import '@ceoloide/ergogen-autorouter';",
+      '@typescript-eslint/no-restricted-imports',
+    ],
+    ["export const a = () => import('react');", 'no-restricted-syntax'],
+    ["import '../platform/logger';", 'import/no-restricted-paths'],
+    ["import '../ui/Logo';", 'import/no-restricted-paths'],
+    ['export const a = window.innerWidth;', 'no-restricted-globals'],
+    ['export const a = document.title;', 'no-restricted-globals'],
+    ["localStorage.getItem('key');", 'no-restricted-globals'],
+    ['setTimeout(() => {}, 1);', 'no-restricted-globals'],
+  ])('rejects in src/shared/lib: %s', async (code, rule) => {
+    const ruleIds = await lintRuleIds(code, 'src/shared/lib/svgOutline.ts');
+
+    expect(ruleIds).toEqual([rule]);
+  });
+
+  it('accepts in src/shared/lib its own files and the types of the autorouter', async () => {
+    const ruleIds = await lintRuleIds(
+      [
+        "import type { RuleOptions } from '@ceoloide/ergogen-autorouter';",
+        "export { isValidInjection } from './injections';",
+        'export type Rules = RuleOptions;',
+      ].join('\n'),
+      'src/shared/lib/svgOutline.ts'
+    );
+
+    expect(ruleIds).toEqual([]);
   });
 
   it('rejects unhandled promises and incomplete switches in src/', async () => {
@@ -843,14 +890,13 @@ describe('custom Ergogen ESLint rules', () => {
 }, 30_000);
 
 describe('ergogen/feature-imports', () => {
-  // eslint.config.mjs does not enable the rule yet. No other rule runs, so no
-  // file needs types, and a path may name a file that does not exist.
+  // eslint.config.mjs enables the rule. No other rule runs, so no file needs
+  // types, and a path may name a file that does not exist.
   const eslint = new ESLint({
     cwd: root,
     overrideConfig: {
       files: ['src/**/*.{ts,tsx}'],
       languageOptions: { parserOptions: { projectService: false } },
-      rules: { 'ergogen/feature-imports': 'error' },
     },
     ruleFilter: ({ ruleId }) => ruleId === 'ergogen/feature-imports',
   });

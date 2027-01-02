@@ -321,6 +321,11 @@ const fullRunTriggers = {
       because: 'eslint.config.mjs loads custom rules from it for every file',
     },
     {
+      pattern: 'scripts/codemods/layout.mts',
+      because:
+        'the ESLint rule ergogen/feature-imports reads the order of the features from it',
+    },
+    {
       pattern: 'tsconfig.json',
       because: 'the ESLint rules that read types use it for every file in src',
     },
