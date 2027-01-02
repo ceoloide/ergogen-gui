@@ -1,16 +1,17 @@
 # Development guide
 
 This file indexes how Ergogen GUI works and how to change it safely; detailed
-topic pages live in `docs/internals/`. Read [README.md](README.md) for
+topic pages live in `docs/internals/*.md`. Read [README.md](README.md) for
 installation, local development, and self-hosting, and [AGENTS.md](AGENTS.md)
 for the rules that apply to every change.
 [docs/rule-checks.md](docs/rule-checks.md) names the checks for each rule (the
 [context-window ablation record](docs/records/context-window-ablation.md)
 documents which agent-facing prose was replaced with executable checks and
 which rules earn their context window). Track future work in
-[GitHub issues](https://github.com/ceoloide/ergogen-gui/issues), not in this
-file. Put records of past events, measurements, and the reasons behind these
-rules in [docs/records/](docs/records/), and link to them from here. See
+[GitHub issues](https://github.com/ceoloide/ergogen-gui/issues), not here. Put
+records of past events, measurements, and the reasons behind these rules in
+[docs/records/](docs/records/), and link to them from the relevant
+`docs/internals/*.md` page. See
 [docs/state-machines.md](docs/state-machines.md) for the app's explicit and
 implicit state machines, invariants, and transition tables.
 
@@ -32,7 +33,7 @@ Topic pages:
   preparation, community footprints, engine experiments, deployment engine,
   and `llms.txt`.
 - [Analytics and privacy](docs/internals/analytics.md) — consent, data
-  minimization, event rules, and GA4 property setup.
+  minimization, event catalog, and GA4 property setup.
 - [CI, releases, and repository workflows](docs/internals/ci-and-releases.md) —
   GitHub Actions, releases and rollback, PR evidence, branch rules,
   Dependabot, PR previews, commit messages, versioning, and changelog.

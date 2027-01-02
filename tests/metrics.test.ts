@@ -80,6 +80,9 @@ const files = [
   ),
   file('e2e/nested/other.spec.ts', "test('d', () => {});\n"),
   file('DEVELOPMENT.md', '# Development\n\nÄ\n'),
+  file('docs/internals/architecture.md', '# Arch\n\nBody\n'),
+  file('docs/internals/notes.txt', 'ignored non-markdown\n'),
+  file('docs/records/background.md', 'ignored record\n'),
 ];
 
 describe('pattern counts', () => {
@@ -107,8 +110,8 @@ describe('pattern counts', () => {
       browser_tests: 2,
       browser_specs: 1,
       layer_inversions: 2,
-      development_md_lines: 3,
-      development_md_bytes: 18,
+      development_md_lines: 6,
+      development_md_bytes: 31,
     });
   });
 

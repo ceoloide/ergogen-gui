@@ -56,7 +56,14 @@ export interface SourceFile {
 }
 
 /** The only paths that a count reads. */
-const scannedPaths = ['src', 'e2e', 'tests', 'scripts', 'DEVELOPMENT.md'];
+const scannedPaths = [
+  'src',
+  'e2e',
+  'tests',
+  'scripts',
+  'DEVELOPMENT.md',
+  'docs/internals',
+];
 
 const lines = (file: SourceFile) => file.text.split('\n');
 
@@ -112,6 +119,11 @@ function selectFiles(files: readonly SourceFile[]) {
       'src/examples'
     ),
     file: (path: string) => files.filter((file) => file.path === path),
+    developmentDocs: files.filter(
+      ({ path }) =>
+        path === 'DEVELOPMENT.md' ||
+        (path.startsWith('docs/internals/') && path.endsWith('.md'))
+    ),
     unitAndBrowserTests: inside('src', 'e2e').filter(({ path }) =>
       /\.(test\.tsx?|spec\.ts)$/.test(path)
     ),
@@ -286,12 +298,12 @@ export const countDefinitions = {
       layerImports(sets, 'src/features', 'app'),
   },
   development_md_lines: {
-    description: 'Lines in DEVELOPMENT.md',
-    count: ({ file }) => newlines(file('DEVELOPMENT.md')),
+    description: 'Lines in DEVELOPMENT.md and docs/internals/*.md',
+    count: ({ developmentDocs }) => newlines(developmentDocs),
   },
   development_md_bytes: {
-    description: 'Bytes in DEVELOPMENT.md',
-    count: ({ file }) => sum(file('DEVELOPMENT.md'), ({ bytes }) => bytes),
+    description: 'Bytes in DEVELOPMENT.md and docs/internals/*.md',
+    count: ({ developmentDocs }) => sum(developmentDocs, ({ bytes }) => bytes),
   },
 } as const satisfies Record<string, CountDefinition>;
 
