@@ -1,4 +1,4 @@
-const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/PcbPreview-DZ2WuzfO.js","assets/rolldown-runtime-9C0vUP4u.js","assets/vendor-kiakkPm6.js","assets/StlPreview-Dihf4aOe.js","assets/three-tr8YP5nt.js"])))=>i.map(i=>d[i]);
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/PcbPreview-DZ2WuzfO.js","assets/rolldown-runtime-9C0vUP4u.js","assets/vendor-kiakkPm6.js","assets/StlPreview-9XsS03-7.js","assets/three-tr8YP5nt.js"])))=>i.map(i=>d[i]);
 import{i as e}from"./rolldown-runtime-9C0vUP4u.js";import{A as i,C as t,D as a,E as n,F as r,I as o,M as s,N as c,O as l,P as u,R as d,S as f,T as p,_ as m,b as h,f as g,g as _,h as v,j as y,k as b,m as x,p as S,v as C,w,x as T,y as E}from"./vendor-kiakkPm6.js";import{t as D}from"./js-yaml-CSDpS7SG.js";import{t as ee}from"./jszip-CoA1kNXB.js";(function(){let e=document.createElement(`link`).relList;if(e&&e.supports&&e.supports(`modulepreload`))return;for(let e of document.querySelectorAll(`link[rel="modulepreload"]`))t(e);new MutationObserver(e=>{for(let n of e)if(n.type===`childList`)for(let e of n.addedNodes)e.tagName===`LINK`&&e.rel===`modulepreload`&&t(e)}).observe(document,{childList:!0,subtree:!0});function t(e){var t;if(e.ep)return;e.ep=!0;let n=(t={},e.integrity&&(t.integrity=e.integrity),e.referrerPolicy&&(t.referrerPolicy=e.referrerPolicy),t.credentials=e.crossOrigin===`use-credentials`?`include`:e.crossOrigin===`anonymous`?`omit`:`same-origin`,t);fetch(e.href,n).catch(()=>{})}})();var O=e(d()),te=e(r()),k=`const svg = require('../svg');
 
 module.exports = svg.outline([
@@ -11,7 +11,7 @@ module.exports = svg.outline([
   overflow: hidden;
   margin-left: 0.5rem;
 `,j={colors:{accent:`#28a745`,accentDark:`#1e8e1e`,accentDarker:`#1e7e34`,accentSecondary:`#239923`,background:`#222222`,backgroundLight:`#2a2a2a`,backgroundLighter:`#333333`,border:`#3f3f3f`,borderLight:`#c1c1c1`,text:`#ffffff`,textDark:`#ccc`,textDarker:`#aaa`,textDarkest:`#666`,error:`#ff6d6d`,errorDark:`#a31111`,warning:`hsl(45, 100%, 90%)`,warningDark:`hsl(32, 79%, 40%)`,warningIcon:`hsl(45, 100%, 55%)`,info:`hsl(206, 94%, 92%)`,infoDark:`hsl(206, 100%, 30%)`,success:`hsl(120, 73%, 92%)`,successDark:`hsl(120, 50%, 35%)`,white:`#fff`,buttonHover:`#3f3f3f`,buttonSecondaryHover:`#676767`,badgeFootprint:`#007bff`,badgeOutline:`#e83e8c`,badgeTemplate:`#fd7e14`,resizeHandleTint:`#e6e1ff`},fonts:{body:`'Roboto', sans-serif`,code:`source-code-pro, Menlo, Monaco, Consolas, 'Courier New', monospace`},fontSizes:{xs:`0.4rem`,sm:`0.8rem`,base:`1rem`,lg:`1.2rem`,xl:`2.5rem`,iconSmall:`13px`,iconMedium:`16px`,iconLarge:`24px`,bodySmall:`13px`,bodyMedium:`1rem`,bodyLarge:`1.2rem`,h1:`2.5rem`,h2:`2rem`,h3:`1.5rem`},fontWeights:{regular:400,semiBold:600,bold:700},spacing:{buttonGap:`10px`},buttonSizes:{large:{padding:`1rem 2rem`,fontSize:`1rem`},medium:{padding:`0.7rem 1.4rem`,fontSize:`1rem`},small:{padding:`8px 12px`,fontSize:`0.8rem`},icon:{padding:`8px 12px`,fontSize:`0.4rem`}}},ae={GENERATION_WORKER_FAILED:{kind:`app`,message:`The generation worker failed to load or threw an uncaught error.`,fix:`Reload the page. If the error comes back, report it with this console output.`},STL_WORKER_FAILED:{kind:`app`,message:`The STL conversion worker failed to load or threw an uncaught error.`,fix:`Reload the page. If the error comes back, turn off STL Preview in the settings and report the error with this console output.`},STL_CONVERSION_FAILED:{kind:`app`,message:`The STL conversion worker could not convert a case.`,fix:`Check that the case has a closed outline and an extrusion. If it does, report the error with this console output.`},STL_PREVIEW_FAILED:{kind:`app`,message:`The 3D preview of a case failed to render.`,fix:`Check that the browser has WebGL turned on. If the error comes back, turn off STL Preview in the settings and report the error with this console output.`},GENERATION_WORKER_TIMEOUT:{kind:`app`,message:`The generation worker did not finish in time.`,fix:`Generate the configuration alone in the editor. If it finishes there, download fewer configurations at once.`},CONFIG_INVALID:{kind:`config`,message:`Ergogen could not generate the configuration.`,fix:`Correct the configuration as the error under the editor says, then generate again.`},INJECTION_INVALID:{kind:`config`,message:`A custom footprint or template could not be loaded.`,fix:`Correct or delete the custom footprint or template that the error names, then generate again.`},SHARE_LINK_INVALID:{kind:`config`,message:`The app could not read the configuration in a share link.`,fix:`Copy the whole link again, or ask its sender for a new one.`},SHARE_LINK_COPY_FAILED:{kind:`app`,message:`The browser did not let the app copy a share link.`,fix:`Select the link in the dialog and copy it by hand, or allow clipboard access for this site.`},REPOSITORY_LOAD_FAILED:{kind:`config`,message:`The app could not load a configuration from a repository.`,fix:`Check the address of the repository, that it is public, and that it holds an Ergogen configuration, then load it again.`},LOCAL_FILE_LOAD_FAILED:{kind:`config`,message:`The app could not load a configuration from a local file.`,fix:`Choose a YAML or JSON file, or a ZIP or EKB archive that holds a configuration, then load it again.`},AUTOROUTING_BOARD_INVALID:{kind:`config`,message:`The autorouter could not read a PCB or its extra rules.`,fix:`Set the template of the PCB to kicad8, and correct the extra rules in the settings as the message beside the PCB says.`},AUTOROUTING_FAILED:{kind:`app`,message:`The autorouter stopped before it routed a PCB.`,fix:`Reload the page and route the PCB again, with a longer time limit in the settings if it ran out of time. If the error comes back, report it with this console output.`},BULK_DOWNLOAD_FAILED:{kind:`app`,message:`The app could not create the archive of the configurations.`,fix:`Download fewer configurations at once. If the error comes back, report it with this console output.`},CONFIG_STORAGE_FAILED:{kind:`app`,message:`The app could not read or write the configurations in the browser storage.`,fix:`Allow this site to store data, and free space if the storage is full. Do not clear the data of this site, because that deletes the configurations.`},SERVICE_WORKER_FAILED:{kind:`app`,message:`The browser did not register the service worker, so the app does not work offline.`,fix:`Allow this site to store data, then reload the page. Private windows can block service workers.`},UNCLASSIFIED:{kind:`app`,message:`The app caught an error that has no diagnostic code.`,fix:`Report the error with this console output, so that a maintainer can give it a code.`}},oe=class extends Error{code;constructor(e,t){super(ae[e].message,t),this.name=`DiagnosticError`,this.code=e}},se=e=>e instanceof oe&&e.cause!==void 0?se(e.cause):e instanceof Error?e.message:String(e),ce=`https://github.com/ceoloide/ergogen-gui/blob/main/docs/diagnostics.md`,le=`.agents/skills/ergogen-gui-diagnostics/SKILL.md`,ue=(e,t,n)=>{let r=ae[e],i=e.toLowerCase();return[`${e}: ${r.message}`,...n===r.message?[]:[`Error: ${n}`],`Location: ${t}`,`Fix: ${r.fix}`,`Docs: ${ce}#${i}`,`Agents: ${le}#${i}`].join(`
-`)},de=(e,t,n)=>{try{return{ok:!0,value:n()}}catch(n){return{ok:!1,error:{kind:e,key:t,cause:n}}}},fe=e=>{if(!e.ok)throw e.error.cause;return e.value},pe=e=>de(`read`,e,()=>localStorage.getItem(e)),me=(e,t)=>de(`write`,e,()=>localStorage.setItem(e,t)),he=e=>de(`remove`,e,()=>localStorage.removeItem(e)),ge=(e,t)=>de(`parse`,e,()=>JSON.parse(t)),_e=e=>{let t=pe(e);return t.ok?t.value?ge(e,t.value):{ok:!0,value:void 0}:t},ve=(e,t)=>de(`write`,e,()=>localStorage.setItem(e,JSON.stringify(t))),ye=`ergogen:config`,be=`ergogen:multi-config`,xe=`LOCAL_STORAGE_CONFIG`,Se=`ergogen:deleted-config`,Ce=`ergogen:settings`,we=`ergogen:config:`,Te=`ergogen:consent:sendUsageMetrics`,Ee=`ergogen:injection`,et=`0.24.9`,tt=()=>{let e=typeof window<`u`?window.location?.search:typeof self<`u`?self.name:``;return new URLSearchParams(e).has(`debug`)},nt=()=>tt(),rt=()=>nt()?`?debug`:``,M={debug:(...e)=>{nt()&&console.debug(...e)},info:(...e)=>{nt()&&console.info(...e)},warn:(...e)=>console.warn(...e),error:(...e)=>console.error(...e)},it=e=>{let t=`v${C.version}`,n=C.version,r=typeof C.repository==`string`?C.repository:typeof C.repository==`object`&&C.repository!==null&&`url`in C.repository?C.repository.url:`https://github.com/ergogen/ergogen`,i=r.startsWith(`github:`)?r.replace(`github:`,`https://github.com/`):r.replace(/^git\+/,``).replace(/\.git$/,``);if(!e)return{label:t,url:i,displayText:n,isCustom:!1,isHash:!1,isTag:!1};if(e.includes(`@`)){let t=e.split(`@`),n=t[1]||e;return{label:e,url:e.startsWith(`ergogen@`)?`${i}/releases/tag/v${n}`:`https://www.npmjs.com/package/${t[0]}`,displayText:n,isCustom:!0,isHash:!1,isTag:!0}}let a=e.startsWith(`github:`)?e.slice(7):e,[o,s]=a.split(`#`),c=o===`ergogen/ergogen`,l=`https://github.com/${o}`;if(c){if(!s)return{label:`latest`,url:l,displayText:n,isCustom:!1,isHash:!1,isTag:!1};if(/^v\d+\.\d+\.\d+$/.test(s))return{label:s,url:`${l}/releases/tag/${s}`,displayText:s.slice(1),isCustom:!1,isHash:!1,isTag:!0};let e=s.length===40&&/^[0-9a-fA-F]{40}$/.test(s),r=e?t:s;return{label:s,url:e?`${l}/commit/${s}`:`${l}/tree/${s}`,displayText:r,isCustom:!0,isHash:e,isTag:!e}}if(!s)return{label:a,url:l,displayText:n,isCustom:!0,isHash:!1,isTag:!1};let u=s.length===40&&/^[0-9a-fA-F]{40}$/.test(s),d=u?t:s;return{label:a,url:u?`${l}/commit/${s}`:`${l}/tree/${s}`,displayText:d,isCustom:!0,isHash:u,isTag:!u}},at=e=>{if(!e||e===`undefined`||e===`null`)return`github:ergogen/ergogen#v${C.version}`;if(e.includes(`@`)){let t=e.split(`@`),n=t[1]||e,r=t[0];return`github:${r===`ergogen`?`ergogen/ergogen`:r}#v${n}`}let[t,n]=(e.startsWith(`github:`)?e.slice(7):e).split(`#`);return n?`github:${t}#${n}`:`github:${t}#v${C.version}`},ot=e=>{let t=e.replace(/^v/,``).match(/^(\d+)\.(\d+)\.(\d+)/);return t?[Number(t[1]),Number(t[2]),Number(t[3])]:null},st=(e,t)=>{let[n,r,i]=e,[a,o,s]=t;return n===a?r===o?i>=s:r>o:n>a},ct=e=>e.match(/(?:^|#|@|v)(\d+\.\d+\.\d+)/)?.[1]??null,lt=e=>{let[t]=(e.startsWith(`github:`)?e.slice(7):e).split(`#`);return!e.startsWith(`github:`)&&!e.includes(`/`)?!1:t!==`ergogen/ergogen`},ut=()=>{if(typeof window>`u`)return!1;let e=window.navigator;return typeof window.matchMedia==`function`&&window.matchMedia(`(display-mode: standalone)`).matches||e.standalone===!0},dt=e=>{if(typeof window>`u`)return!0;if(window.__FORCE_ANALYTICS__===!0||e&&e.startsWith(`G-TEST`))return!1;let t=window.location.hostname;return!!(t===`localhost`||t===`127.0.0.1`||t===`[::1]`||t.endsWith(`.localhost`))},ft=()=>{if(typeof document>`u`||!document.cookie)return;let e=document.cookie.split(`;`);for(let t of e){let e=t.indexOf(`=`),n=(e>-1?t.substring(0,e):t).trim();if(n.startsWith(`_ga`)){document.cookie=`${n}=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax;`;let e=window.location.hostname.split(`.`);for(;e.length>0;){let t=e.join(`.`);document.cookie=`${n}=; Path=/; Domain=.${t}; Expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax;`,document.cookie=`${n}=; Path=/; Domain=${t}; Expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax;`,e.shift()}}}},pt=()=>{if(typeof indexedDB<`u`)try{indexedDB.deleteDatabase(`workbox-background-sync`)}catch{}},mt=()=>{if(typeof window<`u`&&window.location)return`${window.location.origin&&window.location.origin!==`null`?window.location.origin:`${window.location.protocol||`https:`}//${window.location.hostname||`localhost`}`}${window.location.pathname||`/`}`},ht=()=>{if(typeof document>`u`||!document.referrer)return{};let e;try{e=new URL(document.referrer)}catch{return{}}return{page_referrer:e.origin===window.location.origin?`${e.origin}${e.pathname}`:document.referrer}},gt,_t=e=>{let t=_e(e);if(t.ok)return t.value;if(t.error.kind!==`parse`)throw t.error.cause},vt=()=>{if(_t(`ergogen:config:sendUsageMetrics`)===!1)return!0;let e=_t(Ce);return typeof e==`object`&&!!e&&`sendUsageMetrics`in e&&e.sendUsageMetrics===!1},yt=()=>{if(typeof window>`u`)return!1;if(gt!==void 0)return gt;try{let e=_t(Te);if(typeof e==`boolean`)return e;if(vt())return!1}catch{return!1}return!ut()},bt=e=>{gt=ve(`ergogen:consent:sendUsageMetrics`,e).ok?void 0:e},xt=!1,St=()=>{if(typeof window>`u`)return;let e=yt(),t=`G-46F2L343EK`,n=dt(t),r=document.getElementById(`gtag-script`);if(r||(xt=!1),e&&!n){delete window[`ga-disable-`+t];let e=window,n={send_page_view:!1,allow_google_signals:!1,allow_ad_personalization_signals:!1},i=()=>e.gtag?.(`set`,{page_location:mt(),...ht()});if(r)xt&&=(i(),e.gtag?.(`config`,t,{...n,...ht()}),!1);else{let r=document.createElement(`script`);r.async=!0,r.src=`https://www.googletagmanager.com/gtag/js?id=${t}`,r.id=`gtag-script`,document.head.appendChild(r);let a=e.dataLayer||[];e.dataLayer=a,e.gtag=function(){a.push(arguments)},e.gtag(`js`,new Date),i(),e.gtag(`config`,t,{...n,...ht()}),xt=!1}sn()}else window[`ga-disable-`+t]=!0,r&&(xt=!0),ft(),pt(),cn()},Ct=new Set([`yaml`,`yml`,`json`,`zip`,`ekb`]),wt=e=>{let t=e.lastIndexOf(`.`),n=t>=0?e.slice(t+1).toLowerCase():``;return Ct.has(n)?n:`other`},Tt=new Set([`footprint`,`outline`,`template`]),Et=e=>Tt.has(e)?e:`other`,en=100,tn=/^at\s|^[^\s@]*@\S+:\d+:\d+$/,nn=e=>{if(!e.stack)return;let t=String(e),n=(e.stack.startsWith(t)?e.stack.slice(t.length):e.stack).split(`
+`)},de=(e,t,n)=>{try{return{ok:!0,value:n()}}catch(n){return{ok:!1,error:{kind:e,key:t,cause:n}}}},fe=e=>{if(!e.ok)throw e.error.cause;return e.value},pe=e=>de(`read`,e,()=>localStorage.getItem(e)),me=(e,t)=>de(`write`,e,()=>localStorage.setItem(e,t)),he=e=>de(`remove`,e,()=>localStorage.removeItem(e)),ge=(e,t)=>de(`parse`,e,()=>JSON.parse(t)),_e=e=>{let t=pe(e);return t.ok?t.value?ge(e,t.value):{ok:!0,value:void 0}:t},ve=(e,t)=>de(`write`,e,()=>localStorage.setItem(e,JSON.stringify(t))),ye=`ergogen:config`,be=`ergogen:multi-config`,xe=`LOCAL_STORAGE_CONFIG`,Se=`ergogen:deleted-config`,Ce=`ergogen:settings`,we=`ergogen:config:`,Te=`ergogen:consent:sendUsageMetrics`,Ee=`ergogen:injection`,et=`0.24.10`,tt=()=>{let e=typeof window<`u`?window.location?.search:typeof self<`u`?self.name:``;return new URLSearchParams(e).has(`debug`)},nt=()=>tt(),rt=()=>nt()?`?debug`:``,M={debug:(...e)=>{nt()&&console.debug(...e)},info:(...e)=>{nt()&&console.info(...e)},warn:(...e)=>console.warn(...e),error:(...e)=>console.error(...e)},it=e=>{let t=`v${C.version}`,n=C.version,r=typeof C.repository==`string`?C.repository:typeof C.repository==`object`&&C.repository!==null&&`url`in C.repository?C.repository.url:`https://github.com/ergogen/ergogen`,i=r.startsWith(`github:`)?r.replace(`github:`,`https://github.com/`):r.replace(/^git\+/,``).replace(/\.git$/,``);if(!e)return{label:t,url:i,displayText:n,isCustom:!1,isHash:!1,isTag:!1};if(e.includes(`@`)){let t=e.split(`@`),n=t[1]||e;return{label:e,url:e.startsWith(`ergogen@`)?`${i}/releases/tag/v${n}`:`https://www.npmjs.com/package/${t[0]}`,displayText:n,isCustom:!0,isHash:!1,isTag:!0}}let a=e.startsWith(`github:`)?e.slice(7):e,[o,s]=a.split(`#`),c=o===`ergogen/ergogen`,l=`https://github.com/${o}`;if(c){if(!s)return{label:`latest`,url:l,displayText:n,isCustom:!1,isHash:!1,isTag:!1};if(/^v\d+\.\d+\.\d+$/.test(s))return{label:s,url:`${l}/releases/tag/${s}`,displayText:s.slice(1),isCustom:!1,isHash:!1,isTag:!0};let e=s.length===40&&/^[0-9a-fA-F]{40}$/.test(s),r=e?t:s;return{label:s,url:e?`${l}/commit/${s}`:`${l}/tree/${s}`,displayText:r,isCustom:!0,isHash:e,isTag:!e}}if(!s)return{label:a,url:l,displayText:n,isCustom:!0,isHash:!1,isTag:!1};let u=s.length===40&&/^[0-9a-fA-F]{40}$/.test(s),d=u?t:s;return{label:a,url:u?`${l}/commit/${s}`:`${l}/tree/${s}`,displayText:d,isCustom:!0,isHash:u,isTag:!u}},at=e=>{if(!e||e===`undefined`||e===`null`)return`github:ergogen/ergogen#v${C.version}`;if(e.includes(`@`)){let t=e.split(`@`),n=t[1]||e,r=t[0];return`github:${r===`ergogen`?`ergogen/ergogen`:r}#v${n}`}let[t,n]=(e.startsWith(`github:`)?e.slice(7):e).split(`#`);return n?`github:${t}#${n}`:`github:${t}#v${C.version}`},ot=e=>{let t=e.replace(/^v/,``).match(/^(\d+)\.(\d+)\.(\d+)/);return t?[Number(t[1]),Number(t[2]),Number(t[3])]:null},st=(e,t)=>{let[n,r,i]=e,[a,o,s]=t;return n===a?r===o?i>=s:r>o:n>a},ct=e=>e.match(/(?:^|#|@|v)(\d+\.\d+\.\d+)/)?.[1]??null,lt=e=>{let[t]=(e.startsWith(`github:`)?e.slice(7):e).split(`#`);return!e.startsWith(`github:`)&&!e.includes(`/`)?!1:t!==`ergogen/ergogen`},ut=()=>{if(typeof window>`u`)return!1;let e=window.navigator;return typeof window.matchMedia==`function`&&window.matchMedia(`(display-mode: standalone)`).matches||e.standalone===!0},dt=e=>{if(typeof window>`u`)return!0;if(window.__FORCE_ANALYTICS__===!0||e&&e.startsWith(`G-TEST`))return!1;let t=window.location.hostname;return!!(t===`localhost`||t===`127.0.0.1`||t===`[::1]`||t.endsWith(`.localhost`))},ft=()=>{if(typeof document>`u`||!document.cookie)return;let e=document.cookie.split(`;`);for(let t of e){let e=t.indexOf(`=`),n=(e>-1?t.substring(0,e):t).trim();if(n.startsWith(`_ga`)){document.cookie=`${n}=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax;`;let e=window.location.hostname.split(`.`);for(;e.length>0;){let t=e.join(`.`);document.cookie=`${n}=; Path=/; Domain=.${t}; Expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax;`,document.cookie=`${n}=; Path=/; Domain=${t}; Expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax;`,e.shift()}}}},pt=()=>{if(typeof indexedDB<`u`)try{indexedDB.deleteDatabase(`workbox-background-sync`)}catch{}},mt=()=>{if(typeof window<`u`&&window.location)return`${window.location.origin&&window.location.origin!==`null`?window.location.origin:`${window.location.protocol||`https:`}//${window.location.hostname||`localhost`}`}${window.location.pathname||`/`}`},ht=()=>{if(typeof document>`u`||!document.referrer)return{};let e;try{e=new URL(document.referrer)}catch{return{}}return{page_referrer:e.origin===window.location.origin?`${e.origin}${e.pathname}`:document.referrer}},gt,_t=e=>{let t=_e(e);if(t.ok)return t.value;if(t.error.kind!==`parse`)throw t.error.cause},vt=()=>{if(_t(`ergogen:config:sendUsageMetrics`)===!1)return!0;let e=_t(Ce);return typeof e==`object`&&!!e&&`sendUsageMetrics`in e&&e.sendUsageMetrics===!1},yt=()=>{if(typeof window>`u`)return!1;if(gt!==void 0)return gt;try{let e=_t(Te);if(typeof e==`boolean`)return e;if(vt())return!1}catch{return!1}return!ut()},bt=e=>{gt=ve(`ergogen:consent:sendUsageMetrics`,e).ok?void 0:e},xt=!1,St=()=>{if(typeof window>`u`)return;let e=yt(),t=`G-46F2L343EK`,n=dt(t),r=document.getElementById(`gtag-script`);if(r||(xt=!1),e&&!n){delete window[`ga-disable-`+t];let e=window,n={send_page_view:!1,allow_google_signals:!1,allow_ad_personalization_signals:!1},i=()=>e.gtag?.(`set`,{page_location:mt(),...ht()});if(r)xt&&=(i(),e.gtag?.(`config`,t,{...n,...ht()}),!1);else{let r=document.createElement(`script`);r.async=!0,r.src=`https://www.googletagmanager.com/gtag/js?id=${t}`,r.id=`gtag-script`,document.head.appendChild(r);let a=e.dataLayer||[];e.dataLayer=a,e.gtag=function(){a.push(arguments)},e.gtag(`js`,new Date),i(),e.gtag(`config`,t,{...n,...ht()}),xt=!1}sn()}else window[`ga-disable-`+t]=!0,r&&(xt=!0),ft(),pt(),cn()},Ct=new Set([`yaml`,`yml`,`json`,`zip`,`ekb`]),wt=e=>{let t=e.lastIndexOf(`.`),n=t>=0?e.slice(t+1).toLowerCase():``;return Ct.has(n)?n:`other`},Tt=new Set([`footprint`,`outline`,`template`]),Et=e=>Tt.has(e)?e:`other`,en=100,tn=/^at\s|^[^\s@]*@\S+:\d+:\d+$/,nn=e=>{if(!e.stack)return;let t=String(e),n=(e.stack.startsWith(t)?e.stack.slice(t.length):e.stack).split(`
 `).map(e=>e.trim()).filter(e=>tn.test(e));return n.length>0?n.join(` `).slice(0,en):void 0},N=(e,t)=>{if(yt()&&!dt(`G-46F2L343EK`)&&window.gtag){let n={page_location:mt(),...ht()};window.gtag(`set`,n),window.gtag(`event`,e,{...n,gui_version:et,ergogen_version:at(`github:ceoloide/ergogen#5aaf354d00d451304b96498403d7d935598c1935`),is_pwa:ut(),...t})}},P=(e,t,n,r=`UNCLASSIFIED`)=>{let i=e instanceof oe?e.code:r;M.error(ue(i,n,se(e))),N(`exception`,{description:`[${n}] ${i}`,fatal:t,error_stack:e instanceof Error?nn(e):void 0,error_code:i,error_kind:ae[i].kind,error_location:n})},rn=!1,an=e=>{P(e.error||e.message,!1,`unhandled_error`)},on=e=>{P(e.reason||`Unhandled Promise Rejection`,!1,`unhandled_rejection`)},sn=()=>{typeof window<`u`&&(rn||=(window.addEventListener(`error`,an),window.addEventListener(`unhandledrejection`,on),!0))},cn=()=>{typeof window<`u`&&(rn&&=(window.removeEventListener(`error`,an),window.removeEventListener(`unhandledrejection`,on),!1))},ln=e=>{e?.click()},un=(e,t)=>{let n=setTimeout(t,e);return()=>clearTimeout(n)},dn=e=>{let[t,n]=O.useState(null);O.useEffect(()=>{if(t)return un(e,()=>n(null))},[t,e]);let r=O.useCallback(()=>n({}),[]);return[t!==null,r]},fn=4e4,pn=(e,t)=>{let n=URL.createObjectURL(e);un(fn,()=>URL.revokeObjectURL(n));let r=document.createElement(`a`);r.href=n,r.download=t,document.body.appendChild(r);try{r.click()}finally{r.remove()}},mn=e=>{let[t,n]=O.useState();return O.useEffect(()=>{let t=URL.createObjectURL(e);return n(t),()=>URL.revokeObjectURL(t)},[e]),t},hn=e(o()),gn=260,_n=8,vn=6,yn=n.button`
   background: none;
   border: none;
@@ -573,7 +573,7 @@ module.exports = {
   &.active {
     background-color: ${j.colors.buttonHover};
   }
-`,Cm=S(),wm=(e,t,n,r)=>{let i={config:e,...t&&t.length>0?{injections:t}:{},guiVersion:n||`0.24.9`,ergogenVersion:r||at(`github:ceoloide/ergogen#5aaf354d00d451304b96498403d7d935598c1935`)},a=JSON.stringify(i);return(0,Cm.compressToEncodedURIComponent)(a)},Tm=e=>{try{let t=(0,Cm.decompressFromEncodedURIComponent)(e),n;if(!t)return M.error(`[Share] DECODE_ERROR: Failed to decompress encoded string`),{success:!1,error:`DECODE_ERROR`,message:`The shared configuration link is invalid or corrupted. The encoded data could not be decompressed.`};try{n=JSON.parse(t)}catch(e){return M.error(`[Share] DECODE_ERROR: Failed to parse decompressed JSON`,{parseError:e,decompressedLength:t.length,decompressedPreview:t.substring(0,100)}),{success:!1,error:`DECODE_ERROR`,message:`The shared configuration link is invalid or corrupted. The decompressed data is not valid JSON.`}}if(!n||typeof n!=`object`||!(`config`in n)||typeof n.config!=`string`)return M.error(`[Share] VALIDATION_ERROR: Invalid object structure`,{parsed:n,hasConfig:n&&typeof n==`object`&&`config`in n,configType:n&&typeof n==`object`&&`config`in n?typeof n.config:`N/A`}),{success:!1,error:`VALIDATION_ERROR`,message:`The shared configuration link does not contain a valid configuration. The decoded data is missing required fields or has an invalid structure.`};let r=n;return r.guiVersion&&typeof r.guiVersion==`string`||(r.guiVersion=`0.9.0`),r.ergogenVersion&&typeof r.ergogenVersion==`string`||(r.ergogenVersion=`github:ergogen/ergogen#v4.2.1`),`injections`in r&&r.injections!==void 0&&(!Array.isArray(r.injections)||!r.injections.every(e=>Array.isArray(e)&&e.length===3&&typeof e[0]==`string`&&typeof e[1]==`string`&&typeof e[2]==`string`))?(M.error(`[Share] VALIDATION_ERROR: Invalid injections structure`,{injections:r.injections,isArray:Array.isArray(r.injections)}),{success:!1,error:`VALIDATION_ERROR`,message:`The shared configuration link contains invalid injections data. Injections must be an array of [type, name, content] tuples.`}):(M.info(`[Share] DEBUG: Decoded configuration object`,{configLength:r.config.length,hasInjections:r.injections!==void 0,injectionsCount:r.injections?.length??0,fullObject:r}),{success:!0,config:r})}catch(e){return M.error(`[Share] DECODE_ERROR: Unexpected error during decoding`,{error:e,errorMessage:e instanceof Error?e.message:String(e),errorStack:e instanceof Error?e.stack:void 0}),{success:!1,error:`DECODE_ERROR`,message:`The shared configuration link is invalid or corrupted. An unexpected error occurred while decoding.`}}},Em=e=>{let{config:t,injections:n,canonical:r}=e,i=n;r&&n&&n.length>0&&(i=nh(n,th(r)));let a=wm(t,i&&i.length>0?i:void 0);return`${window.location.origin+window.location.pathname}#${a}`},eh=()=>{let e=window.location.hash;return!e||e.length<=1?null:Tm(e.substring(1))},th=e=>{let t=new Set,n=new Set,r=new Set;if(!e||typeof e!=`object`)return{footprints:t,templates:n,outlines:r};if(e.pcbs&&typeof e.pcbs==`object`){for(let r of Object.values(e.pcbs))if(r&&typeof r==`object`&&(typeof r.template==`string`&&n.add(r.template),r.footprints&&typeof r.footprints==`object`))for(let e of Object.values(r.footprints))e&&typeof e.what==`string`&&t.add(e.what)}if(e.outlines&&typeof e.outlines==`object`)for(let t of Object.values(e.outlines)){if(!t||typeof t!=`object`)continue;let e=Array.isArray(t)?t:Object.values(t);for(let t of e){let e=t;e&&typeof e.what==`string`&&r.add(e.what)}}return{footprints:t,templates:n,outlines:r}},nh=(e,t)=>!e||e.length===0?[]:e.filter(e=>{let[n,r]=e,i=e=>r!==void 0&&e.has(r);return n===`footprint`?i(t.footprints):n===`template`?i(t.templates):n!==`outline`||i(t.outlines)}),rh=n.div`
+`,Cm=S(),wm=(e,t,n,r)=>{let i={config:e,...t&&t.length>0?{injections:t}:{},guiVersion:n||`0.24.10`,ergogenVersion:r||at(`github:ceoloide/ergogen#5aaf354d00d451304b96498403d7d935598c1935`)},a=JSON.stringify(i);return(0,Cm.compressToEncodedURIComponent)(a)},Tm=e=>{try{let t=(0,Cm.decompressFromEncodedURIComponent)(e),n;if(!t)return M.error(`[Share] DECODE_ERROR: Failed to decompress encoded string`),{success:!1,error:`DECODE_ERROR`,message:`The shared configuration link is invalid or corrupted. The encoded data could not be decompressed.`};try{n=JSON.parse(t)}catch(e){return M.error(`[Share] DECODE_ERROR: Failed to parse decompressed JSON`,{parseError:e,decompressedLength:t.length,decompressedPreview:t.substring(0,100)}),{success:!1,error:`DECODE_ERROR`,message:`The shared configuration link is invalid or corrupted. The decompressed data is not valid JSON.`}}if(!n||typeof n!=`object`||!(`config`in n)||typeof n.config!=`string`)return M.error(`[Share] VALIDATION_ERROR: Invalid object structure`,{parsed:n,hasConfig:n&&typeof n==`object`&&`config`in n,configType:n&&typeof n==`object`&&`config`in n?typeof n.config:`N/A`}),{success:!1,error:`VALIDATION_ERROR`,message:`The shared configuration link does not contain a valid configuration. The decoded data is missing required fields or has an invalid structure.`};let r=n;return r.guiVersion&&typeof r.guiVersion==`string`||(r.guiVersion=`0.9.0`),r.ergogenVersion&&typeof r.ergogenVersion==`string`||(r.ergogenVersion=`github:ergogen/ergogen#v4.2.1`),`injections`in r&&r.injections!==void 0&&(!Array.isArray(r.injections)||!r.injections.every(e=>Array.isArray(e)&&e.length===3&&typeof e[0]==`string`&&typeof e[1]==`string`&&typeof e[2]==`string`))?(M.error(`[Share] VALIDATION_ERROR: Invalid injections structure`,{injections:r.injections,isArray:Array.isArray(r.injections)}),{success:!1,error:`VALIDATION_ERROR`,message:`The shared configuration link contains invalid injections data. Injections must be an array of [type, name, content] tuples.`}):(M.info(`[Share] DEBUG: Decoded configuration object`,{configLength:r.config.length,hasInjections:r.injections!==void 0,injectionsCount:r.injections?.length??0,fullObject:r}),{success:!0,config:r})}catch(e){return M.error(`[Share] DECODE_ERROR: Unexpected error during decoding`,{error:e,errorMessage:e instanceof Error?e.message:String(e),errorStack:e instanceof Error?e.stack:void 0}),{success:!1,error:`DECODE_ERROR`,message:`The shared configuration link is invalid or corrupted. An unexpected error occurred while decoding.`}}},Em=e=>{let{config:t,injections:n,canonical:r}=e,i=n;r&&n&&n.length>0&&(i=nh(n,th(r)));let a=wm(t,i&&i.length>0?i:void 0);return`${window.location.origin+window.location.pathname}#${a}`},eh=()=>{let e=window.location.hash;return!e||e.length<=1?null:Tm(e.substring(1))},th=e=>{let t=new Set,n=new Set,r=new Set;if(!e||typeof e!=`object`)return{footprints:t,templates:n,outlines:r};if(e.pcbs&&typeof e.pcbs==`object`){for(let r of Object.values(e.pcbs))if(r&&typeof r==`object`&&(typeof r.template==`string`&&n.add(r.template),r.footprints&&typeof r.footprints==`object`))for(let e of Object.values(r.footprints))e&&typeof e.what==`string`&&t.add(e.what)}if(e.outlines&&typeof e.outlines==`object`)for(let t of Object.values(e.outlines)){if(!t||typeof t!=`object`)continue;let e=Array.isArray(t)?t:Object.values(t);for(let t of e){let e=t;e&&typeof e.what==`string`&&r.add(e.what)}}return{footprints:t,templates:n,outlines:r}},nh=(e,t)=>!e||e.length===0?[]:e.filter(e=>{let[n,r]=e,i=e=>r!==void 0&&e.has(r);return n===`footprint`?i(t.footprints):n===`template`?i(t.templates):n!==`outline`||i(t.outlines)}),rh=n.div`
   position: fixed;
   top: 0;
   left: 0;
@@ -844,7 +844,99 @@ module.exports = {
     opacity: 0.5;
     cursor: not-allowed;
   }
-`,Eh=async(e,t)=>{try{await navigator.clipboard.writeText(e),t()}catch(n){M.error(`Failed to copy shareable URI to clipboard:`,n);try{let n=document.createElement(`textarea`);n.value=e,n.style.position=`fixed`,n.style.opacity=`0`,document.body.appendChild(n),n.select();let r=document.execCommand(`copy`);if(document.body.removeChild(n),!r){P(`The browser rejected the copy command`,!1,`share_dialog`,`SHARE_LINK_COPY_FAILED`);return}t()}catch(e){P(e instanceof Error?e:String(e),!1,`share_dialog`,`SHARE_LINK_COPY_FAILED`)}}},eg=({config:e,injections:t,onClose:n,"data-testid":r})=>{let i=O.useMemo(()=>t||[],[t]),[a,o]=O.useState(1),[s,c]=O.useState(!0),[l,u]=O.useState(!1),[d,f]=O.useState(null),[p,m]=O.useState(``),[h,g]=O.useState([]),[_,v]=O.useState(!1),[y,b]=dn(2500),x=O.useRef(null);O.useEffect(()=>{if(!s||_||i.length===0||a!==1)return;u(!0),f(null);let t=So();if(!t){f(`Could not initialize background worker.`),P(`The browser cannot start a worker`,!1,`share_dialog`,`GENERATION_WORKER_FAILED`),u(!1);return}let n=bo(t,`share-analysis-`),r=e=>{if(e.type===`success`){let{footprints:t,templates:n,outlines:r}=th(e.results?.canonical),a=i.filter(Sf).map(([e,i,a])=>{let o;return o=e===`footprint`?t.has(i):e===`template`?n.has(i):e!==`outline`||r.has(i),{type:e,name:i,content:a,checked:o,isEligible:o}}).filter(e=>e.isEligible).map(({type:e,name:t,content:n,checked:r})=>({type:e,name:t,content:n,checked:r}));g(a),v(!0)}else{let t=e.error||`Failed to analyze configuration.`;f(t),P(t,!1,`share_dialog`,e.code)}u(!1),n.dispose()},o=e=>{e instanceof W&&e.reason===`cancelled`||(f(`Worker encountered an error during analysis.`),P(e instanceof Error?e.message:String(e),!1,`share_dialog`,`GENERATION_WORKER_FAILED`),u(!1),n.dispose())},{response:c}=n.request({type:`generate`,inputConfig:e,injectionInput:i,options:{debug:!0}});return c.then(r,o),n.dispose},[s,_,i,e,a]);let S=O.useRef(0);S.current=s?h.filter(e=>e.checked).length:0;let C=O.useCallback(e=>{b(),N(`share_link_copied`,{has_injections:S.current>0,injections_count:S.current,source:e})},[b]);O.useEffect(()=>{a===2&&p&&Eh(p,()=>C(`auto`))},[p,a,C]),O.useEffect(()=>{let e=e=>{e.key===`Escape`&&n()};return window.addEventListener(`keydown`,e),()=>{window.removeEventListener(`keydown`,e)}},[n]),O.useEffect(()=>{a===2&&x.current&&(x.current.focus(),x.current.select())},[a]);let w=e=>{g(t=>t.map((t,n)=>n===e?{...t,checked:!t.checked}:t))};return A.jsx(rh,{"data-testid":r,onClick:e=>{e.target===e.currentTarget&&n()},children:A.jsxs(ih,{"data-testid":r&&`${r}-box`,onClick:e=>e.stopPropagation(),children:[A.jsx(ah,{onClick:n,"data-testid":r&&`${r}-close`,"aria-label":`Close dialog`,children:A.jsx(`span`,{className:`material-symbols-outlined`,children:`close`})}),a===1?A.jsxs(A.Fragment,{children:[A.jsx(oh,{children:`Share Configuration`}),A.jsx(sh,{children:`Configure what content should be included when sharing your keyboard design.`}),A.jsx(ch,{children:A.jsxs(lh,{htmlFor:`include-libraries-toggle`,children:[A.jsx(uh,{id:`include-libraries-toggle`,type:`checkbox`,checked:s,onChange:e=>{let t=e.target.checked;c(t),t||(u(!1),f(null))},"aria-label":`Include custom libraries`}),A.jsx(dh,{$checked:s}),A.jsx(`span`,{children:`Include custom libraries`})]})}),s&&A.jsxs(A.Fragment,{children:[l&&A.jsxs(fh,{children:[A.jsx(ph,{}),A.jsx(`span`,{children:`Analyzing configuration...`})]}),d&&A.jsx(mh,{children:d}),!l&&!d&&i.length===0&&A.jsx(hh,{children:`No custom libraries loaded.`}),!l&&!d&&i.length>0&&h.length===0&&A.jsx(hh,{children:`No custom footprints or libraries are used in this configuration.`}),!l&&!d&&h.length>0&&A.jsx(gh,{children:h.map((e,t)=>A.jsxs(_h,{children:[A.jsx(vh,{id:`injection-${e.name}`,type:`checkbox`,checked:e.checked,onChange:()=>w(t),"aria-label":e.name}),A.jsx(bh,{$type:e.type,children:e.type}),A.jsx(yh,{htmlFor:`injection-${e.name}`,children:e.name})]},`${e.type}-${e.name}`))})]}),A.jsx(Ch,{children:A.jsx(xh,{onClick:()=>{let t=s?h.filter(e=>e.checked):[],n=Em({config:e,injections:t.length>0?t.map(e=>[e.type,e.name,e.content]):void 0});m(n),o(2)},disabled:l,children:`Share`})})]}):A.jsxs(A.Fragment,{children:[A.jsx(oh,{children:`Shareable Configuration Link`}),A.jsx(sh,{children:`Share this link with others to let them view and use your keyboard configuration, including all of your custom footprints.`}),A.jsxs(Sh,{children:[A.jsx(wh,{ref:x,type:`text`,value:p,readOnly:!0,"data-testid":r&&`${r}-input`,"aria-label":`Share link`}),A.jsx(Ch,{children:A.jsxs(Th,{onClick:()=>{Eh(p,()=>C(`button`))},"data-testid":r&&`${r}-copy`,"aria-label":y?`Link copied`:`Copy link`,children:[A.jsx(`span`,{className:`material-symbols-outlined`,children:y?`check`:`content_copy`}),y?`Link copied`:`Copy link`]})})]})]})]})})},tg=e(ee()),ng=(e,t)=>{let n=t.replace(/[/\\?%*:|"<>]/g,`_`)||`Untitled`,r=n,i=1;for(;e.has(r);)r=`${n}_${i}`,i++;return e.add(r),r},rg=(e,t)=>{let n=new Map;for(let r of t){let[t=`footprint`,i,a=``]=r;if(i===void 0)continue;let o=`footprints`;t===`outline`?o=`outlines`:t===`template`&&(o=`templates`);let s=e.folder(o);if(s){let e=i.split(`/`),r=e.pop(),c=s,l=o;for(let t of e){let e=`${l}/${t}`,r=n.get(e);r||(r=c.folder(t)||c,n.set(e,r)),c=r,l=e}r&&c.file(`${r}${ne(t,a)}`,a)}}},ig=(e,t,n,r,i)=>{if(n.demo?.svg&&e.file(`demo.svg`,n.demo.svg),n.outlines){let t=null;for(let[i,a]of Object.entries(n.outlines))(r||!i.startsWith(`_`))&&(a.dxf||a.svg)&&(t||=e.folder(`outlines`))&&(a.dxf&&t.file(`${i}.dxf`,a.dxf),a.svg&&t.file(`${i}.svg`,a.svg))}if(n.pcbs&&Object.keys(n.pcbs).length>0){let t=e.folder(`pcbs`);if(t){for(let[e,r]of Object.entries(n.pcbs)){let n=e.endsWith(`.kicad_pcb`)?e:`${e}.kicad_pcb`;t.file(n,r)}if(r){for(let[e,r]of Object.entries(n.pcbDsns??{}))t.file(`${e}.dsn`,r);for(let[e,r]of Object.entries(n.pcbSess??{}))t.file(`${e}.ses`,r)}}}if(n.cases){let t=null;for(let[r,a]of Object.entries(n.cases)){let n=!!a.jscad,o=i&&!!a.stl;(n||o)&&(t||=e.folder(`cases`))&&(a.jscad&&t.file(`${r}.jscad`,a.jscad),o&&a.stl&&t.file(`${r}.stl`,a.stl))}}if(r){let r=e.folder(`debug`);if(r){r.file(`raw.txt`,t);for(let[e,t]of Object.entries(n))[`canonical`,`points`,`units`].includes(e)&&r.file(`${e}.yaml`,JSON.stringify(t,null,2))}}},ag=async(e,t)=>{pn(await e.generateAsync({type:`blob`,compression:`DEFLATE`,compressionOptions:{level:9}}),`${t}-${new Date().toISOString().replace(/[:.]/g,`-`).split(`T`)[0]}.zip`)},og=async(e,t,n,r,i)=>{let a=new tg.default;a.file(`config.yaml`,t);let o=a.folder(`outputs`);o&&ig(o,t,e,r,i),n&&n.length>0&&rg(a,n),await ag(a,`ergogen`)},sg=n.div`
+`,Eh=async(e,t)=>{try{await navigator.clipboard.writeText(e),t()}catch(n){M.error(`Failed to copy shareable URI to clipboard:`,n);try{let n=document.createElement(`textarea`);n.value=e,n.style.position=`fixed`,n.style.opacity=`0`,document.body.appendChild(n),n.select();let r=document.execCommand(`copy`);if(document.body.removeChild(n),!r){P(`The browser rejected the copy command`,!1,`share_dialog`,`SHARE_LINK_COPY_FAILED`);return}t()}catch(e){P(e instanceof Error?e:String(e),!1,`share_dialog`,`SHARE_LINK_COPY_FAILED`)}}},eg=({config:e,injections:t,onClose:n,"data-testid":r})=>{let i=O.useMemo(()=>t||[],[t]),[a,o]=O.useState(1),[s,c]=O.useState(!0),[l,u]=O.useState(!1),[d,f]=O.useState(null),[p,m]=O.useState(``),[h,g]=O.useState([]),[_,v]=O.useState(!1),[y,b]=dn(2500),x=O.useRef(null);O.useEffect(()=>{if(!s||_||i.length===0||a!==1)return;u(!0),f(null);let t=So();if(!t){f(`Could not initialize background worker.`),P(`The browser cannot start a worker`,!1,`share_dialog`,`GENERATION_WORKER_FAILED`),u(!1);return}let n=bo(t,`share-analysis-`),r=e=>{if(e.type===`success`){let{footprints:t,templates:n,outlines:r}=th(e.results?.canonical),a=i.filter(Sf).map(([e,i,a])=>{let o;return o=e===`footprint`?t.has(i):e===`template`?n.has(i):e!==`outline`||r.has(i),{type:e,name:i,content:a,checked:o,isEligible:o}}).filter(e=>e.isEligible).map(({type:e,name:t,content:n,checked:r})=>({type:e,name:t,content:n,checked:r}));g(a),v(!0)}else{let t=e.error||`Failed to analyze configuration.`;f(t),P(t,!1,`share_dialog`,e.code)}u(!1),n.dispose()},o=e=>{e instanceof W&&e.reason===`cancelled`||(f(`Worker encountered an error during analysis.`),P(e instanceof Error?e.message:String(e),!1,`share_dialog`,`GENERATION_WORKER_FAILED`),u(!1),n.dispose())},{response:c}=n.request({type:`generate`,inputConfig:e,injectionInput:i,options:{debug:!0}});return c.then(r,o),n.dispose},[s,_,i,e,a]);let S=O.useRef(0);S.current=s?h.filter(e=>e.checked).length:0;let C=O.useCallback(e=>{b(),N(`share_link_copied`,{has_injections:S.current>0,injections_count:S.current,source:e})},[b]);O.useEffect(()=>{a===2&&p&&Eh(p,()=>C(`auto`))},[p,a,C]),O.useEffect(()=>{let e=e=>{e.key===`Escape`&&n()};return window.addEventListener(`keydown`,e),()=>{window.removeEventListener(`keydown`,e)}},[n]),O.useEffect(()=>{a===2&&x.current&&(x.current.focus(),x.current.select())},[a]);let w=e=>{g(t=>t.map((t,n)=>n===e?{...t,checked:!t.checked}:t))};return A.jsx(rh,{"data-testid":r,onClick:e=>{e.target===e.currentTarget&&n()},children:A.jsxs(ih,{"data-testid":r&&`${r}-box`,onClick:e=>e.stopPropagation(),children:[A.jsx(ah,{onClick:n,"data-testid":r&&`${r}-close`,"aria-label":`Close dialog`,children:A.jsx(`span`,{className:`material-symbols-outlined`,children:`close`})}),a===1?A.jsxs(A.Fragment,{children:[A.jsx(oh,{children:`Share Configuration`}),A.jsx(sh,{children:`Configure what content should be included when sharing your keyboard design.`}),A.jsx(ch,{children:A.jsxs(lh,{htmlFor:`include-libraries-toggle`,children:[A.jsx(uh,{id:`include-libraries-toggle`,type:`checkbox`,checked:s,onChange:e=>{let t=e.target.checked;c(t),t||(u(!1),f(null))},"aria-label":`Include custom libraries`}),A.jsx(dh,{$checked:s}),A.jsx(`span`,{children:`Include custom libraries`})]})}),s&&A.jsxs(A.Fragment,{children:[l&&A.jsxs(fh,{children:[A.jsx(ph,{}),A.jsx(`span`,{children:`Analyzing configuration...`})]}),d&&A.jsx(mh,{children:d}),!l&&!d&&i.length===0&&A.jsx(hh,{children:`No custom libraries loaded.`}),!l&&!d&&i.length>0&&h.length===0&&A.jsx(hh,{children:`No custom footprints or libraries are used in this configuration.`}),!l&&!d&&h.length>0&&A.jsx(gh,{children:h.map((e,t)=>A.jsxs(_h,{children:[A.jsx(vh,{id:`injection-${e.name}`,type:`checkbox`,checked:e.checked,onChange:()=>w(t),"aria-label":e.name}),A.jsx(bh,{$type:e.type,children:e.type}),A.jsx(yh,{htmlFor:`injection-${e.name}`,children:e.name})]},`${e.type}-${e.name}`))})]}),A.jsx(Ch,{children:A.jsx(xh,{onClick:()=>{let t=s?h.filter(e=>e.checked):[],n=Em({config:e,injections:t.length>0?t.map(e=>[e.type,e.name,e.content]):void 0});m(n),o(2)},disabled:l,children:`Share`})})]}):A.jsxs(A.Fragment,{children:[A.jsx(oh,{children:`Shareable Configuration Link`}),A.jsx(sh,{children:`Share this link with others to let them view and use your keyboard configuration, including all of your custom footprints.`}),A.jsxs(Sh,{children:[A.jsx(wh,{ref:x,type:`text`,value:p,readOnly:!0,"data-testid":r&&`${r}-input`,"aria-label":`Share link`}),A.jsx(Ch,{children:A.jsxs(Th,{onClick:()=>{Eh(p,()=>C(`button`))},"data-testid":r&&`${r}-copy`,"aria-label":y?`Link copied`:`Copy link`,children:[A.jsx(`span`,{className:`material-symbols-outlined`,children:y?`check`:`content_copy`}),y?`Link copied`:`Copy link`]})})]})]})]})})},tg=({report:e,onAccept:t,onCancel:n,"data-testid":r})=>A.jsx(ng,{"data-testid":r,children:A.jsxs(rg,{"data-testid":r&&`${r}-box`,children:[A.jsx(ig,{children:`Version Compatibility Warning`}),A.jsx(ag,{children:`The shared link was created under a different environment. You may experience compatibility issues.`}),A.jsxs(og,{children:[e.guiWarning&&A.jsxs(sg,{"data-testid":r&&`${r}-gui-warning`,children:[A.jsxs(cg,{children:[`GUI Version Mismatch`,A.jsx(lg,{"data-testid":`gui-mismatch-badge`,children:`Mismatch`})]}),A.jsxs(ug,{children:[`The shared link was created with a newer version of the GUI (`,A.jsxs(`strong`,{children:[`v`,e.guiWarning.shared]}),`) than your current version (`,A.jsxs(`strong`,{children:[`v`,e.guiWarning.current]}),`). Some interface options or features may not function as expected.`]})]}),e.ergogenWarning&&A.jsxs(sg,{"data-testid":r&&`${r}-ergogen-warning`,children:[A.jsxs(cg,{children:[`Ergogen Version Mismatch`,A.jsx(lg,{"data-testid":`ergogen-mismatch-badge`,children:`Mismatch`})]}),A.jsxs(ug,{children:[`The shared link was created with a newer version of Ergogen (`,A.jsx(`strong`,{children:e.ergogenWarning.shared}),`) than your current version (`,A.jsx(`strong`,{children:e.ergogenWarning.current}),`). Some features or syntax might not be supported.`]})]}),e.customErgogenWarning&&A.jsxs(sg,{"data-testid":r&&`${r}-custom-ergogen-warning`,children:[A.jsxs(cg,{children:[`Custom Ergogen Version Used`,A.jsx(lg,{"data-testid":`custom-version-badge`,children:`Custom`})]}),A.jsxs(ug,{children:[`The shared link was created using a custom version of Ergogen:`,` `,A.jsx(`strong`,{children:e.customErgogenWarning.shared}),`.`,A.jsx(`br`,{}),`You can investigate the repository used here:`,A.jsx(`br`,{}),A.jsx(dg,{href:e.customErgogenWarning.url,target:`_blank`,rel:`noopener noreferrer`,"data-testid":r&&`${r}-custom-repo-link`,children:e.customErgogenWarning.label})]})]})]}),A.jsxs(fg,{children:[A.jsx(mg,{onClick:n,size:`medium`,"data-testid":r&&`${r}-cancel`,"aria-label":`Cancel configuration loading`,children:`Cancel`}),A.jsx(pg,{onClick:t,size:`medium`,"data-testid":r&&`${r}-accept`,"aria-label":`Accept and load configuration`,children:`Accept and Load`})]})]})}),ng=n.div`
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: rgba(0, 0, 0, 0.7);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+`,rg=n.div`
+  background-color: ${j.colors.backgroundLight};
+  border: 1px solid ${j.colors.border};
+  border-radius: 8px;
+  padding: 2rem;
+  max-width: 550px;
+  width: 90%;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+  display: flex;
+  flex-direction: column;
+`,ig=n.h2`
+  margin: 0 0 0.5rem 0;
+  font-size: ${j.fontSizes.h3};
+  color: ${j.colors.error};
+`,ag=n.p`
+  margin: 0 0 1.5rem 0;
+  font-size: ${j.fontSizes.base};
+  color: ${j.colors.textDarker};
+  line-height: 1.4;
+`,og=n.div`
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  margin-bottom: 2rem;
+`,sg=n.div`
+  background-color: ${j.colors.backgroundLighter};
+  border-left: 4px solid ${j.colors.warningDark};
+  padding: 1rem;
+  border-radius: 4px;
+`,cg=n.div`
+  font-size: ${j.fontSizes.base};
+  font-weight: ${j.fontWeights.bold};
+  color: ${j.colors.warningDark};
+  margin-bottom: 0.25rem;
+`,lg=n.span`
+  background-color: ${j.colors.warningDark};
+  color: ${j.colors.white};
+  font-size: 10px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  margin-left: 8px;
+  font-weight: ${j.fontWeights.semiBold};
+  text-transform: uppercase;
+  display: inline-block;
+  vertical-align: middle;
+`,ug=n.div`
+  font-size: ${j.fontSizes.bodySmall};
+  color: ${j.colors.textDark};
+  line-height: 1.5;
+
+  strong {
+    color: ${j.colors.text};
+  }
+`,dg=n.a`
+  display: inline-block;
+  margin-top: 0.5rem;
+  color: ${j.colors.accent};
+  text-decoration: underline;
+  word-break: break-all;
+
+  &:hover {
+    color: ${j.colors.accentSecondary};
+  }
+`,fg=n.div`
+  display: flex;
+  gap: 1rem;
+  justify-content: flex-end;
+`,pg=n(Z)`
+  background-color: ${j.colors.accent};
+  color: ${j.colors.white};
+
+  &:hover {
+    background-color: ${j.colors.accentDark};
+  }
+`,mg=n(Z)`
+  background-color: ${j.colors.backgroundLighter};
+  color: ${j.colors.textDark};
+
+  &:hover {
+    background-color: ${j.colors.buttonHover};
+  }
+`,hg=e(ee()),gg=(e,t)=>{let n=t.replace(/[/\\?%*:|"<>]/g,`_`)||`Untitled`,r=n,i=1;for(;e.has(r);)r=`${n}_${i}`,i++;return e.add(r),r},_g=(e,t)=>{let n=new Map;for(let r of t){let[t=`footprint`,i,a=``]=r;if(i===void 0)continue;let o=`footprints`;t===`outline`?o=`outlines`:t===`template`&&(o=`templates`);let s=e.folder(o);if(s){let e=i.split(`/`),r=e.pop(),c=s,l=o;for(let t of e){let e=`${l}/${t}`,r=n.get(e);r||(r=c.folder(t)||c,n.set(e,r)),c=r,l=e}r&&c.file(`${r}${ne(t,a)}`,a)}}},vg=(e,t,n,r,i)=>{if(n.demo?.svg&&e.file(`demo.svg`,n.demo.svg),n.outlines){let t=null;for(let[i,a]of Object.entries(n.outlines))(r||!i.startsWith(`_`))&&(a.dxf||a.svg)&&(t||=e.folder(`outlines`))&&(a.dxf&&t.file(`${i}.dxf`,a.dxf),a.svg&&t.file(`${i}.svg`,a.svg))}if(n.pcbs&&Object.keys(n.pcbs).length>0){let t=e.folder(`pcbs`);if(t){for(let[e,r]of Object.entries(n.pcbs)){let n=e.endsWith(`.kicad_pcb`)?e:`${e}.kicad_pcb`;t.file(n,r)}if(r){for(let[e,r]of Object.entries(n.pcbDsns??{}))t.file(`${e}.dsn`,r);for(let[e,r]of Object.entries(n.pcbSess??{}))t.file(`${e}.ses`,r)}}}if(n.cases){let t=null;for(let[r,a]of Object.entries(n.cases)){let n=!!a.jscad,o=i&&!!a.stl;(n||o)&&(t||=e.folder(`cases`))&&(a.jscad&&t.file(`${r}.jscad`,a.jscad),o&&a.stl&&t.file(`${r}.stl`,a.stl))}}if(r){let r=e.folder(`debug`);if(r){r.file(`raw.txt`,t);for(let[e,t]of Object.entries(n))[`canonical`,`points`,`units`].includes(e)&&r.file(`${e}.yaml`,JSON.stringify(t,null,2))}}},yg=async(e,t)=>{pn(await e.generateAsync({type:`blob`,compression:`DEFLATE`,compressionOptions:{level:9}}),`${t}-${new Date().toISOString().replace(/[:.]/g,`-`).split(`T`)[0]}.zip`)},bg=async(e,t,n,r,i)=>{let a=new hg.default;a.file(`config.yaml`,t);let o=a.folder(`outputs`);o&&vg(o,t,e,r,i),n&&n.length>0&&_g(a,n),await yg(a,`ergogen`)},xg=n.div`
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -852,27 +944,27 @@ module.exports = {
   gap: 1.5rem;
   width: 100%;
   box-sizing: border-box;
-`,cg=n.label`
+`,Sg=n.label`
   display: flex;
   flex-direction: column;
   flex: 1;
   cursor: ${e=>e.$disabled?`not-allowed`:`pointer`};
   user-select: none;
   text-align: left;
-`,lg=n.span`
+`,Cg=n.span`
   color: ${j.colors.text};
   font-size: ${j.fontSizes.base};
   font-weight: ${j.fontWeights.semiBold};
-`,ug=n.span`
+`,wg=n.span`
   color: ${j.colors.textDarker};
   font-size: ${j.fontSizes.sm};
   margin-top: 0.25rem;
   line-height: 1.4;
-`,dg=n.div`
+`,Tg=n.div`
   display: flex;
   justify-content: flex-end;
   flex-shrink: 0;
-`,fg=n.label`
+`,Eg=n.label`
   position: relative;
   display: inline-block;
   width: 36px;
@@ -880,11 +972,11 @@ module.exports = {
   flex-shrink: 0;
   cursor: ${e=>e.$disabled?`not-allowed`:`pointer`};
   opacity: ${e=>e.$disabled?.5:1};
-`,pg=n.input`
+`,e_=n.input`
   opacity: 0;
   width: 0;
   height: 0;
-`,mg=n.span`
+`,t_=n.span`
   position: absolute;
   top: 0;
   left: 0;
@@ -893,7 +985,7 @@ module.exports = {
   background-color: ${e=>e.$checked?j.colors.accent:j.colors.border};
   border-radius: 20px;
   transition: background-color 0.2s ease-in-out;
-`,hg=n.span`
+`,n_=n.span`
   position: absolute;
   top: 2px;
   left: ${e=>e.$checked?`18px`:`2px`};
@@ -903,7 +995,7 @@ module.exports = {
   border-radius: 50%;
   transition: left 0.2s ease-in-out;
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
-`,gg=({optionId:e,label:t,description:n,setSelected:r,checked:i,disabled:a=!1,"aria-label":o})=>A.jsxs(sg,{children:[A.jsxs(cg,{htmlFor:e,$disabled:a,children:[A.jsx(lg,{children:t}),n&&A.jsx(ug,{children:n})]}),A.jsx(dg,{children:A.jsxs(fg,{$disabled:a,htmlFor:e,children:[A.jsx(pg,{type:`checkbox`,id:e,checked:i,disabled:a,onChange:e=>r(e.target.checked),"data-testid":`option-${e}`,"aria-label":o}),A.jsx(mg,{$checked:i}),A.jsx(hg,{$checked:i})]})})]}),_g=n.div`
+`,r_=({optionId:e,label:t,description:n,setSelected:r,checked:i,disabled:a=!1,"aria-label":o})=>A.jsxs(xg,{children:[A.jsxs(Sg,{htmlFor:e,$disabled:a,children:[A.jsx(Cg,{children:t}),n&&A.jsx(wg,{children:n})]}),A.jsx(Tg,{children:A.jsxs(Eg,{$disabled:a,htmlFor:e,children:[A.jsx(e_,{type:`checkbox`,id:e,checked:i,disabled:a,onChange:e=>r(e.target.checked),"data-testid":`option-${e}`,"aria-label":o}),A.jsx(t_,{$checked:i}),A.jsx(n_,{$checked:i})]})})]}),i_=n.div`
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -911,28 +1003,28 @@ module.exports = {
   gap: 1.5rem;
   width: 100%;
   box-sizing: border-box;
-`,vg=n.div`
+`,a_=n.div`
   display: flex;
   flex-direction: column;
   flex: 1;
   user-select: none;
   text-align: left;
-`,yg=n.span`
+`,o_=n.span`
   color: ${j.colors.text};
   font-size: ${j.fontSizes.base};
   font-weight: ${j.fontWeights.semiBold};
-`,bg=n.span`
+`,s_=n.span`
   color: ${j.colors.textDarker};
   font-size: ${j.fontSizes.sm};
   margin-top: 0.25rem;
   line-height: 1.4;
-`,xg=n(bg)`
+`,c_=n(s_)`
   color: ${j.colors.warningDark};
-`,Sg=n.div`
+`,l_=n.div`
   display: flex;
   justify-content: flex-end;
   flex-shrink: 0;
-`,Cg=({isAvailable:e,isInstalled:t,isInstalling:n,onInstall:r})=>{let i,a;return t?(i=A.jsx(bg,{children:`The application is installed and available offline.`}),a=A.jsx(Z,{size:`sm`,disabled:!0,"data-testid":`pwa-installed-button`,children:`Installed`})):e?(i=A.jsx(bg,{children:`Install the app locally to access it offline without network connectivity.`}),a=n?A.jsx(Z,{size:`sm`,disabled:!0,"data-testid":`pwa-installing-button`,children:`Installing...`}):A.jsx(Z,{size:`sm`,onClick:r,"data-testid":`pwa-install-button`,children:`Install App`})):(i=A.jsx(xg,{children:`PWA installation is not supported by your browser or environment.`}),a=A.jsx(Z,{size:`sm`,disabled:!0,"data-testid":`pwa-unavailable-button`,children:`Unavailable`})),A.jsxs(_g,{children:[A.jsxs(vg,{children:[A.jsx(yg,{children:`Offline App`}),i]}),A.jsx(Sg,{children:a})]})},wg=n.h4`
+`,u_=({isAvailable:e,isInstalled:t,isInstalling:n,onInstall:r})=>{let i,a;return t?(i=A.jsx(s_,{children:`The application is installed and available offline.`}),a=A.jsx(Z,{size:`sm`,disabled:!0,"data-testid":`pwa-installed-button`,children:`Installed`})):e?(i=A.jsx(s_,{children:`Install the app locally to access it offline without network connectivity.`}),a=n?A.jsx(Z,{size:`sm`,disabled:!0,"data-testid":`pwa-installing-button`,children:`Installing...`}):A.jsx(Z,{size:`sm`,onClick:r,"data-testid":`pwa-install-button`,children:`Install App`})):(i=A.jsx(c_,{children:`PWA installation is not supported by your browser or environment.`}),a=A.jsx(Z,{size:`sm`,disabled:!0,"data-testid":`pwa-unavailable-button`,children:`Unavailable`})),A.jsxs(i_,{children:[A.jsxs(a_,{children:[A.jsx(o_,{children:`Offline App`}),i]}),A.jsx(l_,{children:a})]})},d_=n.h4`
   font-size: ${j.fontSizes.sm};
   font-weight: ${j.fontWeights.semiBold};
   color: ${j.colors.textDarker};
@@ -943,7 +1035,7 @@ module.exports = {
   &:first-of-type {
     margin-top: 0.5rem;
   }
-`,Tg=n.div`
+`,f_=n.div`
   background-color: ${j.colors.backgroundLight};
   border: 1px solid ${j.colors.border};
   border-radius: 8px;
@@ -959,32 +1051,32 @@ module.exports = {
       border-bottom: none;
     }
   }
-`,Eg=[{key:`trackWidthMm`,label:`Track width`},{key:`clearanceMm`,label:`Clearance`},{key:`viaDiameterMm`,label:`Via diameter`},{key:`viaDrillMm`,label:`Via drill`},{key:`edgeClearanceMm`,label:`Edge clearance`},{key:`holeClearanceMm`,label:`Hole clearance`},{key:`minNeckWidthMm`,label:`Min neck width`},{key:`minTrackWidthMm`,label:`Min track width`},{key:`minClearanceMm`,label:`Min clearance`},{key:`minViaDiameterMm`,label:`Min via diameter`},{key:`minViaDrillMm`,label:`Min via drill`}],e_=[{key:`maxPasses`,label:`Max passes`,min:1,max:2e3},{key:`timeLimitSeconds`,label:`Time limit (s)`,min:10,max:1800},{key:`seed`,label:`Seed`,min:0,max:0x7fffffff}],t_=e=>{let t=e.toFixed(2);return Number(t)===e?t:String(e)},n_=e=>({...Object.fromEntries(Eg.map(({key:t})=>[t,t_(e[t])])),...Object.fromEntries(e_.map(({key:t})=>[t,String(e[t])])),extraRulesJson:e.extraRulesJson}),r_=e=>e.trim()===``?NaN:Number(e),i_=e=>Math.round(e*1e3),a_=e=>{let t={},n={};for(let{key:r,label:i}of Eg){let a=r_(e[r]);Number.isFinite(a)&&i_(a)>=1?n[r]=a:t[r]=`${i} must be a number of at least 0.001 mm.`}for(let{key:r,label:i,min:a,max:o}of e_){let s=r_(e[r]);Number.isInteger(s)&&s>=a&&s<=o?n[r]=s:t[r]=`${i} must be a whole number from ${a} to ${o}.`}let{viaDrillMm:r,viaDiameterMm:i,minViaDrillMm:a,minViaDiameterMm:o}=n;r!==void 0&&i!==void 0&&i_(r)>=i_(i)&&(t.viaDrillMm=`The via drill must be smaller than the via diameter.`),a!==void 0&&o!==void 0&&i_(a)>=i_(o)&&(t.minViaDrillMm=`The min via drill must be smaller than the min via diameter.`);let{minNeckWidthMm:s,trackWidthMm:c}=n;s!==void 0&&c!==void 0&&s>c&&(t.minNeckWidthMm=`The min neck width must not be wider than the track width.`);let l=Sa(e.extraRulesJson).error;return l!==void 0&&(t.extraRulesJson=l),Object.keys(t).length>0?{errors:t}:{settings:{...n,extraRulesJson:e.extraRulesJson},errors:t}},o_=n.p`
+`,p_=[{key:`trackWidthMm`,label:`Track width`},{key:`clearanceMm`,label:`Clearance`},{key:`viaDiameterMm`,label:`Via diameter`},{key:`viaDrillMm`,label:`Via drill`},{key:`edgeClearanceMm`,label:`Edge clearance`},{key:`holeClearanceMm`,label:`Hole clearance`},{key:`minNeckWidthMm`,label:`Min neck width`},{key:`minTrackWidthMm`,label:`Min track width`},{key:`minClearanceMm`,label:`Min clearance`},{key:`minViaDiameterMm`,label:`Min via diameter`},{key:`minViaDrillMm`,label:`Min via drill`}],m_=[{key:`maxPasses`,label:`Max passes`,min:1,max:2e3},{key:`timeLimitSeconds`,label:`Time limit (s)`,min:10,max:1800},{key:`seed`,label:`Seed`,min:0,max:0x7fffffff}],h_=e=>{let t=e.toFixed(2);return Number(t)===e?t:String(e)},g_=e=>({...Object.fromEntries(p_.map(({key:t})=>[t,h_(e[t])])),...Object.fromEntries(m_.map(({key:t})=>[t,String(e[t])])),extraRulesJson:e.extraRulesJson}),__=e=>e.trim()===``?NaN:Number(e),v_=e=>Math.round(e*1e3),y_=e=>{let t={},n={};for(let{key:r,label:i}of p_){let a=__(e[r]);Number.isFinite(a)&&v_(a)>=1?n[r]=a:t[r]=`${i} must be a number of at least 0.001 mm.`}for(let{key:r,label:i,min:a,max:o}of m_){let s=__(e[r]);Number.isInteger(s)&&s>=a&&s<=o?n[r]=s:t[r]=`${i} must be a whole number from ${a} to ${o}.`}let{viaDrillMm:r,viaDiameterMm:i,minViaDrillMm:a,minViaDiameterMm:o}=n;r!==void 0&&i!==void 0&&v_(r)>=v_(i)&&(t.viaDrillMm=`The via drill must be smaller than the via diameter.`),a!==void 0&&o!==void 0&&v_(a)>=v_(o)&&(t.minViaDrillMm=`The min via drill must be smaller than the min via diameter.`);let{minNeckWidthMm:s,trackWidthMm:c}=n;s!==void 0&&c!==void 0&&s>c&&(t.minNeckWidthMm=`The min neck width must not be wider than the track width.`);let l=Sa(e.extraRulesJson).error;return l!==void 0&&(t.extraRulesJson=l),Object.keys(t).length>0?{errors:t}:{settings:{...n,extraRulesJson:e.extraRulesJson},errors:t}},b_=n.p`
   margin: 0;
   padding: 0.75rem 1rem 0;
   color: ${j.colors.textDarker};
   font-size: ${j.fontSizes.sm};
   line-height: 1.4;
-`,s_=n.h5`
+`,x_=n.h5`
   margin: 0;
   padding: 0.75rem 1rem 0;
   color: ${j.colors.text};
   font-size: ${j.fontSizes.sm};
   font-weight: ${j.fontWeights.semiBold};
-`,c_=n.div`
+`,S_=n.div`
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
   gap: 0.75rem;
   padding: 0.5rem 1rem 0;
-`,l_=n.div`
+`,C_=n.div`
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
   min-width: 0;
-`,u_=n.label`
+`,w_=n.label`
   color: ${j.colors.textDark};
   font-size: ${j.fontSizes.sm};
-`,d_=`
+`,T_=`
   box-sizing: border-box;
   width: 100%;
   padding: 0.35rem 0.5rem;
@@ -997,17 +1089,17 @@ module.exports = {
   &[aria-invalid='true'] {
     border-color: ${j.colors.error};
   }
-`,f_=n.input`
-  ${d_}
-`,p_=n.textarea`
-  ${d_}
+`,E_=n.input`
+  ${T_}
+`,e1=n.textarea`
+  ${T_}
   min-height: 6rem;
   font-family: ${j.fonts.code};
   resize: vertical;
-`,m_=n.span`
+`,t1=n.span`
   color: ${j.colors.error};
   font-size: ${j.fontSizes.sm};
-`,h_=n.details`
+`,n1=n.details`
   padding: 0.75rem 1rem 0;
   color: ${j.colors.textDark};
   font-size: ${j.fontSizes.sm};
@@ -1018,14 +1110,14 @@ module.exports = {
     font-weight: ${j.fontWeights.semiBold};
   }
 
-  ${l_} {
+  ${C_} {
     margin-top: 0.5rem;
   }
-`,g_=n.div`
+`,r1=n.div`
   display: flex;
   justify-content: flex-end;
   padding: 0.75rem 1rem;
-`,__=n.button`
+`,i1=n.button`
   background-color: ${j.colors.backgroundLighter};
   border: 1px solid ${j.colors.border};
   border-radius: 6px;
@@ -1037,23 +1129,23 @@ module.exports = {
   &:hover {
     background-color: ${j.colors.buttonHover};
   }
-`,v_=({settings:e,onChange:t,onReset:n})=>{let[r,i]=O.useState(()=>n_(e)),a=O.useId(),{errors:o}=a_(r),s=(e,n)=>{let a={...r,[e]:n};i(a);let o=a_(a);o.settings&&t(o.settings)},c=()=>{i(n_(B)),n()},l=(e,t,n)=>{let i=`${a}-${e}`,c=`${i}-error`;return A.jsxs(l_,{children:[A.jsx(u_,{htmlFor:i,children:t}),A.jsx(f_,{id:i,type:`number`,inputMode:`decimal`,min:n.min,max:n.max,step:n.step,value:r[e],"aria-invalid":o[e]!==void 0,"aria-describedby":o[e]?c:void 0,onChange:t=>s(e,t.target.value)}),o[e]&&A.jsx(m_,{id:c,children:o[e]})]},e)},u=`${a}-extraRulesJson`;return A.jsxs(Tg,{children:[A.jsx(o_,{children:`The rules of the routed tracks and vias. The defaults are the two-layer capabilities of JLCPCB.`}),A.jsx(s_,{children:`Rules (mm)`}),A.jsx(c_,{children:Eg.map(({key:e,label:t})=>l(e,t,{min:.001,step:.01}))}),A.jsx(s_,{children:`Router`}),A.jsx(c_,{children:e_.map(({key:e,label:t,min:n,max:r})=>l(e,t,{min:n,max:r,step:1}))}),A.jsxs(h_,{children:[A.jsx(`summary`,{children:`Advanced rules (JSON)`}),A.jsxs(l_,{children:[A.jsx(u_,{htmlFor:u,children:`Autorouter rule options laid over the rules above`}),A.jsx(p_,{id:u,value:r.extraRulesJson,placeholder:`{"allowStackedVias": false}`,spellCheck:!1,"aria-invalid":o.extraRulesJson!==void 0,"aria-describedby":o.extraRulesJson?`${u}-error`:void 0,onChange:e=>s(`extraRulesJson`,e.target.value)}),o.extraRulesJson&&A.jsx(m_,{id:`${u}-error`,children:o.extraRulesJson})]})]}),A.jsx(g_,{children:A.jsx(__,{type:`button`,onClick:c,children:`Reset to JLCPCB Defaults`})})]})},y_=({className:e,"data-testid":t,"aria-label":n})=>{let r=O.useRef(null),i=z(e=>e.configInput),a=z(e=>e.activeConfigId),o=z(e=>e.isPreview),s=z(e=>e.documentVersion),c=O.useRef((0,ha.default)((e,t)=>{R().documentVersion===t&&sp(e)},500)).current;O.useEffect(()=>()=>{c.cancel()},[c,a,o,s]),O.useEffect(()=>{if(r.current){if(r.current.hasTextFocus())return;let e=r.current.getValue();i!==e&&r.current.setValue(i)}},[i]);let l=O.useCallback(e=>{if(e===void 0)return;let t=R().documentVersion;ua(e),c(e,t)},[c]);return A.jsx(`div`,{className:e,"data-testid":t,"aria-label":n,children:A.jsx(f,{height:`100%`,defaultLanguage:`yaml`,language:`yaml`,onChange:l,onMount:(e,t)=>{r.current=e,e.onDidBlurEditorText(()=>{c.flush()}),e.addAction({id:`generate-config`,label:`Generate`,keybindings:[t.KeyMod.CtrlCmd|t.KeyCode.Enter],run:()=>{let t=e.getValue();c.cancel(),ua(t),sp(t),N(`shortcut_used`,{action:`generate`}),G(t,X(),{pointsonly:!1,isManual:!0}).catch(U(I,`Failed to generate`))}})},defaultValue:i,theme:`ergogen-theme`},`${o?`preview`:a||`preview`}-${s}`)})},b_=e=>`/${e}`,x_=({alt:e=`Ergogen logo`,...t})=>A.jsx(`img`,{...t,src:b_(`ergogen.png`),alt:e}),S_=g(),C_=n.img`
+`,a1=({settings:e,onChange:t,onReset:n})=>{let[r,i]=O.useState(()=>g_(e)),a=O.useId(),{errors:o}=y_(r),s=(e,n)=>{let a={...r,[e]:n};i(a);let o=y_(a);o.settings&&t(o.settings)},c=()=>{i(g_(B)),n()},l=(e,t,n)=>{let i=`${a}-${e}`,c=`${i}-error`;return A.jsxs(C_,{children:[A.jsx(w_,{htmlFor:i,children:t}),A.jsx(E_,{id:i,type:`number`,inputMode:`decimal`,min:n.min,max:n.max,step:n.step,value:r[e],"aria-invalid":o[e]!==void 0,"aria-describedby":o[e]?c:void 0,onChange:t=>s(e,t.target.value)}),o[e]&&A.jsx(t1,{id:c,children:o[e]})]},e)},u=`${a}-extraRulesJson`;return A.jsxs(f_,{children:[A.jsx(b_,{children:`The rules of the routed tracks and vias. The defaults are the two-layer capabilities of JLCPCB.`}),A.jsx(x_,{children:`Rules (mm)`}),A.jsx(S_,{children:p_.map(({key:e,label:t})=>l(e,t,{min:.001,step:.01}))}),A.jsx(x_,{children:`Router`}),A.jsx(S_,{children:m_.map(({key:e,label:t,min:n,max:r})=>l(e,t,{min:n,max:r,step:1}))}),A.jsxs(n1,{children:[A.jsx(`summary`,{children:`Advanced rules (JSON)`}),A.jsxs(C_,{children:[A.jsx(w_,{htmlFor:u,children:`Autorouter rule options laid over the rules above`}),A.jsx(e1,{id:u,value:r.extraRulesJson,placeholder:`{"allowStackedVias": false}`,spellCheck:!1,"aria-invalid":o.extraRulesJson!==void 0,"aria-describedby":o.extraRulesJson?`${u}-error`:void 0,onChange:e=>s(`extraRulesJson`,e.target.value)}),o.extraRulesJson&&A.jsx(t1,{id:`${u}-error`,children:o.extraRulesJson})]})]}),A.jsx(r1,{children:A.jsx(i1,{type:`button`,onClick:c,children:`Reset to JLCPCB Defaults`})})]})},o1=({className:e,"data-testid":t,"aria-label":n})=>{let r=O.useRef(null),i=z(e=>e.configInput),a=z(e=>e.activeConfigId),o=z(e=>e.isPreview),s=z(e=>e.documentVersion),c=O.useRef((0,ha.default)((e,t)=>{R().documentVersion===t&&sp(e)},500)).current;O.useEffect(()=>()=>{c.cancel()},[c,a,o,s]),O.useEffect(()=>{if(r.current){if(r.current.hasTextFocus())return;let e=r.current.getValue();i!==e&&r.current.setValue(i)}},[i]);let l=O.useCallback(e=>{if(e===void 0)return;let t=R().documentVersion;ua(e),c(e,t)},[c]);return A.jsx(`div`,{className:e,"data-testid":t,"aria-label":n,children:A.jsx(f,{height:`100%`,defaultLanguage:`yaml`,language:`yaml`,onChange:l,onMount:(e,t)=>{r.current=e,e.onDidBlurEditorText(()=>{c.flush()}),e.addAction({id:`generate-config`,label:`Generate`,keybindings:[t.KeyMod.CtrlCmd|t.KeyCode.Enter],run:()=>{let t=e.getValue();c.cancel(),ua(t),sp(t),N(`shortcut_used`,{action:`generate`}),G(t,X(),{pointsonly:!1,isManual:!0}).catch(U(I,`Failed to generate`))}})},defaultValue:i,theme:`ergogen-theme`},`${o?`preview`:a||`preview`}-${s}`)})},s1=e=>`/${e}`,c1=({alt:e=`Ergogen logo`,...t})=>A.jsx(`img`,{...t,src:s1(`ergogen.png`),alt:e}),l1=g(),u1=n.img`
   filter: invert();
   -webkit-user-drag: none;
   -khtml-user-drag: none;
   -moz-user-drag: none;
   -o-user-drag: none;
   user-drag: none;
-`,w_=n(S_.PanZoom)`
+`,d1=n(l1.PanZoom)`
   overflow: hidden;
   height: 100%;
 
   &:focus-visible {
     outline: none;
   }
-`,T_=({svg:e,width:t,height:n,"aria-label":r,"data-testid":i})=>A.jsx(w_,{enableBoundingBox:!0,minZoom:.8,maxZoom:5,"aria-label":r,"data-testid":i,children:A.jsx(C_,{width:t||`100%`,height:n||`100%`,src:`data:image/svg+xml;utf8,${encodeURIComponent(e)}`,alt:`Ergogen SVG Output preview`,draggable:`false`})}),E_=n.div`
+`,f1=({svg:e,width:t,height:n,"aria-label":r,"data-testid":i})=>A.jsx(d1,{enableBoundingBox:!0,minZoom:.8,maxZoom:5,"aria-label":r,"data-testid":i,children:A.jsx(u1,{width:t||`100%`,height:n||`100%`,src:`data:image/svg+xml;utf8,${encodeURIComponent(e)}`,alt:`Ergogen SVG Output preview`,draggable:`false`})}),p1=n.div`
   height: 100%;
-`,e1=({content:e,language:t,className:n,options:r,"aria-label":i,"data-testid":a})=>A.jsx(E_,{className:n,"aria-label":i,"data-testid":a,children:A.jsx(T,{height:`100%`,language:t,value:e,theme:`ergogen-theme`,options:r||{readOnly:!0}})}),t1=`modulepreload`,n1={},r1={},i1=function(e,t,n){if(t in e)return e[t];let r=n();if(!r){e[t]=void 0;return}let i=r.then(()=>{e[t]=void 0},n=>{throw delete e[t],n});return e[t]=i,i},a1=function(e,t,n){let r=Promise.resolve();if(t&&t.length>0){let e,i=document.querySelector(`meta[property=csp-nonce]`),a=i?.nonce||i?.getAttribute(`nonce`);r=function(e){return Promise.all(e.map(e=>Promise.resolve(e).then(e=>({status:`fulfilled`,value:e}),e=>({status:`rejected`,reason:e}))))}(t.map(t=>{var r;t=function(e){return`/`+e}(t,n);let i=(r=t,import.meta.resolve?new URL(import.meta.resolve(r)):new URL(r,import.meta.url)),o=i.pathname.endsWith(`.css`);return i1(n1,i.href,()=>{if(e===void 0){e={all:new Set,styles:new Set};let t=document.getElementsByTagName(`link`);for(let n=t.length-1;n>=0;n--){let r=t[n];e.all.add(r.href),r.rel===`stylesheet`&&e.styles.add(r.href)}}let t=o?e.styles:e.all,n=o?r1[i.href]:void 0;if(!n&&t.has(i.href))return;let r=document.createElement(`link`);if(r.rel=o?`stylesheet`:t1,o||(r.as=`script`),r.crossOrigin=``,r.href=i.href,a&&r.setAttribute(`nonce`,a),n&&delete r1[i.href],n?.isConnected?n.replaceWith(r):document.head.appendChild(r),o)return new Promise((e,t)=>{let n=a=>{r.removeEventListener(`load`,n),r.removeEventListener(`error`,n),a.type===`error`?(r1[i.href]=r,t(Error(`Unable to preload CSS for ${i}`))):e(a)};r.addEventListener(`load`,n),r.addEventListener(`error`,n)})})}).filter(e=>e!==void 0))}function i(e){let t=new Event(`vite:preloadError`,{cancelable:!0});if(t.payload=e,window.dispatchEvent(t),!t.defaultPrevented)throw e}return r.then(t=>{for(let e of t||[])e.status===`rejected`&&i(e.reason);return e().catch(i)})},o1=O.lazy(()=>a1(()=>import(`./PcbPreview-DZ2WuzfO.js`),__vite__mapDeps([0,1,2]))),s1=O.lazy(()=>a1(()=>import(`./StlPreview-Dihf4aOe.js`),__vite__mapDeps([3,1,2,4]))),c1=n.div`
+`,m1=({content:e,language:t,className:n,options:r,"aria-label":i,"data-testid":a})=>A.jsx(p1,{className:n,"aria-label":i,"data-testid":a,children:A.jsx(T,{height:`100%`,language:t,value:e,theme:`ergogen-theme`,options:r||{readOnly:!0}})}),h1=`modulepreload`,g1={},_1={},v1=function(e,t,n){if(t in e)return e[t];let r=n();if(!r){e[t]=void 0;return}let i=r.then(()=>{e[t]=void 0},n=>{throw delete e[t],n});return e[t]=i,i},y1=function(e,t,n){let r=Promise.resolve();if(t&&t.length>0){let e,i=document.querySelector(`meta[property=csp-nonce]`),a=i?.nonce||i?.getAttribute(`nonce`);r=function(e){return Promise.all(e.map(e=>Promise.resolve(e).then(e=>({status:`fulfilled`,value:e}),e=>({status:`rejected`,reason:e}))))}(t.map(t=>{var r;t=function(e){return`/`+e}(t,n);let i=(r=t,import.meta.resolve?new URL(import.meta.resolve(r)):new URL(r,import.meta.url)),o=i.pathname.endsWith(`.css`);return v1(g1,i.href,()=>{if(e===void 0){e={all:new Set,styles:new Set};let t=document.getElementsByTagName(`link`);for(let n=t.length-1;n>=0;n--){let r=t[n];e.all.add(r.href),r.rel===`stylesheet`&&e.styles.add(r.href)}}let t=o?e.styles:e.all,n=o?_1[i.href]:void 0;if(!n&&t.has(i.href))return;let r=document.createElement(`link`);if(r.rel=o?`stylesheet`:h1,o||(r.as=`script`),r.crossOrigin=``,r.href=i.href,a&&r.setAttribute(`nonce`,a),n&&delete _1[i.href],n?.isConnected?n.replaceWith(r):document.head.appendChild(r),o)return new Promise((e,t)=>{let n=a=>{r.removeEventListener(`load`,n),r.removeEventListener(`error`,n),a.type===`error`?(_1[i.href]=r,t(Error(`Unable to preload CSS for ${i}`))):e(a)};r.addEventListener(`load`,n),r.addEventListener(`error`,n)})})}).filter(e=>e!==void 0))}function i(e){let t=new Event(`vite:preloadError`,{cancelable:!0});if(t.payload=e,window.dispatchEvent(t),!t.defaultPrevented)throw e}return r.then(t=>{for(let e of t||[])e.status===`rejected`&&i(e.reason);return e().catch(i)})},b1=O.lazy(()=>y1(()=>import(`./PcbPreview-DZ2WuzfO.js`),__vite__mapDeps([0,1,2]))),x1=O.lazy(()=>y1(()=>import(`./StlPreview-9XsS03-7.js`),__vite__mapDeps([3,1,2,4]))),S1=n.div`
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1061,20 +1153,20 @@ module.exports = {
   height: 100%;
   width: 100%;
   background-color: ${j.colors.background};
-`,l1=n(x_)`
+`,C1=n(c1)`
   width: 96px;
   height: 96px;
   opacity: 0.12;
   filter: grayscale(100%);
   -webkit-user-drag: none;
   user-drag: none;
-`,u1=n.span`
+`,w1=n.span`
   color: ${j.colors.textDarkest};
   font-size: ${j.fontSizes.sm};
   margin-top: 1rem;
   font-family: ${j.fonts.body};
   user-select: none;
-`,d1=()=>A.jsxs(c1,{children:[A.jsx(l1,{alt:`Ergogen Logo`,draggable:`false`}),A.jsx(u1,{children:`Loading preview...`})]}),f1=({previewExtension:e,previewContent:t,previewKey:n,width:r=`100%`,height:i=`100%`,className:a,"data-testid":o,"aria-label":s})=>!t||typeof t==`string`&&t===``||t instanceof ArrayBuffer&&t.byteLength===0||ArrayBuffer.isView(t)&&t.byteLength===0?A.jsx(c1,{className:a,"data-testid":o,"aria-label":s,children:A.jsx(l1,{alt:`Ergogen Logo`,draggable:`false`})}):A.jsx(`div`,{className:a,"data-testid":o,"aria-label":s,children:(e=>{switch(e){case`svg`:return A.jsx(T_,{svg:t,width:r,height:i,"aria-label":s||`SVG preview for ${n}`,"data-testid":o&&`${o}-svg`});case`yaml`:return A.jsx(e1,{language:`yaml`,content:t,"aria-label":s||`YAML preview for ${n}`,"data-testid":o&&`${o}-yaml`});case`txt`:return A.jsx(e1,{language:`text`,content:t,"aria-label":s||`Text preview for ${n}`,"data-testid":o&&`${o}-txt`});case`dsn`:case`ses`:return A.jsx(e1,{language:`text`,content:t,"aria-label":s||`Text preview for ${n}`});case`jscad`:return A.jsx(e1,{language:`javascript`,content:t,"aria-label":s||`JSCAD code preview for ${n}`,"data-testid":o&&`${o}-jscad-text`});case`kicad_pcb`:return A.jsx(O.Suspense,{fallback:A.jsx(d1,{}),children:A.jsx(o1,{pcb:t,"aria-label":s||`PCB preview for ${n}`,"data-testid":o&&`${o}-pcb`})});case`stl`:return A.jsx(O.Suspense,{fallback:A.jsx(d1,{}),children:A.jsx(s1,{stl:t,"aria-label":s||`STL preview for ${n}`,"data-testid":o&&`${o}-stl`})});default:return`No preview available`}})(e)}),p1=n.span`
+`,T1=()=>A.jsxs(S1,{children:[A.jsx(C1,{alt:`Ergogen Logo`,draggable:`false`}),A.jsx(w1,{children:`Loading preview...`})]}),E1=({previewExtension:e,previewContent:t,previewKey:n,width:r=`100%`,height:i=`100%`,className:a,"data-testid":o,"aria-label":s})=>!t||typeof t==`string`&&t===``||t instanceof ArrayBuffer&&t.byteLength===0||ArrayBuffer.isView(t)&&t.byteLength===0?A.jsx(S1,{className:a,"data-testid":o,"aria-label":s,children:A.jsx(C1,{alt:`Ergogen Logo`,draggable:`false`})}):A.jsx(`div`,{className:a,"data-testid":o,"aria-label":s,children:(e=>{switch(e){case`svg`:return A.jsx(f1,{svg:t,width:r,height:i,"aria-label":s||`SVG preview for ${n}`,"data-testid":o&&`${o}-svg`});case`yaml`:return A.jsx(m1,{language:`yaml`,content:t,"aria-label":s||`YAML preview for ${n}`,"data-testid":o&&`${o}-yaml`});case`txt`:return A.jsx(m1,{language:`text`,content:t,"aria-label":s||`Text preview for ${n}`,"data-testid":o&&`${o}-txt`});case`dsn`:case`ses`:return A.jsx(m1,{language:`text`,content:t,"aria-label":s||`Text preview for ${n}`});case`jscad`:return A.jsx(m1,{language:`javascript`,content:t,"aria-label":s||`JSCAD code preview for ${n}`,"data-testid":o&&`${o}-jscad-text`});case`kicad_pcb`:return A.jsx(O.Suspense,{fallback:A.jsx(T1,{}),children:A.jsx(b1,{pcb:t,"aria-label":s||`PCB preview for ${n}`,"data-testid":o&&`${o}-pcb`})});case`stl`:return A.jsx(O.Suspense,{fallback:A.jsx(T1,{}),children:A.jsx(x1,{stl:t,"aria-label":s||`STL preview for ${n}`,"data-testid":o&&`${o}-stl`})});default:return`No preview available`}})(e)}),e0=n.span`
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1089,7 +1181,7 @@ module.exports = {
   color: ${j.colors.white};
   box-sizing: border-box;
   user-select: none;
-`,m1=n.div`
+`,t0=n.div`
   width: 100%;
   height: 3em;
   display: none;
@@ -1104,15 +1196,15 @@ module.exports = {
     display: flex;
     padding: 0 0.5rem;
   }
-`,h1=n.div`
+`,n0=n.div`
   flex-grow: 1;
-`,g1=n(Sm)`
+`,r0=n(Sm)`
   display: none;
 
   @media (max-width: 475px) {
     display: flex;
   }
-`,_1=n.button`
+`,i0=n.button`
   background-color: ${j.colors.accentSecondary};
   transition: background-color 0.15s ease-in-out;
   border: none;
@@ -1134,14 +1226,14 @@ module.exports = {
   &:hover {
     background-color: ${j.colors.accentDark};
   }
-`,v1=n.div`
+`,a0=n.div`
   position: relative;
   height: 100%;
   display: flex;
   flex-direction: column;
   width: 100%;
   flex-grow: 1;
-`,y1=n.div`
+`,o0=n.div`
   display: flex;
   gap: 10px;
   align-items: stretch;
@@ -1150,28 +1242,28 @@ module.exports = {
   @media (max-width: 639px) {
     display: none;
   }
-`,b1=n.div`
+`,s0=n.div`
   display: flex;
   flex-direction: column;
   flex-grow: 1;
   height: 100%;
   overflow: hidden;
   padding: 0;
-`,x1=n(f1)`
+`,c0=n(E1)`
   height: 100%;
-`,S1=n.div`
+`,l0=n.div`
   height: 100%;
   overflow-y: auto;
-`,C1=O.memo(n(y_)`
+`,u0=O.memo(n(o1)`
   position: relative;
   flex-grow: 1;
   min-height: 0;
-`),w1=n.div`
+`),d0=n.div`
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
   width: 100%;
-`,T1=n.div`
+`,f0=n.div`
   height: 100%;
   overflow-y: auto;
   padding: 0.5rem;
@@ -1179,13 +1271,13 @@ module.exports = {
   @media (min-width: 640px) {
     padding: 1rem;
   }
-`,E1=n.p`
+`,p0=n.p`
   margin: 0;
   padding: 0 1rem 0.75rem;
   color: ${j.colors.textDarker};
   font-size: ${j.fontSizes.sm};
   line-height: 1.4;
-`,e0=n.div`
+`,m0=n.div`
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1193,7 +1285,7 @@ module.exports = {
   @media (min-width: 640px) {
     display: none;
   }
-`,t0=n.button`
+`,h0=n.button`
   background: none;
   border: none;
   color: ${j.colors.textDark};
@@ -1219,7 +1311,7 @@ module.exports = {
   @media (min-width: 640px) {
     display: none;
   }
-`,n0=n.div`
+`,g0=n.div`
   position: relative;
   flex: 1;
   min-width: 0;
@@ -1230,17 +1322,17 @@ module.exports = {
   @media (max-width: 639px) {
     width: ${e=>e.$fullWidth?`100%`:`auto`};
   }
-`,r0=n.div`
+`,_0=n.div`
   position: relative;
   flex: 1;
   min-width: 0;
   height: 100%;
-`,i0=n.div`
+`,v0=n.div`
   display: flex;
   height: 100%;
   min-height: 0;
   width: 100%;
-`,a0=({pwaState:e})=>{let[t,n]=Y(`debug`),[r,i]=Y(`autoGen`),[a,o]=Y(`autoGen3D`),[s,c]=Y(`kicanvasPreview`),[l,u]=Y(`stlPreview`),[d]=Y(`autorouting`),[f,p]=Y(`autoroutingSettings`),[m,h]=Y(`sendUsageMetrics`);return A.jsxs(w1,{children:[A.jsx(wg,{children:`General`}),A.jsxs(Tg,{children:[A.jsx(gg,{optionId:`autogen`,label:`Auto-generate`,description:`Automatically generate new outputs and update previews on changes.`,setSelected:i,checked:r,"aria-label":`Enable auto-generate`}),A.jsx(gg,{optionId:`autogen3d`,label:`Auto-generate PCB & 3D`,description:`Build 3D models and PCB files during generation (can be slow).`,setSelected:o,checked:a,"aria-label":`Enable auto-generate PCB and 3D (slow)`}),A.jsx(gg,{optionId:`debug`,label:`Debug`,description:`Include debug files in the outputs.`,setSelected:n,checked:t,"aria-label":`Enable debug mode`})]}),A.jsx(wg,{children:`Previews`}),A.jsxs(Tg,{children:[A.jsx(gg,{optionId:`kicanvasPreview`,label:`KiCad Preview`,description:`Render interactive PCB layouts using KiCanvas.`,setSelected:c,checked:s,"aria-label":`Enable KiCad preview`}),A.jsx(gg,{optionId:`stlPreview`,label:`STL Preview`,description:`Render 3D preview of generated cases.`,setSelected:u,checked:l,"aria-label":`Enable STL preview`})]}),A.jsx(wg,{children:`Experimental`}),A.jsxs(Tg,{children:[A.jsx(gg,{optionId:`autorouting`,label:`Autorouting`,description:`Route the tracks of a KiCad 8 PCB in your browser, on demand, with the Autoroute button of the PCB in Outputs.`,setSelected:rp,checked:d,"aria-label":`Enable autorouting (experimental)`}),d&&!a&&A.jsx(E1,{children:`With Auto-generate PCB & 3D off, PCBs to route come only from Generate.`})]}),d&&A.jsx(v_,{settings:f,onChange:p,onReset:()=>p(B)}),A.jsx(wg,{children:`Privacy`}),A.jsx(Tg,{children:A.jsx(gg,{optionId:`sendUsageMetrics`,label:`Send Usage Metrics`,description:`Help improve Ergogen Web UI by sharing usage statistics and telemetry. Your configs are not sent.`,setSelected:h,checked:m,disabled:!1,"aria-label":`Send usage metrics`})}),e&&A.jsxs(A.Fragment,{children:[A.jsx(wg,{children:`Offline`}),A.jsx(Tg,{children:A.jsx(Cg,{isAvailable:e.isAvailable,isInstalled:e.isInstalled,isInstalling:e.isInstalling,onInstall:e.onInstall})})]})]})},o0=({pwaState:e})=>{let[t,n]=O.useState({key:`demo.svg`,extension:`svg`,content:``}),[r,i]=O.useState(!1),a=e=>{n(e),_||Q({showDownloads:!1})},[o,s]=O.useState({key:-1,type:``,name:``,content:``}),[c,l]=O.useState(!1),[u,d]=O.useState(window.innerWidth<=639),{results:f}=Td(cl(e=>e.results)),p=cl(e=>e.resultsVersion),m=cl(Ts),h=tp(),g=hm(e=>e.showSettings),_=hm(e=>e.showConfig),v=hm(e=>e.showDownloads),[y]=Y(`debug`),[b]=Y(`stlPreview`);O.useEffect(()=>{let e=()=>{d(window.innerWidth<=639)};return window.addEventListener(`resize`,e),()=>window.removeEventListener(`resize`,e)},[]),E(bm()?`meta+enter`:`ctrl+enter`,e=>{(e?.target)?.closest?.(`.monaco-editor`)||(N(`shortcut_used`,{action:`generate`}),G(R().realtimeConfigInput,X(),{pointsonly:!1,isManual:!0}).catch(U(I,`Failed to generate`)))},{enableOnFormTags:!0,preventDefault:!0,ignoreEventWhen:e=>!!e.target?.closest?.(`.monaco-editor`)}),O.useEffect(()=>{if(o.key===-1||o.name===``||o.content===``)return;let e=[o.type,o.name,o.content],t=[];Array.isArray(h)&&(t=[...h]);let n=t.length;if(n===0||n===o.key)t.push(e),o.key!==n&&s({...o,key:n});else{let n=t[o.key];if(!n||n[0]===o.type&&n[1]===o.name&&n[2]===o.content)return;t=t.map((t,n)=>n===o.key?e:t)}xf(t)},[h,o]);let x=ma(),S=ym(f,t.key,t.extension,x),C=O.useRef(null),w=!!f;O.useEffect(()=>{if(!w){C.current=null;return}if(!S.key||!S.extension)return;let e=`${S.key}|${S.extension}`;C.current!==e&&(C.current=e,N(`preview_loaded`,{preview_type:S.extension,preview_kind:(e=>_m.get(e)??vm.find(([t])=>e.startsWith(t))?.[1]??`other`)(S.key)}))},[S.key,S.extension,w]);let T=e=>{let t={...o,name:e.target.value};s(t)},D=e=>{if(Array.isArray(h)){if(N(`injection_deleted`,{injection_type:Et(e.type)}),xf([...h].filter((t,n)=>n!==e.key)),o.key===e.key)s({key:-1,type:``,name:``,content:``});else if(o.key>=e.key){let e={...o,key:o.key-1};s(e)}}},ee=()=>{N(`download_button_clicked`,{download_type:`yaml`,source:`editor`}),pn(new Blob([R().realtimeConfigInput],{type:`text/yaml`}),`config.yaml`)},te=()=>{x&&(N(`share_button_clicked`,{has_injections:!!h?.length,injections_count:h?.length||0,source:`subheader`}),i(!0))},k=()=>{f&&x&&!m&&(N(`archive_single_downloaded`,{has_injections:!!h?.length,injections_count:h?.length||0,stored_configs_count:R().configs.length,source:`subheader`}),og(f,x,h,y,b).catch(U(I,`Failed to create the archive`)))},ne=()=>{G(x,h,{pointsonly:!1,isManual:!0}).catch(U(I,`Failed to generate`))};return A.jsxs(A.Fragment,{children:[r&&A.jsx(eg,{config:x,injections:h||[],onClose:()=>i(!1)}),A.jsxs(b1,{children:[!g&&A.jsxs(m1,{children:[A.jsx(Sm,{className:_?`active`:``,onClick:()=>Q({showConfig:!0}),"aria-label":`Show configuration panel`,"data-testid":`mobile-config-button`,children:`Config`}),A.jsx(Sm,{className:_?``:`active`,onClick:()=>Q({showConfig:!1}),"aria-label":`Show outputs panel`,"data-testid":`mobile-outputs-button`,children:`Outputs`}),A.jsx(h1,{}),_&&A.jsxs(A.Fragment,{children:[A.jsx(_1,{onClick:ne,"aria-label":`Generate configuration`,"data-testid":`mobile-generate-button`,children:A.jsx(`span`,{className:`material-symbols-outlined`,children:`refresh`})}),A.jsx(g1,{onClick:te,disabled:!x,"aria-label":`Share configuration`,"data-testid":`mobile-share-button`,children:A.jsx(`span`,{className:`material-symbols-outlined`,children:`share`})}),A.jsx(Sm,{onClick:ee,"aria-label":`Download configuration`,"data-testid":`mobile-download-button`,children:A.jsx(`span`,{className:`material-symbols-outlined`,children:`download`})})]}),!_&&A.jsxs(A.Fragment,{children:[A.jsx(g1,{onClick:k,disabled:m,"aria-label":`Download archive of all generated files`,"data-testid":`mobile-download-outputs-button`,children:A.jsx(`span`,{className:`material-symbols-outlined`,children:`archive`})}),A.jsx(Sm,{onClick:()=>Q({showDownloads:!v}),"aria-label":v?`Hide downloads panel`:`Show downloads panel`,"data-testid":`mobile-downloads-toggle-button`,children:A.jsx(`span`,{className:`material-symbols-outlined`,children:v?`expand_content`:`collapse_content`})})]})]}),A.jsx(i0,{children:g?A.jsxs(A.Fragment,{children:[A.jsx(lm,{initialWidth:Math.max(350,window.innerWidth*.15),minWidth:150,maxWidth:`70%`,side:`left`,"data-testid":`settings-panel`,style:{display:c&&u?`none`:void 0},children:A.jsxs(T1,{children:[A.jsx(a0,{pwaState:e}),A.jsx(cm,{setInjectionToEdit:s,deleteInjection:D,injectionToEdit:o,onInjectionSelect:()=>l(!0),"data-testid":`injections-container`})]})}),A.jsx(n0,{$fullWidth:c&&u,children:A.jsxs(v1,{children:[u&&A.jsxs(e0,{children:[A.jsxs(tm,{as:`h4`,style:{marginTop:0},children:[o.type?o.type.charAt(0).toUpperCase()+o.type.slice(1):`Footprint`,` `,`name`]}),A.jsx(t0,{onClick:()=>{l(!1),s({key:-1,type:``,name:``,content:``})},"aria-label":`Close editor`,"data-testid":`mobile-editor-close`,children:A.jsx(`span`,{className:`material-symbols-outlined`,children:`close`})})]}),!u&&A.jsxs(tm,{as:`h4`,children:[o.type?o.type.charAt(0).toUpperCase()+o.type.slice(1):`Footprint`,` `,`name`]}),A.jsx(xm,{value:o.name,onChange:T,disabled:o.key===-1,"aria-label":`${o.type?o.type.charAt(0).toUpperCase()+o.type.slice(1):`Footprint`} name`,"data-testid":`footprint-name-input`}),A.jsxs(tm,{as:`h4`,children:[o.type?o.type.charAt(0).toUpperCase()+o.type.slice(1):`Footprint`,` `,`code`]}),A.jsx(re,{injection:o,setInjection:s,options:{readOnly:o.key===-1}})]})})]}):A.jsxs(A.Fragment,{children:[_&&A.jsx(lm,{initialWidth:Math.max(200,window.innerWidth*.33),minWidth:250,maxWidth:`60%`,side:`left`,"data-testid":`config-panel`,children:A.jsxs(v1,{children:[A.jsx(C1,{"data-testid":`config-editor`}),A.jsxs(y1,{children:[A.jsx(gf,{onClick:ne,"aria-label":`Generate configuration`,"data-testid":`generate-button`,children:A.jsxs(`span`,{style:{display:`flex`,alignItems:`center`,width:`100%`,justifyContent:`center`},children:[A.jsx(`span`,{children:`Generate`}),A.jsx(p1,{children:A.jsx(A.Fragment,{children:A.jsxs(`span`,{children:[bm()?`⌘`:`Ctrl`,`\xA0⏎`]})})})]})}),A.jsx(Sm,{onClick:ee,"aria-label":`Download configuration`,"data-testid":`download-config-button`,children:A.jsx(`span`,{className:`material-symbols-outlined`,children:`download`})})]})]})}),A.jsx(n0,{$fullWidth:!_,children:v?A.jsxs(A.Fragment,{children:[A.jsx(r0,{children:A.jsx(x1,{"data-testid":`${S.key}-file-preview`,previewExtension:S.extension,previewKey:`${S.key}-${p}`,previewContent:S.content})}),A.jsx(lm,{initialWidth:Math.max(150,window.innerWidth*.15),minWidth:105,maxWidth:`30%`,side:`right`,"data-testid":`downloads-panel`,children:A.jsx(S1,{children:A.jsx(af,{setPreview:a,previewKey:S.key,"data-testid":`downloads-container`})})})]}):A.jsx(r0,{children:A.jsx(x1,{"data-testid":`${S.key}-file-preview`,previewExtension:S.extension,previewKey:`${S.key}-${p}`,previewContent:S.content})})})]})})]})]})},s0=e=>`meta:
+`,y0=({pwaState:e})=>{let[t,n]=Y(`debug`),[r,i]=Y(`autoGen`),[a,o]=Y(`autoGen3D`),[s,c]=Y(`kicanvasPreview`),[l,u]=Y(`stlPreview`),[d]=Y(`autorouting`),[f,p]=Y(`autoroutingSettings`),[m,h]=Y(`sendUsageMetrics`);return A.jsxs(d0,{children:[A.jsx(d_,{children:`General`}),A.jsxs(f_,{children:[A.jsx(r_,{optionId:`autogen`,label:`Auto-generate`,description:`Automatically generate new outputs and update previews on changes.`,setSelected:i,checked:r,"aria-label":`Enable auto-generate`}),A.jsx(r_,{optionId:`autogen3d`,label:`Auto-generate PCB & 3D`,description:`Build 3D models and PCB files during generation (can be slow).`,setSelected:o,checked:a,"aria-label":`Enable auto-generate PCB and 3D (slow)`}),A.jsx(r_,{optionId:`debug`,label:`Debug`,description:`Include debug files in the outputs.`,setSelected:n,checked:t,"aria-label":`Enable debug mode`})]}),A.jsx(d_,{children:`Previews`}),A.jsxs(f_,{children:[A.jsx(r_,{optionId:`kicanvasPreview`,label:`KiCad Preview`,description:`Render interactive PCB layouts using KiCanvas.`,setSelected:c,checked:s,"aria-label":`Enable KiCad preview`}),A.jsx(r_,{optionId:`stlPreview`,label:`STL Preview`,description:`Render 3D preview of generated cases.`,setSelected:u,checked:l,"aria-label":`Enable STL preview`})]}),A.jsx(d_,{children:`Experimental`}),A.jsxs(f_,{children:[A.jsx(r_,{optionId:`autorouting`,label:`Autorouting`,description:`Route the tracks of a KiCad 8 PCB in your browser, on demand, with the Autoroute button of the PCB in Outputs.`,setSelected:rp,checked:d,"aria-label":`Enable autorouting (experimental)`}),d&&!a&&A.jsx(p0,{children:`With Auto-generate PCB & 3D off, PCBs to route come only from Generate.`})]}),d&&A.jsx(a1,{settings:f,onChange:p,onReset:()=>p(B)}),A.jsx(d_,{children:`Privacy`}),A.jsx(f_,{children:A.jsx(r_,{optionId:`sendUsageMetrics`,label:`Send Usage Metrics`,description:`Help improve Ergogen Web UI by sharing usage statistics and telemetry. Your configs are not sent.`,setSelected:h,checked:m,disabled:!1,"aria-label":`Send usage metrics`})}),e&&A.jsxs(A.Fragment,{children:[A.jsx(d_,{children:`Offline`}),A.jsx(f_,{children:A.jsx(u_,{isAvailable:e.isAvailable,isInstalled:e.isInstalled,isInstalling:e.isInstalling,onInstall:e.onInstall})})]})]})},b0=({pwaState:e})=>{let[t,n]=O.useState({key:`demo.svg`,extension:`svg`,content:``}),[r,i]=O.useState(!1),a=e=>{n(e),_||Q({showDownloads:!1})},[o,s]=O.useState({key:-1,type:``,name:``,content:``}),[c,l]=O.useState(!1),[u,d]=O.useState(window.innerWidth<=639),{results:f}=Td(cl(e=>e.results)),p=cl(e=>e.resultsVersion),m=cl(Ts),h=tp(),g=hm(e=>e.showSettings),_=hm(e=>e.showConfig),v=hm(e=>e.showDownloads),[y]=Y(`debug`),[b]=Y(`stlPreview`);O.useEffect(()=>{let e=()=>{d(window.innerWidth<=639)};return window.addEventListener(`resize`,e),()=>window.removeEventListener(`resize`,e)},[]),E(bm()?`meta+enter`:`ctrl+enter`,e=>{(e?.target)?.closest?.(`.monaco-editor`)||(N(`shortcut_used`,{action:`generate`}),G(R().realtimeConfigInput,X(),{pointsonly:!1,isManual:!0}).catch(U(I,`Failed to generate`)))},{enableOnFormTags:!0,preventDefault:!0,ignoreEventWhen:e=>!!e.target?.closest?.(`.monaco-editor`)}),O.useEffect(()=>{if(o.key===-1||o.name===``||o.content===``)return;let e=[o.type,o.name,o.content],t=[];Array.isArray(h)&&(t=[...h]);let n=t.length;if(n===0||n===o.key)t.push(e),o.key!==n&&s({...o,key:n});else{let n=t[o.key];if(!n||n[0]===o.type&&n[1]===o.name&&n[2]===o.content)return;t=t.map((t,n)=>n===o.key?e:t)}xf(t)},[h,o]);let x=ma(),S=ym(f,t.key,t.extension,x),C=O.useRef(null),w=!!f;O.useEffect(()=>{if(!w){C.current=null;return}if(!S.key||!S.extension)return;let e=`${S.key}|${S.extension}`;C.current!==e&&(C.current=e,N(`preview_loaded`,{preview_type:S.extension,preview_kind:(e=>_m.get(e)??vm.find(([t])=>e.startsWith(t))?.[1]??`other`)(S.key)}))},[S.key,S.extension,w]);let T=e=>{let t={...o,name:e.target.value};s(t)},D=e=>{if(Array.isArray(h)){if(N(`injection_deleted`,{injection_type:Et(e.type)}),xf([...h].filter((t,n)=>n!==e.key)),o.key===e.key)s({key:-1,type:``,name:``,content:``});else if(o.key>=e.key){let e={...o,key:o.key-1};s(e)}}},ee=()=>{N(`download_button_clicked`,{download_type:`yaml`,source:`editor`}),pn(new Blob([R().realtimeConfigInput],{type:`text/yaml`}),`config.yaml`)},te=()=>{x&&(N(`share_button_clicked`,{has_injections:!!h?.length,injections_count:h?.length||0,source:`subheader`}),i(!0))},k=()=>{f&&x&&!m&&(N(`archive_single_downloaded`,{has_injections:!!h?.length,injections_count:h?.length||0,stored_configs_count:R().configs.length,source:`subheader`}),bg(f,x,h,y,b).catch(U(I,`Failed to create the archive`)))},ne=()=>{G(x,h,{pointsonly:!1,isManual:!0}).catch(U(I,`Failed to generate`))};return A.jsxs(A.Fragment,{children:[r&&A.jsx(eg,{config:x,injections:h||[],onClose:()=>i(!1)}),A.jsxs(s0,{children:[!g&&A.jsxs(t0,{children:[A.jsx(Sm,{className:_?`active`:``,onClick:()=>Q({showConfig:!0}),"aria-label":`Show configuration panel`,"data-testid":`mobile-config-button`,children:`Config`}),A.jsx(Sm,{className:_?``:`active`,onClick:()=>Q({showConfig:!1}),"aria-label":`Show outputs panel`,"data-testid":`mobile-outputs-button`,children:`Outputs`}),A.jsx(n0,{}),_&&A.jsxs(A.Fragment,{children:[A.jsx(i0,{onClick:ne,"aria-label":`Generate configuration`,"data-testid":`mobile-generate-button`,children:A.jsx(`span`,{className:`material-symbols-outlined`,children:`refresh`})}),A.jsx(r0,{onClick:te,disabled:!x,"aria-label":`Share configuration`,"data-testid":`mobile-share-button`,children:A.jsx(`span`,{className:`material-symbols-outlined`,children:`share`})}),A.jsx(Sm,{onClick:ee,"aria-label":`Download configuration`,"data-testid":`mobile-download-button`,children:A.jsx(`span`,{className:`material-symbols-outlined`,children:`download`})})]}),!_&&A.jsxs(A.Fragment,{children:[A.jsx(r0,{onClick:k,disabled:m,"aria-label":`Download archive of all generated files`,"data-testid":`mobile-download-outputs-button`,children:A.jsx(`span`,{className:`material-symbols-outlined`,children:`archive`})}),A.jsx(Sm,{onClick:()=>Q({showDownloads:!v}),"aria-label":v?`Hide downloads panel`:`Show downloads panel`,"data-testid":`mobile-downloads-toggle-button`,children:A.jsx(`span`,{className:`material-symbols-outlined`,children:v?`expand_content`:`collapse_content`})})]})]}),A.jsx(v0,{children:g?A.jsxs(A.Fragment,{children:[A.jsx(lm,{initialWidth:Math.max(350,window.innerWidth*.15),minWidth:150,maxWidth:`70%`,side:`left`,"data-testid":`settings-panel`,style:{display:c&&u?`none`:void 0},children:A.jsxs(f0,{children:[A.jsx(y0,{pwaState:e}),A.jsx(cm,{setInjectionToEdit:s,deleteInjection:D,injectionToEdit:o,onInjectionSelect:()=>l(!0),"data-testid":`injections-container`})]})}),A.jsx(g0,{$fullWidth:c&&u,children:A.jsxs(a0,{children:[u&&A.jsxs(m0,{children:[A.jsxs(tm,{as:`h4`,style:{marginTop:0},children:[o.type?o.type.charAt(0).toUpperCase()+o.type.slice(1):`Footprint`,` `,`name`]}),A.jsx(h0,{onClick:()=>{l(!1),s({key:-1,type:``,name:``,content:``})},"aria-label":`Close editor`,"data-testid":`mobile-editor-close`,children:A.jsx(`span`,{className:`material-symbols-outlined`,children:`close`})})]}),!u&&A.jsxs(tm,{as:`h4`,children:[o.type?o.type.charAt(0).toUpperCase()+o.type.slice(1):`Footprint`,` `,`name`]}),A.jsx(xm,{value:o.name,onChange:T,disabled:o.key===-1,"aria-label":`${o.type?o.type.charAt(0).toUpperCase()+o.type.slice(1):`Footprint`} name`,"data-testid":`footprint-name-input`}),A.jsxs(tm,{as:`h4`,children:[o.type?o.type.charAt(0).toUpperCase()+o.type.slice(1):`Footprint`,` `,`code`]}),A.jsx(re,{injection:o,setInjection:s,options:{readOnly:o.key===-1}})]})})]}):A.jsxs(A.Fragment,{children:[_&&A.jsx(lm,{initialWidth:Math.max(200,window.innerWidth*.33),minWidth:250,maxWidth:`60%`,side:`left`,"data-testid":`config-panel`,children:A.jsxs(a0,{children:[A.jsx(u0,{"data-testid":`config-editor`}),A.jsxs(o0,{children:[A.jsx(gf,{onClick:ne,"aria-label":`Generate configuration`,"data-testid":`generate-button`,children:A.jsxs(`span`,{style:{display:`flex`,alignItems:`center`,width:`100%`,justifyContent:`center`},children:[A.jsx(`span`,{children:`Generate`}),A.jsx(e0,{children:A.jsx(A.Fragment,{children:A.jsxs(`span`,{children:[bm()?`⌘`:`Ctrl`,`\xA0⏎`]})})})]})}),A.jsx(Sm,{onClick:ee,"aria-label":`Download configuration`,"data-testid":`download-config-button`,children:A.jsx(`span`,{className:`material-symbols-outlined`,children:`download`})})]})]})}),A.jsx(g0,{$fullWidth:!_,children:v?A.jsxs(A.Fragment,{children:[A.jsx(_0,{children:A.jsx(c0,{"data-testid":`${S.key}-file-preview`,previewExtension:S.extension,previewKey:`${S.key}-${p}`,previewContent:S.content})}),A.jsx(lm,{initialWidth:Math.max(150,window.innerWidth*.15),minWidth:105,maxWidth:`30%`,side:`right`,"data-testid":`downloads-panel`,children:A.jsx(l0,{children:A.jsx(af,{setPreview:a,previewKey:S.key,"data-testid":`downloads-container`})})})]}):A.jsx(_0,{children:A.jsx(c0,{"data-testid":`${S.key}-file-preview`,previewExtension:S.extension,previewKey:`${S.key}-${p}`,previewContent:S.content})})})]})})]})]})},x0=e=>`meta:
   engine: ${e}
 units:
 points:
@@ -1249,7 +1341,7 @@ points:
 outlines:
 pcbs:
 cases:
-`,c0={label:`Empty YAML configuration`,author:`ceoloide`,value:s0(`4.3.0`)},l0=[{label:`Empty configurations`,options:[c0]},{label:`Simple (points only)`,options:[{label:`Absolem`,author:`MrZealot`,value:`meta:
+`,S0={label:`Empty YAML configuration`,author:`ceoloide`,value:x0(`4.3.0`)},C0=[{label:`Empty configurations`,options:[S0]},{label:`Simple (points only)`,options:[{label:`Absolem`,author:`MrZealot`,value:`meta:
   engine: 4.3.0
 points:
   zones:
@@ -3084,8 +3176,8 @@ outlines:
     - what: outline
       name: wheel
       operation: stack
-`}]}],u0=e=>{let t=D.load(e.value),n=t?.meta?.engine??t?.[`meta.engine`];return n===null?void 0:n},d0=(e,t=fo())=>{let n=u0(e);return n===void 0||typeof n==`string`&&mo(t,n)},f0=(e=fo())=>l0.map(t=>({...t,options:t.options.filter(t=>d0(t,e))})).filter(e=>e.options.length>0),p0=(e,t)=>{let n=`${t}/`,r=e;return r.startsWith(n)&&(r=r.substring(n.length)),r=r.replace(/\.(js|svg)$/,``)},m0=e=>{let t=e.file(`config.yaml`)||e.file(`config.yml`);if(!(t||=e.file(/^config\.(yaml|yml)$/i)[0]??null))throw Error(`The archive is missing a config.yaml file in the root directory.`);return t},h0=(e,t)=>{if(t&&e>52428800)throw Error(`File exceeds the maximum size limit of 50MB for archives (current size: ${(e/1048576).toFixed(1)}MB).`);if(!t&&e>0xa00000)throw Error(`File exceeds the maximum size limit of 10MB for text files (current size: ${(e/1048576).toFixed(1)}MB).`)},g0=(e,t,n)=>{let r=[];return e.forEach(e=>r.push([`footprint`,e.name,e.content])),t.forEach(e=>r.push([`outline`,e.name,e.content])),n.forEach(e=>r.push([`template`,e.name,e.content])),r},_0=async e=>{let t;try{t=await tg.default.loadAsync(e)}catch{throw Error(`The file appears to be corrupted. Please verify the file and try again.`)}let n=await m0(t).async(`string`),r=[],i=[];return t.forEach((e,t)=>{if(t.dir)return;let n=e.startsWith(`outlines/`)&&/\.(js|svg)$/.test(e);if(n||e.endsWith(`.js`)){if(e.startsWith(`footprints/`)){let n=t.async(`string`).then(t=>{let n=p0(e,`footprints`);r.push({type:`footprint`,name:n,content:t})});i.push(n)}else if(n&&H(`outlines`)){let n=t.async(`string`).then(t=>{let n=p0(e,`outlines`);r.push({type:`outline`,name:n,content:t})});i.push(n)}else if(e.startsWith(`templates/`)&&H(`templates`)){let n=t.async(`string`).then(t=>{let n=p0(e,`templates`);r.push({type:`template`,name:n,content:t})});i.push(n)}}}),await Promise.all(i),{config:n,injections:r}},$=class extends Error{constructor(e){super(e),this.name=`RateLimitError`}},v0=/^[A-Z][a-z]{2}, \d{2} [A-Z][a-z]{2} \d{4} \d{2}:\d{2}:\d{2} GMT$/,y0=e=>{let t=e?.trim()??``,n;if(/^\d+$/.test(t))n=Number(t);else if(v0.test(t))n=Math.ceil((Date.parse(t)-Date.now())/1e3);else return null;return n>0?n:null},b0=e=>{let[t,n]=e<60?[e,`second`]:e<3600?[Math.ceil(e/60),`minute`]:[Math.ceil(e/3600),`hour`];return`${t} ${n}${t===1?``:`s`}`},x0=(e,t)=>{let n=y0(t.headers.get(`Retry-After`));return`Too many requests to ${e}. Please wait${n===null?``:` ${b0(n)}`} and try again.`},S0=class extends Error{constructor(e){super(e),this.name=`NotFoundError`}},C0=/^https?:\/\//i,w0=/^[a-zA-Z0-9-]+\/[a-zA-Z0-9_.-]+$/,T0=e=>{let t=e.trim();return w0.test(t)?new URL(`https://github.com/${t}`):new URL(C0.test(t)?t:`https://${t}`)},E0=class{providersByHostname=new Map;otherHostsProvider=null;register(e,t=[]){t.length===0&&(this.otherHostsProvider=e);for(let n of t)this.providersByHostname.set(n,e)}resolveHostname(e){return this.providersByHostname.get(e)??null}resolve(e){let t;try{t=T0(e).hostname}catch{return null}return this.resolveHostname(t)??(C0.test(e.trim())?this.otherHostsProvider:null)}},ev=class{async fetchFootprintsFromDirectory(e,t,n,r,i,a,o){let s=[],c=async l=>{try{let u=await this.listDirectory(e,t,l,r,a);for(let d of u){let u=d.path.startsWith(l)?d.path:l?`${l}/${d.path}`:d.path;if(d.type===`file`){if(i.some(e=>d.name.endsWith(e)))try{let i=await this.fetchFileContent(e,t,u,r,a),o=n?u.slice(n.length+1).replace(/\.[^/.]+$/,``):u.replace(/\.[^/.]+$/,``);M.debug(`[GitHub] Loaded footprint: ${o}`),s.push({name:o,content:i})}catch(e){if(e instanceof $)throw e;let t=e;M.warn(`Failed to fetch file content: ${u}`,t.stack||t)}}else d.type===`dir`?await c(u):d.type===`submodule`&&o?.set(u,d.commit)}}catch(e){if(e instanceof $||l===n)throw e}};return await c(n),s}},tv=e=>{let t=[],n=e.split(`
-`),r={};for(let e of n){let n=e.trim();if(n.startsWith(`[submodule`))r.path&&r.url&&t.push({path:r.path,url:r.url}),r={};else{let e=n.indexOf(`=`);if(e!==-1){let t=n.substring(0,e).trim(),i=n.substring(e+1).trim();t===`path`?r.path=i:t===`url`&&(r.url=i)}}}return r.path&&r.url&&t.push({path:r.path,url:r.url}),t},nv=()=>({footprints:[],outlines:[],templates:[],pinnedCommits:new Map}),rv=async(e,t,n,r,i,a,o)=>{let{provider:s,owner:c,repo:l,host:u}=e,{footprints:d,outlines:f,templates:p,pinnedCommits:m}=n;try{let n=tv(await s.fetchFileContent(c,l,`.gitmodules`,r,u));for(let r of n)if(r.path.includes(i)||r.path.includes(a)&&H(`outlines`)||r.path.includes(o)&&H(`templates`)){let n=r.path.includes(a),s=r.path.includes(o),c=n?a:s?o:i,l=n?f:s?p:d,u=r.path.substring(r.path.indexOf(c)+c.length+1),h=t(e,r.url);if(!h){M.warn(`Skipped submodule ${r.path}: the app cannot read its URL`);continue}let g=e=>h.provider.fetchFootprintsFromDirectory(h.owner,h.repo,``,e,n?[`.js`,`.svg`]:[`.js`],h.host),_=m.get(r.path),v=[],y=`the listing of its folder gives no pinned commit`;if(_)try{v=await g(_),y=`no file loaded at its pinned commit ${_}`}catch(e){if(e instanceof $)throw e;y=e instanceof S0?`its repository has no commit ${_}`:`the read at its pinned commit ${_} failed with ${e}`}let b=``;if(v.length)b=`at its pinned commit ${_}`;else for(let e of[`main`,`master`])try{v=await g(e),b=`from its branch ${e}, because ${y}`;break}catch(t){if(t instanceof $)throw t;if(!(t instanceof S0)||e===`master`){M.warn(`Failed to fetch submodule footprints of ${r.path}`);break}}b&&M.info(`[GitHub] Read submodule ${r.path} ${b}`);let x=v.map(e=>({name:u?`${u}/${e.name}`:e.name,content:e.content}));l.push(...x)}}catch(e){if(e instanceof $)throw e}},iv=40,av=3,ov=new E0,sv=e=>/^[A-Za-z0-9_.-]+$/.test(e)&&e!==`.`&&e!==`..`,cv=e=>{let[t,n]=e;if(e.length!==2||!t||!n)return null;let r=n.replace(/\.git$/,``);return!sv(t)||!sv(r)?null:{owner:t,repo:r}},lv=/^ssh:\/\/[\w.-]+@([^/:]+)(?::\d+)?\/(.*)$/,uv=/^[\w.-]+@([^/:]+):(.*)$/,dv=(e,t)=>{let n=(t.startsWith(`ssh://`)?lv:uv).exec(t);if(!n)return null;let[,r,i]=n;if(!r||!i)return null;let a=cv(i.replace(/\/$/,``).split(`/`));if(!a)return null;let o=r.toLowerCase(),s=ov.resolveHostname(o);return s instanceof pv?{provider:s,host:void 0,...a}:e.host&&new URL(e.host).hostname===o?{...e,...a}:null},fv=(e,t)=>{if(t.startsWith(`ssh://`)||!t.includes(`://`)&&/^[^/]*:/.test(t))return dv(e,t);if(!t.startsWith(`./`)&&!t.startsWith(`../`)){let e=ov.resolve(t);if(!(e instanceof pv))return null;try{let{owner:n,repo:r,host:i}=e.parseUrl(t);return{provider:e,owner:n,repo:r,host:i}}catch{return null}}let n=[e.owner,e.repo],r=t.endsWith(`/`)?t.slice(0,-1):t;for(;r.startsWith(`./`)||r.startsWith(`../`);)if(r.startsWith(`./`))r=r.slice(2);else{if(n.pop()===void 0)return null;r=r.slice(3)}n.push(...r.split(`/`));let i=cv(n);return i&&{...e,...i}},pv=class extends ev{async fetchConfig(e){let t=this.parseUrl(e),{owner:n,repo:r,branch:i,filePath:a,isRepoRoot:o}=t,s=t.host;if(M.info(`[GitHub] Starting fetch of ${n}/${r}`),!o){if(!a)throw Error(`Invalid URL. File path not specified.`);let e=await this.fetchFileContent(n,r,a,i,s);h0(e.length,!1);let t=a.split(`/`).pop()||``;if(t!==`config.yaml`&&t!==`config.yml`)return{config:e,footprints:[],outlines:[],templates:[],configPath:t};let o=nv(),{footprints:c,outlines:l,templates:u,pinnedCommits:d}=o,f=a.substring(0,a.lastIndexOf(`/`)),p=f?`${f}/footprints`:`footprints`,m=f?`${f}/outlines`:`outlines`,h=f?`${f}/templates`:`templates`;try{let e=await this.fetchFootprintsFromDirectory(n,r,p,i,[`.js`],s,d);c.push(...e)}catch(e){if(e instanceof $)throw e}if(H(`outlines`))try{let e=await this.fetchFootprintsFromDirectory(n,r,m,i,[`.js`,`.svg`],s,d);l.push(...e)}catch(e){if(e instanceof $)throw e}if(H(`templates`))try{let e=await this.fetchFootprintsFromDirectory(n,r,h,i,[`.js`],s,d);u.push(...e)}catch(e){if(e instanceof $)throw e}return await rv({provider:this,owner:n,repo:r,host:s},fv,o,i,p,m,h),{config:e,footprints:c,outlines:l,templates:u,configPath:t}}let c=async e=>{let t=nv(),{footprints:i,outlines:a,templates:o,pinnedCommits:c}=t,l=``,u=``,d=!0;try{l=await this.fetchFileContent(n,r,`config.yaml`,e,s),u=``}catch(t){if(t instanceof $)throw t;try{l=await this.fetchFileContent(n,r,`config.yml`,e,s),u=``}catch(t){if(t instanceof $)throw t;try{l=await this.fetchFileContent(n,r,`ergogen/config.yaml`,e,s),u=`ergogen`}catch(t){if(t instanceof $)throw t;try{l=await this.fetchFileContent(n,r,`ergogen/config.yml`,e,s),u=`ergogen`}catch(t){if(t instanceof $)throw t;let{configYamls:i,anyYamls:a}=await this.bfsForYamlFiles(n,r,e,s),o=i[0]??a[0];if(o===void 0)throw Error(`No YAML configuration files found in repository`);l=await this.fetchFileContent(n,r,o,e,s),u=o.includes(`/`)?o.substring(0,o.lastIndexOf(`/`)):``,d=i.length>0}}}}if(h0(l.length,!1),!d)return{config:l,footprints:[],outlines:[],templates:[],configPath:u};let f=u?`${u}/footprints`:`footprints`,p=u?`${u}/outlines`:`outlines`,m=u?`${u}/templates`:`templates`;try{let t=await this.fetchFootprintsFromDirectory(n,r,f,e,[`.js`],s,c);i.push(...t)}catch(e){if(e instanceof $)throw e}if(H(`outlines`))try{let t=await this.fetchFootprintsFromDirectory(n,r,p,e,[`.js`,`.svg`],s,c);a.push(...t)}catch(e){if(e instanceof $)throw e}if(H(`templates`))try{let t=await this.fetchFootprintsFromDirectory(n,r,m,e,[`.js`],s,c);o.push(...t)}catch(e){if(e instanceof $)throw e}return await rv({provider:this,owner:n,repo:r,host:s},fv,t,e,f,p,m),{config:l,footprints:i,outlines:a,templates:o,configPath:u}};if(i!==`main`)return await c(i);try{return await c(`main`)}catch(e){if(e instanceof $)throw e;return await c(`master`)}}async bfsForYamlFiles(e,t,n,r){let i=[],a=[],o=[{path:``,depth:0}],s=new Set,c=0;for(;o.length>0&&c<iv;){let{path:l,depth:u}=o.shift();if(!s.has(l)){s.add(l);try{c++;let s=await this.listDirectory(e,t,l,n,r);for(let e of s)if(e.type===`file`){let t=e.name.toLowerCase();(t.endsWith(`.yaml`)||t.endsWith(`.yml`))&&!t.startsWith(`.`)&&t.replace(/\.(yaml|yml)$/,``)!==`metadata`&&t.replace(/\.(yaml|yml)$/,``)!==`virtual_env`&&(e.name===`config.yaml`||e.name===`config.yml`?i.push(e.path):a.push(e.path))}else e.type===`dir`&&u<av&&(e.name.startsWith(`.`)||o.push({path:e.path,depth:u+1}));if(i.length>0)break;let d=o[0];if(a.length>0&&(!d||d.depth>u))break}catch(e){if(e instanceof $)throw e}}}return{configYamls:i,anyYamls:a}}},mv=(e,t)=>{if(!e)return{isLimitExceeded:!1,error:null};if(t.includes(`raw.githubusercontent.com`))return e.status===429?(M.warn(`[GitHub] Raw content rate limit exceeded (429). Please wait 30 minutes and try again.`),{isLimitExceeded:!0,error:`You've reached your hourly request allowance for loading content from GitHub. Please wait 30 minutes and try again.`}):{isLimitExceeded:!1,error:null};let n=e.headers?.get(`X-RateLimit-Limit`)||`unknown`,r=e.headers?.get(`X-RateLimit-Remaining`)||`unknown`,i=e.headers?.get(`X-RateLimit-Used`)||`unknown`,a=e.headers?.get(`X-RateLimit-Reset`)||`unknown`;if(M.debug(`[GitHub Rate Limit] Limit: ${n}, Remaining: ${r}, Used: ${i}, Reset: ${a}`),e.status===429)return{isLimitExceeded:!0,error:x0(`api.github.com`,e)};if(e.status===403&&r===`0`)return M.warn(`[GitHub] Rate limit exceeded. Please wait and try again in about an hour.`),{isLimitExceeded:!0,error:`Cannot load from GitHub right now. You've used your hourly request allowance. Please wait about an hour and try again.`};if(r!==`unknown`&&n!==`unknown`){let e=parseInt(n),t=parseInt(r),i=(e-t)/e*100;if(i>=80&&t>0)return M.warn(`[GitHub] Approaching rate limit: ${i.toFixed(1)}% used`),{isLimitExceeded:!1,error:`Loading from GitHub may become unavailable soon. You've used most of your hourly request allowance. This will reset within an hour.`}}return{isLimitExceeded:!1,error:null}},hv=class extends pv{rateLimitWarning=null;parseUrl(e){let t=`main`,n,r=T0(e).pathname.split(`/`).filter(Boolean),[i,a]=r;if(!i||!a)throw Error(`Invalid GitHub URL. Must contain owner and repository.`);let o=a,s=r.length===2||r.length===4&&r[2]===`tree`;return s?r.length===4&&(t=r[3]??t):r[2]===`blob`||r[2]===`tree`?(t=r[3]??t,n=r.slice(4).join(`/`)):n=r.slice(2).join(`/`),o.endsWith(`.git`)&&(o=o.slice(0,-4)),{owner:i,repo:o,branch:t,filePath:n,isRepoRoot:s}}async fetchFileContent(e,t,n,r){let i=`https://raw.githubusercontent.com/${e}/${t}/${r}/${n}`,a=await fetch(i);if(this.checkRateLimits(a,i),!a.ok)throw Error(`Failed to fetch file content from GitHub: ${a.status}`);return await a.text()}async listDirectory(e,t,n,r){let i=`https://api.github.com/repos/${e}/${t}/contents/${n}?ref=${r}`,a=await fetch(i);if(this.checkRateLimits(a,i),!a.ok){let e=`Failed to list directory from GitHub: ${a.status}`;throw a.status===404?new S0(e):Error(e)}let o=await a.json(),s=[];if(Array.isArray(o))s=o;else if(o&&typeof o==`object`&&`tree`in o&&Array.isArray(o.tree))s=o.tree;else throw Error(`Target path is not a directory`);return s.map(e=>{let t=e.name||e.path.split(`/`).pop()||``;return e.type===`file`&&e.download_url===null?{name:t,path:e.path,type:`submodule`,commit:e.sha}:{name:t,path:e.path,type:e.type===`tree`?`dir`:e.type===`blob`?`file`:e.type}})}checkRateLimits(e,t){let n=mv(e,t);if(n.error&&!this.rateLimitWarning&&(this.rateLimitWarning=n.error),n.isLimitExceeded)throw new $(n.error||`Rate limit exceeded`)}async fetchConfig(e){this.rateLimitWarning=null;let t=await super.fetchConfig(e);return this.rateLimitWarning&&(t.rateLimitWarning=this.rateLimitWarning),t}};ov.register(new hv,[`github.com`,`www.github.com`]);var gv=async e=>{let t=ov.resolve(e);if(!t)throw Error(`Unsupported repository provider URL`);return t.fetchConfig(e)};function _v(e){return e.get(`github`)||e.get(`codeberg`)||e.get(`forgejo`)||e.get(`gitea`)||null}var vv=`Forgejo/Gitea requires a URL including the host (e.g., host/owner/repo)`;function yv(e,t){let n=t.trim();if(n.includes(`://`)||n.includes(`github.com`)||n.includes(`codeberg.org`))return{url:n};switch(e){case`github`:return{url:`https://github.com/${n}`};case`codeberg`:return{url:`https://codeberg.org/${n}`};case`forgejo`:{let e=n.split(`/`);return e.length>=2&&e[0]?.includes(`.`)?{url:`https://${n}`}:{error:vv}}}}var bv=async e=>new Promise((t,n)=>{let r=new FileReader;r.onload=e=>{e.target?.result&&typeof e.target.result==`string`?t(e.target.result):n(Error(`Failed to read file as text`))},r.onerror=()=>n(Error(`Failed to read file`)),r.readAsText(e)}),xv=async e=>{let t=e.name.toLowerCase().split(`.`).pop(),n=t===`zip`||t===`ekb`;if(h0(e.size,n),t===`yaml`||t===`yml`||t===`json`)return{config:await bv(e),footprints:[],outlines:[],templates:[]};if(n){let t=await _0(await e.arrayBuffer()),n=t.injections.filter(e=>e.type===`footprint`).map(e=>({name:e.name,content:e.content})),r=t.injections.filter(e=>e.type===`outline`).map(e=>({name:e.name,content:e.content})),i=t.injections.filter(e=>e.type===`template`).map(e=>({name:e.name,content:e.content}));return{config:t.config,footprints:n,outlines:r,templates:i}}throw Error(`Unsupported file type. Accepted formats: *.yaml, *.json, *.zip, *.ekb`)},Sv=n.div`
+`}]}],w0=e=>{let t=D.load(e.value),n=t?.meta?.engine??t?.[`meta.engine`];return n===null?void 0:n},T0=(e,t=fo())=>{let n=w0(e);return n===void 0||typeof n==`string`&&mo(t,n)},E0=(e=fo())=>C0.map(t=>({...t,options:t.options.filter(t=>T0(t,e))})).filter(e=>e.options.length>0),ev=(e,t)=>{let n=`${t}/`,r=e;return r.startsWith(n)&&(r=r.substring(n.length)),r=r.replace(/\.(js|svg)$/,``)},tv=e=>{let t=e.file(`config.yaml`)||e.file(`config.yml`);if(!(t||=e.file(/^config\.(yaml|yml)$/i)[0]??null))throw Error(`The archive is missing a config.yaml file in the root directory.`);return t},nv=(e,t)=>{if(t&&e>52428800)throw Error(`File exceeds the maximum size limit of 50MB for archives (current size: ${(e/1048576).toFixed(1)}MB).`);if(!t&&e>0xa00000)throw Error(`File exceeds the maximum size limit of 10MB for text files (current size: ${(e/1048576).toFixed(1)}MB).`)},rv=(e,t,n)=>{let r=[];return e.forEach(e=>r.push([`footprint`,e.name,e.content])),t.forEach(e=>r.push([`outline`,e.name,e.content])),n.forEach(e=>r.push([`template`,e.name,e.content])),r},iv=async e=>{let t;try{t=await hg.default.loadAsync(e)}catch{throw Error(`The file appears to be corrupted. Please verify the file and try again.`)}let n=await tv(t).async(`string`),r=[],i=[];return t.forEach((e,t)=>{if(t.dir)return;let n=e.startsWith(`outlines/`)&&/\.(js|svg)$/.test(e);if(n||e.endsWith(`.js`)){if(e.startsWith(`footprints/`)){let n=t.async(`string`).then(t=>{let n=ev(e,`footprints`);r.push({type:`footprint`,name:n,content:t})});i.push(n)}else if(n&&H(`outlines`)){let n=t.async(`string`).then(t=>{let n=ev(e,`outlines`);r.push({type:`outline`,name:n,content:t})});i.push(n)}else if(e.startsWith(`templates/`)&&H(`templates`)){let n=t.async(`string`).then(t=>{let n=ev(e,`templates`);r.push({type:`template`,name:n,content:t})});i.push(n)}}}),await Promise.all(i),{config:n,injections:r}},$=class extends Error{constructor(e){super(e),this.name=`RateLimitError`}},av=/^[A-Z][a-z]{2}, \d{2} [A-Z][a-z]{2} \d{4} \d{2}:\d{2}:\d{2} GMT$/,ov=e=>{let t=e?.trim()??``,n;if(/^\d+$/.test(t))n=Number(t);else if(av.test(t))n=Math.ceil((Date.parse(t)-Date.now())/1e3);else return null;return n>0?n:null},sv=e=>{let[t,n]=e<60?[e,`second`]:e<3600?[Math.ceil(e/60),`minute`]:[Math.ceil(e/3600),`hour`];return`${t} ${n}${t===1?``:`s`}`},cv=(e,t)=>{let n=ov(t.headers.get(`Retry-After`));return`Too many requests to ${e}. Please wait${n===null?``:` ${sv(n)}`} and try again.`},lv=class extends Error{constructor(e){super(e),this.name=`NotFoundError`}},uv=/^https?:\/\//i,dv=/^[a-zA-Z0-9-]+\/[a-zA-Z0-9_.-]+$/,fv=e=>{let t=e.trim();return dv.test(t)?new URL(`https://github.com/${t}`):new URL(uv.test(t)?t:`https://${t}`)},pv=class{providersByHostname=new Map;otherHostsProvider=null;register(e,t=[]){t.length===0&&(this.otherHostsProvider=e);for(let n of t)this.providersByHostname.set(n,e)}resolveHostname(e){return this.providersByHostname.get(e)??null}resolve(e){let t;try{t=fv(e).hostname}catch{return null}return this.resolveHostname(t)??(uv.test(e.trim())?this.otherHostsProvider:null)}},mv=class{async fetchFootprintsFromDirectory(e,t,n,r,i,a,o){let s=[],c=async l=>{try{let u=await this.listDirectory(e,t,l,r,a);for(let d of u){let u=d.path.startsWith(l)?d.path:l?`${l}/${d.path}`:d.path;if(d.type===`file`){if(i.some(e=>d.name.endsWith(e)))try{let i=await this.fetchFileContent(e,t,u,r,a),o=n?u.slice(n.length+1).replace(/\.[^/.]+$/,``):u.replace(/\.[^/.]+$/,``);M.debug(`[GitHub] Loaded footprint: ${o}`),s.push({name:o,content:i})}catch(e){if(e instanceof $)throw e;let t=e;M.warn(`Failed to fetch file content: ${u}`,t.stack||t)}}else d.type===`dir`?await c(u):d.type===`submodule`&&o?.set(u,d.commit)}}catch(e){if(e instanceof $||l===n)throw e}};return await c(n),s}},hv=e=>{let t=[],n=e.split(`
+`),r={};for(let e of n){let n=e.trim();if(n.startsWith(`[submodule`))r.path&&r.url&&t.push({path:r.path,url:r.url}),r={};else{let e=n.indexOf(`=`);if(e!==-1){let t=n.substring(0,e).trim(),i=n.substring(e+1).trim();t===`path`?r.path=i:t===`url`&&(r.url=i)}}}return r.path&&r.url&&t.push({path:r.path,url:r.url}),t},gv=()=>({footprints:[],outlines:[],templates:[],pinnedCommits:new Map}),_v=async(e,t,n,r,i,a,o)=>{let{provider:s,owner:c,repo:l,host:u}=e,{footprints:d,outlines:f,templates:p,pinnedCommits:m}=n;try{let n=hv(await s.fetchFileContent(c,l,`.gitmodules`,r,u));for(let r of n)if(r.path.includes(i)||r.path.includes(a)&&H(`outlines`)||r.path.includes(o)&&H(`templates`)){let n=r.path.includes(a),s=r.path.includes(o),c=n?a:s?o:i,l=n?f:s?p:d,u=r.path.substring(r.path.indexOf(c)+c.length+1),h=t(e,r.url);if(!h){M.warn(`Skipped submodule ${r.path}: the app cannot read its URL`);continue}let g=e=>h.provider.fetchFootprintsFromDirectory(h.owner,h.repo,``,e,n?[`.js`,`.svg`]:[`.js`],h.host),_=m.get(r.path),v=[],y=`the listing of its folder gives no pinned commit`;if(_)try{v=await g(_),y=`no file loaded at its pinned commit ${_}`}catch(e){if(e instanceof $)throw e;y=e instanceof lv?`its repository has no commit ${_}`:`the read at its pinned commit ${_} failed with ${e}`}let b=``;if(v.length)b=`at its pinned commit ${_}`;else for(let e of[`main`,`master`])try{v=await g(e),b=`from its branch ${e}, because ${y}`;break}catch(t){if(t instanceof $)throw t;if(!(t instanceof lv)||e===`master`){M.warn(`Failed to fetch submodule footprints of ${r.path}`);break}}b&&M.info(`[GitHub] Read submodule ${r.path} ${b}`);let x=v.map(e=>({name:u?`${u}/${e.name}`:e.name,content:e.content}));l.push(...x)}}catch(e){if(e instanceof $)throw e}},vv=40,yv=3,bv=new pv,xv=e=>/^[A-Za-z0-9_.-]+$/.test(e)&&e!==`.`&&e!==`..`,Sv=e=>{let[t,n]=e;if(e.length!==2||!t||!n)return null;let r=n.replace(/\.git$/,``);return!xv(t)||!xv(r)?null:{owner:t,repo:r}},Cv=/^ssh:\/\/[\w.-]+@([^/:]+)(?::\d+)?\/(.*)$/,wv=/^[\w.-]+@([^/:]+):(.*)$/,Tv=(e,t)=>{let n=(t.startsWith(`ssh://`)?Cv:wv).exec(t);if(!n)return null;let[,r,i]=n;if(!r||!i)return null;let a=Sv(i.replace(/\/$/,``).split(`/`));if(!a)return null;let o=r.toLowerCase(),s=bv.resolveHostname(o);return s instanceof ey?{provider:s,host:void 0,...a}:e.host&&new URL(e.host).hostname===o?{...e,...a}:null},Ev=(e,t)=>{if(t.startsWith(`ssh://`)||!t.includes(`://`)&&/^[^/]*:/.test(t))return Tv(e,t);if(!t.startsWith(`./`)&&!t.startsWith(`../`)){let e=bv.resolve(t);if(!(e instanceof ey))return null;try{let{owner:n,repo:r,host:i}=e.parseUrl(t);return{provider:e,owner:n,repo:r,host:i}}catch{return null}}let n=[e.owner,e.repo],r=t.endsWith(`/`)?t.slice(0,-1):t;for(;r.startsWith(`./`)||r.startsWith(`../`);)if(r.startsWith(`./`))r=r.slice(2);else{if(n.pop()===void 0)return null;r=r.slice(3)}n.push(...r.split(`/`));let i=Sv(n);return i&&{...e,...i}},ey=class extends mv{async fetchConfig(e){let t=this.parseUrl(e),{owner:n,repo:r,branch:i,filePath:a,isRepoRoot:o}=t,s=t.host;if(M.info(`[GitHub] Starting fetch of ${n}/${r}`),!o){if(!a)throw Error(`Invalid URL. File path not specified.`);let e=await this.fetchFileContent(n,r,a,i,s);nv(e.length,!1);let t=a.split(`/`).pop()||``;if(t!==`config.yaml`&&t!==`config.yml`)return{config:e,footprints:[],outlines:[],templates:[],configPath:t};let o=gv(),{footprints:c,outlines:l,templates:u,pinnedCommits:d}=o,f=a.substring(0,a.lastIndexOf(`/`)),p=f?`${f}/footprints`:`footprints`,m=f?`${f}/outlines`:`outlines`,h=f?`${f}/templates`:`templates`;try{let e=await this.fetchFootprintsFromDirectory(n,r,p,i,[`.js`],s,d);c.push(...e)}catch(e){if(e instanceof $)throw e}if(H(`outlines`))try{let e=await this.fetchFootprintsFromDirectory(n,r,m,i,[`.js`,`.svg`],s,d);l.push(...e)}catch(e){if(e instanceof $)throw e}if(H(`templates`))try{let e=await this.fetchFootprintsFromDirectory(n,r,h,i,[`.js`],s,d);u.push(...e)}catch(e){if(e instanceof $)throw e}return await _v({provider:this,owner:n,repo:r,host:s},Ev,o,i,p,m,h),{config:e,footprints:c,outlines:l,templates:u,configPath:t}}let c=async e=>{let t=gv(),{footprints:i,outlines:a,templates:o,pinnedCommits:c}=t,l=``,u=``,d=!0;try{l=await this.fetchFileContent(n,r,`config.yaml`,e,s),u=``}catch(t){if(t instanceof $)throw t;try{l=await this.fetchFileContent(n,r,`config.yml`,e,s),u=``}catch(t){if(t instanceof $)throw t;try{l=await this.fetchFileContent(n,r,`ergogen/config.yaml`,e,s),u=`ergogen`}catch(t){if(t instanceof $)throw t;try{l=await this.fetchFileContent(n,r,`ergogen/config.yml`,e,s),u=`ergogen`}catch(t){if(t instanceof $)throw t;let{configYamls:i,anyYamls:a}=await this.bfsForYamlFiles(n,r,e,s),o=i[0]??a[0];if(o===void 0)throw Error(`No YAML configuration files found in repository`);l=await this.fetchFileContent(n,r,o,e,s),u=o.includes(`/`)?o.substring(0,o.lastIndexOf(`/`)):``,d=i.length>0}}}}if(nv(l.length,!1),!d)return{config:l,footprints:[],outlines:[],templates:[],configPath:u};let f=u?`${u}/footprints`:`footprints`,p=u?`${u}/outlines`:`outlines`,m=u?`${u}/templates`:`templates`;try{let t=await this.fetchFootprintsFromDirectory(n,r,f,e,[`.js`],s,c);i.push(...t)}catch(e){if(e instanceof $)throw e}if(H(`outlines`))try{let t=await this.fetchFootprintsFromDirectory(n,r,p,e,[`.js`,`.svg`],s,c);a.push(...t)}catch(e){if(e instanceof $)throw e}if(H(`templates`))try{let t=await this.fetchFootprintsFromDirectory(n,r,m,e,[`.js`],s,c);o.push(...t)}catch(e){if(e instanceof $)throw e}return await _v({provider:this,owner:n,repo:r,host:s},Ev,t,e,f,p,m),{config:l,footprints:i,outlines:a,templates:o,configPath:u}};if(i!==`main`)return await c(i);try{return await c(`main`)}catch(e){if(e instanceof $)throw e;return await c(`master`)}}async bfsForYamlFiles(e,t,n,r){let i=[],a=[],o=[{path:``,depth:0}],s=new Set,c=0;for(;o.length>0&&c<vv;){let{path:l,depth:u}=o.shift();if(!s.has(l)){s.add(l);try{c++;let s=await this.listDirectory(e,t,l,n,r);for(let e of s)if(e.type===`file`){let t=e.name.toLowerCase();(t.endsWith(`.yaml`)||t.endsWith(`.yml`))&&!t.startsWith(`.`)&&t.replace(/\.(yaml|yml)$/,``)!==`metadata`&&t.replace(/\.(yaml|yml)$/,``)!==`virtual_env`&&(e.name===`config.yaml`||e.name===`config.yml`?i.push(e.path):a.push(e.path))}else e.type===`dir`&&u<yv&&(e.name.startsWith(`.`)||o.push({path:e.path,depth:u+1}));if(i.length>0)break;let d=o[0];if(a.length>0&&(!d||d.depth>u))break}catch(e){if(e instanceof $)throw e}}}return{configYamls:i,anyYamls:a}}},ty=(e,t)=>{if(!e)return{isLimitExceeded:!1,error:null};if(t.includes(`raw.githubusercontent.com`))return e.status===429?(M.warn(`[GitHub] Raw content rate limit exceeded (429). Please wait 30 minutes and try again.`),{isLimitExceeded:!0,error:`You've reached your hourly request allowance for loading content from GitHub. Please wait 30 minutes and try again.`}):{isLimitExceeded:!1,error:null};let n=e.headers?.get(`X-RateLimit-Limit`)||`unknown`,r=e.headers?.get(`X-RateLimit-Remaining`)||`unknown`,i=e.headers?.get(`X-RateLimit-Used`)||`unknown`,a=e.headers?.get(`X-RateLimit-Reset`)||`unknown`;if(M.debug(`[GitHub Rate Limit] Limit: ${n}, Remaining: ${r}, Used: ${i}, Reset: ${a}`),e.status===429)return{isLimitExceeded:!0,error:cv(`api.github.com`,e)};if(e.status===403&&r===`0`)return M.warn(`[GitHub] Rate limit exceeded. Please wait and try again in about an hour.`),{isLimitExceeded:!0,error:`Cannot load from GitHub right now. You've used your hourly request allowance. Please wait about an hour and try again.`};if(r!==`unknown`&&n!==`unknown`){let e=parseInt(n),t=parseInt(r),i=(e-t)/e*100;if(i>=80&&t>0)return M.warn(`[GitHub] Approaching rate limit: ${i.toFixed(1)}% used`),{isLimitExceeded:!1,error:`Loading from GitHub may become unavailable soon. You've used most of your hourly request allowance. This will reset within an hour.`}}return{isLimitExceeded:!1,error:null}},ny=class extends ey{rateLimitWarning=null;parseUrl(e){let t=`main`,n,r=fv(e).pathname.split(`/`).filter(Boolean),[i,a]=r;if(!i||!a)throw Error(`Invalid GitHub URL. Must contain owner and repository.`);let o=a,s=r.length===2||r.length===4&&r[2]===`tree`;return s?r.length===4&&(t=r[3]??t):r[2]===`blob`||r[2]===`tree`?(t=r[3]??t,n=r.slice(4).join(`/`)):n=r.slice(2).join(`/`),o.endsWith(`.git`)&&(o=o.slice(0,-4)),{owner:i,repo:o,branch:t,filePath:n,isRepoRoot:s}}async fetchFileContent(e,t,n,r){let i=`https://raw.githubusercontent.com/${e}/${t}/${r}/${n}`,a=await fetch(i);if(this.checkRateLimits(a,i),!a.ok)throw Error(`Failed to fetch file content from GitHub: ${a.status}`);return await a.text()}async listDirectory(e,t,n,r){let i=`https://api.github.com/repos/${e}/${t}/contents/${n}?ref=${r}`,a=await fetch(i);if(this.checkRateLimits(a,i),!a.ok){let e=`Failed to list directory from GitHub: ${a.status}`;throw a.status===404?new lv(e):Error(e)}let o=await a.json(),s=[];if(Array.isArray(o))s=o;else if(o&&typeof o==`object`&&`tree`in o&&Array.isArray(o.tree))s=o.tree;else throw Error(`Target path is not a directory`);return s.map(e=>{let t=e.name||e.path.split(`/`).pop()||``;return e.type===`file`&&e.download_url===null?{name:t,path:e.path,type:`submodule`,commit:e.sha}:{name:t,path:e.path,type:e.type===`tree`?`dir`:e.type===`blob`?`file`:e.type}})}checkRateLimits(e,t){let n=ty(e,t);if(n.error&&!this.rateLimitWarning&&(this.rateLimitWarning=n.error),n.isLimitExceeded)throw new $(n.error||`Rate limit exceeded`)}async fetchConfig(e){this.rateLimitWarning=null;let t=await super.fetchConfig(e);return this.rateLimitWarning&&(t.rateLimitWarning=this.rateLimitWarning),t}};bv.register(new ny,[`github.com`,`www.github.com`]);var ry=async e=>{let t=bv.resolve(e);if(!t)throw Error(`Unsupported repository provider URL`);return t.fetchConfig(e)};function iy(e){return e.get(`github`)||e.get(`codeberg`)||e.get(`forgejo`)||e.get(`gitea`)||null}var ay=`Forgejo/Gitea requires a URL including the host (e.g., host/owner/repo)`;function oy(e,t){let n=t.trim();if(n.includes(`://`)||n.includes(`github.com`)||n.includes(`codeberg.org`))return{url:n};switch(e){case`github`:return{url:`https://github.com/${n}`};case`codeberg`:return{url:`https://codeberg.org/${n}`};case`forgejo`:{let e=n.split(`/`);return e.length>=2&&e[0]?.includes(`.`)?{url:`https://${n}`}:{error:ay}}}}var sy=async e=>new Promise((t,n)=>{let r=new FileReader;r.onload=e=>{e.target?.result&&typeof e.target.result==`string`?t(e.target.result):n(Error(`Failed to read file as text`))},r.onerror=()=>n(Error(`Failed to read file`)),r.readAsText(e)}),cy=async e=>{let t=e.name.toLowerCase().split(`.`).pop(),n=t===`zip`||t===`ekb`;if(nv(e.size,n),t===`yaml`||t===`yml`||t===`json`)return{config:await sy(e),footprints:[],outlines:[],templates:[]};if(n){let t=await iv(await e.arrayBuffer()),n=t.injections.filter(e=>e.type===`footprint`).map(e=>({name:e.name,content:e.content})),r=t.injections.filter(e=>e.type===`outline`).map(e=>({name:e.name,content:e.content})),i=t.injections.filter(e=>e.type===`template`).map(e=>({name:e.name,content:e.content}));return{config:t.config,footprints:n,outlines:r,templates:i}}throw Error(`Unsupported file type. Accepted formats: *.yaml, *.json, *.zip, *.ekb`)},ly=n.div`
   border: 3px solid rgba(255, 255, 255, 0.3);
   border-radius: 50%;
   border-top: 3px solid ${j.colors.accent};
@@ -3104,7 +3196,7 @@ outlines:
       transform: rotate(360deg);
     }
   }
-`,Cv=n.div`
+`,uy=n.div`
   background-color: ${j.colors.background};
   color: ${j.colors.white};
   flex-grow: 1;
@@ -3118,7 +3210,7 @@ outlines:
     border: 3px dashed ${j.colors.accent};
     border-radius: 8px;
   `}
-`,wv=n.div`
+`,dy=n.div`
   position: fixed;
   top: 0;
   left: 0;
@@ -3130,7 +3222,7 @@ outlines:
   justify-content: center;
   z-index: 999;
   pointer-events: none;
-`,Tv=n.div`
+`,fy=n.div`
   background-color: ${j.colors.backgroundLight};
   border: 3px dashed ${j.colors.accent};
   border-radius: 8px;
@@ -3138,7 +3230,7 @@ outlines:
   font-size: ${j.fontSizes.h3};
   color: ${j.colors.text};
   text-align: center;
-`,Ev=n.div`
+`,py=n.div`
   padding: 2rem;
   max-width: 1200px;
   margin: 0 auto;
@@ -3147,16 +3239,16 @@ outlines:
   @media (max-width: 640px) {
     padding: 1rem 0.5rem;
   }
-`,ey=n.h1`
+`,my=n.h1`
   font-size: ${j.fontSizes.h1};
   text-align: center;
   margin-bottom: 1rem;
-`,ty=n.p`
+`,hy=n.p`
   font-size: ${j.fontSizes.lg};
   text-align: center;
   margin-bottom: 3rem;
   color: ${j.colors.textDark};
-`,ny=n.div`
+`,gy=n.div`
   display: flex;
   gap: 2rem;
   margin-bottom: 3rem;
@@ -3167,7 +3259,7 @@ outlines:
     flex-direction: column;
     gap: 1.5rem;
   }
-`,ry=n.div`
+`,_y=n.div`
   background-color: ${j.colors.backgroundLight};
   padding: 2rem;
   border-radius: 8px;
@@ -3198,7 +3290,7 @@ outlines:
     margin-bottom: 1.5rem;
     flex-grow: 1;
   }
-`,iy=n.div`
+`,vy=n.div`
   display: flex;
   gap: 0.5rem;
   width: 100%;
@@ -3207,7 +3299,7 @@ outlines:
   button {
     flex-shrink: 0;
   }
-`,ay=n.div`
+`,yy=n.div`
   display: flex;
   align-items: stretch;
   flex: 1;
@@ -3221,13 +3313,13 @@ outlines:
   &:focus-within {
     border-color: ${j.colors.accent};
   }
-`,oy=n.div`
+`,by=n.div`
   position: relative;
   display: flex;
   align-items: center;
   flex-shrink: 0;
   user-select: none;
-`,sy=n.button`
+`,xy=n.button`
   display: flex;
   align-items: center;
   gap: 0.25rem;
@@ -3263,12 +3355,12 @@ outlines:
     display: block;
     margin-right: -0.15rem;
   }
-`,cy=n.div`
+`,Sy=n.div`
   width: 1px;
   background-color: ${j.colors.border};
   margin: 0.75rem 0;
   flex-shrink: 0;
-`,ly=n.input`
+`,Cy=n.input`
   flex: 1;
   min-width: 0;
   background: transparent;
@@ -3288,7 +3380,7 @@ outlines:
     cursor: not-allowed;
     opacity: 0.5;
   }
-`,uy=n.div`
+`,wy=n.div`
   position: absolute;
   top: 105%;
   left: 0;
@@ -3299,7 +3391,7 @@ outlines:
   min-width: 130px;
   z-index: 105;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
-`,dy=n.div`
+`,Ty=n.div`
   display: flex;
   align-items: center;
   gap: 0.5rem;
@@ -3321,7 +3413,7 @@ outlines:
     color: currentColor;
     display: block;
   }
-`,fy=n(Z)`
+`,Ey=n(Z)`
   aspect-ratio: 1 / 1;
   padding: 1rem;
   box-sizing: border-box;
@@ -3343,16 +3435,16 @@ outlines:
     font-size: 18px;
   }
 
-  ${Sv} {
+  ${ly} {
     margin-right: 0;
   }
-`,py=n.input`
+`,e2=n.input`
   display: none;
-`,my=n.div`
+`,t2=n.div`
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
   gap: 1.5rem;
-`,hy=n.div`
+`,n2=n.div`
   background-color: ${j.colors.backgroundLight};
   border-radius: 8px;
   border: 1px solid ${j.colors.border};
@@ -3366,18 +3458,18 @@ outlines:
     transform: translateY(-5px);
     box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
   }
-`,gy=n.img`
+`,r2=n.img`
   width: 100%;
   height: 150px;
   object-fit: contain;
   padding: 8px;
   box-sizing: border-box;
   background-color: ${j.colors.backgroundLighter};
-`,_y=n.div`
+`,i2=n.div`
   padding: 1rem;
   font-weight: ${j.fontWeights.semiBold};
   text-align: center;
-`,vy=n.div`
+`,a2=n.div`
   width: 100%;
   height: 150px;
   padding: 8px;
@@ -3392,7 +3484,7 @@ outlines:
     max-height: 100%;
     object-fit: contain;
   }
-`,yy=n.div`
+`,o2=n.div`
   width: 100%;
   height: 150px;
   box-sizing: border-box;
@@ -3405,12 +3497,12 @@ outlines:
   .material-symbols-outlined {
     font-size: 4rem;
   }
-`,by=({latestConfigs:e,onSelectSavedConfig:t,examples:n,onSelectExample:r})=>A.jsxs(A.Fragment,{children:[e.length>0&&A.jsxs(A.Fragment,{children:[A.jsx(`h2`,{style:{textAlign:`center`,marginBottom:`2rem`,fontSize:j.fontSizes.h2},children:`Pick up where you left`}),A.jsx(my,{style:{marginBottom:`3rem`},children:e.map(e=>A.jsxs(hy,{onClick:()=>{t(e.id)},"aria-label":`Load ${e.name} configuration`,"data-testid":`saved-config-${e.name.toLowerCase().replace(/\s+/g,`-`)}`,children:[e.previewSvg?A.jsx(vy,{dangerouslySetInnerHTML:{__html:e.previewSvg}}):A.jsx(yy,{children:A.jsx(`span`,{className:`material-symbols-outlined`,children:`keyboard_off`})}),A.jsx(_y,{children:e.name})]},e.id))})]}),n.length>0&&A.jsxs(A.Fragment,{children:[A.jsx(`h2`,{style:{textAlign:`center`,marginBottom:`2rem`,fontSize:j.fontSizes.h2},children:`Or start from an example`}),A.jsx(my,{children:n.map(e=>A.jsxs(hy,{onClick:()=>{r(e.value)},"aria-label":`Load ${e.label} example`,"data-testid":`example-${e.label.toLowerCase().replace(/\s+/g,`-`)}`,children:[A.jsx(gy,{src:b_(`images/previews/${e.label.toLowerCase().replace(/[\s()]/g,`_`)}.svg`),alt:`${e.label} preview`}),A.jsx(_y,{children:e.label})]},e.label))})]})]}),xy=()=>A.jsx(`svg`,{xmlns:`http://www.w3.org/2000/svg`,width:`16`,height:`16`,fill:`currentColor`,className:`bi bi-github`,viewBox:`0 0 98 96`,children:A.jsx(`path`,{fillRule:`evenodd`,clipRule:`evenodd`,d:`M48.854 0C21.839 0 0 22 0 49.217c0 21.756 13.993 40.172 33.405 46.69 2.427.49 3.316-1.059 3.316-2.362 0-1.141-.08-5.052-.08-9.127-13.59 2.934-16.42-5.867-16.42-5.867-2.184-5.704-5.42-7.17-5.42-7.17-4.448-3.015.324-3.015.324-3.015 4.934.326 7.523 5.052 7.523 5.052 4.367 7.496 11.404 5.378 14.235 4.074.404-3.178 1.699-5.378 3.074-6.6-10.839-1.141-22.243-5.378-22.243-24.283 0-5.378 1.94-9.778 5.014-13.2-.485-1.222-2.184-6.275.486-13.038 0 0 4.125-1.304 13.426 5.052a46.97 46.97 0 0 1 12.214-1.63c4.125 0 8.33.571 12.213 1.63 9.302-6.356 13.427-5.052 13.427-5.052 2.67 6.763.97 11.816.485 13.038 3.155 3.422 5.015 7.822 5.015 13.2 0 18.905-11.404 23.06-22.324 24.283 1.78 1.548 3.316 4.481 3.316 9.126 0 6.6-.08 11.897-.08 13.526 0 1.304.89 2.853 3.316 2.364 19.412-6.52 33.405-24.935 33.405-46.691C97.707 22 75.788 0 48.854 0z`,fill:`currentColor`})}),Sy=[{value:`github`,name:`GitHub`,Icon:xy},{value:`codeberg`,name:`Codeberg`,Icon:()=>A.jsxs(`svg`,{width:`16`,height:`16`,viewBox:`0 0 4.2333332 4.2333335`,version:`1.1`,fill:`currentColor`,children:[A.jsxs(`defs`,{children:[A.jsxs(`linearGradient`,{id:`linearGradient6924-6`,children:[A.jsx(`stop`,{style:{stopColor:`#ffffff`,stopOpacity:0},offset:`0`}),A.jsx(`stop`,{offset:`0.49517274`,style:{stopColor:`#ffffff`,stopOpacity:.3}}),A.jsx(`stop`,{style:{stopColor:`#ffffff`,stopOpacity:.3},offset:`1`})]}),A.jsx(`linearGradient`,{id:`linearGradient6918-3`,x1:`42519.285`,y1:`-7078.7891`,x2:`42575.336`,y2:`-6966.9307`,gradientUnits:`userSpaceOnUse`,href:`#linearGradient6924-6`})]}),A.jsxs(`g`,{transform:`matrix(0.06551432,0,0,0.06551432,-2.232417,-1.431776)`,children:[A.jsx(`path`,{id:`path6733-5`,style:{fontVariationSettings:`normal`,opacity:1,vectorEffect:`none`,fill:`url(#linearGradient6918-3)`,fillOpacity:1,stroke:`none`,strokeWidth:3.67846,strokeLinecap:`butt`,strokeLinejoin:`miter`,strokeMiterlimit:2,strokeDashoffset:0,strokeOpacity:1,paintOrder:`stroke markers fill`,stopColor:`#000000`,stopOpacity:1},d:`m 42519.285,-7078.7891 a 0.76086879,0.56791688 0 0 0 -0.738,0.6739 l 33.586,125.8886 a 87.182358,87.182358 0 0 0 39.381,-33.7636 l -71.565,-92.5196 a 0.76086879,0.56791688 0 0 0 -0.664,-0.2793 z`,transform:`matrix(0.37058478,0,0,0.37058478,-15690.065,2662.0533)`}),A.jsx(`path`,{id:`path360787`,style:{opacity:1,fill:`#ffffff`,fillOpacity:1,strokeWidth:17.0055,paintOrder:`markers fill stroke`,stopColor:`#000000`},d:`m 11249.461,-1883.6961 c -12.74,0 -23.067,10.3275 -23.067,23.0671 0,4.3335 1.22,8.5795 3.522,12.2514 l 19.232,-24.8636 c 0.138,-0.1796 0.486,-0.1796 0.624,0 l 19.233,24.8646 c 2.302,-3.6721 3.523,-7.9185 3.523,-12.2524 0,-12.7396 -10.327,-23.0671 -23.067,-23.0671 z`,transform:`matrix(1.4006354,0,0,1.4006354,-15690.065,2662.0533)`})]})]})},{value:`forgejo`,name:`Forgejo`,Icon:()=>A.jsx(`svg`,{width:`16`,height:`16`,viewBox:`0 0 212 212`,fill:`none`,stroke:`currentColor`,children:A.jsxs(`g`,{transform:`translate(6,6)`,children:[A.jsx(`path`,{d:`M58 168 v-98 a50 50 0 0 1 50-50 h20`,strokeWidth:`25`}),A.jsx(`path`,{d:`M58 168 v-30 a50 50 0 0 1 50-50 h20`,strokeWidth:`25`}),A.jsx(`circle`,{cx:`142`,cy:`20`,r:`18`,strokeWidth:`15`}),A.jsx(`circle`,{cx:`142`,cy:`88`,r:`18`,strokeWidth:`15`}),A.jsx(`circle`,{cx:`58`,cy:`180`,r:`18`,strokeWidth:`15`})]})})}],Cy=e=>e?.focus(),wy=({provider:e,onProviderChange:t,repoInput:n,onRepoInputChange:r,dropdownRef:i,isDropdownOpen:a,onDropdownOpenChange:o,isLoading:s,isRepoLoading:c,onLoad:l})=>{let u=O.useRef(null),{name:d,Icon:f}=Sy.find(({value:t})=>t===e),p=()=>{u.current?.focus(),o(!1)},m=e=>{t(e),p()},h=e=>{(e.key===`ArrowDown`||e.key===`ArrowUp`)&&(e.preventDefault(),o(!0))},g=(e,t)=>{if(e.key===`Tab`){p();return}let{previousElementSibling:n,nextElementSibling:r}=e.currentTarget;switch(e.key){case`ArrowDown`:r?.focus();break;case`ArrowUp`:n?.focus();break;case`Enter`:case` `:m(t);break;case`Escape`:p();break;default:return}e.preventDefault()},_=e=>{r(e),e.includes(`github.com/`)?t(`github`):e.includes(`codeberg.org/`)?t(`codeberg`):(e.startsWith(`http://`)||e.startsWith(`https://`)||e.includes(`/`)&&!e.includes(`github.com/`)&&!e.includes(`codeberg.org/`)&&e.split(`/`)[0]?.includes(`.`))&&t(`forgejo`)};return A.jsxs(ry,{children:[A.jsx(`h2`,{children:`From Repo`}),A.jsx(`p`,{children:`Link to a YAML config file on a Git provider (e.g. GitHub, Codeberg, Forgejo), or simply a repository name like "user/repo".`}),A.jsx(iy,{children:A.jsxs(ay,{children:[A.jsxs(oy,{ref:i,children:[A.jsxs(sy,{ref:u,type:`button`,onClick:()=>o(!a),onKeyDown:h,disabled:s,"aria-label":`Repository provider source: ${d}`,"aria-haspopup":`listbox`,"aria-expanded":a,children:[A.jsx(f,{}),A.jsx(`span`,{className:`material-symbols-outlined`,children:`arrow_drop_down`})]}),a&&A.jsx(uy,{role:`listbox`,"aria-label":`Repository provider source`,children:Sy.map(({value:t,name:n,Icon:r})=>A.jsxs(dy,{ref:t===e?Cy:void 0,role:`option`,"aria-selected":t===e,tabIndex:-1,$active:t===e,onClick:()=>m(t),onKeyDown:e=>g(e,t),children:[A.jsx(r,{}),n]},t))})]}),A.jsx(cy,{}),A.jsx(ly,{placeholder:e===`forgejo`?`host/user/repo`:`user/repo`,value:n,onChange:e=>_(e.target.value),onKeyDown:e=>{e.key===`Enter`&&!s&&n.trim()!==``&&(e.preventDefault(),l())},disabled:s,"aria-label":`Repository URL or path`,"data-testid":`repo-input`}),A.jsx(fy,{onClick:l,disabled:s||!n,"aria-label":`Load configuration from repository`,"data-testid":`repo-load-button`,children:c?A.jsx(Sv,{}):A.jsx(`span`,{className:`material-symbols-outlined`,style:{display:`block`},children:`cloud_download`})})]})})]})},Ty=()=>{let e=fo(),t=O.useMemo(()=>f0(e).flatMap(e=>e.options).filter(e=>e.label!==`Empty YAML configuration`),[e]),n=d0(c0,e)?c0.value:s0(e),r=u(),i=z(e=>e.configs),a=z(e=>e.configInput),[o,s]=O.useState(``),[c,l]=O.useState(`github`),[d,f]=O.useState(!1),[p,m]=O.useState(!1),h=d||p,[g,_]=O.useState(!1),v=O.useRef(null),[y,b]=O.useState(!1),x=O.useRef(!0),S=O.useRef(0),C=O.useRef(!1);O.useEffect(()=>{x.current=!0;let e=e=>{v.current&&!v.current.contains(e.target)&&b(!1)};return document.addEventListener(`mousedown`,e),()=>{x.current=!1,C.current&&(C.current=!1,K(!1)),document.removeEventListener(`mousedown`,e)}},[]);let[w,T]=O.useState(!1),{currentConflict:E,processInjectionsWithConflictResolution:D,handleConflictResolution:ee,handleConflictCancel:te,clearConflicts:k}=ep({setInjectionInput:xf,setConfigInput:lp,generateNow:async(e,t,n)=>{C.current=!1,e||K(!1),await G(e,t,n)},getCurrentInjections:()=>X()??[],onConflictPause:()=>{C.current=!1,K(!1)},onComplete:async()=>{_(!0)},setError:I});O.useEffect(()=>{let e=new URLSearchParams(window.location.search),t=e.has(`github`)||e.has(`codeberg`)||e.has(`forgejo`)||e.has(`gitea`);!E&&(g||t)&&a&&(r(`/`),_(!1))},[g,E,a,r]),O.useEffect(()=>{pa()},[]);let ne=async e=>{S.current+=1,k(),m(!1),f(!1),C.current&&(C.current=!1,K(!1));let r=e===n,i=`unknown`;if(r)i=`empty_configuration`;else{let n=t.find(t=>t.value===e);n&&(i=n.label.toLowerCase().replace(/\s+/g,`_`))}N(`example_loaded`,{example_name:i,is_empty:r}),lp(e),await G(e,X(),{pointsonly:!1}),_(!0)},re=async e=>{let t=i.find(t=>t.id===e);t&&(S.current+=1,k(),m(!1),f(!1),C.current&&(C.current=!1,K(!1)),cp(e),N(`saved_config_loaded`,{stored_configs_count:i.length}),await G(t.config,X(),{pointsonly:!1}),_(!0))},ie=[...i].sort((e,t)=>new Date(t.updatedAt).getTime()-new Date(e.updatedAt).getTime()).slice(0,4),j=async(e,t,n,r,i=null,a)=>{let o=g0(e,t,n);await D(o,r,i,a)},ae=async(e,t)=>{await ee(e,t)},oe=()=>{C.current=!1,te(),f(!1),m(!1),K(!1)},se=()=>{if(!o)return;let e=++S.current;k(),f(!1),m(!0),K(!0),_r(`error`),N(`repo_loaded`,{provider:c});let t=yv(c,o);`error`in t?(C.current=!1,I(t.error),P(t.error,!1,`repository_load`,`REPOSITORY_LOAD_FAILED`),m(!1),K(!1)):(C.current=!0,gv(t.url).then(async t=>{if(x.current&&e===S.current){t.rateLimitWarning&&I(t.rateLimitWarning);try{await j(t.footprints,t.outlines,t.templates||[],t.config)}catch(e){throw Error(`Failed to process footprints: ${e instanceof Error?e.message:`Unknown error`}`)}}}).catch(t=>{x.current&&e===S.current&&(C.current=!1,I(`Failed to load from ${c===`github`?`GitHub`:c===`codeberg`?`Codeberg`:`Forgejo/Gitea`} repository: ${t.message}`),P(t,!1,`repository_load`,`REPOSITORY_LOAD_FAILED`),_r(`info`),m(!1),K(!1))}).finally(()=>{x.current&&e===S.current&&m(!1)}))},ce=O.useRef(null),le=()=>{ce.current?.click()},ue=async e=>{let t=++S.current;k(),m(!1),f(!0),K(!0),C.current=!0,_r(`error`),N(`local_file_loaded`,{file_type:wt(e.name),file_size:e.size});try{let n=await xv(e);if(!x.current||t!==S.current)return;await j(n.footprints,n.outlines,n.templates||[],n.config)}catch(e){if(!x.current||t!==S.current)return;C.current=!1,I(`Failed to load local file: ${e instanceof Error?e.message:`Unknown error`}`),P(e instanceof Error?e:String(e),!1,`local_file`,`LOCAL_FILE_LOAD_FAILED`),_r(`info`),f(!1),K(!1)}finally{x.current&&t===S.current&&f(!1)}},de=async e=>{let t=e.target.files?.[0];t&&(e.target.value=``,await ue(t))},fe=e=>{e.preventDefault(),e.stopPropagation(),h||T(!0)},pe=e=>{e.preventDefault(),e.stopPropagation()},me=e=>{if(e.preventDefault(),e.stopPropagation(),h)return;let t=e.currentTarget,n=e.relatedTarget;n&&t.contains(n)||T(!1)},he=async e=>{if(e.preventDefault(),e.stopPropagation(),h)return;T(!1);let t=Array.from(e.dataTransfer.files),n=[`.yaml`,`.yml`,`.json`,`.zip`,`.ekb`],r=t.find(e=>{let t=e.name.toLowerCase();return n.some(e=>t.endsWith(e))});if(r)await ue(r);else if(t.length>0){let e=`Invalid file type. Accepted formats: *.yaml, *.json, *.zip, *.ekb`;I(e),P(e,!1,`local_file`,`LOCAL_FILE_LOAD_FAILED`)}},ge=U(I,`Failed to load the configuration`);return A.jsxs(Cv,{$isDragging:w,onDragEnter:fe,onDragOver:pe,onDragLeave:me,onDrop:e=>{he(e).catch(ge)},"data-testid":`welcome-page-wrapper`,children:[A.jsx(wv,{$isVisible:w,children:A.jsx(Tv,{children:`Drop file here to load configuration`})}),E&&A.jsx(vp,{injectionName:E.name,injectionType:E.type,onResolve:(e,t)=>{ae(e,t).catch(ge)},onCancel:oe,"data-testid":`conflict-dialog`}),A.jsxs(Ev,{children:[A.jsx(ey,{children:`Ergogen Web UI`}),A.jsxs(ty,{children:[`A web-based interface for Ergogen, the ergonomic keyboard generator.`,A.jsx(`br`,{}),`Start a new design below.`]}),A.jsxs(ny,{children:[A.jsxs(ry,{children:[A.jsx(`h2`,{children:`Start Fresh`}),A.jsx(`p`,{children:`Begin with a completely blank slate.`}),A.jsx(Z,{onClick:()=>{ne(n).catch(ge)},"aria-label":`Start with empty configuration`,"data-testid":`empty-config-button`,children:`Empty Configuration`})]}),A.jsxs(ry,{children:[A.jsx(`h2`,{children:`From Local File`}),A.jsx(`p`,{children:`Load a configuration from your computer. Supports *.yaml, *.json, *.zip, and *.ekb files.`}),A.jsx(py,{ref:ce,type:`file`,accept:`.yaml,.yml,.json,.zip,.ekb`,onChange:e=>{de(e).catch(ge)},disabled:h,"aria-label":`Select local file to load`,"data-testid":`local-file-input`}),A.jsx(Z,{onClick:le,disabled:h,"aria-label":`Select local file to load`,"data-testid":`local-file-button`,children:d?A.jsxs(A.Fragment,{children:[A.jsx(Sv,{}),` Loading...`]}):`Choose File`})]}),A.jsx(wy,{provider:c,onProviderChange:l,repoInput:o,onRepoInputChange:s,dropdownRef:v,isDropdownOpen:y,onDropdownOpenChange:b,isLoading:h,isRepoLoading:p,onLoad:se})]}),A.jsx(by,{latestConfigs:ie,onSelectSavedConfig:e=>{re(e).catch(ge)},examples:t,onSelectExample:e=>{ne(e).catch(ge)}})]})]})},Ey=({versionInfo:e,"data-testid":t})=>{let[n,r]=O.useState(!1),i=O.useRef(null);return O.useEffect(()=>{if(!n)return;let e=()=>{r(!1)};return window.addEventListener(`click`,e),()=>{window.removeEventListener(`click`,e)}},[n]),O.useEffect(()=>()=>i.current?.(),[]),A.jsxs(e2,{onMouseEnter:()=>{i.current?.(),r(!0)},onMouseLeave:()=>{i.current?.(),i.current=un(250,()=>r(!1))},"data-testid":t,children:[A.jsx(t2,{onClick:e=>{e.stopPropagation(),r(e=>!e)},"data-testid":t&&`${t}-badge`,"aria-label":`Custom Ergogen version indicator`,children:A.jsx(`span`,{className:`material-symbols-outlined`,children:`science`})}),n&&A.jsxs(n2,{onClick:e=>e.stopPropagation(),"data-testid":t&&`${t}-popover`,children:[A.jsx(r2,{children:`Custom Ergogen Version`}),A.jsx(i2,{children:`This website is running a custom version of Ergogen for development and preview purposes.`}),A.jsxs(a2,{href:e.url,target:`_blank`,rel:`noopener noreferrer`,"data-testid":t&&`${t}-link`,children:[A.jsx(`span`,{children:e.label}),A.jsx(`span`,{className:`material-symbols-outlined open-icon`,children:`open_in_new`})]})]})]})},e2=n.span`
+`,s2=({latestConfigs:e,onSelectSavedConfig:t,examples:n,onSelectExample:r})=>A.jsxs(A.Fragment,{children:[e.length>0&&A.jsxs(A.Fragment,{children:[A.jsx(`h2`,{style:{textAlign:`center`,marginBottom:`2rem`,fontSize:j.fontSizes.h2},children:`Pick up where you left`}),A.jsx(t2,{style:{marginBottom:`3rem`},children:e.map(e=>A.jsxs(n2,{onClick:()=>{t(e.id)},"aria-label":`Load ${e.name} configuration`,"data-testid":`saved-config-${e.name.toLowerCase().replace(/\s+/g,`-`)}`,children:[e.previewSvg?A.jsx(a2,{dangerouslySetInnerHTML:{__html:e.previewSvg}}):A.jsx(o2,{children:A.jsx(`span`,{className:`material-symbols-outlined`,children:`keyboard_off`})}),A.jsx(i2,{children:e.name})]},e.id))})]}),n.length>0&&A.jsxs(A.Fragment,{children:[A.jsx(`h2`,{style:{textAlign:`center`,marginBottom:`2rem`,fontSize:j.fontSizes.h2},children:`Or start from an example`}),A.jsx(t2,{children:n.map(e=>A.jsxs(n2,{onClick:()=>{r(e.value)},"aria-label":`Load ${e.label} example`,"data-testid":`example-${e.label.toLowerCase().replace(/\s+/g,`-`)}`,children:[A.jsx(r2,{src:s1(`images/previews/${e.label.toLowerCase().replace(/[\s()]/g,`_`)}.svg`),alt:`${e.label} preview`}),A.jsx(i2,{children:e.label})]},e.label))})]})]}),c2=()=>A.jsx(`svg`,{xmlns:`http://www.w3.org/2000/svg`,width:`16`,height:`16`,fill:`currentColor`,className:`bi bi-github`,viewBox:`0 0 98 96`,children:A.jsx(`path`,{fillRule:`evenodd`,clipRule:`evenodd`,d:`M48.854 0C21.839 0 0 22 0 49.217c0 21.756 13.993 40.172 33.405 46.69 2.427.49 3.316-1.059 3.316-2.362 0-1.141-.08-5.052-.08-9.127-13.59 2.934-16.42-5.867-16.42-5.867-2.184-5.704-5.42-7.17-5.42-7.17-4.448-3.015.324-3.015.324-3.015 4.934.326 7.523 5.052 7.523 5.052 4.367 7.496 11.404 5.378 14.235 4.074.404-3.178 1.699-5.378 3.074-6.6-10.839-1.141-22.243-5.378-22.243-24.283 0-5.378 1.94-9.778 5.014-13.2-.485-1.222-2.184-6.275.486-13.038 0 0 4.125-1.304 13.426 5.052a46.97 46.97 0 0 1 12.214-1.63c4.125 0 8.33.571 12.213 1.63 9.302-6.356 13.427-5.052 13.427-5.052 2.67 6.763.97 11.816.485 13.038 3.155 3.422 5.015 7.822 5.015 13.2 0 18.905-11.404 23.06-22.324 24.283 1.78 1.548 3.316 4.481 3.316 9.126 0 6.6-.08 11.897-.08 13.526 0 1.304.89 2.853 3.316 2.364 19.412-6.52 33.405-24.935 33.405-46.691C97.707 22 75.788 0 48.854 0z`,fill:`currentColor`})}),l2=[{value:`github`,name:`GitHub`,Icon:c2},{value:`codeberg`,name:`Codeberg`,Icon:()=>A.jsxs(`svg`,{width:`16`,height:`16`,viewBox:`0 0 4.2333332 4.2333335`,version:`1.1`,fill:`currentColor`,children:[A.jsxs(`defs`,{children:[A.jsxs(`linearGradient`,{id:`linearGradient6924-6`,children:[A.jsx(`stop`,{style:{stopColor:`#ffffff`,stopOpacity:0},offset:`0`}),A.jsx(`stop`,{offset:`0.49517274`,style:{stopColor:`#ffffff`,stopOpacity:.3}}),A.jsx(`stop`,{style:{stopColor:`#ffffff`,stopOpacity:.3},offset:`1`})]}),A.jsx(`linearGradient`,{id:`linearGradient6918-3`,x1:`42519.285`,y1:`-7078.7891`,x2:`42575.336`,y2:`-6966.9307`,gradientUnits:`userSpaceOnUse`,href:`#linearGradient6924-6`})]}),A.jsxs(`g`,{transform:`matrix(0.06551432,0,0,0.06551432,-2.232417,-1.431776)`,children:[A.jsx(`path`,{id:`path6733-5`,style:{fontVariationSettings:`normal`,opacity:1,vectorEffect:`none`,fill:`url(#linearGradient6918-3)`,fillOpacity:1,stroke:`none`,strokeWidth:3.67846,strokeLinecap:`butt`,strokeLinejoin:`miter`,strokeMiterlimit:2,strokeDashoffset:0,strokeOpacity:1,paintOrder:`stroke markers fill`,stopColor:`#000000`,stopOpacity:1},d:`m 42519.285,-7078.7891 a 0.76086879,0.56791688 0 0 0 -0.738,0.6739 l 33.586,125.8886 a 87.182358,87.182358 0 0 0 39.381,-33.7636 l -71.565,-92.5196 a 0.76086879,0.56791688 0 0 0 -0.664,-0.2793 z`,transform:`matrix(0.37058478,0,0,0.37058478,-15690.065,2662.0533)`}),A.jsx(`path`,{id:`path360787`,style:{opacity:1,fill:`#ffffff`,fillOpacity:1,strokeWidth:17.0055,paintOrder:`markers fill stroke`,stopColor:`#000000`},d:`m 11249.461,-1883.6961 c -12.74,0 -23.067,10.3275 -23.067,23.0671 0,4.3335 1.22,8.5795 3.522,12.2514 l 19.232,-24.8636 c 0.138,-0.1796 0.486,-0.1796 0.624,0 l 19.233,24.8646 c 2.302,-3.6721 3.523,-7.9185 3.523,-12.2524 0,-12.7396 -10.327,-23.0671 -23.067,-23.0671 z`,transform:`matrix(1.4006354,0,0,1.4006354,-15690.065,2662.0533)`})]})]})},{value:`forgejo`,name:`Forgejo`,Icon:()=>A.jsx(`svg`,{width:`16`,height:`16`,viewBox:`0 0 212 212`,fill:`none`,stroke:`currentColor`,children:A.jsxs(`g`,{transform:`translate(6,6)`,children:[A.jsx(`path`,{d:`M58 168 v-98 a50 50 0 0 1 50-50 h20`,strokeWidth:`25`}),A.jsx(`path`,{d:`M58 168 v-30 a50 50 0 0 1 50-50 h20`,strokeWidth:`25`}),A.jsx(`circle`,{cx:`142`,cy:`20`,r:`18`,strokeWidth:`15`}),A.jsx(`circle`,{cx:`142`,cy:`88`,r:`18`,strokeWidth:`15`}),A.jsx(`circle`,{cx:`58`,cy:`180`,r:`18`,strokeWidth:`15`})]})})}],u2=e=>e?.focus(),d2=({provider:e,onProviderChange:t,repoInput:n,onRepoInputChange:r,dropdownRef:i,isDropdownOpen:a,onDropdownOpenChange:o,isLoading:s,isRepoLoading:c,onLoad:l})=>{let u=O.useRef(null),{name:d,Icon:f}=l2.find(({value:t})=>t===e),p=()=>{u.current?.focus(),o(!1)},m=e=>{t(e),p()},h=e=>{(e.key===`ArrowDown`||e.key===`ArrowUp`)&&(e.preventDefault(),o(!0))},g=(e,t)=>{if(e.key===`Tab`){p();return}let{previousElementSibling:n,nextElementSibling:r}=e.currentTarget;switch(e.key){case`ArrowDown`:r?.focus();break;case`ArrowUp`:n?.focus();break;case`Enter`:case` `:m(t);break;case`Escape`:p();break;default:return}e.preventDefault()},_=e=>{r(e),e.includes(`github.com/`)?t(`github`):e.includes(`codeberg.org/`)?t(`codeberg`):(e.startsWith(`http://`)||e.startsWith(`https://`)||e.includes(`/`)&&!e.includes(`github.com/`)&&!e.includes(`codeberg.org/`)&&e.split(`/`)[0]?.includes(`.`))&&t(`forgejo`)};return A.jsxs(_y,{children:[A.jsx(`h2`,{children:`From Repo`}),A.jsx(`p`,{children:`Link to a YAML config file on a Git provider (e.g. GitHub, Codeberg, Forgejo), or simply a repository name like "user/repo".`}),A.jsx(vy,{children:A.jsxs(yy,{children:[A.jsxs(by,{ref:i,children:[A.jsxs(xy,{ref:u,type:`button`,onClick:()=>o(!a),onKeyDown:h,disabled:s,"aria-label":`Repository provider source: ${d}`,"aria-haspopup":`listbox`,"aria-expanded":a,children:[A.jsx(f,{}),A.jsx(`span`,{className:`material-symbols-outlined`,children:`arrow_drop_down`})]}),a&&A.jsx(wy,{role:`listbox`,"aria-label":`Repository provider source`,children:l2.map(({value:t,name:n,Icon:r})=>A.jsxs(Ty,{ref:t===e?u2:void 0,role:`option`,"aria-selected":t===e,tabIndex:-1,$active:t===e,onClick:()=>m(t),onKeyDown:e=>g(e,t),children:[A.jsx(r,{}),n]},t))})]}),A.jsx(Sy,{}),A.jsx(Cy,{placeholder:e===`forgejo`?`host/user/repo`:`user/repo`,value:n,onChange:e=>_(e.target.value),onKeyDown:e=>{e.key===`Enter`&&!s&&n.trim()!==``&&(e.preventDefault(),l())},disabled:s,"aria-label":`Repository URL or path`,"data-testid":`repo-input`}),A.jsx(Ey,{onClick:l,disabled:s||!n,"aria-label":`Load configuration from repository`,"data-testid":`repo-load-button`,children:c?A.jsx(ly,{}):A.jsx(`span`,{className:`material-symbols-outlined`,style:{display:`block`},children:`cloud_download`})})]})})]})},f2=()=>{let e=fo(),t=O.useMemo(()=>E0(e).flatMap(e=>e.options).filter(e=>e.label!==`Empty YAML configuration`),[e]),n=T0(S0,e)?S0.value:x0(e),r=u(),i=z(e=>e.configs),a=z(e=>e.configInput),[o,s]=O.useState(``),[c,l]=O.useState(`github`),[d,f]=O.useState(!1),[p,m]=O.useState(!1),h=d||p,[g,_]=O.useState(!1),v=O.useRef(null),[y,b]=O.useState(!1),x=O.useRef(!0),S=O.useRef(0),C=O.useRef(!1);O.useEffect(()=>{x.current=!0;let e=e=>{v.current&&!v.current.contains(e.target)&&b(!1)};return document.addEventListener(`mousedown`,e),()=>{x.current=!1,C.current&&(C.current=!1,K(!1)),document.removeEventListener(`mousedown`,e)}},[]);let[w,T]=O.useState(!1),{currentConflict:E,processInjectionsWithConflictResolution:D,handleConflictResolution:ee,handleConflictCancel:te,clearConflicts:k}=ep({setInjectionInput:xf,setConfigInput:lp,generateNow:async(e,t,n)=>{C.current=!1,e||K(!1),await G(e,t,n)},getCurrentInjections:()=>X()??[],onConflictPause:()=>{C.current=!1,K(!1)},onComplete:async()=>{_(!0)},setError:I});O.useEffect(()=>{let e=new URLSearchParams(window.location.search),t=e.has(`github`)||e.has(`codeberg`)||e.has(`forgejo`)||e.has(`gitea`);!E&&(g||t)&&a&&(r(`/`),_(!1))},[g,E,a,r]),O.useEffect(()=>{pa()},[]);let ne=async e=>{S.current+=1,k(),m(!1),f(!1),C.current&&(C.current=!1,K(!1));let r=e===n,i=`unknown`;if(r)i=`empty_configuration`;else{let n=t.find(t=>t.value===e);n&&(i=n.label.toLowerCase().replace(/\s+/g,`_`))}N(`example_loaded`,{example_name:i,is_empty:r}),lp(e),await G(e,X(),{pointsonly:!1}),_(!0)},re=async e=>{let t=i.find(t=>t.id===e);t&&(S.current+=1,k(),m(!1),f(!1),C.current&&(C.current=!1,K(!1)),cp(e),N(`saved_config_loaded`,{stored_configs_count:i.length}),await G(t.config,X(),{pointsonly:!1}),_(!0))},ie=[...i].sort((e,t)=>new Date(t.updatedAt).getTime()-new Date(e.updatedAt).getTime()).slice(0,4),j=async(e,t,n,r,i=null,a)=>{let o=rv(e,t,n);await D(o,r,i,a)},ae=async(e,t)=>{await ee(e,t)},oe=()=>{C.current=!1,te(),f(!1),m(!1),K(!1)},se=()=>{if(!o)return;let e=++S.current;k(),f(!1),m(!0),K(!0),_r(`error`),N(`repo_loaded`,{provider:c});let t=oy(c,o);`error`in t?(C.current=!1,I(t.error),P(t.error,!1,`repository_load`,`REPOSITORY_LOAD_FAILED`),m(!1),K(!1)):(C.current=!0,ry(t.url).then(async t=>{if(x.current&&e===S.current){t.rateLimitWarning&&I(t.rateLimitWarning);try{await j(t.footprints,t.outlines,t.templates||[],t.config)}catch(e){throw Error(`Failed to process footprints: ${e instanceof Error?e.message:`Unknown error`}`)}}}).catch(t=>{x.current&&e===S.current&&(C.current=!1,I(`Failed to load from ${c===`github`?`GitHub`:c===`codeberg`?`Codeberg`:`Forgejo/Gitea`} repository: ${t.message}`),P(t,!1,`repository_load`,`REPOSITORY_LOAD_FAILED`),_r(`info`),m(!1),K(!1))}).finally(()=>{x.current&&e===S.current&&m(!1)}))},ce=O.useRef(null),le=()=>{ce.current?.click()},ue=async e=>{let t=++S.current;k(),m(!1),f(!0),K(!0),C.current=!0,_r(`error`),N(`local_file_loaded`,{file_type:wt(e.name),file_size:e.size});try{let n=await cy(e);if(!x.current||t!==S.current)return;await j(n.footprints,n.outlines,n.templates||[],n.config)}catch(e){if(!x.current||t!==S.current)return;C.current=!1,I(`Failed to load local file: ${e instanceof Error?e.message:`Unknown error`}`),P(e instanceof Error?e:String(e),!1,`local_file`,`LOCAL_FILE_LOAD_FAILED`),_r(`info`),f(!1),K(!1)}finally{x.current&&t===S.current&&f(!1)}},de=async e=>{let t=e.target.files?.[0];t&&(e.target.value=``,await ue(t))},fe=e=>{e.preventDefault(),e.stopPropagation(),h||T(!0)},pe=e=>{e.preventDefault(),e.stopPropagation()},me=e=>{if(e.preventDefault(),e.stopPropagation(),h)return;let t=e.currentTarget,n=e.relatedTarget;n&&t.contains(n)||T(!1)},he=async e=>{if(e.preventDefault(),e.stopPropagation(),h)return;T(!1);let t=Array.from(e.dataTransfer.files),n=[`.yaml`,`.yml`,`.json`,`.zip`,`.ekb`],r=t.find(e=>{let t=e.name.toLowerCase();return n.some(e=>t.endsWith(e))});if(r)await ue(r);else if(t.length>0){let e=`Invalid file type. Accepted formats: *.yaml, *.json, *.zip, *.ekb`;I(e),P(e,!1,`local_file`,`LOCAL_FILE_LOAD_FAILED`)}},ge=U(I,`Failed to load the configuration`);return A.jsxs(uy,{$isDragging:w,onDragEnter:fe,onDragOver:pe,onDragLeave:me,onDrop:e=>{he(e).catch(ge)},"data-testid":`welcome-page-wrapper`,children:[A.jsx(dy,{$isVisible:w,children:A.jsx(fy,{children:`Drop file here to load configuration`})}),E&&A.jsx(vp,{injectionName:E.name,injectionType:E.type,onResolve:(e,t)=>{ae(e,t).catch(ge)},onCancel:oe,"data-testid":`conflict-dialog`}),A.jsxs(py,{children:[A.jsx(my,{children:`Ergogen Web UI`}),A.jsxs(hy,{children:[`A web-based interface for Ergogen, the ergonomic keyboard generator.`,A.jsx(`br`,{}),`Start a new design below.`]}),A.jsxs(gy,{children:[A.jsxs(_y,{children:[A.jsx(`h2`,{children:`Start Fresh`}),A.jsx(`p`,{children:`Begin with a completely blank slate.`}),A.jsx(Z,{onClick:()=>{ne(n).catch(ge)},"aria-label":`Start with empty configuration`,"data-testid":`empty-config-button`,children:`Empty Configuration`})]}),A.jsxs(_y,{children:[A.jsx(`h2`,{children:`From Local File`}),A.jsx(`p`,{children:`Load a configuration from your computer. Supports *.yaml, *.json, *.zip, and *.ekb files.`}),A.jsx(e2,{ref:ce,type:`file`,accept:`.yaml,.yml,.json,.zip,.ekb`,onChange:e=>{de(e).catch(ge)},disabled:h,"aria-label":`Select local file to load`,"data-testid":`local-file-input`}),A.jsx(Z,{onClick:le,disabled:h,"aria-label":`Select local file to load`,"data-testid":`local-file-button`,children:d?A.jsxs(A.Fragment,{children:[A.jsx(ly,{}),` Loading...`]}):`Choose File`})]}),A.jsx(d2,{provider:c,onProviderChange:l,repoInput:o,onRepoInputChange:s,dropdownRef:v,isDropdownOpen:y,onDropdownOpenChange:b,isLoading:h,isRepoLoading:p,onLoad:se})]}),A.jsx(s2,{latestConfigs:ie,onSelectSavedConfig:e=>{re(e).catch(ge)},examples:t,onSelectExample:e=>{ne(e).catch(ge)}})]})]})},p2=({versionInfo:e,"data-testid":t})=>{let[n,r]=O.useState(!1),i=O.useRef(null);return O.useEffect(()=>{if(!n)return;let e=()=>{r(!1)};return window.addEventListener(`click`,e),()=>{window.removeEventListener(`click`,e)}},[n]),O.useEffect(()=>()=>i.current?.(),[]),A.jsxs(m2,{onMouseEnter:()=>{i.current?.(),r(!0)},onMouseLeave:()=>{i.current?.(),i.current=un(250,()=>r(!1))},"data-testid":t,children:[A.jsx(h2,{onClick:e=>{e.stopPropagation(),r(e=>!e)},"data-testid":t&&`${t}-badge`,"aria-label":`Custom Ergogen version indicator`,children:A.jsx(`span`,{className:`material-symbols-outlined`,children:`science`})}),n&&A.jsxs(g2,{onClick:e=>e.stopPropagation(),"data-testid":t&&`${t}-popover`,children:[A.jsx(_2,{children:`Custom Ergogen Version`}),A.jsx(v2,{children:`This website is running a custom version of Ergogen for development and preview purposes.`}),A.jsxs(y2,{href:e.url,target:`_blank`,rel:`noopener noreferrer`,"data-testid":t&&`${t}-link`,children:[A.jsx(`span`,{children:e.label}),A.jsx(`span`,{className:`material-symbols-outlined open-icon`,children:`open_in_new`})]})]})]})},m2=n.span`
   position: relative;
   display: inline-flex;
   align-items: center;
   transform: translateY(-5px);
-`,t2=n.span`
+`,h2=n.span`
   background-color: ${j.colors.accent};
   color: ${j.colors.white};
   border-radius: 4px;
@@ -3431,7 +3523,7 @@ outlines:
   &:hover {
     background-color: ${j.colors.accentDark};
   }
-`,n2=n.div`
+`,g2=n.div`
   position: absolute;
   top: 100%;
   left: 4px;
@@ -3448,15 +3540,15 @@ outlines:
   gap: 6px;
   cursor: default;
   text-align: left;
-`,r2=n.div`
+`,_2=n.div`
   font-size: 12px;
   font-weight: ${j.fontWeights.semiBold};
   color: ${j.colors.white};
-`,i2=n.div`
+`,v2=n.div`
   font-size: 11px;
   color: ${j.colors.textDark};
   line-height: 1.4;
-`,a2=n.a`
+`,y2=n.a`
   font-size: 11px;
   color: ${j.colors.accent};
   text-decoration: none;
@@ -3476,14 +3568,14 @@ outlines:
     color: ${j.colors.accentDark};
     text-decoration: underline;
   }
-`,o2=p`
+`,b2=p`
   0%   { box-shadow: 0 0 0 0   ${j.colors.accent}99; }
   70%  { box-shadow: 0 0 0 6px ${j.colors.accent}00; }
   100% { box-shadow: 0 0 0 0   ${j.colors.accent}00; }
-`,s2=p`
+`,x2=p`
   from { transform: rotate(0deg); }
   to { transform: rotate(360deg); }
-`,c2=n.button`
+`,S2=n.button`
   display: flex;
   align-items: center;
   gap: 6px;
@@ -3497,7 +3589,7 @@ outlines:
   font-weight: ${j.fontWeights.semiBold};
   cursor: pointer;
   white-space: nowrap;
-  animation: ${o2} ${e=>e.$isUpdating?`0.6s`:`2s`}
+  animation: ${b2} ${e=>e.$isUpdating?`0.6s`:`2s`}
     ease-out infinite;
   transition:
     background-color 0.15s ease,
@@ -3506,7 +3598,7 @@ outlines:
   .material-symbols-outlined {
     font-size: 14px !important;
     ${e=>e.$isUpdating&&a`
-        animation: ${s2} 1s linear infinite;
+        animation: ${x2} 1s linear infinite;
       `}
   }
 
@@ -3519,7 +3611,7 @@ outlines:
     background-color: ${j.colors.backgroundLight};
     opacity: 0.95;
   }
-`,l2=({onClick:e,"data-testid":t})=>{let[n,r]=O.useState(!1);return A.jsxs(c2,{onClick:()=>{r(!0),e()},disabled:n,$isUpdating:n,"aria-label":n?`Updating version...`:`Update available — click to reload and apply`,"data-testid":t??`update-chip`,children:[A.jsx(`span`,{className:`material-symbols-outlined`,"aria-hidden":`true`,children:n?`sync`:`update`}),n?`Updating version...`:`Update Available`]})},u2=n.header`
+`,C2=({onClick:e,"data-testid":t})=>{let[n,r]=O.useState(!1);return A.jsxs(S2,{onClick:()=>{r(!0),e()},disabled:n,$isUpdating:n,"aria-label":n?`Updating version...`:`Update available — click to reload and apply`,"data-testid":t??`update-chip`,children:[A.jsx(`span`,{className:`material-symbols-outlined`,"aria-hidden":`true`,children:n?`sync`:`update`}),n?`Updating version...`:`Update Available`]})},w2=n.header`
   width: 100%;
   height: 3em;
   display: flex;
@@ -3536,7 +3628,7 @@ outlines:
     padding: 0 0.5rem;
     border-bottom: none;
   }
-`,d2=n.div`
+`,T2=n.div`
   display: flex;
   align-items: center;
   gap: 10px;
@@ -3544,15 +3636,15 @@ outlines:
   flex-grow: 1;
   min-width: 0;
   width: 100%;
-`,f2=n.div`
+`,E2=n.div`
   display: flex;
   align-items: center;
   gap: 10px;
-`,p2=n.div`
+`,e4=n.div`
   display: flex;
   align-items: center;
   gap: 6px;
-`,m2=n.div`
+`,t4=n.div`
   font-size: ${j.fontSizes.base};
   font-weight: ${j.fontWeights.semiBold};
   color: ${j.colors.white};
@@ -3561,7 +3653,7 @@ outlines:
   @media (max-width: 639px) {
     display: none;
   }
-`,h2=n.button`
+`,n4=n.button`
   background-color: transparent;
   transition:
     color 0.15s ease-in-out,
@@ -3588,9 +3680,9 @@ outlines:
   &:hover {
     background-color: ${j.colors.buttonHover};
   }
-`,g2=n(h2)`
+`,r4=n(n4)`
   flex-shrink: 0;
-`,_2=n(h2)`
+`,i4=n(n4)`
   background-color: ${j.colors.accent};
   border-color: ${j.colors.accent};
 
@@ -3602,25 +3694,25 @@ outlines:
   @media (max-width: 375px) {
     display: none;
   }
-`,v2=n.span`
+`,a4=n.span`
   @media (max-width: 510px) {
     display: none;
   }
-`,y2=n(h2)`
+`,o4=n(n4)`
   @media (max-width: 475px) {
     display: none;
   }
-`,b2=n(b)`
+`,s4=n(b)`
   display: block;
   width: 34px;
   height: 34px;
   border-radius: 6px;
   flex-shrink: 0;
-`,x2=n(x_)`
+`,c4=n(c1)`
   width: 100%;
   height: 100%;
   border-radius: 6px;
-`,S2=n.div`
+`,l4=n.div`
   display: flex;
   align-items: center;
   gap: 8px;
@@ -3650,7 +3742,7 @@ outlines:
     width: 160px;
     border-color: ${e=>e.$isEditing?j.colors.accent:j.colors.border};
   }
-`,C2=n.div`
+`,u4=n.div`
   display: flex;
   gap: 4px;
   opacity: 0;
@@ -3664,7 +3756,7 @@ outlines:
   @media (max-width: 1023px) {
     opacity: 1;
   }
-`,w2=n.button`
+`,d4=n.button`
   background: none;
   border: none;
   color: ${j.colors.textDark};
@@ -3683,11 +3775,11 @@ outlines:
     background-color: ${j.colors.buttonHover};
     color: ${j.colors.white};
   }
-`,T2=n(w2)`
+`,f4=n(d4)`
   @media (max-width: 767px) {
     display: none;
   }
-`,E2=n.span`
+`,p4=n.span`
   color: ${j.colors.textDark};
   font-size: ${j.fontSizes.sm};
   font-weight: ${j.fontWeights.semiBold};
@@ -3695,7 +3787,7 @@ outlines:
   @media (max-width: 639px) {
     display: none;
   }
-`,e4=n.span`
+`,m4=n.span`
   font-size: ${j.fontSizes.bodySmall};
   font-weight: ${j.fontWeights.semiBold};
   color: ${j.colors.text};
@@ -3704,7 +3796,7 @@ outlines:
   white-space: nowrap;
   flex: 1;
   user-select: none;
-`,t4=n.input`
+`,h4=n.input`
   background: transparent;
   border: none;
   color: ${j.colors.white};
@@ -3715,7 +3807,7 @@ outlines:
   outline: none;
   height: 100%;
   min-width: 0;
-`,n4=n.div`
+`,g4=n.div`
   display: flex;
   align-items: center;
   justify-content: center;
@@ -3729,14 +3821,14 @@ outlines:
   .material-symbols-outlined {
     font-size: 16px !important;
   }
-`,r4=({onUpdate:e})=>{let{results:t}=Td(cl(e=>e.results)),n=cl(Ts),r=tp(),i=hm(e=>e.showSettings),a=hm(e=>e.showSideNav),o=u(),s=c(),l=z(e=>e.activeConfigId),d=z(Ci),f=z(e=>e.isPreview),p=z(e=>e.configInput!==``),m=ma(),[h,g]=O.useState(!1),[_,v]=O.useState(!1),[y,b]=O.useState(``),x=()=>{d&&l&&(b(d),v(!0))},S=e=>{e&&e.stopPropagation(),l&&y.trim()&&!da(l,y.trim())||v(!1)},C=e=>{e&&e.stopPropagation(),v(!1)},w=e=>{e.key===`Enter`?S():e.key===`Escape`&&v(!1)},T=e=>{e.stopPropagation(),l&&up(l)},E=e=>{e.stopPropagation(),l&&d&&window.confirm(`Are you sure you want to delete "${d}"?`)&&(dp(l),o(`/new`))},D=()=>{Q({showSettings:!i})},ee=()=>{Q({showSettings:!1}),cp(null),o(`/new`)},te=()=>{t&&m&&!n&&(N(`archive_single_downloaded`,{has_injections:!!r?.length,injections_count:r?.length||0,stored_configs_count:R().configs.length,source:`header`}),og(t,m,r,V(`debug`),V(`stlPreview`)).catch(U(I,`Failed to create the archive`)))},k=()=>{m&&(N(`share_button_clicked`,{has_injections:!!r?.length,injections_count:r?.length||0,source:`header`}),g(!0))},ne=()=>{Q({showSideNav:!a})},re=O.useMemo(()=>it(`github:ceoloide/ergogen#5aaf354d00d451304b96498403d7d935598c1935`),[]);return A.jsxs(A.Fragment,{children:[h&&A.jsx(eg,{config:m,injections:r||[],onClose:()=>g(!1),"data-testid":`share-dialog`}),A.jsxs(u2,{children:[A.jsxs(d2,{children:[A.jsx(g2,{onClick:ne,"aria-label":a?`Hide navigation panel`:`Show navigation panel`,"data-testid":`side-nav-toggle-button`,children:A.jsx(`span`,{className:`material-symbols-outlined`,children:`side_navigation`})}),A.jsxs(p2,{children:[A.jsx(b2,{to:`/`,"aria-label":`Go to home page`,"data-testid":`logo-button`,children:A.jsx(x2,{})}),A.jsxs(m2,{children:[`Ergogen`,re.isCustom&&A.jsx(Ey,{versionInfo:re,"data-testid":`header-dev-chip`})]})]}),d&&A.jsxs(A.Fragment,{children:[A.jsx(E2,{children:`/`}),A.jsxs(S2,{"data-testid":`header-active-config-name`,$isEditing:_,onClick:!_&&!f?x:void 0,children:[f&&A.jsx(n4,{"data-testid":`header-shared-icon`,children:A.jsx(`span`,{className:`material-symbols-outlined`,children:`link`})}),_?A.jsxs(A.Fragment,{children:[A.jsx(t4,{type:`text`,value:y,onChange:e=>b(e.target.value),onBlur:S,onKeyDown:w,autoFocus:!0,"data-testid":`header-config-name-input`,"aria-label":`Edit configuration name`}),A.jsxs(C2,{className:`header-actions-always-visible`,children:[A.jsx(w2,{onMouseDown:e=>{e.preventDefault()},onClick:S,"aria-label":`Confirm rename`,"data-testid":`header-confirm-rename-btn`,children:A.jsx(`span`,{className:`material-symbols-outlined`,children:`check`})}),A.jsx(w2,{onMouseDown:e=>{e.preventDefault()},onClick:C,"aria-label":`Cancel rename`,"data-testid":`header-cancel-rename-btn`,children:A.jsx(`span`,{className:`material-symbols-outlined`,children:`close`})})]})]}):f?A.jsxs(A.Fragment,{children:[A.jsx(e4,{"data-testid":`header-config-name-text`,children:d}),A.jsx(C2,{className:`header-actions-always-visible`,children:A.jsx(w2,{onClick:e=>{e.stopPropagation(),pp()},"aria-label":`Save preview configuration`,"data-testid":`header-save-preview-btn`,children:A.jsx(`span`,{className:`material-symbols-outlined`,children:`save`})})})]}):A.jsxs(A.Fragment,{children:[A.jsx(e4,{title:`Click to rename`,"data-testid":`header-config-name-text`,children:d}),A.jsxs(C2,{className:`header-actions-hover`,children:[A.jsx(w2,{onClick:x,"aria-label":`Rename configuration`,"data-testid":`header-rename-btn`,children:A.jsx(`span`,{className:`material-symbols-outlined`,children:`edit`})}),A.jsx(T2,{onClick:T,"aria-label":`Duplicate configuration`,"data-testid":`header-duplicate-btn`,children:A.jsx(`span`,{className:`material-symbols-outlined`,children:`content_copy`})}),A.jsx(T2,{onClick:E,"aria-label":`Delete configuration`,"data-testid":`header-delete-btn`,children:A.jsx(`span`,{className:`material-symbols-outlined`,children:`delete`})})]})]})]})]})]}),A.jsxs(f2,{children:[e&&A.jsx(l2,{onClick:e,"data-testid":`header-update-chip`}),s.pathname===`/`&&A.jsxs(A.Fragment,{children:[A.jsxs(_2,{onClick:ee,"aria-label":`Start new configuration`,"data-testid":`new-config-button`,children:[A.jsx(`span`,{className:`material-symbols-outlined`,children:`add_2`}),A.jsx(v2,{children:`New`})]}),A.jsx(y2,{onClick:te,disabled:n,"aria-label":`Download archive of all generated files`,"data-testid":`header-download-outputs-button`,children:A.jsx(`span`,{className:`material-symbols-outlined`,children:`archive`})}),A.jsx(y2,{onClick:k,disabled:!p,"aria-label":`Share configuration`,"data-testid":`header-share-button`,children:A.jsx(`span`,{className:`material-symbols-outlined`,children:`share`})})]}),s.pathname!==`/new`&&A.jsx(h2,{onClick:D,"aria-label":i?`Hide settings panel`:`Show settings panel`,"data-testid":`settings-button`,children:A.jsx(`span`,{className:`material-symbols-outlined`,children:i?`keyboard_alt`:`settings`})})]})]})]})},i4=p`
+`,_4=({onUpdate:e})=>{let{results:t}=Td(cl(e=>e.results)),n=cl(Ts),r=tp(),i=hm(e=>e.showSettings),a=hm(e=>e.showSideNav),o=u(),s=c(),l=z(e=>e.activeConfigId),d=z(Ci),f=z(e=>e.isPreview),p=z(e=>e.configInput!==``),m=ma(),[h,g]=O.useState(!1),[_,v]=O.useState(!1),[y,b]=O.useState(``),x=()=>{d&&l&&(b(d),v(!0))},S=e=>{e&&e.stopPropagation(),l&&y.trim()&&!da(l,y.trim())||v(!1)},C=e=>{e&&e.stopPropagation(),v(!1)},w=e=>{e.key===`Enter`?S():e.key===`Escape`&&v(!1)},T=e=>{e.stopPropagation(),l&&up(l)},E=e=>{e.stopPropagation(),l&&d&&window.confirm(`Are you sure you want to delete "${d}"?`)&&(dp(l),o(`/new`))},D=()=>{Q({showSettings:!i})},ee=()=>{Q({showSettings:!1}),cp(null),o(`/new`)},te=()=>{t&&m&&!n&&(N(`archive_single_downloaded`,{has_injections:!!r?.length,injections_count:r?.length||0,stored_configs_count:R().configs.length,source:`header`}),bg(t,m,r,V(`debug`),V(`stlPreview`)).catch(U(I,`Failed to create the archive`)))},k=()=>{m&&(N(`share_button_clicked`,{has_injections:!!r?.length,injections_count:r?.length||0,source:`header`}),g(!0))},ne=()=>{Q({showSideNav:!a})},re=O.useMemo(()=>it(`github:ceoloide/ergogen#5aaf354d00d451304b96498403d7d935598c1935`),[]);return A.jsxs(A.Fragment,{children:[h&&A.jsx(eg,{config:m,injections:r||[],onClose:()=>g(!1),"data-testid":`share-dialog`}),A.jsxs(w2,{children:[A.jsxs(T2,{children:[A.jsx(r4,{onClick:ne,"aria-label":a?`Hide navigation panel`:`Show navigation panel`,"data-testid":`side-nav-toggle-button`,children:A.jsx(`span`,{className:`material-symbols-outlined`,children:`side_navigation`})}),A.jsxs(e4,{children:[A.jsx(s4,{to:`/`,"aria-label":`Go to home page`,"data-testid":`logo-button`,children:A.jsx(c4,{})}),A.jsxs(t4,{children:[`Ergogen`,re.isCustom&&A.jsx(p2,{versionInfo:re,"data-testid":`header-dev-chip`})]})]}),d&&A.jsxs(A.Fragment,{children:[A.jsx(p4,{children:`/`}),A.jsxs(l4,{"data-testid":`header-active-config-name`,$isEditing:_,onClick:!_&&!f?x:void 0,children:[f&&A.jsx(g4,{"data-testid":`header-shared-icon`,children:A.jsx(`span`,{className:`material-symbols-outlined`,children:`link`})}),_?A.jsxs(A.Fragment,{children:[A.jsx(h4,{type:`text`,value:y,onChange:e=>b(e.target.value),onBlur:S,onKeyDown:w,autoFocus:!0,"data-testid":`header-config-name-input`,"aria-label":`Edit configuration name`}),A.jsxs(u4,{className:`header-actions-always-visible`,children:[A.jsx(d4,{onMouseDown:e=>{e.preventDefault()},onClick:S,"aria-label":`Confirm rename`,"data-testid":`header-confirm-rename-btn`,children:A.jsx(`span`,{className:`material-symbols-outlined`,children:`check`})}),A.jsx(d4,{onMouseDown:e=>{e.preventDefault()},onClick:C,"aria-label":`Cancel rename`,"data-testid":`header-cancel-rename-btn`,children:A.jsx(`span`,{className:`material-symbols-outlined`,children:`close`})})]})]}):f?A.jsxs(A.Fragment,{children:[A.jsx(m4,{"data-testid":`header-config-name-text`,children:d}),A.jsx(u4,{className:`header-actions-always-visible`,children:A.jsx(d4,{onClick:e=>{e.stopPropagation(),pp()},"aria-label":`Save preview configuration`,"data-testid":`header-save-preview-btn`,children:A.jsx(`span`,{className:`material-symbols-outlined`,children:`save`})})})]}):A.jsxs(A.Fragment,{children:[A.jsx(m4,{title:`Click to rename`,"data-testid":`header-config-name-text`,children:d}),A.jsxs(u4,{className:`header-actions-hover`,children:[A.jsx(d4,{onClick:x,"aria-label":`Rename configuration`,"data-testid":`header-rename-btn`,children:A.jsx(`span`,{className:`material-symbols-outlined`,children:`edit`})}),A.jsx(f4,{onClick:T,"aria-label":`Duplicate configuration`,"data-testid":`header-duplicate-btn`,children:A.jsx(`span`,{className:`material-symbols-outlined`,children:`content_copy`})}),A.jsx(f4,{onClick:E,"aria-label":`Delete configuration`,"data-testid":`header-delete-btn`,children:A.jsx(`span`,{className:`material-symbols-outlined`,children:`delete`})})]})]})]})]})]}),A.jsxs(E2,{children:[e&&A.jsx(C2,{onClick:e,"data-testid":`header-update-chip`}),s.pathname===`/`&&A.jsxs(A.Fragment,{children:[A.jsxs(i4,{onClick:ee,"aria-label":`Start new configuration`,"data-testid":`new-config-button`,children:[A.jsx(`span`,{className:`material-symbols-outlined`,children:`add_2`}),A.jsx(a4,{children:`New`})]}),A.jsx(o4,{onClick:te,disabled:n,"aria-label":`Download archive of all generated files`,"data-testid":`header-download-outputs-button`,children:A.jsx(`span`,{className:`material-symbols-outlined`,children:`archive`})}),A.jsx(o4,{onClick:k,disabled:!p,"aria-label":`Share configuration`,"data-testid":`header-share-button`,children:A.jsx(`span`,{className:`material-symbols-outlined`,children:`share`})})]}),s.pathname!==`/new`&&A.jsx(n4,{onClick:D,"aria-label":i?`Hide settings panel`:`Show settings panel`,"data-testid":`settings-button`,children:A.jsx(`span`,{className:`material-symbols-outlined`,children:i?`keyboard_alt`:`settings`})})]})]})]})},v4=p`
   0% {
     transform: translateX(-100%);
   }
   100% {
     transform: translateX(400%);
   }
-`,a4=n.div`
+`,y4=n.div`
   position: fixed;
   top: 45px;
   left: 0;
@@ -3746,19 +3838,19 @@ outlines:
   background-color: transparent;
   overflow: hidden;
   z-index: 1000;
-`,o4=n.div`
+`,b4=n.div`
   height: 100%;
   width: 25%;
   background-color: ${j.colors.accent};
-  animation: ${i4} 1.5s ease-in-out infinite;
-`,s4=({visible:e,"data-testid":t})=>e?A.jsx(a4,{role:`progressbar`,"aria-label":`Loading`,"data-testid":t,children:A.jsx(o4,{})}):null,c4={info:{background:j.colors.info,text:j.colors.infoDark},warning:{background:j.colors.warning,text:j.colors.warningDark},error:{background:j.colors.error,text:j.colors.errorDark},success:{background:j.colors.success,text:j.colors.successDark}},l4=n.span.attrs({className:`material-symbols-outlined`})`
+  animation: ${v4} 1.5s ease-in-out infinite;
+`,x4=({visible:e,"data-testid":t})=>e?A.jsx(y4,{role:`progressbar`,"aria-label":`Loading`,"data-testid":t,children:A.jsx(b4,{})}):null,S4={info:{background:j.colors.info,text:j.colors.infoDark},warning:{background:j.colors.warning,text:j.colors.warningDark},error:{background:j.colors.error,text:j.colors.errorDark},success:{background:j.colors.success,text:j.colors.successDark}},C4=n.span.attrs({className:`material-symbols-outlined`})`
   font-size: ${j.fontSizes.iconLarge};
   margin-right: 1rem;
-`,u4=n.div`
+`,w4=n.div`
   display: flex;
   align-items: center;
   min-width: 0;
-`,d4=n.p`
+`,T4=n.p`
   margin: 0;
   overflow-wrap: anywhere;
 
@@ -3768,23 +3860,23 @@ outlines:
     max-height: 8rem;
     overflow-y: auto;
   }
-`,f4=n(d4)`
+`,E4=n(T4)`
   white-space: pre-line;
-`,p4=n.div`
+`,e3=n.div`
   flex-shrink: 0;
   padding: 1rem 1.5rem;
   border-radius: 4px;
   display: flex;
   align-items: center;
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
-  color: ${({$type:e})=>c4[e].text};
-  background-color: ${({$type:e})=>c4[e].background};
-  border: 1px solid ${({$type:e})=>c4[e].text};
+  color: ${({$type:e})=>S4[e].text};
+  background-color: ${({$type:e})=>S4[e].background};
+  border: 1px solid ${({$type:e})=>S4[e].text};
 
   .material-symbols-outlined {
-    color: ${({$type:e})=>c4[e].text};
+    color: ${({$type:e})=>S4[e].text};
   }
-`,m4=n.div`
+`,t3=n.div`
   position: fixed;
   top: 20px;
   left: 50%;
@@ -3819,7 +3911,7 @@ outlines:
       padding-bottom: 0.5rem;
     }
   }
-`,h4=n.button`
+`,n3=n.button`
   background: none;
   border: none;
   color: inherit;
@@ -3829,8 +3921,8 @@ outlines:
   line-height: 1;
   margin-left: auto;
   padding-left: 1rem;
-`,g4=[{source:`info`,icon:`info`,closeLabel:`Close info message`,testId:`info-banner`,closeTestId:`close-info-banner`},{source:`deprecationWarning`,icon:`warning`,closeLabel:`Close warning message`,testId:`warning-banner`,closeTestId:`close-warning-banner`},{source:`skippedWarning`,icon:`warning`,closeLabel:`Close feature warning message`,testId:`skipped-injections-banner`,closeTestId:`close-skipped-banner`},{source:`routingWarning`,icon:`warning`,closeLabel:`Close autorouting message`,role:`status`,Text:f4},{source:`error`,icon:`error`,closeLabel:`Close error message`,testId:`error-banner`,closeTestId:`close-error-banner`}],_4=()=>{let e=O.useSyncExternalStore(gr,hr);return A.jsx(m4,{"data-testid":`banners-container`,children:g4.map(({source:t,icon:n,closeLabel:r,testId:i,closeTestId:a,role:o,Text:s=d4})=>{let c=e.find(e=>e.source===t);return c?A.jsxs(p4,{$type:c.severity,role:o,"data-testid":i,children:[A.jsxs(u4,{children:[A.jsx(l4,{children:n}),A.jsx(s,{children:((e,t)=>e.filter(e=>e.source===t).map(({message:e})=>e).join(`
-`)||null)(e,t)})]}),A.jsx(h4,{type:`button`,onClick:()=>_r(t),"aria-label":r,"data-testid":a,children:`×`})]},t):null})})},v4=()=>A.jsx(`svg`,{xmlns:`http://www.w3.org/2000/svg`,width:`16`,height:`16`,fill:`currentColor`,className:`bi bi-discord`,viewBox:`0 0 16 16`,children:A.jsx(`path`,{d:`M13.545 2.907a13.2 13.2 0 0 0-3.257-1.011.05.05 0 0 0-.052.025c-.141.25-.297.577-.406.833a12.2 12.2 0 0 0-3.658 0 8 8 0 0 0-.412-.833.05.05 0 0 0-.052-.025c-1.125.194-2.22.534-3.257 1.011a.04.04 0 0 0-.021.018C.356 6.024-.213 9.047.066 12.032q.003.022.021.037a13.3 13.3 0 0 0 3.995 2.02.05.05 0 0 0 .056-.019q.463-.63.818-1.329a.05.05 0 0 0-.01-.059l-.018-.011a9 9 0 0 1-1.248-.595.05.05 0 0 1-.02-.066l.015-.019q.127-.095.248-.195a.05.05 0 0 1 .051-.007c2.619 1.196 5.454 1.196 8.041 0a.05.05 0 0 1 .053.007q.121.1.248.195a.05.05 0 0 1-.004.085 8 8 0 0 1-1.249.594.05.05 0 0 0-.03.03.05.05 0 0 0 .003.041c.24.465.515.909.817 1.329a.05.05 0 0 0 .056.019 13.2 13.2 0 0 0 4.001-2.02.05.05 0 0 0 .021-.037c.334-3.451-.559-6.449-2.366-9.106a.03.03 0 0 0-.02-.019m-8.198 7.307c-.789 0-1.438-.724-1.438-1.612s.637-1.613 1.438-1.613c.807 0 1.45.73 1.438 1.613 0 .888-.637 1.612-1.438 1.612m5.316 0c-.788 0-1.438-.724-1.438-1.612s.637-1.613 1.438-1.613c.807 0 1.451.73 1.438 1.613 0 .888-.631 1.612-1.438 1.612`})}),y4=({label:e,version:t,url:n,isCustom:r=!1,"data-testid":i,devBadgeTestId:a})=>A.jsxs(b4,{onClick:()=>{window.open(n,`_blank`,`noopener,noreferrer`)},$hasDevBadge:r,"aria-label":`View ${e===`Ergogen`?`Ergogen`:`Ergogen ${e}`} ${t} on GitHub`,"data-testid":i,children:[A.jsx(xy,{}),A.jsxs(x4,{children:[A.jsx(S4,{children:e}),A.jsx(C4,{$isCustom:r,children:t})]}),r&&A.jsx(w4,{"data-testid":a,children:A.jsx(T4,{children:`DEV`})})]}),b4=n.button`
+`,r3=[{source:`info`,icon:`info`,closeLabel:`Close info message`,testId:`info-banner`,closeTestId:`close-info-banner`},{source:`deprecationWarning`,icon:`warning`,closeLabel:`Close warning message`,testId:`warning-banner`,closeTestId:`close-warning-banner`},{source:`skippedWarning`,icon:`warning`,closeLabel:`Close feature warning message`,testId:`skipped-injections-banner`,closeTestId:`close-skipped-banner`},{source:`routingWarning`,icon:`warning`,closeLabel:`Close autorouting message`,role:`status`,Text:E4},{source:`error`,icon:`error`,closeLabel:`Close error message`,testId:`error-banner`,closeTestId:`close-error-banner`}],i3=()=>{let e=O.useSyncExternalStore(gr,hr);return A.jsx(t3,{"data-testid":`banners-container`,children:r3.map(({source:t,icon:n,closeLabel:r,testId:i,closeTestId:a,role:o,Text:s=T4})=>{let c=e.find(e=>e.source===t);return c?A.jsxs(e3,{$type:c.severity,role:o,"data-testid":i,children:[A.jsxs(w4,{children:[A.jsx(C4,{children:n}),A.jsx(s,{children:((e,t)=>e.filter(e=>e.source===t).map(({message:e})=>e).join(`
+`)||null)(e,t)})]}),A.jsx(n3,{type:`button`,onClick:()=>_r(t),"aria-label":r,"data-testid":a,children:`×`})]},t):null})})},a3=()=>A.jsx(`svg`,{xmlns:`http://www.w3.org/2000/svg`,width:`16`,height:`16`,fill:`currentColor`,className:`bi bi-discord`,viewBox:`0 0 16 16`,children:A.jsx(`path`,{d:`M13.545 2.907a13.2 13.2 0 0 0-3.257-1.011.05.05 0 0 0-.052.025c-.141.25-.297.577-.406.833a12.2 12.2 0 0 0-3.658 0 8 8 0 0 0-.412-.833.05.05 0 0 0-.052-.025c-1.125.194-2.22.534-3.257 1.011a.04.04 0 0 0-.021.018C.356 6.024-.213 9.047.066 12.032q.003.022.021.037a13.3 13.3 0 0 0 3.995 2.02.05.05 0 0 0 .056-.019q.463-.63.818-1.329a.05.05 0 0 0-.01-.059l-.018-.011a9 9 0 0 1-1.248-.595.05.05 0 0 1-.02-.066l.015-.019q.127-.095.248-.195a.05.05 0 0 1 .051-.007c2.619 1.196 5.454 1.196 8.041 0a.05.05 0 0 1 .053.007q.121.1.248.195a.05.05 0 0 1-.004.085 8 8 0 0 1-1.249.594.05.05 0 0 0-.03.03.05.05 0 0 0 .003.041c.24.465.515.909.817 1.329a.05.05 0 0 0 .056.019 13.2 13.2 0 0 0 4.001-2.02.05.05 0 0 0 .021-.037c.334-3.451-.559-6.449-2.366-9.106a.03.03 0 0 0-.02-.019m-8.198 7.307c-.789 0-1.438-.724-1.438-1.612s.637-1.613 1.438-1.613c.807 0 1.45.73 1.438 1.613 0 .888-.637 1.612-1.438 1.612m5.316 0c-.788 0-1.438-.724-1.438-1.612s.637-1.613 1.438-1.613c.807 0 1.451.73 1.438 1.613 0 .888-.631 1.612-1.438 1.612`})}),o3=({label:e,version:t,url:n,isCustom:r=!1,"data-testid":i,devBadgeTestId:a})=>A.jsxs(s3,{onClick:()=>{window.open(n,`_blank`,`noopener,noreferrer`)},$hasDevBadge:r,"aria-label":`View ${e===`Ergogen`?`Ergogen`:`Ergogen ${e}`} ${t} on GitHub`,"data-testid":i,children:[A.jsx(c2,{}),A.jsxs(c3,{children:[A.jsx(l3,{children:e}),A.jsx(u3,{$isCustom:r,children:t})]}),r&&A.jsx(d3,{"data-testid":a,children:A.jsx(f3,{children:`DEV`})})]}),s3=n.button`
   background-color: transparent;
   transition:
     color 0.15s ease-in-out,
@@ -3859,23 +3951,23 @@ outlines:
   &:hover {
     background-color: ${j.colors.buttonHover};
   }
-`,x4=n.div`
+`,c3=n.div`
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   justify-content: center;
   line-height: 1.1;
   min-width: 0;
-`,S4=n.span`
+`,l3=n.span`
   font-size: 10px;
   font-weight: ${j.fontWeights.bold};
   color: ${j.colors.white};
   white-space: nowrap;
-`,C4=n.span`
+`,u3=n.span`
   font-size: 8px;
   color: ${e=>e.$isCustom?j.colors.accent:j.colors.textDark};
   white-space: nowrap;
-`,w4=n.div`
+`,d3=n.div`
   position: absolute;
   right: 0;
   top: 0;
@@ -3889,14 +3981,14 @@ outlines:
   align-items: center;
   justify-content: center;
   user-select: none;
-`,T4=n.span`
+`,f3=n.span`
   font-size: 8px;
   font-weight: ${j.fontWeights.bold};
   color: ${j.colors.accent};
   transform: rotate(-90deg);
   white-space: nowrap;
   line-height: 1;
-`,E4=n.div`
+`,p3=n.div`
   position: fixed;
   top: 0;
   left: 0;
@@ -3908,7 +4000,7 @@ outlines:
   transition: opacity ${e=>e.$isOpening?`0.2s`:`0.1s`}
     ease-in-out;
   pointer-events: ${e=>e.$isOpen?`auto`:`none`};
-`,e3=n.div`
+`,m3=n.div`
   position: fixed;
   top: 0;
   left: 0;
@@ -3930,7 +4022,7 @@ outlines:
     width: 100%;
     max-width: 100%;
   }
-`,t3=n.div`
+`,h3=n.div`
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -3939,30 +4031,30 @@ outlines:
   flex-shrink: 0;
   position: relative;
   z-index: 10;
-`,n3=n.div`
+`,g3=n.div`
   display: flex;
   align-items: center;
   gap: 6px;
   flex: 1;
   min-width: 0;
-`,r3=n(b)`
+`,_3=n(b)`
   display: block;
   width: 34px;
   height: 34px;
   border-radius: 6px;
   flex-shrink: 0;
-`,i3=n(x_)`
+`,v3=n(c1)`
   width: 100%;
   height: 100%;
   border-radius: 6px;
-`,a3=n.div`
+`,y3=n.div`
   font-size: ${j.fontSizes.base};
   font-weight: ${j.fontWeights.semiBold};
   color: ${j.colors.white};
   cursor: pointer;
   display: flex;
   align-items: center;
-`,o3=n.button`
+`,b3=n.button`
   background: none;
   border: none;
   color: ${j.colors.textDark};
@@ -3985,18 +4077,18 @@ outlines:
     background-color: ${j.colors.buttonHover};
     color: ${j.colors.text};
   }
-`,s3=n.div`
+`,x3=n.div`
   flex: 1;
   overflow-y: auto;
   padding: 1rem;
   display: flex;
   flex-direction: column;
-`,c3=n.div`
+`,S3=n.div`
   display: flex;
   gap: 10px;
   margin-bottom: 1rem;
   flex-shrink: 0;
-`,l3=n.button`
+`,C3=n.button`
   flex: 1;
   background-color: ${j.colors.accent};
   color: ${j.colors.white};
@@ -4020,7 +4112,7 @@ outlines:
   &:hover {
     background-color: ${j.colors.accentDark};
   }
-`,u3=n.button`
+`,w3=n.button`
   flex: 1;
   background-color: transparent;
   color: ${j.colors.white};
@@ -4044,7 +4136,7 @@ outlines:
   &:hover {
     background-color: ${j.colors.buttonHover};
   }
-`,d3=n.div`
+`,T3=n.div`
   position: relative;
   margin-bottom: 1.5rem;
   display: flex;
@@ -4058,7 +4150,7 @@ outlines:
     pointer-events: none;
     font-size: 18px;
   }
-`,f3=n.input`
+`,E3=n.input`
   width: 100%;
   background-color: ${j.colors.backgroundLighter};
   border: 1px solid ${j.colors.border};
@@ -4072,7 +4164,7 @@ outlines:
     outline: none;
     border-color: ${j.colors.accent};
   }
-`,p3=n.button`
+`,e6=n.button`
   position: absolute;
   right: 8px;
   background: none;
@@ -4091,7 +4183,7 @@ outlines:
   &:hover {
     color: ${j.colors.white};
   }
-`,m3=n.div`
+`,t6=n.div`
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -4102,20 +4194,20 @@ outlines:
   text-transform: uppercase;
   letter-spacing: 0.5px;
   flex-shrink: 0;
-`,h3=n.span`
+`,n6=n.span`
   background-color: ${j.colors.border};
   color: ${j.colors.white};
   font-size: 11px;
   padding: 2px 6px;
   border-radius: 10px;
   font-weight: ${j.fontWeights.semiBold};
-`,g3=n.div`
+`,r6=n.div`
   display: flex;
   flex-direction: column;
   gap: 4px;
   overflow-y: auto;
   flex: 1;
-`,_3=n.div`
+`,i6=n.div`
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -4136,7 +4228,7 @@ outlines:
       opacity: 1;
     }
   }
-`,v3=n.button`
+`,a6=n.button`
   flex: 1;
   background: none;
   border: none;
@@ -4166,7 +4258,7 @@ outlines:
   &:hover {
     color: ${j.colors.white};
   }
-`,y3=n.div.attrs({className:`item-actions-hover`})`
+`,o6=n.div.attrs({className:`item-actions-hover`})`
   display: flex;
   gap: 4px;
   opacity: ${e=>+!!e.$isActive};
@@ -4175,7 +4267,7 @@ outlines:
   @media (max-width: 1023px) {
     opacity: 1;
   }
-`,b3=n.button`
+`,s6=n.button`
   background: none;
   border: none;
   color: ${j.colors.textDark};
@@ -4194,13 +4286,13 @@ outlines:
     background-color: ${j.colors.border};
     color: ${j.colors.white};
   }
-`,x3=n.form`
+`,c6=n.form`
   display: flex;
   align-items: center;
   gap: 4px;
   width: 100%;
   height: 100%;
-`,S3=n.input`
+`,l6=n.input`
   flex: 1;
   background: transparent;
   border: none;
@@ -4213,7 +4305,7 @@ outlines:
   &:focus {
     outline: none;
   }
-`,C3=n.button`
+`,u6=n.button`
   background: none;
   border: none;
   color: ${j.colors.textDark};
@@ -4231,26 +4323,26 @@ outlines:
   &:hover {
     color: ${j.colors.white};
   }
-`,w3=n.div`
+`,d6=n.div`
   text-align: center;
   color: ${j.colors.textDark};
   font-size: ${j.fontSizes.bodySmall};
   margin-top: 2rem;
   font-style: italic;
-`,T3=n.div`
+`,f6=n.div`
   padding: 8px 1rem;
   display: flex;
   justify-content: center;
   align-items: center;
   flex-shrink: 0;
-`,E3=n.div`
+`,p6=n.div`
   display: flex;
   justify-content: center;
   align-items: center;
   gap: 10px;
   flex-wrap: wrap;
   width: 100%;
-`,e6=n.button`
+`,m6=n.button`
   background-color: transparent;
   transition:
     color 0.15s ease-in-out,
@@ -4277,7 +4369,7 @@ outlines:
   &:hover {
     background-color: ${j.colors.buttonHover};
   }
-`,t6=n.div`
+`,h6=n.div`
   position: absolute;
   top: 0;
   right: 0;
@@ -4295,7 +4387,7 @@ outlines:
   @media (max-width: 639px) {
     display: none;
   }
-`,n6=({isOpen:e,onClose:t,"data-testid":n})=>{let r=O.useRef(e),[i,a]=O.useState(e),[o,s]=O.useState(360),c=O.useRef(!1),l=O.useRef(0),d=O.useRef(360),f=u(),p=z(e=>e.configs),m=z(e=>e.activeConfigId),h=z(e=>e.isPreview),[g,_]=O.useState(``),[v,y]=O.useState(null),[b,x]=O.useState(``),S=O.useMemo(()=>{let e=p;if(g.trim()){let t=g.toLowerCase().split(/\s+/).filter(Boolean);t.length>0&&(e=p.filter(e=>{let n=e.name.toLowerCase();return t.some(e=>n.includes(e))}))}return[...e].sort((e,t)=>{let n=e.updatedAt?new Date(e.updatedAt).getTime():0,r=t.updatedAt?new Date(t.updatedAt).getTime():0;if(n!==r)return r-n;let i=e.createdAt?new Date(e.createdAt).getTime():0,a=t.createdAt?new Date(t.createdAt).getTime():0;return i===a?e.name.localeCompare(t.name):a-i})},[p,g]),C=()=>{cp(null),f(`/new`),t()},w=()=>{N(`bulk_download_dialog_opened`,{stored_configs_count:p.length}),Q({isBulkDownloadOpen:!0}),t()},T=e=>{cp(e),f(`/`),t()},E=(e,t)=>{y(e),x(t)},D=e=>{(!b.trim()||da(e,b.trim()))&&y(null)},ee=(e,n)=>{if(window.confirm(`Are you sure you want to delete "${n}"?`)){dp(e);let n=m===e,r=p.length<=1;!h&&(n||r)&&(f(`/new`),t())}};O.useEffect(()=>{let t=r.current;e&&!t?a(!0):!e&&t&&a(!1),e||(y(null),c.current&&(c.current=!1,document.body.style.cursor=``,document.body.style.userSelect=``)),r.current=e},[e]),O.useEffect(()=>{if(g.trim())return un(1e3,()=>{N(`search_performed`,{query_length:g.trim().length})})},[g]),O.useEffect(()=>{let e=e=>{if(!c.current)return;let t=e.clientX-l.current,n=d.current+t,r=Math.min(600,window.innerWidth*.9);s(Math.max(360,Math.min(n,r)))},t=()=>{c.current&&(c.current=!1,document.body.style.cursor=``,document.body.style.userSelect=``)},n=e=>{if(!c.current)return;e.preventDefault();let t=e.touches[0];if(!t)return;let n=t.clientX-l.current,r=d.current+n,i=Math.min(600,window.innerWidth*.9);s(Math.max(360,Math.min(r,i)))},r=()=>{c.current&&(c.current=!1,document.body.style.cursor=``,document.body.style.userSelect=``)};return window.addEventListener(`mousemove`,e),window.addEventListener(`mouseup`,t),window.addEventListener(`touchmove`,n,{passive:!1}),window.addEventListener(`touchend`,r),window.addEventListener(`touchcancel`,r),()=>{window.removeEventListener(`mousemove`,e),window.removeEventListener(`mouseup`,t),window.removeEventListener(`touchmove`,n),window.removeEventListener(`touchend`,r),window.removeEventListener(`touchcancel`,r),c.current&&(c.current=!1,document.body.style.cursor=``,document.body.style.userSelect=``)}},[]);let te=e=>{e.preventDefault(),e.stopPropagation();let t=`touches`in e?e.touches[0]:e;t&&(c.current=!0,d.current=o,l.current=t.clientX,document.body.style.cursor=`col-resize`,document.body.style.userSelect=`none`)};O.useEffect(()=>{if(!e)return;let n=e=>{e.key===`Escape`&&t()};return window.addEventListener(`keydown`,n),()=>{window.removeEventListener(`keydown`,n)}},[e,t]);let k=O.useMemo(()=>it(`github:ceoloide/ergogen#5aaf354d00d451304b96498403d7d935598c1935`),[]);return O.useEffect(()=>(e?document.body.style.overflow=`hidden`:document.body.style.overflow=``,()=>{document.body.style.overflow=``}),[e]),A.jsxs(A.Fragment,{children:[A.jsx(E4,{"data-testid":n,onClick:t,$isOpen:e,$isOpening:i}),A.jsxs(e3,{"data-testid":n&&`${n}-panel`,$isOpen:e,$isOpening:i,$width:o,onClick:e=>e.stopPropagation(),children:[A.jsx(t6,{onMouseDown:te,onTouchStart:te,"data-testid":n&&`${n}-resize-handle`}),A.jsxs(t3,{children:[A.jsxs(n3,{children:[A.jsx(r3,{to:`/`,onClick:t,"aria-label":`Go to home page`,"data-testid":`side-nav-logo-button`,children:A.jsx(i3,{})}),A.jsxs(a3,{onClick:t,children:[`Ergogen`,k.isCustom&&A.jsx(Ey,{versionInfo:k,"data-testid":`sidebar-dev-chip`})]})]}),A.jsx(o3,{onClick:t,"data-testid":n&&`${n}-close`,"aria-label":`Close navigation panel`,children:A.jsx(`span`,{className:`material-symbols-outlined`,children:`close`})})]}),A.jsxs(s3,{children:[A.jsxs(c3,{children:[A.jsxs(l3,{onClick:C,"aria-label":`New`,"data-testid":`side-nav-new-config-button`,children:[A.jsx(`span`,{className:`material-symbols-outlined`,children:`add`}),A.jsx(`span`,{children:`New`})]}),p.length>0&&A.jsxs(u3,{onClick:w,"aria-label":`Download All`,"data-testid":`side-nav-download-all-button`,children:[A.jsx(`span`,{className:`material-symbols-outlined`,children:`download`}),A.jsx(`span`,{children:`Download All`})]})]}),A.jsxs(d3,{children:[A.jsx(`span`,{className:`material-symbols-outlined search-icon`,children:`search`}),A.jsx(f3,{type:`text`,placeholder:`Search configurations...`,value:g,onChange:e=>_(e.target.value),"aria-label":`Search configurations`}),g&&A.jsx(p3,{onClick:()=>_(``),children:A.jsx(`span`,{className:`material-symbols-outlined`,children:`close`})})]}),A.jsxs(m3,{children:[A.jsx(`span`,{children:`Saved Configurations`}),A.jsx(h3,{children:S.length})]}),A.jsxs(g3,{children:[S.map(e=>{let t=!h&&e.id===m,n=v===e.id;return A.jsx(_3,{$isActive:t,"data-testid":`config-item-${e.id}`,children:n?A.jsxs(x3,{onSubmit:t=>{t.preventDefault(),D(e.id)},children:[A.jsx(S3,{type:`text`,value:b,onChange:e=>x(e.target.value),autoFocus:!0,"aria-label":`Rename input`}),A.jsx(C3,{type:`submit`,"aria-label":`Save name`,children:A.jsx(`span`,{className:`material-symbols-outlined`,children:`check`})}),A.jsx(C3,{type:`button`,onClick:()=>y(null),"aria-label":`Cancel rename`,children:A.jsx(`span`,{className:`material-symbols-outlined`,children:`close`})})]}):A.jsxs(A.Fragment,{children:[A.jsxs(v3,{onClick:()=>T(e.id),$isActive:t,title:e.name,children:[A.jsx(`span`,{className:`material-symbols-outlined`,children:`description`}),A.jsx(`span`,{className:`config-title-text`,children:e.name})]}),A.jsxs(y3,{$isActive:t,children:[A.jsx(b3,{onClick:()=>E(e.id,e.name),"aria-label":`Rename configuration ${e.name}`,children:A.jsx(`span`,{className:`material-symbols-outlined`,children:`edit`})}),A.jsx(b3,{onClick:()=>up(e.id),"aria-label":`Duplicate configuration ${e.name}`,children:A.jsx(`span`,{className:`material-symbols-outlined`,children:`content_copy`})}),A.jsx(b3,{onClick:()=>ee(e.id,e.name),"aria-label":`Delete configuration ${e.name}`,children:A.jsx(`span`,{className:`material-symbols-outlined`,children:`delete`})})]})]})},e.id)}),S.length===0&&A.jsx(w3,{children:`No configurations found`})]})]}),A.jsx(T3,{children:A.jsxs(E3,{children:[A.jsxs(e6,{onClick:()=>{window.open(`https://docs.ergogen.xyz/`,`_blank`,`noopener,noreferrer`)},"aria-label":`Open documentation`,"data-testid":`side-nav-docs-button`,children:[A.jsx(`span`,{className:`material-symbols-outlined`,children:`description`}),A.jsx(`span`,{children:`Docs`})]}),A.jsx(e6,{onClick:()=>{window.open(`https://discord.ergogen.xyz`,`_blank`,`noopener,noreferrer`)},"aria-label":`Join the Discord community`,"data-testid":`side-nav-discord-button`,children:A.jsx(v4,{})}),A.jsx(y4,{label:`Web UI`,version:et,url:`https://github.com/ceoloide/ergogen-gui`,"data-testid":`side-nav-gui-version-button`}),A.jsx(y4,{label:`Ergogen`,version:k.displayText,url:k.url,isCustom:k.isCustom,"data-testid":`side-nav-ergogen-version-button`,devBadgeTestId:`side-nav-ergogen-dev-badge`})]})})]})]})},r6=class extends pv{parseUrl(e){let t=`main`,n,r=T0(e).pathname.split(`/`).filter(Boolean),[i,a]=r;if(!i||!a)throw Error(`Invalid Codeberg URL. Must contain owner and repository name.`);let o=a,s=r.length===2||r.length===5&&r[2]===`src`&&(r[3]===`branch`||r[3]===`commit`);return s?r.length===5&&(t=r[4]??t):r.length>=5&&r[2]===`src`&&(r[3]===`branch`||r[3]===`commit`)?(t=r[4]??t,n=r.slice(5).join(`/`)):n=r.slice(2).join(`/`),o.endsWith(`.git`)&&(o=o.slice(0,-4)),{owner:i,repo:o,branch:t,filePath:n,isRepoRoot:s}}async fetchFileContent(e,t,n,r){let i=`https://codeberg.org/api/v1/repos/${e}/${t}/raw/${n}?ref=${r}`,a=await fetch(i);if(a.status===429)throw new $(x0(`codeberg.org`,a));if(!a.ok)throw Error(`Failed to fetch file content from Codeberg API: ${a.status}`);return await a.text()}async listDirectory(e,t,n,r){let i=`https://codeberg.org/api/v1/repos/${e}/${t}/contents${n?`/${n}`:``}?ref=${r}`,a=await fetch(i);if(a.status===429)throw new $(x0(`codeberg.org`,a));if(!a.ok){let e=`Failed to list directory from Codeberg API: ${a.status}`;throw a.status===404?new S0(e):Error(e)}let o=await a.json();if(!Array.isArray(o))throw Error(`Target path is not a directory`);return o.map(e=>{let t=e.path||e.name;return e.type===`submodule`?{name:e.name,path:t,type:`submodule`,commit:e.sha}:{name:e.name,path:t,type:e.type}})}};ov.register(new r6,[`codeberg.org`,`www.codeberg.org`]);var i6=new class extends pv{parseUrl(e){let t=`main`,n,r=!0,i=T0(e),a=i.origin,o=i.pathname.split(`/`).filter(Boolean),[s,c]=o;if(!s||!c)throw Error(`Invalid Forgejo/Gitea URL. Must contain owner and repository name.`);let l=c;return(r=o.length===2||o.length===5&&o[2]===`src`&&(o[3]===`branch`||o[3]===`commit`))?o.length===5&&(t=o[4]??t):o.length>=5&&o[2]===`src`&&(o[3]===`branch`||o[3]===`commit`)?(t=o[4]??t,n=o.slice(5).join(`/`)):n=o.slice(2).join(`/`),l.endsWith(`.git`)&&(l=l.slice(0,-4)),{owner:s,repo:l,branch:t,filePath:n,isRepoRoot:r,host:a}}async fetchFileContent(e,t,n,r,i){let a=`${i}/api/v1/repos/${e}/${t}/raw/${n}?ref=${r}`,o=await fetch(a);if(o.status===429)throw new $(x0(new URL(i).host,o));if(!o.ok)throw Error(`Failed to fetch file content from Gitea/Forgejo API: ${o.status}`);return await o.text()}async listDirectory(e,t,n,r,i){let a=`${i}/api/v1/repos/${e}/${t}/contents${n?`/${n}`:``}?ref=${r}`,o=await fetch(a);if(o.status===429)throw new $(x0(new URL(i).host,o));if(!o.ok){let e=`Failed to list directory from Gitea/Forgejo API: ${o.status}`;throw o.status===404?new S0(e):Error(e)}let s=await o.json();if(!Array.isArray(s))throw Error(`Target path is not a directory`);return s.map(e=>{let t=e.path||e.name;return e.type===`submodule`?{name:e.name,path:t,type:`submodule`,commit:e.sha}:{name:e.name,path:t,type:e.type}})}};ov.register(i6);var a6=({processInjectionsWithConflictResolution:e,setError:t,showAddressError:n})=>{let[r,i]=O.useState(!1),a=O.useRef(!1);return O.useEffect(()=>{let r=e=>{P(e instanceof Error?e:String(e),!1,`repository_load`,`REPOSITORY_LOAD_FAILED`),n(`Failed to load from remote repository: ${e instanceof Error?e.message:String(e)}`)};a.current||(a.current=!0,(async()=>{let a=new URLSearchParams(window.location.search),o=a.get(`github`),s=a.get(`codeberg`),c=_v(a);if(c){if(s&&!s.includes(`codeberg.org`))c=`https://codeberg.org/${s}`;else if(o&&!o.includes(`github.com`))c=`https://github.com/${o}`;else if(!o&&!s){let e=yv(`forgejo`,c);if(`error`in e){n(e.error),P(e.error,!1,`repository_load`,`REPOSITORY_LOAD_FAILED`);return}c=e.url}i(!0),M.info(`[useConfigLoader] Loading from URL parameter:`,c);try{let n=await gv(c);M.debug(`[useConfigLoader] Fetch result:`,{configLength:n.config.length,footprintsCount:n.footprints.length,outlinesCount:n.outlines.length,configPath:n.configPath,rateLimitWarning:n.rateLimitWarning}),n.rateLimitWarning&&t(n.rateLimitWarning),await e(g0(n.footprints,n.outlines,n.templates),n.config)}catch(e){r(e)}finally{i(!1)}}})().catch(r))},[e,t,n]),{isLoading:r}},o6=()=>{let[e]=Y(`debug`),[t]=Y(`autoGen`),[n]=Y(`autoGen3D`),[r]=Y(`kicanvasPreview`),[i]=Y(`stlPreview`),[a]=Y(`autorouting`),[o]=Y(`sendUsageMetrics`),s=O.useRef(null);O.useEffect(()=>{St()},[o]),O.useEffect(()=>{let c={debug:e,autoGen:t,autoGen3D:n,kicanvasPreview:r,stlPreview:i,autorouting:a,sendUsageMetrics:o},{sendUsageMetrics:l,...u}=c,d=s.current;if(s.current=c,!d){N(`settings_loaded`,{...u});return}let f=Object.keys(c).find(e=>c[e]!==d[e]);N(`setting_changed`,{...f?{setting_name:f,setting_value:c[f]}:{},...u})},[e,t,n,r,i,a,o])},s6={setInjectionInput:xf,setConfigInput:sp,generateNow:G,getCurrentInjections:()=>X()??[],setError:I},c6=e=>{let t=z(e=>e.configInput),n=tp(),r=cl(e=>e.isWorkerReady),i=hm(e=>e.showSettings),[a]=Y(`debug`),[o]=Y(`autoGen`),[s]=Y(`autoGen3D`);O.useEffect(()=>Cd(),[]),O.useEffect(()=>{pa()},[]),O.useEffect(()=>{e&&I(e)},[e]),O.useEffect(sl,[]),o6();let{currentConflict:c,processInjectionsWithConflictResolution:l,handleConflictResolution:u,handleConflictCancel:d}=ep(s6),{isLoading:f}=a6({processInjectionsWithConflictResolution:l,setError:I,showAddressError:ip});return O.useEffect(()=>{let c=new URLSearchParams(window.location.search);al({configInput:t,injectionInput:n,autoGen:o,autoGen3D:s,debug:a,showSettings:i,isConfigLoading:f,generatesOnLoad:!e&&!_v(c),isWorkerReady:r})},[t,n,o,s,a,i,f,e,r]),{currentConflict:c,handleConflictResolution:u,handleConflictCancel:d}};function l6(e,t,n){e.addEventListener(`statechange`,()=>{e.state===`installed`&&(navigator.serviceWorker.controller?(M.info(`[SW] New content is available. Will be used when all existing tabs are closed or you reload.`),n?.onUpdate?.(t)):(M.info(`[SW] Content is cached for offline use.`),n?.onSuccess?.(t)))})}async function u6(e,t){try{let n=await navigator.serviceWorker.register(e),r=null,i=e=>{e!==null&&e!==r&&(r=e,l6(e,n,t))};n.addEventListener(`updatefound`,()=>i(n.installing)),n.waiting&&navigator.serviceWorker.controller?t?.onUpdate?.(n):i(n.installing)}catch(e){P(e instanceof Error?e:String(e),!1,`service_worker`,`SERVICE_WORKER_FAILED`)}}async function d6(e,t){try{let n=await fetch(e,{headers:{"Service-Worker":`script`}}),r=n.headers.get(`content-type`);n.status===404||r!==null&&r.indexOf(`javascript`)===-1?(await(await navigator.serviceWorker.ready).unregister(),window.location.reload()):await u6(e,t)}catch{M.info(`[SW] No internet connection found. App is running in offline mode.`)}}var f6=3e4,p6=e=>{try{let t=JSON.parse(e);if(t&&typeof t==`object`)return t}catch{try{let t=D.load(e);if(t&&typeof t==`object`)return t}catch{return e}}return e},m6=async(e,t,n)=>{n.addEventListener(`abort`,e.dispose,{once:!0});try{return await e.request(t,{timeoutMs:f6}).response}finally{n.removeEventListener(`abort`,e.dispose),e.dispose()}},h6=async(e,t,n,r,i)=>{if(r())throw Error(`Aborted`);let a=So(),o;if(!a)throw new oe(`GENERATION_WORKER_FAILED`,{cause:`Failed to create Ergogen worker`});try{o=await m6(bo(a,`export-compile-`),{type:`generate`,inputConfig:p6(e),injectionInput:t,options:{debug:n}},i)}catch(e){throw e instanceof W?e.reason===`cancelled`?Error(`Aborted`):e.reason===`timeout`?new oe(`GENERATION_WORKER_TIMEOUT`,{cause:`Compilation timed out`}):new oe(`GENERATION_WORKER_FAILED`,{cause:e.message}):e}if(o.type===`error`)throw new oe(o.code,{cause:o.error});return o.results},g6=(e,t)=>P(t,!1,`bulk_download`,e),_6=async(e,t,n)=>{if(t()||!e.cases||Object.keys(e.cases).length===0)return e;let r=Co();if(!r)return g6(`STL_WORKER_FAILED`,`Failed to create JSCAD worker`),e;try{let t=await m6(xo(r),{type:`batch_jscad_to_stl`,results:e},n);if(t.type===`success`)return t.results??e;g6(`STL_CONVERSION_FAILED`,t.error??`Conversion failed`)}catch(e){if(!(e instanceof W))throw e;e.reason===`timeout`?g6(`STL_CONVERSION_FAILED`,`Conversion timed out`):e.reason===`crashed`&&g6(`STL_WORKER_FAILED`,e.message)}return e},v6=async(e,t,n,r,i)=>{let a=Ca(n),o={...t},s=[];for(let[t,n]of Object.entries(e)){if(i())break;let c=Object.values(o).find(e=>e.sourceName===t);if(c&&bl(c,e,a)===`fresh`||!pl(t,o,n))continue;let l=hl(t,Object.keys(e),o,{});try{let e=await r(n);if(e.pcb===n)continue;o[l]={sourceName:t,routedName:l,pcb:e.pcb,dsn:e.dsn,ses:e.ses,sourcePcb:n,settingsKey:a,status:e.status,unrouted:e.unrouted,stoppedBy:e.stoppedBy,durationMs:e.durationMs}}catch(e){if(i())break;if(e instanceof pu&&e.reason===`no_nets`)continue;let t=e instanceof Error?e.message:String(e);P(t,!1,`bulk_download`,mu(e)),s.push({routedName:l,message:t})}}return{entries:o,failures:s}},y6=async(e,t,n,r,i,a,o,s={})=>{let c=new tg.default,l=new Set,u=()=>o()||s.signal?.aborted===!0;if(i){for(let[t,n]of e.entries()){if(u())return;a(t,e.length,n.name);let r=ng(l,n.name);c.file(`${r}.yaml`,n.config)}if(t&&t.length>0){if(u())return;rg(c,t)}return u()?void 0:(a(e.length,e.length,`Creating ZIP...`),await ag(c,`ergogen-config-all`),{succeededCount:e.length,failedCount:0})}let d=go(t),f=e.map(e=>({configRecord:e,folderName:ng(l,e.name)})),p=new AbortController,m=()=>p.abort();s.signal?.addEventListener(`abort`,m,{once:!0});let h=xa(s.settings),g,_=Promise.resolve(),v=e=>{let t=_.then(()=>{if(u())throw Error(`Aborted`);return(g??=yu()).routePcb(e,{settings:h,signal:p.signal})});return _=t.catch(()=>void 0),t},y=new Set,b=0,x=0,S=0,C=Math.min(4,navigator.hardwareConcurrency||2),w=async({configRecord:i,folderName:o})=>{if(u())return;y.add(i.name),a(b,e.length,Array.from(y).join(`, `));let l=c.folder(o);if(!l)y.delete(i.name),b++,a(b,e.length,Array.from(y).join(`, `));else try{let e=await h6(i.config,d,n,u,p.signal),a=e;if(r&&e.cases&&Object.keys(e.cases).length>0&&(a=await _6(e,u,p.signal)),u())return;let o=i.id!==void 0&&s.existingRoutedByConfigId?.[i.id]||{},{entries:c,failures:f}=s.autorouteUnrouted?await v6(a.pcbs??{},o,h,v,u):{entries:o,failures:[]};if(u())return;l.file(`config.yaml`,i.config);let m=l.folder(`outputs`);if(m){ig(m,i.config,gl(a,c).results??a,n,r);for(let{routedName:e,message:t}of f)m.folder(`pcbs`)?.file(`${e}.error.txt`,`Autorouting failed: ${t}`)}t&&t.length>0&&rg(l,t),x++}catch(e){if(u())return;S++;let t=se(e);P(`Failed to compile config ${i.name}: ${t}`,!1,`bulk_download`,e instanceof oe?e.code:void 0),l.file(`config.yaml`,i.config),l.file(`error.txt`,`Compilation failed: ${t}`)}finally{y.delete(i.name),b++,u()||a(b,e.length,Array.from(y).join(`, `))}};try{let t=[...f],n=[],r=async()=>{if(u()||t.length===0)return;let e=t.shift();await w(e),await r()};for(let e=0;e<Math.min(C,t.length);e++)n.push(r());return await Promise.all(n),u()?void 0:(a(e.length,e.length,`Creating ZIP...`),await ag(c,`ergogen-export-all`),{succeededCount:x,failedCount:S})}finally{m(),s.signal?.removeEventListener(`abort`,m)}},b6=n.div`
+`,g6=({isOpen:e,onClose:t,"data-testid":n})=>{let r=O.useRef(e),[i,a]=O.useState(e),[o,s]=O.useState(360),c=O.useRef(!1),l=O.useRef(0),d=O.useRef(360),f=u(),p=z(e=>e.configs),m=z(e=>e.activeConfigId),h=z(e=>e.isPreview),[g,_]=O.useState(``),[v,y]=O.useState(null),[b,x]=O.useState(``),S=O.useMemo(()=>{let e=p;if(g.trim()){let t=g.toLowerCase().split(/\s+/).filter(Boolean);t.length>0&&(e=p.filter(e=>{let n=e.name.toLowerCase();return t.some(e=>n.includes(e))}))}return[...e].sort((e,t)=>{let n=e.updatedAt?new Date(e.updatedAt).getTime():0,r=t.updatedAt?new Date(t.updatedAt).getTime():0;if(n!==r)return r-n;let i=e.createdAt?new Date(e.createdAt).getTime():0,a=t.createdAt?new Date(t.createdAt).getTime():0;return i===a?e.name.localeCompare(t.name):a-i})},[p,g]),C=()=>{cp(null),f(`/new`),t()},w=()=>{N(`bulk_download_dialog_opened`,{stored_configs_count:p.length}),Q({isBulkDownloadOpen:!0}),t()},T=e=>{cp(e),f(`/`),t()},E=(e,t)=>{y(e),x(t)},D=e=>{(!b.trim()||da(e,b.trim()))&&y(null)},ee=(e,n)=>{if(window.confirm(`Are you sure you want to delete "${n}"?`)){dp(e);let n=m===e,r=p.length<=1;!h&&(n||r)&&(f(`/new`),t())}};O.useEffect(()=>{let t=r.current;e&&!t?a(!0):!e&&t&&a(!1),e||(y(null),c.current&&(c.current=!1,document.body.style.cursor=``,document.body.style.userSelect=``)),r.current=e},[e]),O.useEffect(()=>{if(g.trim())return un(1e3,()=>{N(`search_performed`,{query_length:g.trim().length})})},[g]),O.useEffect(()=>{let e=e=>{if(!c.current)return;let t=e.clientX-l.current,n=d.current+t,r=Math.min(600,window.innerWidth*.9);s(Math.max(360,Math.min(n,r)))},t=()=>{c.current&&(c.current=!1,document.body.style.cursor=``,document.body.style.userSelect=``)},n=e=>{if(!c.current)return;e.preventDefault();let t=e.touches[0];if(!t)return;let n=t.clientX-l.current,r=d.current+n,i=Math.min(600,window.innerWidth*.9);s(Math.max(360,Math.min(r,i)))},r=()=>{c.current&&(c.current=!1,document.body.style.cursor=``,document.body.style.userSelect=``)};return window.addEventListener(`mousemove`,e),window.addEventListener(`mouseup`,t),window.addEventListener(`touchmove`,n,{passive:!1}),window.addEventListener(`touchend`,r),window.addEventListener(`touchcancel`,r),()=>{window.removeEventListener(`mousemove`,e),window.removeEventListener(`mouseup`,t),window.removeEventListener(`touchmove`,n),window.removeEventListener(`touchend`,r),window.removeEventListener(`touchcancel`,r),c.current&&(c.current=!1,document.body.style.cursor=``,document.body.style.userSelect=``)}},[]);let te=e=>{e.preventDefault(),e.stopPropagation();let t=`touches`in e?e.touches[0]:e;t&&(c.current=!0,d.current=o,l.current=t.clientX,document.body.style.cursor=`col-resize`,document.body.style.userSelect=`none`)};O.useEffect(()=>{if(!e)return;let n=e=>{e.key===`Escape`&&t()};return window.addEventListener(`keydown`,n),()=>{window.removeEventListener(`keydown`,n)}},[e,t]);let k=O.useMemo(()=>it(`github:ceoloide/ergogen#5aaf354d00d451304b96498403d7d935598c1935`),[]);return O.useEffect(()=>(e?document.body.style.overflow=`hidden`:document.body.style.overflow=``,()=>{document.body.style.overflow=``}),[e]),A.jsxs(A.Fragment,{children:[A.jsx(p3,{"data-testid":n,onClick:t,$isOpen:e,$isOpening:i}),A.jsxs(m3,{"data-testid":n&&`${n}-panel`,$isOpen:e,$isOpening:i,$width:o,onClick:e=>e.stopPropagation(),children:[A.jsx(h6,{onMouseDown:te,onTouchStart:te,"data-testid":n&&`${n}-resize-handle`}),A.jsxs(h3,{children:[A.jsxs(g3,{children:[A.jsx(_3,{to:`/`,onClick:t,"aria-label":`Go to home page`,"data-testid":`side-nav-logo-button`,children:A.jsx(v3,{})}),A.jsxs(y3,{onClick:t,children:[`Ergogen`,k.isCustom&&A.jsx(p2,{versionInfo:k,"data-testid":`sidebar-dev-chip`})]})]}),A.jsx(b3,{onClick:t,"data-testid":n&&`${n}-close`,"aria-label":`Close navigation panel`,children:A.jsx(`span`,{className:`material-symbols-outlined`,children:`close`})})]}),A.jsxs(x3,{children:[A.jsxs(S3,{children:[A.jsxs(C3,{onClick:C,"aria-label":`New`,"data-testid":`side-nav-new-config-button`,children:[A.jsx(`span`,{className:`material-symbols-outlined`,children:`add`}),A.jsx(`span`,{children:`New`})]}),p.length>0&&A.jsxs(w3,{onClick:w,"aria-label":`Download All`,"data-testid":`side-nav-download-all-button`,children:[A.jsx(`span`,{className:`material-symbols-outlined`,children:`download`}),A.jsx(`span`,{children:`Download All`})]})]}),A.jsxs(T3,{children:[A.jsx(`span`,{className:`material-symbols-outlined search-icon`,children:`search`}),A.jsx(E3,{type:`text`,placeholder:`Search configurations...`,value:g,onChange:e=>_(e.target.value),"aria-label":`Search configurations`}),g&&A.jsx(e6,{onClick:()=>_(``),children:A.jsx(`span`,{className:`material-symbols-outlined`,children:`close`})})]}),A.jsxs(t6,{children:[A.jsx(`span`,{children:`Saved Configurations`}),A.jsx(n6,{children:S.length})]}),A.jsxs(r6,{children:[S.map(e=>{let t=!h&&e.id===m,n=v===e.id;return A.jsx(i6,{$isActive:t,"data-testid":`config-item-${e.id}`,children:n?A.jsxs(c6,{onSubmit:t=>{t.preventDefault(),D(e.id)},children:[A.jsx(l6,{type:`text`,value:b,onChange:e=>x(e.target.value),autoFocus:!0,"aria-label":`Rename input`}),A.jsx(u6,{type:`submit`,"aria-label":`Save name`,children:A.jsx(`span`,{className:`material-symbols-outlined`,children:`check`})}),A.jsx(u6,{type:`button`,onClick:()=>y(null),"aria-label":`Cancel rename`,children:A.jsx(`span`,{className:`material-symbols-outlined`,children:`close`})})]}):A.jsxs(A.Fragment,{children:[A.jsxs(a6,{onClick:()=>T(e.id),$isActive:t,title:e.name,children:[A.jsx(`span`,{className:`material-symbols-outlined`,children:`description`}),A.jsx(`span`,{className:`config-title-text`,children:e.name})]}),A.jsxs(o6,{$isActive:t,children:[A.jsx(s6,{onClick:()=>E(e.id,e.name),"aria-label":`Rename configuration ${e.name}`,children:A.jsx(`span`,{className:`material-symbols-outlined`,children:`edit`})}),A.jsx(s6,{onClick:()=>up(e.id),"aria-label":`Duplicate configuration ${e.name}`,children:A.jsx(`span`,{className:`material-symbols-outlined`,children:`content_copy`})}),A.jsx(s6,{onClick:()=>ee(e.id,e.name),"aria-label":`Delete configuration ${e.name}`,children:A.jsx(`span`,{className:`material-symbols-outlined`,children:`delete`})})]})]})},e.id)}),S.length===0&&A.jsx(d6,{children:`No configurations found`})]})]}),A.jsx(f6,{children:A.jsxs(p6,{children:[A.jsxs(m6,{onClick:()=>{window.open(`https://docs.ergogen.xyz/`,`_blank`,`noopener,noreferrer`)},"aria-label":`Open documentation`,"data-testid":`side-nav-docs-button`,children:[A.jsx(`span`,{className:`material-symbols-outlined`,children:`description`}),A.jsx(`span`,{children:`Docs`})]}),A.jsx(m6,{onClick:()=>{window.open(`https://discord.ergogen.xyz`,`_blank`,`noopener,noreferrer`)},"aria-label":`Join the Discord community`,"data-testid":`side-nav-discord-button`,children:A.jsx(a3,{})}),A.jsx(o3,{label:`Web UI`,version:et,url:`https://github.com/ceoloide/ergogen-gui`,"data-testid":`side-nav-gui-version-button`}),A.jsx(o3,{label:`Ergogen`,version:k.displayText,url:k.url,isCustom:k.isCustom,"data-testid":`side-nav-ergogen-version-button`,devBadgeTestId:`side-nav-ergogen-dev-badge`})]})})]})]})},_6=class extends ey{parseUrl(e){let t=`main`,n,r=fv(e).pathname.split(`/`).filter(Boolean),[i,a]=r;if(!i||!a)throw Error(`Invalid Codeberg URL. Must contain owner and repository name.`);let o=a,s=r.length===2||r.length===5&&r[2]===`src`&&(r[3]===`branch`||r[3]===`commit`);return s?r.length===5&&(t=r[4]??t):r.length>=5&&r[2]===`src`&&(r[3]===`branch`||r[3]===`commit`)?(t=r[4]??t,n=r.slice(5).join(`/`)):n=r.slice(2).join(`/`),o.endsWith(`.git`)&&(o=o.slice(0,-4)),{owner:i,repo:o,branch:t,filePath:n,isRepoRoot:s}}async fetchFileContent(e,t,n,r){let i=`https://codeberg.org/api/v1/repos/${e}/${t}/raw/${n}?ref=${r}`,a=await fetch(i);if(a.status===429)throw new $(cv(`codeberg.org`,a));if(!a.ok)throw Error(`Failed to fetch file content from Codeberg API: ${a.status}`);return await a.text()}async listDirectory(e,t,n,r){let i=`https://codeberg.org/api/v1/repos/${e}/${t}/contents${n?`/${n}`:``}?ref=${r}`,a=await fetch(i);if(a.status===429)throw new $(cv(`codeberg.org`,a));if(!a.ok){let e=`Failed to list directory from Codeberg API: ${a.status}`;throw a.status===404?new lv(e):Error(e)}let o=await a.json();if(!Array.isArray(o))throw Error(`Target path is not a directory`);return o.map(e=>{let t=e.path||e.name;return e.type===`submodule`?{name:e.name,path:t,type:`submodule`,commit:e.sha}:{name:e.name,path:t,type:e.type}})}};bv.register(new _6,[`codeberg.org`,`www.codeberg.org`]);var v6=new class extends ey{parseUrl(e){let t=`main`,n,r=!0,i=fv(e),a=i.origin,o=i.pathname.split(`/`).filter(Boolean),[s,c]=o;if(!s||!c)throw Error(`Invalid Forgejo/Gitea URL. Must contain owner and repository name.`);let l=c;return(r=o.length===2||o.length===5&&o[2]===`src`&&(o[3]===`branch`||o[3]===`commit`))?o.length===5&&(t=o[4]??t):o.length>=5&&o[2]===`src`&&(o[3]===`branch`||o[3]===`commit`)?(t=o[4]??t,n=o.slice(5).join(`/`)):n=o.slice(2).join(`/`),l.endsWith(`.git`)&&(l=l.slice(0,-4)),{owner:s,repo:l,branch:t,filePath:n,isRepoRoot:r,host:a}}async fetchFileContent(e,t,n,r,i){let a=`${i}/api/v1/repos/${e}/${t}/raw/${n}?ref=${r}`,o=await fetch(a);if(o.status===429)throw new $(cv(new URL(i).host,o));if(!o.ok)throw Error(`Failed to fetch file content from Gitea/Forgejo API: ${o.status}`);return await o.text()}async listDirectory(e,t,n,r,i){let a=`${i}/api/v1/repos/${e}/${t}/contents${n?`/${n}`:``}?ref=${r}`,o=await fetch(a);if(o.status===429)throw new $(cv(new URL(i).host,o));if(!o.ok){let e=`Failed to list directory from Gitea/Forgejo API: ${o.status}`;throw o.status===404?new lv(e):Error(e)}let s=await o.json();if(!Array.isArray(s))throw Error(`Target path is not a directory`);return s.map(e=>{let t=e.path||e.name;return e.type===`submodule`?{name:e.name,path:t,type:`submodule`,commit:e.sha}:{name:e.name,path:t,type:e.type}})}};bv.register(v6);var y6=({processInjectionsWithConflictResolution:e,setError:t,showAddressError:n})=>{let[r,i]=O.useState(!1),a=O.useRef(!1);return O.useEffect(()=>{let r=e=>{P(e instanceof Error?e:String(e),!1,`repository_load`,`REPOSITORY_LOAD_FAILED`),n(`Failed to load from remote repository: ${e instanceof Error?e.message:String(e)}`)};a.current||(a.current=!0,(async()=>{let a=new URLSearchParams(window.location.search),o=a.get(`github`),s=a.get(`codeberg`),c=iy(a);if(c){if(s&&!s.includes(`codeberg.org`))c=`https://codeberg.org/${s}`;else if(o&&!o.includes(`github.com`))c=`https://github.com/${o}`;else if(!o&&!s){let e=oy(`forgejo`,c);if(`error`in e){n(e.error),P(e.error,!1,`repository_load`,`REPOSITORY_LOAD_FAILED`);return}c=e.url}i(!0),M.info(`[useConfigLoader] Loading from URL parameter:`,c);try{let n=await ry(c);M.debug(`[useConfigLoader] Fetch result:`,{configLength:n.config.length,footprintsCount:n.footprints.length,outlinesCount:n.outlines.length,configPath:n.configPath,rateLimitWarning:n.rateLimitWarning}),n.rateLimitWarning&&t(n.rateLimitWarning),await e(rv(n.footprints,n.outlines,n.templates),n.config)}catch(e){r(e)}finally{i(!1)}}})().catch(r))},[e,t,n]),{isLoading:r}},b6=()=>{let[e]=Y(`debug`),[t]=Y(`autoGen`),[n]=Y(`autoGen3D`),[r]=Y(`kicanvasPreview`),[i]=Y(`stlPreview`),[a]=Y(`autorouting`),[o]=Y(`sendUsageMetrics`),s=O.useRef(null);O.useEffect(()=>{St()},[o]),O.useEffect(()=>{let c={debug:e,autoGen:t,autoGen3D:n,kicanvasPreview:r,stlPreview:i,autorouting:a,sendUsageMetrics:o},{sendUsageMetrics:l,...u}=c,d=s.current;if(s.current=c,!d){N(`settings_loaded`,{...u});return}let f=Object.keys(c).find(e=>c[e]!==d[e]);N(`setting_changed`,{...f?{setting_name:f,setting_value:c[f]}:{},...u})},[e,t,n,r,i,a,o])},x6={setInjectionInput:xf,setConfigInput:sp,generateNow:G,getCurrentInjections:()=>X()??[],setError:I},S6=e=>{let t=z(e=>e.configInput),n=tp(),r=cl(e=>e.isWorkerReady),i=hm(e=>e.showSettings),[a]=Y(`debug`),[o]=Y(`autoGen`),[s]=Y(`autoGen3D`);O.useEffect(()=>Cd(),[]),O.useEffect(()=>{pa()},[]),O.useEffect(()=>{e&&I(e)},[e]),O.useEffect(sl,[]),b6();let{currentConflict:c,processInjectionsWithConflictResolution:l,handleConflictResolution:u,handleConflictCancel:d}=ep(x6),{isLoading:f}=y6({processInjectionsWithConflictResolution:l,setError:I,showAddressError:ip});return O.useEffect(()=>{let c=new URLSearchParams(window.location.search);al({configInput:t,injectionInput:n,autoGen:o,autoGen3D:s,debug:a,showSettings:i,isConfigLoading:f,generatesOnLoad:!e&&!iy(c),isWorkerReady:r})},[t,n,o,s,a,i,f,e,r]),{currentConflict:c,handleConflictResolution:u,handleConflictCancel:d}};function C6(e,t,n){e.addEventListener(`statechange`,()=>{e.state===`installed`&&(navigator.serviceWorker.controller?(M.info(`[SW] New content is available. Will be used when all existing tabs are closed or you reload.`),n?.onUpdate?.(t)):(M.info(`[SW] Content is cached for offline use.`),n?.onSuccess?.(t)))})}async function w6(e,t){try{let n=await navigator.serviceWorker.register(e),r=null,i=e=>{e!==null&&e!==r&&(r=e,C6(e,n,t))};n.addEventListener(`updatefound`,()=>i(n.installing)),n.waiting&&navigator.serviceWorker.controller?t?.onUpdate?.(n):i(n.installing)}catch(e){P(e instanceof Error?e:String(e),!1,`service_worker`,`SERVICE_WORKER_FAILED`)}}async function T6(e,t){try{let n=await fetch(e,{headers:{"Service-Worker":`script`}}),r=n.headers.get(`content-type`);n.status===404||r!==null&&r.indexOf(`javascript`)===-1?(await(await navigator.serviceWorker.ready).unregister(),window.location.reload()):await w6(e,t)}catch{M.info(`[SW] No internet connection found. App is running in offline mode.`)}}var E6=3e4,eb=e=>{try{let t=JSON.parse(e);if(t&&typeof t==`object`)return t}catch{try{let t=D.load(e);if(t&&typeof t==`object`)return t}catch{return e}}return e},tb=async(e,t,n)=>{n.addEventListener(`abort`,e.dispose,{once:!0});try{return await e.request(t,{timeoutMs:E6}).response}finally{n.removeEventListener(`abort`,e.dispose),e.dispose()}},nb=async(e,t,n,r,i)=>{if(r())throw Error(`Aborted`);let a=So(),o;if(!a)throw new oe(`GENERATION_WORKER_FAILED`,{cause:`Failed to create Ergogen worker`});try{o=await tb(bo(a,`export-compile-`),{type:`generate`,inputConfig:eb(e),injectionInput:t,options:{debug:n}},i)}catch(e){throw e instanceof W?e.reason===`cancelled`?Error(`Aborted`):e.reason===`timeout`?new oe(`GENERATION_WORKER_TIMEOUT`,{cause:`Compilation timed out`}):new oe(`GENERATION_WORKER_FAILED`,{cause:e.message}):e}if(o.type===`error`)throw new oe(o.code,{cause:o.error});return o.results},rb=(e,t)=>P(t,!1,`bulk_download`,e),ib=async(e,t,n)=>{if(t()||!e.cases||Object.keys(e.cases).length===0)return e;let r=Co();if(!r)return rb(`STL_WORKER_FAILED`,`Failed to create JSCAD worker`),e;try{let t=await tb(xo(r),{type:`batch_jscad_to_stl`,results:e},n);if(t.type===`success`)return t.results??e;rb(`STL_CONVERSION_FAILED`,t.error??`Conversion failed`)}catch(e){if(!(e instanceof W))throw e;e.reason===`timeout`?rb(`STL_CONVERSION_FAILED`,`Conversion timed out`):e.reason===`crashed`&&rb(`STL_WORKER_FAILED`,e.message)}return e},ab=async(e,t,n,r,i)=>{let a=Ca(n),o={...t},s=[];for(let[t,n]of Object.entries(e)){if(i())break;let c=Object.values(o).find(e=>e.sourceName===t);if(c&&bl(c,e,a)===`fresh`||!pl(t,o,n))continue;let l=hl(t,Object.keys(e),o,{});try{let e=await r(n);if(e.pcb===n)continue;o[l]={sourceName:t,routedName:l,pcb:e.pcb,dsn:e.dsn,ses:e.ses,sourcePcb:n,settingsKey:a,status:e.status,unrouted:e.unrouted,stoppedBy:e.stoppedBy,durationMs:e.durationMs}}catch(e){if(i())break;if(e instanceof pu&&e.reason===`no_nets`)continue;let t=e instanceof Error?e.message:String(e);P(t,!1,`bulk_download`,mu(e)),s.push({routedName:l,message:t})}}return{entries:o,failures:s}},ob=async(e,t,n,r,i,a,o,s={})=>{let c=new hg.default,l=new Set,u=()=>o()||s.signal?.aborted===!0;if(i){for(let[t,n]of e.entries()){if(u())return;a(t,e.length,n.name);let r=gg(l,n.name);c.file(`${r}.yaml`,n.config)}if(t&&t.length>0){if(u())return;_g(c,t)}return u()?void 0:(a(e.length,e.length,`Creating ZIP...`),await yg(c,`ergogen-config-all`),{succeededCount:e.length,failedCount:0})}let d=go(t),f=e.map(e=>({configRecord:e,folderName:gg(l,e.name)})),p=new AbortController,m=()=>p.abort();s.signal?.addEventListener(`abort`,m,{once:!0});let h=xa(s.settings),g,_=Promise.resolve(),v=e=>{let t=_.then(()=>{if(u())throw Error(`Aborted`);return(g??=yu()).routePcb(e,{settings:h,signal:p.signal})});return _=t.catch(()=>void 0),t},y=new Set,b=0,x=0,S=0,C=Math.min(4,navigator.hardwareConcurrency||2),w=async({configRecord:i,folderName:o})=>{if(u())return;y.add(i.name),a(b,e.length,Array.from(y).join(`, `));let l=c.folder(o);if(!l)y.delete(i.name),b++,a(b,e.length,Array.from(y).join(`, `));else try{let e=await nb(i.config,d,n,u,p.signal),a=e;if(r&&e.cases&&Object.keys(e.cases).length>0&&(a=await ib(e,u,p.signal)),u())return;let o=i.id!==void 0&&s.existingRoutedByConfigId?.[i.id]||{},{entries:c,failures:f}=s.autorouteUnrouted?await ab(a.pcbs??{},o,h,v,u):{entries:o,failures:[]};if(u())return;l.file(`config.yaml`,i.config);let m=l.folder(`outputs`);if(m){vg(m,i.config,gl(a,c).results??a,n,r);for(let{routedName:e,message:t}of f)m.folder(`pcbs`)?.file(`${e}.error.txt`,`Autorouting failed: ${t}`)}t&&t.length>0&&_g(l,t),x++}catch(e){if(u())return;S++;let t=se(e);P(`Failed to compile config ${i.name}: ${t}`,!1,`bulk_download`,e instanceof oe?e.code:void 0),l.file(`config.yaml`,i.config),l.file(`error.txt`,`Compilation failed: ${t}`)}finally{y.delete(i.name),b++,u()||a(b,e.length,Array.from(y).join(`, `))}};try{let t=[...f],n=[],r=async()=>{if(u()||t.length===0)return;let e=t.shift();await w(e),await r()};for(let e=0;e<Math.min(C,t.length);e++)n.push(r());return await Promise.all(n),u()?void 0:(a(e.length,e.length,`Creating ZIP...`),await yg(c,`ergogen-export-all`),{succeededCount:x,failedCount:S})}finally{m(),s.signal?.removeEventListener(`abort`,m)}},sb=n.div`
   position: fixed;
   top: 0;
   left: 0;
@@ -4306,7 +4398,7 @@ outlines:
   align-items: center;
   justify-content: center;
   z-index: 1000;
-`,x6=n.div`
+`,cb=n.div`
   background-color: ${j.colors.backgroundLight};
   border: 1px solid ${j.colors.border};
   border-radius: 8px;
@@ -4316,16 +4408,16 @@ outlines:
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
   display: flex;
   flex-direction: column;
-`,S6=n.h2`
+`,lb=n.h2`
   margin: 0 0 1rem 0;
   font-size: ${j.fontSizes.h3};
   color: ${j.colors.text};
-`,C6=n.div`
+`,ub=n.div`
   display: flex;
   align-items: center;
   gap: 4px;
   margin-bottom: 1.5rem;
-`,w6=n.button`
+`,db=n.button`
   background: none;
   border: none;
   color: ${j.colors.textDark};
@@ -4343,7 +4435,7 @@ outlines:
     background-color: ${j.colors.border};
     color: ${j.colors.white};
   }
-`,T6=n.div`
+`,fb=n.div`
   border: 1px solid ${j.colors.border};
   background-color: ${j.colors.background};
   border-radius: 6px;
@@ -4354,28 +4446,28 @@ outlines:
   display: flex;
   flex-direction: column;
   gap: 6px;
-`,E6=n.div`
+`,pb=n.div`
   display: flex;
   align-items: center;
   gap: 8px;
-`,eb=n.span`
+`,mb=n.span`
   color: ${j.colors.text};
   font-size: 13px;
   user-select: none;
-`,tb=n.label`
+`,hb=n.label`
   display: flex;
   align-items: center;
   gap: 10px;
   cursor: pointer;
   width: 100%;
   padding: 4px 0;
-`,nb=n.input.attrs({type:`checkbox`})`
+`,gb=n.input.attrs({type:`checkbox`})`
   position: absolute;
   opacity: 0;
   cursor: pointer;
   height: 0;
   width: 0;
-`,rb=n.div`
+`,_b=n.div`
   width: 16px;
   height: 16px;
   background-color: ${e=>e.$checked?j.colors.accent:`transparent`};
@@ -4398,31 +4490,31 @@ outlines:
     transform: rotate(45deg) translate(-0.5px, -1px);
   }
 
-  ${tb}:hover & {
+  ${hb}:hover & {
     border-color: ${j.colors.accent};
   }
-`,ib=n.div`
+`,vb=n.div`
   display: flex;
   justify-content: space-between;
   align-items: center;
   padding: 0.5rem 0;
   margin-bottom: 1rem;
-`,ab=n.span`
+`,yb=n.span`
   color: ${j.colors.text};
   font-size: ${j.fontSizes.base};
   user-select: none;
-`,ob=n.label`
+`,bb=n.label`
   position: relative;
   display: inline-block;
   width: 36px;
   height: 20px;
   flex-shrink: 0;
   cursor: pointer;
-`,sb=n.input`
+`,xb=n.input`
   opacity: 0;
   width: 0;
   height: 0;
-`,cb=n.span`
+`,Sb=n.span`
   position: absolute;
   top: 0;
   left: 0;
@@ -4431,7 +4523,7 @@ outlines:
   background-color: ${e=>e.$checked?j.colors.accent:j.colors.border};
   border-radius: 20px;
   transition: background-color 0.2s ease-in-out;
-`,lb=n.span`
+`,Cb=n.span`
   position: absolute;
   top: 2px;
   left: ${e=>e.$checked?`18px`:`2px`};
@@ -4441,7 +4533,7 @@ outlines:
   border-radius: 50%;
   transition: left 0.2s ease-in-out;
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
-`,ub=n.div`
+`,wb=n.div`
   background-color: ${j.colors.warning};
   border: 1px solid ${j.colors.warningDark};
   border-radius: 6px;
@@ -4460,40 +4552,40 @@ outlines:
     margin-top: 1px;
     color: ${j.colors.warningDark};
   }
-`,db=n.div`
+`,Tb=n.div`
   display: flex;
   gap: 0.75rem;
   justify-content: flex-end;
   margin-top: auto;
-`,fb=n.div`
+`,Eb=n.div`
   display: flex;
   flex-direction: column;
   margin-bottom: 1.5rem;
-`,pb=n.div`
+`,e8=n.div`
   background-color: ${j.colors.border};
   height: 8px;
   border-radius: 4px;
   overflow: hidden;
   margin-bottom: 8px;
   width: 100%;
-`,mb=n.div`
+`,t8=n.div`
   background-color: ${j.colors.accent};
   height: 100%;
   transition: width 0.15s ease-out;
-`,hb=n.div`
+`,n8=n.div`
   display: flex;
   justify-content: space-between;
   align-items: center;
   font-size: 13px;
-`,gb=n.div`
+`,r8=n.div`
   color: ${j.colors.text};
   max-width: 80%;
-`,_b=n.span`
+`,i8=n.span`
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-`,vb=n.ul`
+`,a8=n.ul`
   margin: 4px 0 0 16px;
   padding: 0;
   list-style-type: disc;
@@ -4506,111 +4598,19 @@ outlines:
   li {
     margin-bottom: 2px;
   }
-`,yb=n.span`
+`,o8=n.span`
   color: ${j.colors.textDark};
   font-weight: ${j.fontWeights.semiBold};
-`,bb=n(Z)`
+`,s8=n(Z)`
   background-color: ${j.colors.backgroundLighter};
   color: ${j.colors.textDark};
 
   &:hover {
     background-color: ${j.colors.buttonHover};
   }
-`,xb=n(bb)`
+`,c8=n(s8)`
   width: 100%;
-`,Sb=({isOpen:e,configs:t,injections:n,debug:r=!1,stlPreview:i,onClose:a,autorouting:o=!1,isPreview:s=!1,activeConfigId:c,routedPcbs:l,autoroutingSettings:u,"data-testid":d})=>{let[f,p]=O.useState(new Set),[m,h]=O.useState(!0),[g,_]=O.useState(!1),[v,y]=O.useState(!1),[b,x]=O.useState(0),[S,C]=O.useState(``),w=O.useRef(!1),T=O.useRef(null),E=O.useRef(t);if(E.current=t,O.useEffect(()=>(e&&(p(new Set(E.current.map(e=>e.id))),y(!1),x(0),C(``),w.current=!1),()=>{w.current=!0,T.current?.abort()}),[e]),!e)return null;let D=e=>{p(e?new Set(t.map(e=>e.id)):new Set)},ee=(e,t)=>{let n=new Set(f);t?n.add(e):n.delete(e),p(n)},te=async()=>{if(f.size===0)return;y(!0),x(0),C(``),w.current=!1;let e=new AbortController;T.current=e;let d=t.filter(e=>f.has(e.id));N(`bulk_download_started`,{selected_configs_count:f.size,only_configs:m});try{let t=o&&!m&&!s?await lu(d.map(({id:e})=>e)):void 0;if(e.signal.aborted)return;t&&c&&f.has(c)&&l&&(t[c]={...t[c],...l});let a=await y6(d,n,r,i,m,(t,n,r)=>{e.signal.aborted||(x(t),C(r))},()=>w.current,{existingRoutedByConfigId:t,autorouteUnrouted:o&&g,settings:u,signal:e.signal});e.signal.aborted||(a&&a.succeededCount===0&&a.failedCount>0?N(`bulk_download_failed`,{selected_configs_count:f.size,failed_configs_count:a.failedCount,only_configs:m,failure_reason:`all_configs_failed`}):a&&a.failedCount>0?N(`bulk_download_partial`,{selected_configs_count:f.size,failed_configs_count:a.failedCount,only_configs:m}):N(`bulk_download_completed`,{selected_configs_count:f.size,only_configs:m}))}catch(t){e.signal.aborted||(P(t instanceof Error?t:String(t),!1,`bulk_download`,`BULK_DOWNLOAD_FAILED`),N(`bulk_download_failed`,{selected_configs_count:f.size,only_configs:m,failure_reason:`export_threw`,...t instanceof oe?{error_code:t.code}:{}}))}finally{e.signal.aborted||a()}},k=()=>{v&&!w.current&&N(`bulk_download_cancelled`,{selected_configs_count:f.size,completed_configs_count:b,only_configs:m}),w.current=!0,T.current?.abort(),a()},ne=f.size>0?b/f.size*100:0;return A.jsx(b6,{"data-testid":d,children:A.jsxs(x6,{"data-testid":d&&`${d}-box`,children:[A.jsx(S6,{children:`Download Configurations`}),v?A.jsxs(A.Fragment,{children:[A.jsxs(fb,{children:[A.jsx(pb,{children:A.jsx(mb,{style:{width:`${ne}%`}})}),A.jsxs(hb,{children:[A.jsx(gb,{children:S?S.includes(`, `)?A.jsxs(`div`,{children:[`Generating:`,A.jsx(vb,{children:S.split(`, `).map(e=>A.jsx(`li`,{children:e},e))})]}):A.jsxs(_b,{children:[`Generating `,S]}):A.jsx(_b,{children:`Preparing...`})}),A.jsxs(yb,{children:[b,` / `,f.size]})]})]}),A.jsx(db,{children:A.jsx(xb,{onClick:k,size:`medium`,children:`Cancel`})})]}):A.jsxs(A.Fragment,{children:[A.jsx(T6,{children:t.map(e=>{let t=f.has(e.id);return A.jsx(E6,{children:A.jsxs(tb,{htmlFor:`bulk-check-${e.id}`,children:[A.jsx(nb,{id:`bulk-check-${e.id}`,checked:t,onChange:t=>ee(e.id,t.target.checked)}),A.jsx(rb,{$checked:t}),A.jsx(eb,{children:e.name})]})},e.id)})}),A.jsxs(C6,{children:[A.jsx(w6,{onClick:()=>D(!0),children:`Select All`}),A.jsx(w6,{onClick:()=>D(!1),children:`Deselect All`})]}),A.jsxs(ib,{children:[A.jsx(ab,{children:`Only download configs`}),A.jsxs(ob,{$checked:m,htmlFor:`only-configs-switch`,children:[A.jsx(sb,{type:`checkbox`,id:`only-configs-switch`,checked:m,onChange:e=>h(e.target.checked)}),A.jsx(cb,{$checked:m}),A.jsx(lb,{$checked:m})]})]}),o&&!m&&A.jsxs(ib,{children:[A.jsx(ab,{id:`autoroute-pcbs-label`,children:`Autoroute PCBs`}),A.jsxs(ob,{$checked:g,htmlFor:`autoroute-pcbs-switch`,children:[A.jsx(sb,{type:`checkbox`,role:`switch`,id:`autoroute-pcbs-switch`,"aria-labelledby":`autoroute-pcbs-label`,checked:g,onChange:e=>_(e.target.checked)}),A.jsx(cb,{$checked:g}),A.jsx(lb,{$checked:g})]})]}),!m&&A.jsxs(ub,{children:[A.jsx(`span`,{className:`material-symbols-outlined`,children:`warning`}),A.jsxs(`span`,{children:[`Warning: Exporting generated outputs for multiple configurations may take a long time depending on the number of selected configurations, their complexity, and CPU speed.`,o&&g&&` Autorouting can take several minutes per board.`]})]}),A.jsxs(db,{children:[A.jsx(bb,{onClick:k,size:`medium`,children:`Cancel`}),A.jsxs(Z,{onClick:()=>void te(),disabled:f.size===0,size:`medium`,children:[`Download (`,f.size,`)`]})]})]})]})})},Cb=({report:e,onAccept:t,onCancel:n,"data-testid":r})=>A.jsx(wb,{"data-testid":r,children:A.jsxs(Tb,{"data-testid":r&&`${r}-box`,children:[A.jsx(Eb,{children:`Version Compatibility Warning`}),A.jsx(e8,{children:`The shared link was created under a different environment. You may experience compatibility issues.`}),A.jsxs(t8,{children:[e.guiWarning&&A.jsxs(n8,{"data-testid":r&&`${r}-gui-warning`,children:[A.jsxs(r8,{children:[`GUI Version Mismatch`,A.jsx(i8,{"data-testid":`gui-mismatch-badge`,children:`Mismatch`})]}),A.jsxs(a8,{children:[`The shared link was created with a newer version of the GUI (`,A.jsxs(`strong`,{children:[`v`,e.guiWarning.shared]}),`) than your current version (`,A.jsxs(`strong`,{children:[`v`,e.guiWarning.current]}),`). Some interface options or features may not function as expected.`]})]}),e.ergogenWarning&&A.jsxs(n8,{"data-testid":r&&`${r}-ergogen-warning`,children:[A.jsxs(r8,{children:[`Ergogen Version Mismatch`,A.jsx(i8,{"data-testid":`ergogen-mismatch-badge`,children:`Mismatch`})]}),A.jsxs(a8,{children:[`The shared link was created with a newer version of Ergogen (`,A.jsx(`strong`,{children:e.ergogenWarning.shared}),`) than your current version (`,A.jsx(`strong`,{children:e.ergogenWarning.current}),`). Some features or syntax might not be supported.`]})]}),e.customErgogenWarning&&A.jsxs(n8,{"data-testid":r&&`${r}-custom-ergogen-warning`,children:[A.jsxs(r8,{children:[`Custom Ergogen Version Used`,A.jsx(i8,{"data-testid":`custom-version-badge`,children:`Custom`})]}),A.jsxs(a8,{children:[`The shared link was created using a custom version of Ergogen:`,` `,A.jsx(`strong`,{children:e.customErgogenWarning.shared}),`.`,A.jsx(`br`,{}),`You can investigate the repository used here:`,A.jsx(`br`,{}),A.jsx(o8,{href:e.customErgogenWarning.url,target:`_blank`,rel:`noopener noreferrer`,"data-testid":r&&`${r}-custom-repo-link`,children:e.customErgogenWarning.label})]})]})]}),A.jsxs(s8,{children:[A.jsx(l8,{onClick:n,size:`medium`,"data-testid":r&&`${r}-cancel`,"aria-label":`Cancel configuration loading`,children:`Cancel`}),A.jsx(c8,{onClick:t,size:`medium`,"data-testid":r&&`${r}-accept`,"aria-label":`Accept and load configuration`,children:`Accept and Load`})]})]})}),wb=n.div`
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background-color: rgba(0, 0, 0, 0.7);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 1000;
-`,Tb=n.div`
-  background-color: ${j.colors.backgroundLight};
-  border: 1px solid ${j.colors.border};
-  border-radius: 8px;
-  padding: 2rem;
-  max-width: 550px;
-  width: 90%;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
-  display: flex;
-  flex-direction: column;
-`,Eb=n.h2`
-  margin: 0 0 0.5rem 0;
-  font-size: ${j.fontSizes.h3};
-  color: ${j.colors.error};
-`,e8=n.p`
-  margin: 0 0 1.5rem 0;
-  font-size: ${j.fontSizes.base};
-  color: ${j.colors.textDarker};
-  line-height: 1.4;
-`,t8=n.div`
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-  margin-bottom: 2rem;
-`,n8=n.div`
-  background-color: ${j.colors.backgroundLighter};
-  border-left: 4px solid ${j.colors.warningDark};
-  padding: 1rem;
-  border-radius: 4px;
-`,r8=n.div`
-  font-size: ${j.fontSizes.base};
-  font-weight: ${j.fontWeights.bold};
-  color: ${j.colors.warningDark};
-  margin-bottom: 0.25rem;
-`,i8=n.span`
-  background-color: ${j.colors.warningDark};
-  color: ${j.colors.white};
-  font-size: 10px;
-  padding: 2px 6px;
-  border-radius: 4px;
-  margin-left: 8px;
-  font-weight: ${j.fontWeights.semiBold};
-  text-transform: uppercase;
-  display: inline-block;
-  vertical-align: middle;
-`,a8=n.div`
-  font-size: ${j.fontSizes.bodySmall};
-  color: ${j.colors.textDark};
-  line-height: 1.5;
-
-  strong {
-    color: ${j.colors.text};
-  }
-`,o8=n.a`
-  display: inline-block;
-  margin-top: 0.5rem;
-  color: ${j.colors.accent};
-  text-decoration: underline;
-  word-break: break-all;
-
-  &:hover {
-    color: ${j.colors.accentSecondary};
-  }
-`,s8=n.div`
-  display: flex;
-  gap: 1rem;
-  justify-content: flex-end;
-`,c8=n(Z)`
-  background-color: ${j.colors.accent};
-  color: ${j.colors.white};
-
-  &:hover {
-    background-color: ${j.colors.accentDark};
-  }
-`,l8=n(Z)`
-  background-color: ${j.colors.backgroundLighter};
-  color: ${j.colors.textDark};
-
-  &:hover {
-    background-color: ${j.colors.buttonHover};
-  }
-`,u8=null,d8=!1,f8=e=>P(e,!1,`share_link`,`SHARE_LINK_INVALID`),p8=()=>{d8||(u8=eh(),d8=!0,u8&&!u8.success&&f8(u8.message));let e=u8;O.useState(()=>yf([]));let t=null,n=e?.success?e.config:null,[r,i]=O.useState(null);return O.useEffect(()=>{i(n)},[n]),e&&(e.success||(t=e.message),window.history.replaceState(null,``,window.location.pathname+window.location.search)),A.jsxs(A.Fragment,{children:[A.jsx(m8,{hasInitialSharedConfig:n!==null,pendingSharedConfig:r}),A.jsx(g8,{shareLinkError:t})]})},m8=({hasInitialSharedConfig:e,pendingSharedConfig:t})=>{let n=z(e=>e.configInput!==``),r=c(),a=function(){let[e,t]=O.useState(null),n=O.useRef(!1),r=new URLSearchParams(window.location.search).has(`force_update`);if(O.useEffect(()=>{(function(e){if(!(`serviceWorker`in navigator)||new URL(`/`,window.location.href).origin!==window.location.origin)return;let t=()=>{let t=b_(`service-worker.js`);window.location.hostname===`localhost`||window.location.hostname===`[::1]`||window.location.hostname.match(/^127(?:\.(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)){3}$/)?(d6(t,e),navigator.serviceWorker.ready.then(()=>{M.info(`[SW] This web app is being served cache-first by a service worker. See https://cra.link/PWA for more details.`)})):u6(t,e)};document.readyState===`complete`?t():window.addEventListener(`load`,t,{once:!0})})({onUpdate:e=>{t(e)}})},[]),r)return()=>{M.info(`[SW] Force-update triggered via ?force_update URL parameter.`),window.location.reload()};if(e)return()=>{if(n.current)return;n.current=!0;let t;if(`serviceWorker`in navigator){let e=!1;navigator.serviceWorker.addEventListener(`controllerchange`,()=>{e||(e=!0,t?.(),window.location.reload())})}let r=e.waiting;r?(r.postMessage({type:`SKIP_WAITING`}),t=un(1e3,()=>window.location.reload())):window.location.reload()}}(),o=function(){let[e,t]=O.useState(null),[n,r]=O.useState(!1),i=O.useRef(!1),[a,o]=O.useState(!1),s=new URLSearchParams(window.location.search).has(`force_install`);return O.useEffect(()=>{{let e=typeof window<`u`&&typeof window.matchMedia==`function`&&window.matchMedia(`(display-mode: standalone)`).matches,t=window.navigator.standalone===!0;o(e||t)}let e=e=>{e.preventDefault(),t(e),M.info(`[PWA] beforeinstallprompt event fired and captured.`)},n=()=>{M.info(`[PWA] appinstalled event fired.`),o(!0),i.current=!1,r(!1)};return window.addEventListener(`beforeinstallprompt`,e),window.addEventListener(`appinstalled`,n),()=>{window.removeEventListener(`beforeinstallprompt`,e),window.removeEventListener(`appinstalled`,n)}},[]),{onInstall:()=>{if(!i.current){if(N(`pwa_install_click`),i.current=!0,r(!0),e){let n=e;Promise.resolve().then(()=>n.prompt()).then(()=>n.userChoice).then(e=>{e.outcome===`accepted`?(M.info(`[PWA] User accepted the install prompt`),N(`pwa_install_accepted`),o(!0)):(M.info(`[PWA] User dismissed the install prompt`),N(`pwa_install_dismissed`))}).catch(()=>{}).finally(()=>{i.current=!1,r(!1),t(null)})}else M.info(`[PWA] Install prompt triggered (deferredPrompt is not available on this device/browser)`),alert(`PWA installation is not supported by this browser or is restricted on this device. If you are on iOS/iPadOS, please open this site in Safari and select "Add to Home Screen" from the Share menu.`),i.current=!1,r(!1)}},isAvailable:!!e||s,isInstalled:a,isInstalling:n}}();O.useEffect(()=>{N(`page_view`,{page_path:r.pathname,stored_configs_count:R().configs.length})},[r.pathname]);let l=O.useRef(!1),[u,d]=O.useState(e),{currentConflict:f,processInjectionsWithConflictResolution:p,handleConflictResolution:m,handleConflictCancel:h}=ep({setInjectionInput:xf,setConfigInput:fp,generateNow:G,getCurrentInjections:()=>X()??[],onComplete:async(e,t)=>{let n=lo(t);if(!n.ok)throw n.error.cause},setError:I}),[g,_]=O.useState(null),v=(e,t)=>{let n=et,r=at(`github:ceoloide/ergogen#5aaf354d00d451304b96498403d7d935598c1935`),i=!0,a,o,s;if(e){let t=ot(n),r=ot(e);t&&r&&!st(t,r)&&(i=!1,a={current:n,shared:e})}if(t){if(lt(t)&&t!==r){i=!1;let e=it(t);s={shared:t,url:e.url,label:e.label}}let e=ct(r)||fo(),n=ct(t);if(e&&n){let t=ot(e),r=ot(n);t&&r&&!st(t,r)&&(i=!1,o={current:e,shared:n})}}return{isCompatible:i,guiWarning:a,ergogenWarning:o,customErgogenWarning:s}},b=O.useCallback((e,t)=>{t!==void 0&&t.length>0?p(t,e).catch(e=>{P(e instanceof Error?e:String(e),!1,`share_link`),I(`Failed to process injections: ${e instanceof Error?e.message:`Unknown error`}`)}):(fp(e),G(e,X(),{pointsonly:!1}).catch(U(I,`Failed to generate`)))},[p]),x=()=>{g&&(N(`shared_config_accepted`,{has_injections:!!(g.injections&&g.injections.length>0),injections_count:g.injections?.length||0}),b(g.config,g.injections),_(null))},S=()=>{g&&N(`shared_config_declined`,{has_injections:!!(g.injections&&g.injections.length>0),injections_count:g.injections?.length||0}),_(null)};O.useEffect(()=>{if(!t||l.current)return;l.current=!0,d(!1);let e=v(t.guiVersion,t.ergogenVersion);e.isCompatible?b(t.config,t.injections):_({config:t.config,injections:t.injections,report:e})},[t,b]),O.useEffect(()=>{let e=()=>{let e=eh();if(e){if(e.success){let t=e.config,n=v(t.guiVersion,t.ergogenVersion);n.isCompatible?b(t.config,t.injections):_({config:t.config,injections:t.injections,report:n}),window.history.replaceState(null,``,window.location.pathname+window.location.search)}else f8(e.message),I(e.message),window.history.replaceState(null,``,window.location.pathname+window.location.search)}};return window.addEventListener(`hashchange`,e),()=>{window.removeEventListener(`hashchange`,e)}},[b]);let C=u||g!==null||f!==null;return A.jsxs(A.Fragment,{children:[g&&A.jsx(Cb,{report:g.report,onAccept:x,onCancel:S,"data-testid":`share-compatibility-dialog`}),f&&A.jsx(vp,{injectionName:f.name,injectionType:f.type,onResolve:(e,t)=>{m(e,t).catch(h8)},onCancel:h,"data-testid":`conflict-dialog`}),A.jsx(_8,{}),A.jsx(r4,{onUpdate:a}),A.jsx(s4,{visible:cl(Ts),"data-testid":`loading-bar`}),A.jsx(_4,{}),A.jsx(v8,{}),A.jsx(y8,{children:A.jsxs(s,{children:[A.jsx(y,{path:`/`,element:n?A.jsx(o0,{pwaState:o}):C?null:A.jsx(i,{to:{pathname:`/new`,search:r.search},replace:!0})}),A.jsx(y,{path:`/new`,element:A.jsx(Ty,{})}),A.jsx(y,{path:`*`,element:A.jsx(i,{to:`/`,replace:!0})})]})})]})},h8=U(I,`Failed to resolve the library conflict`),g8=({shareLinkError:e})=>{let{currentConflict:t,handleConflictResolution:n,handleConflictCancel:r}=c6(e);return t?A.jsx(vp,{injectionName:t.name,injectionType:t.type,onResolve:(e,t)=>{n(e,t).catch(h8)},onCancel:r,"data-testid":`conflict-resolution-dialog`}):null},_8=()=>{let e=tp(),t=z(e=>e.configs),n=z(e=>e.activeConfigId),r=z(e=>e.isPreview),i=hm(e=>e.isBulkDownloadOpen),[a]=Y(`debug`),[o]=Y(`stlPreview`),[s]=Y(`autorouting`),[c]=Y(`autoroutingSettings`),l=wd(e=>e.routedPcbs);return i?A.jsx(Sb,{isOpen:!0,configs:t,injections:e,debug:a,stlPreview:o,autorouting:s,isPreview:r,activeConfigId:n??void 0,routedPcbs:l,autoroutingSettings:c,onClose:()=>Q({isBulkDownloadOpen:!1}),"data-testid":`bulk-download-dialog`}):null},v8=()=>A.jsx(n6,{isOpen:hm(e=>e.showSideNav),onClose:()=>Q({showSideNav:!1}),"data-testid":`side-navigation`}),y8=n.div`
+`,l8=({isOpen:e,configs:t,injections:n,debug:r=!1,stlPreview:i,onClose:a,autorouting:o=!1,isPreview:s=!1,activeConfigId:c,routedPcbs:l,autoroutingSettings:u,"data-testid":d})=>{let[f,p]=O.useState(new Set),[m,h]=O.useState(!0),[g,_]=O.useState(!1),[v,y]=O.useState(!1),[b,x]=O.useState(0),[S,C]=O.useState(``),w=O.useRef(!1),T=O.useRef(null),E=O.useRef(t);if(E.current=t,O.useEffect(()=>(e&&(p(new Set(E.current.map(e=>e.id))),y(!1),x(0),C(``),w.current=!1),()=>{w.current=!0,T.current?.abort()}),[e]),!e)return null;let D=e=>{p(e?new Set(t.map(e=>e.id)):new Set)},ee=(e,t)=>{let n=new Set(f);t?n.add(e):n.delete(e),p(n)},te=async()=>{if(f.size===0)return;y(!0),x(0),C(``),w.current=!1;let e=new AbortController;T.current=e;let d=t.filter(e=>f.has(e.id));N(`bulk_download_started`,{selected_configs_count:f.size,only_configs:m});try{let t=o&&!m&&!s?await lu(d.map(({id:e})=>e)):void 0;if(e.signal.aborted)return;t&&c&&f.has(c)&&l&&(t[c]={...t[c],...l});let a=await ob(d,n,r,i,m,(t,n,r)=>{e.signal.aborted||(x(t),C(r))},()=>w.current,{existingRoutedByConfigId:t,autorouteUnrouted:o&&g,settings:u,signal:e.signal});e.signal.aborted||(a&&a.succeededCount===0&&a.failedCount>0?N(`bulk_download_failed`,{selected_configs_count:f.size,failed_configs_count:a.failedCount,only_configs:m,failure_reason:`all_configs_failed`}):a&&a.failedCount>0?N(`bulk_download_partial`,{selected_configs_count:f.size,failed_configs_count:a.failedCount,only_configs:m}):N(`bulk_download_completed`,{selected_configs_count:f.size,only_configs:m}))}catch(t){e.signal.aborted||(P(t instanceof Error?t:String(t),!1,`bulk_download`,`BULK_DOWNLOAD_FAILED`),N(`bulk_download_failed`,{selected_configs_count:f.size,only_configs:m,failure_reason:`export_threw`,...t instanceof oe?{error_code:t.code}:{}}))}finally{e.signal.aborted||a()}},k=()=>{v&&!w.current&&N(`bulk_download_cancelled`,{selected_configs_count:f.size,completed_configs_count:b,only_configs:m}),w.current=!0,T.current?.abort(),a()},ne=f.size>0?b/f.size*100:0;return A.jsx(sb,{"data-testid":d,children:A.jsxs(cb,{"data-testid":d&&`${d}-box`,children:[A.jsx(lb,{children:`Download Configurations`}),v?A.jsxs(A.Fragment,{children:[A.jsxs(Eb,{children:[A.jsx(e8,{children:A.jsx(t8,{style:{width:`${ne}%`}})}),A.jsxs(n8,{children:[A.jsx(r8,{children:S?S.includes(`, `)?A.jsxs(`div`,{children:[`Generating:`,A.jsx(a8,{children:S.split(`, `).map(e=>A.jsx(`li`,{children:e},e))})]}):A.jsxs(i8,{children:[`Generating `,S]}):A.jsx(i8,{children:`Preparing...`})}),A.jsxs(o8,{children:[b,` / `,f.size]})]})]}),A.jsx(Tb,{children:A.jsx(c8,{onClick:k,size:`medium`,children:`Cancel`})})]}):A.jsxs(A.Fragment,{children:[A.jsx(fb,{children:t.map(e=>{let t=f.has(e.id);return A.jsx(pb,{children:A.jsxs(hb,{htmlFor:`bulk-check-${e.id}`,children:[A.jsx(gb,{id:`bulk-check-${e.id}`,checked:t,onChange:t=>ee(e.id,t.target.checked)}),A.jsx(_b,{$checked:t}),A.jsx(mb,{children:e.name})]})},e.id)})}),A.jsxs(ub,{children:[A.jsx(db,{onClick:()=>D(!0),children:`Select All`}),A.jsx(db,{onClick:()=>D(!1),children:`Deselect All`})]}),A.jsxs(vb,{children:[A.jsx(yb,{children:`Only download configs`}),A.jsxs(bb,{$checked:m,htmlFor:`only-configs-switch`,children:[A.jsx(xb,{type:`checkbox`,id:`only-configs-switch`,checked:m,onChange:e=>h(e.target.checked)}),A.jsx(Sb,{$checked:m}),A.jsx(Cb,{$checked:m})]})]}),o&&!m&&A.jsxs(vb,{children:[A.jsx(yb,{id:`autoroute-pcbs-label`,children:`Autoroute PCBs`}),A.jsxs(bb,{$checked:g,htmlFor:`autoroute-pcbs-switch`,children:[A.jsx(xb,{type:`checkbox`,role:`switch`,id:`autoroute-pcbs-switch`,"aria-labelledby":`autoroute-pcbs-label`,checked:g,onChange:e=>_(e.target.checked)}),A.jsx(Sb,{$checked:g}),A.jsx(Cb,{$checked:g})]})]}),!m&&A.jsxs(wb,{children:[A.jsx(`span`,{className:`material-symbols-outlined`,children:`warning`}),A.jsxs(`span`,{children:[`Warning: Exporting generated outputs for multiple configurations may take a long time depending on the number of selected configurations, their complexity, and CPU speed.`,o&&g&&` Autorouting can take several minutes per board.`]})]}),A.jsxs(Tb,{children:[A.jsx(s8,{onClick:k,size:`medium`,children:`Cancel`}),A.jsxs(Z,{onClick:()=>void te(),disabled:f.size===0,size:`medium`,children:[`Download (`,f.size,`)`]})]})]})]})})},u8=null,d8=!1,f8=e=>P(e,!1,`share_link`,`SHARE_LINK_INVALID`),p8=()=>{d8||(u8=eh(),d8=!0,u8&&!u8.success&&f8(u8.message));let e=u8;O.useState(()=>yf([]));let t=null,n=e?.success?e.config:null,[r,i]=O.useState(null);return O.useEffect(()=>{i(n)},[n]),e&&(e.success||(t=e.message),window.history.replaceState(null,``,window.location.pathname+window.location.search)),A.jsxs(A.Fragment,{children:[A.jsx(m8,{hasInitialSharedConfig:n!==null,pendingSharedConfig:r}),A.jsx(g8,{shareLinkError:t})]})},m8=({hasInitialSharedConfig:e,pendingSharedConfig:t})=>{let n=z(e=>e.configInput!==``),r=c(),a=function(){let[e,t]=O.useState(null),n=O.useRef(!1),r=new URLSearchParams(window.location.search).has(`force_update`);if(O.useEffect(()=>{(function(e){if(!(`serviceWorker`in navigator)||new URL(`/`,window.location.href).origin!==window.location.origin)return;let t=()=>{let t=s1(`service-worker.js`);window.location.hostname===`localhost`||window.location.hostname===`[::1]`||window.location.hostname.match(/^127(?:\.(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)){3}$/)?(T6(t,e),navigator.serviceWorker.ready.then(()=>{M.info(`[SW] This web app is being served cache-first by a service worker. See https://cra.link/PWA for more details.`)})):w6(t,e)};document.readyState===`complete`?t():window.addEventListener(`load`,t,{once:!0})})({onUpdate:e=>{t(e)}})},[]),r)return()=>{M.info(`[SW] Force-update triggered via ?force_update URL parameter.`),window.location.reload()};if(e)return()=>{if(n.current)return;n.current=!0;let t;if(`serviceWorker`in navigator){let e=!1;navigator.serviceWorker.addEventListener(`controllerchange`,()=>{e||(e=!0,t?.(),window.location.reload())})}let r=e.waiting;r?(r.postMessage({type:`SKIP_WAITING`}),t=un(1e3,()=>window.location.reload())):window.location.reload()}}(),o=function(){let[e,t]=O.useState(null),[n,r]=O.useState(!1),i=O.useRef(!1),[a,o]=O.useState(!1),s=new URLSearchParams(window.location.search).has(`force_install`);return O.useEffect(()=>{{let e=typeof window<`u`&&typeof window.matchMedia==`function`&&window.matchMedia(`(display-mode: standalone)`).matches,t=window.navigator.standalone===!0;o(e||t)}let e=e=>{e.preventDefault(),t(e),M.info(`[PWA] beforeinstallprompt event fired and captured.`)},n=()=>{M.info(`[PWA] appinstalled event fired.`),o(!0),i.current=!1,r(!1)};return window.addEventListener(`beforeinstallprompt`,e),window.addEventListener(`appinstalled`,n),()=>{window.removeEventListener(`beforeinstallprompt`,e),window.removeEventListener(`appinstalled`,n)}},[]),{onInstall:()=>{if(!i.current){if(N(`pwa_install_click`),i.current=!0,r(!0),e){let n=e;Promise.resolve().then(()=>n.prompt()).then(()=>n.userChoice).then(e=>{e.outcome===`accepted`?(M.info(`[PWA] User accepted the install prompt`),N(`pwa_install_accepted`),o(!0)):(M.info(`[PWA] User dismissed the install prompt`),N(`pwa_install_dismissed`))}).catch(()=>{}).finally(()=>{i.current=!1,r(!1),t(null)})}else M.info(`[PWA] Install prompt triggered (deferredPrompt is not available on this device/browser)`),alert(`PWA installation is not supported by this browser or is restricted on this device. If you are on iOS/iPadOS, please open this site in Safari and select "Add to Home Screen" from the Share menu.`),i.current=!1,r(!1)}},isAvailable:!!e||s,isInstalled:a,isInstalling:n}}();O.useEffect(()=>{N(`page_view`,{page_path:r.pathname,stored_configs_count:R().configs.length})},[r.pathname]);let l=O.useRef(!1),[u,d]=O.useState(e),{currentConflict:f,processInjectionsWithConflictResolution:p,handleConflictResolution:m,handleConflictCancel:h}=ep({setInjectionInput:xf,setConfigInput:fp,generateNow:G,getCurrentInjections:()=>X()??[],onComplete:async(e,t)=>{let n=lo(t);if(!n.ok)throw n.error.cause},setError:I}),[g,_]=O.useState(null),v=(e,t)=>{let n=et,r=at(`github:ceoloide/ergogen#5aaf354d00d451304b96498403d7d935598c1935`),i=!0,a,o,s;if(e){let t=ot(n),r=ot(e);t&&r&&!st(t,r)&&(i=!1,a={current:n,shared:e})}if(t){if(lt(t)&&t!==r){i=!1;let e=it(t);s={shared:t,url:e.url,label:e.label}}let e=ct(r)||fo(),n=ct(t);if(e&&n){let t=ot(e),r=ot(n);t&&r&&!st(t,r)&&(i=!1,o={current:e,shared:n})}}return{isCompatible:i,guiWarning:a,ergogenWarning:o,customErgogenWarning:s}},b=O.useCallback((e,t)=>{t!==void 0&&t.length>0?p(t,e).catch(e=>{P(e instanceof Error?e:String(e),!1,`share_link`),I(`Failed to process injections: ${e instanceof Error?e.message:`Unknown error`}`)}):(fp(e),G(e,X(),{pointsonly:!1}).catch(U(I,`Failed to generate`)))},[p]),x=()=>{g&&(N(`shared_config_accepted`,{has_injections:!!(g.injections&&g.injections.length>0),injections_count:g.injections?.length||0}),b(g.config,g.injections),_(null))},S=()=>{g&&N(`shared_config_declined`,{has_injections:!!(g.injections&&g.injections.length>0),injections_count:g.injections?.length||0}),_(null)};O.useEffect(()=>{if(!t||l.current)return;l.current=!0,d(!1);let e=v(t.guiVersion,t.ergogenVersion);e.isCompatible?b(t.config,t.injections):_({config:t.config,injections:t.injections,report:e})},[t,b]),O.useEffect(()=>{let e=()=>{let e=eh();if(e){if(e.success){let t=e.config,n=v(t.guiVersion,t.ergogenVersion);n.isCompatible?b(t.config,t.injections):_({config:t.config,injections:t.injections,report:n}),window.history.replaceState(null,``,window.location.pathname+window.location.search)}else f8(e.message),I(e.message),window.history.replaceState(null,``,window.location.pathname+window.location.search)}};return window.addEventListener(`hashchange`,e),()=>{window.removeEventListener(`hashchange`,e)}},[b]);let C=u||g!==null||f!==null;return A.jsxs(A.Fragment,{children:[g&&A.jsx(tg,{report:g.report,onAccept:x,onCancel:S,"data-testid":`share-compatibility-dialog`}),f&&A.jsx(vp,{injectionName:f.name,injectionType:f.type,onResolve:(e,t)=>{m(e,t).catch(h8)},onCancel:h,"data-testid":`conflict-dialog`}),A.jsx(_8,{}),A.jsx(_4,{onUpdate:a}),A.jsx(x4,{visible:cl(Ts),"data-testid":`loading-bar`}),A.jsx(i3,{}),A.jsx(v8,{}),A.jsx(y8,{children:A.jsxs(s,{children:[A.jsx(y,{path:`/`,element:n?A.jsx(b0,{pwaState:o}):C?null:A.jsx(i,{to:{pathname:`/new`,search:r.search},replace:!0})}),A.jsx(y,{path:`/new`,element:A.jsx(f2,{})}),A.jsx(y,{path:`*`,element:A.jsx(i,{to:`/`,replace:!0})})]})})]})},h8=U(I,`Failed to resolve the library conflict`),g8=({shareLinkError:e})=>{let{currentConflict:t,handleConflictResolution:n,handleConflictCancel:r}=S6(e);return t?A.jsx(vp,{injectionName:t.name,injectionType:t.type,onResolve:(e,t)=>{n(e,t).catch(h8)},onCancel:r,"data-testid":`conflict-resolution-dialog`}):null},_8=()=>{let e=tp(),t=z(e=>e.configs),n=z(e=>e.activeConfigId),r=z(e=>e.isPreview),i=hm(e=>e.isBulkDownloadOpen),[a]=Y(`debug`),[o]=Y(`stlPreview`),[s]=Y(`autorouting`),[c]=Y(`autoroutingSettings`),l=wd(e=>e.routedPcbs);return i?A.jsx(l8,{isOpen:!0,configs:t,injections:e,debug:a,stlPreview:o,autorouting:s,isPreview:r,activeConfigId:n??void 0,routedPcbs:l,autoroutingSettings:c,onClose:()=>Q({isBulkDownloadOpen:!1}),"data-testid":`bulk-download-dialog`}):null},v8=()=>A.jsx(g6,{isOpen:hm(e=>e.showSideNav),onClose:()=>Q({showSideNav:!1}),"data-testid":`side-navigation`}),y8=n.div`
   flex-grow: 1;
   display: flex;
   flex-direction: column;
@@ -4679,4 +4679,4 @@ outlines:
       padding-left: 0 !important;
     }
   }
-`;t.config({paths:{vs:b_(`monaco/vs`)}}),t.init().then(e=>{x8(e);let t=document.getElementById(`root`);te.createRoot(t).render(A.jsx(O.StrictMode,{children:A.jsx(l,{basename:`/`,children:A.jsxs(S8,{children:[A.jsx(C8,{}),A.jsx(p8,{})]})})}))}).catch(e=>{P(e instanceof Error?e:String(e),!0,`unhandled_rejection`)});export{j as i,tt as n,M as r,P as t};
+`;t.config({paths:{vs:s1(`monaco/vs`)}}),t.init().then(e=>{x8(e);let t=document.getElementById(`root`);te.createRoot(t).render(A.jsx(O.StrictMode,{children:A.jsx(l,{basename:`/`,children:A.jsxs(S8,{children:[A.jsx(C8,{}),A.jsx(p8,{})]})})}))}).catch(e=>{P(e instanceof Error?e:String(e),!0,`unhandled_rejection`)});export{j as i,tt as n,M as r,P as t};
