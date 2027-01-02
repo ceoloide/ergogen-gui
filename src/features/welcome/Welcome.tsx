@@ -1,34 +1,35 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { pruneConfigBackups, useConfigs } from '../features/configurations';
-import { generateNow, setGenerating } from '../features/generation';
+import { pruneConfigBackups, useConfigs } from '../configurations';
+import { generateNow, setGenerating } from '../generation';
 import {
   getInjections,
   setInjections,
   ConflictResolutionDialog,
   useInjectionConflictResolution,
-} from '../features/injections';
-import { dismiss, showError } from '../notifications/notificationStore';
-import { ConfigOption } from '../examples';
+} from '../injections';
+import { dismiss, showError } from '../../notifications/notificationStore';
+import { ConfigOption } from '../../examples';
 import {
   startingConfiguration,
   supportedExampleOptions,
-} from '../examples/supported';
-import { installedEngineVersion } from '../utils/engineRequirements';
+} from '../../examples/supported';
+import { installedEngineVersion } from '../../utils/engineRequirements';
 import {
   fetchConfigFromUrl,
   GitInjection,
   RepositoryProvider,
   repositoryUrl,
-} from '../features/repository';
-import { ConflictResolutionStrategy } from '../utils/injections';
+} from '../repository';
+import { ConflictResolutionStrategy } from '../../utils/injections';
+import { loadLocalFile, mapSeparateToInjectionsArray } from '../local-files';
+import Button from '../../atoms/Button';
 import {
-  loadLocalFile,
-  mapSeparateToInjectionsArray,
-} from '../features/local-files';
-import Button from '../atoms/Button';
-import { trackError, trackEvent, classifyFileType } from '../utils/analytics';
-import { reportRejection } from '../utils/reportRejection';
+  trackError,
+  trackEvent,
+  classifyFileType,
+} from '../../utils/analytics';
+import { reportRejection } from '../../utils/reportRejection';
 import WelcomeConfigurationCards from './WelcomeConfigurationCards';
 import WelcomeRepositoryOption from './WelcomeRepositoryOption';
 import {

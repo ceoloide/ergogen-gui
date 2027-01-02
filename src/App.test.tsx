@@ -35,7 +35,7 @@ vi.mock('./Ergogen', () => {
 });
 
 // Mock Welcome component
-vi.mock('./pages/Welcome', () => {
+vi.mock('./features/welcome/Welcome', () => {
   const MockWelcome = () => <div data-testid="mock-welcome" />;
   MockWelcome.displayName = 'MockWelcome';
   return {

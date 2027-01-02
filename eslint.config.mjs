@@ -29,11 +29,11 @@ const LAYER_ORDER = [
   'features/repository',
   'features/downloads',
   'features/editor',
+  'features/welcome',
   'hooks',
   'atoms',
   'molecules',
   'organisms',
-  'pages',
 ];
 
 // Imports between folders that have moved to src/features and files that have
@@ -79,6 +79,12 @@ const LAYER_EXCEPTIONS = [
     'src/features/editor/ConfigEditor.browser.test.tsx',
     'src/hooks/workspaceActions.ts',
   ],
+  ...[
+    ['Welcome.styles.ts', 'src/atoms/Button.tsx'],
+    ['Welcome.tsx', 'src/atoms/Button.tsx'],
+    ['WelcomeRepositoryOption.tsx', 'src/atoms/GithubIcon.tsx'],
+    ['Welcome.test.tsx', 'src/hooks/workspaceActions.ts'],
+  ].map(([file, imports]) => [`src/features/welcome/${file}`, imports]),
 ].map(([file, imports]) => ({ file, imports, expires: '2027-03-31' }));
 
 // src/ moves into these folders one feature at a time. Until the last move,
