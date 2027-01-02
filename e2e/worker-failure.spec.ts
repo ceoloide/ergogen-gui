@@ -1,6 +1,6 @@
 import { test, expect } from './fixtures';
 import EmptyYAML from '../src/examples/empty_yaml';
-import { CONFIG_LOCAL_STORAGE_KEY } from '../src/storage/keys';
+import { CONFIG_LOCAL_STORAGE_KEY } from '../src/shared/storage/keys';
 
 // An Ergogen worker script that failed to load left the app generating
 // forever, and Generate did nothing until a reload (#414).

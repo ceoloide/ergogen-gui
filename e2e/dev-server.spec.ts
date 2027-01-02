@@ -1,4 +1,4 @@
-import { CONFIG_LOCAL_STORAGE_KEY } from '../src/storage/keys';
+import { CONFIG_LOCAL_STORAGE_KEY } from '../src/shared/storage/keys';
 import { test, expect } from './fixtures';
 
 // `pnpm dev` serves the engine from CommonJS sources that Vite converts only

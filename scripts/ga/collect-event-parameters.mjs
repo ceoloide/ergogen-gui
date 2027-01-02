@@ -40,7 +40,7 @@ const FORWARDING_CALLS = {
  * only in the listed file and events.
  */
 const INTERFACE_PAYLOADS = {
-  'src/hooks/useAppLifecycle.ts: reportedSettings': {
+  'src/app/useAppLifecycle.ts: reportedSettings': {
     events: ['settings_loaded', 'setting_changed'],
     interfaceName: 'AppSettings',
     // Destructured out before sending, see useAppLifecycle.ts.

@@ -907,8 +907,8 @@ describe('pnpm verify', () => {
   it('builds only the base with the version that this checkout shows', async () => {
     // Arrange: a change to the web app, which raises the version that this
     // checkout shows above that of the base
-    mkdirSync(join(root, 'src'));
-    writeFileSync(join(root, 'src', 'App.tsx'), '');
+    mkdirSync(join(root, 'src/app'), { recursive: true });
+    writeFileSync(join(root, 'src/app/App.tsx'), '');
     commitAll(root, 'change the web app');
 
     // Act

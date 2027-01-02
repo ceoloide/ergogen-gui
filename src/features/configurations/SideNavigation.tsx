@@ -1,15 +1,15 @@
 import React, { useEffect, useState, useRef, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { GUI_VERSION } from '../../utils/guiVersion';
-import { getErgogenVersionInfo } from '../../utils/version';
-import { DevChip } from '../../atoms/DevChip';
-import DiscordIcon from '../../atoms/DiscordIcon';
-import { GithubVersionButton } from '../../molecules/GithubVersionButton';
+import { GUI_VERSION } from '../../shared/platform/guiVersion';
+import { getErgogenVersionInfo } from '../../shared/platform/version';
+import { DevChip } from '../../shared/ui/DevChip';
+import DiscordIcon from '../../shared/ui/DiscordIcon';
+import { GithubVersionButton } from '../../shared/ui/GithubVersionButton';
 import { renameConfig } from './configsStore';
 import { useConfigs } from './useConfigs';
-import { setPanels } from '../../panels/panelStore';
-import { trackEvent } from '../../utils/analytics';
-import { startTimer } from '../../utils/timers';
+import { setPanels } from '../../shared/panels/panelStore';
+import { trackEvent } from '../../shared/analytics/analytics';
+import { startTimer } from '../../shared/platform/timers';
 import {
   ActionBar,
   ActionIconBtn,

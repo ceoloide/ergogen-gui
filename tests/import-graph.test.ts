@@ -267,8 +267,8 @@ describe('findLoadedLazyModules', () => {
     );
     const transitive = graphOf(
       {
-        [appEntry]: "import './App';",
-        'src/App.tsx': `import './atoms/Toolbar';\n${lazy}`,
+        [appEntry]: "import './Shell';",
+        'src/Shell.tsx': `import './atoms/Toolbar';\n${lazy}`,
         'src/atoms/Toolbar.tsx': "export * from './Preview';",
       },
       [preview]
@@ -278,7 +278,7 @@ describe('findLoadedLazyModules', () => {
       `${appEntry} -> ${preview}`,
     ]);
     expect(findLoadedLazyModules(transitive)).toEqual([
-      `${appEntry} -> src/App.tsx -> src/atoms/Toolbar.tsx -> ${preview}`,
+      `${appEntry} -> src/Shell.tsx -> src/atoms/Toolbar.tsx -> ${preview}`,
     ]);
   });
 

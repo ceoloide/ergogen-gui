@@ -6,8 +6,8 @@ import { describe, expect, it } from 'vitest';
 import {
   diagnosticCatalog,
   type DiagnosticCode,
-} from '../src/diagnostics/catalog';
-import { diagnosticAnchor } from '../src/diagnostics/diagnostic';
+} from '../src/shared/diagnostics/catalog';
+import { diagnosticAnchor } from '../src/shared/diagnostics/diagnostic';
 import { headingsOf } from './markdown';
 
 /**

@@ -3,11 +3,11 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import styled, { createGlobalStyle } from 'styled-components';
 import { loader, type Monaco } from '@monaco-editor/react';
-import App from './App';
-import { assetUrl, BASE_PATH } from './utils/assetUrl';
+import App from './app/App';
+import { assetUrl, BASE_PATH } from './shared/platform/assetUrl';
 import { defineErgogenTheme } from './features/editor';
-import { initAnalytics, trackError } from './utils/analytics';
-import { theme } from './theme/theme';
+import { initAnalytics, trackError } from './shared/analytics/analytics';
+import { theme } from './shared/theme/theme';
 
 // Initialize Google Analytics stub/consent synchronously before React renders
 // so initial route effects never miss the first page_view hit.

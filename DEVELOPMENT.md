@@ -168,9 +168,9 @@ computes twelve of the counts that `pnpm metrics` prints, with the same code. In
 the `.ts` and `.tsx` files of `src/` that are not tests, it counts files over
 600 lines outside `src/examples`, `useEffect(` calls, `setTimeout(` and
 `setInterval(` calls and calls of the [timer helpers](#timers) outside
-`src/utils/timers.ts`, `localStorage.` uses, `console` calls outside
-`src/utils/logger.ts`, `eslint-disable` comments, `as unknown as` casts,
-`data-testid` attributes, and hex colors outside `src/theme` and
+`src/shared/platform/timers.ts`, `localStorage.` uses, `console` calls outside
+`src/shared/platform/logger.ts`, `eslint-disable` comments, `as unknown as` casts,
+`data-testid` attributes, and hex colors outside `src/shared/theme` and
 `src/examples`. In test files, it counts `ByTestId` queries in `src/` and
 `e2e/`, and `vi.mock(` calls in `src/`, `tests/`, and `scripts/`.
 It matches text, so a match inside a comment or a string counts. Each count has
@@ -414,7 +414,7 @@ build-time settings:
   files reaches an existing file and heading.
 - `tests/feature-map.test.ts` checks that the
   [feature map](.agents/skills/verify-ergogen-gui/features/README.md#feature-entry-contract)
-  names each route of `src/App.tsx` and each spec and journey in `e2e/`, that
+  names each route of `src/app/App.tsx` and each spec and journey in `e2e/`, that
   each file in `e2e/` that it names exists, and that every feature file pairs
   1:1 with a journey and follows the four-section contract.
 - `tests/agent-rules.test.ts` checks repository rules from `AGENTS.md` and
@@ -464,7 +464,7 @@ Ergogen worker in different ways
 
 `pnpm test:mutation` runs Stryker with `stryker.config.json`. Stryker changes
 `src/features/sharing/share.ts`, `src/features/downloads/zip.ts`,
-`src/utils/injections.ts`, and `src/features/generation/configAnalyzer.ts` in
+`src/shared/lib/injections.ts`, and `src/features/generation/configAnalyzer.ts` in
 small ways, one change at a time, and runs the unit tests that import the
 changed file, directly or through other modules. Stryker calls each change a
 mutant. A mutant that makes a test fail or time out is detected. A mutant that
@@ -573,7 +573,7 @@ them with `pnpm test:contract`.
 Every other test runs with every engine:
 
 - **GUI tests use the canonical engine version.** `src/setupTests.tsx` pins
-  `installedEngineVersion` in `src/utils/engineRequirements.ts` to the version
+  `installedEngineVersion` in `src/shared/platform/engineRequirements.ts` to the version
   in the `package.json` engine specifier, even inside a `^` or `~` range. If the
   specifier names no version, such as a branch or commit, GUI tests use the
   installed version. While any deployment selects an older engine, keep a
@@ -622,27 +622,36 @@ footprint pin update, follow these steps:
 
 ## Source layout
 
-UI components follow atomic design in `src/atoms`, `src/molecules`, and
-`src/organisms`. State that several components share is in
-stores outside React, one folder for each, as described below. `src/storage`
-reads and writes `localStorage`, `src/utils` holds pure logic, and
-`src/theme/theme.ts` defines theme tokens.
-`src/notifications` holds the messages that the banners show, in a store outside
-React. Show one with `notify` from
-`src/notifications/notificationStore.ts`, and read them with `useNotifications`.
-`src/panels` holds which panels are open, also in a store outside React. Open or
-close one with `setPanels` from `src/panels/panelStore.ts`, and read one with
-`usePanels((panels) => panels.showSettings)`, so that a component renders again
-only when that panel changes.
+The code of the app is in three folders of `src`. `src/shared` holds what
+several features use, `src/features` has one folder for each feature, and
+`src/app` puts the features together in the page. State that several components
+share is in stores outside React, as described below.
+
+In `src/shared`, `ui` holds components, `theme/theme.ts` defines theme tokens,
+`storage` reads and writes `localStorage`, `platform` wraps the browser, the
+build, and the engine version, `analytics` reports events and errors, `types`
+holds shared types, and `lib` holds pure logic, which uses neither the DOM nor
+React and imports no other module when it runs.
+`src/shared/notifications` holds the messages that the banners show, in a store
+outside React. Show one with `notify` from
+`src/shared/notifications/notificationStore.ts`, and read them with
+`useNotifications`.
+`src/shared/panels` holds which panels are open, also in a store outside React.
+Open or close one with `setPanels` from `src/shared/panels/panelStore.ts`, and
+read one with `usePanels((panels) => panels.showSettings)`, so that a component
+renders again only when that panel changes.
+`src/shared/diagnostics` gives each error that the app reports a code. The
+[diagnostics page](docs/diagnostics.md) lists the codes and how to add one.
+
 `src/features/settings` holds the settings of the user, in a store outside React
 that `ergogen:settings` keeps, and `GenOption`, the switch for one of them.
 `src/features/settings/settingsRegistry.ts` defines each setting in one entry,
 with its default and the check of a stored value. Read and change one with
 `const [debug, setDebug] = useSetting('debug')`, or outside a component with
 `getSetting` and `setSetting`, all from `src/features/settings`. Change
-`autorouting` only with `setAutorouting` from `src/hooks/workspaceActions.ts`,
+`autorouting` only with `setAutorouting` from `src/app/workspaceActions.ts`,
 which also stops the router. To report a new setting to analytics, add it to
-`AppSettings` in `src/hooks/useAppLifecycle.ts`.
+`AppSettings` in `src/app/useAppLifecycle.ts`.
 `src/features/configurations` holds the saved configurations and the document in
 the editor, which can be a shared preview, in a store outside React that
 `ergogen:multi-config` keeps, and `SideNavigation`, the list of saved
@@ -652,7 +661,7 @@ reducer with every transition, and
 result. Read a part of the state with `useConfigs(({ configs }) => configs)`, or
 outside a render with `getConfigs()`, both from `src/features/configurations`.
 `getConfigs()` is up to date as soon as an action returns. A component changes
-the state with the functions of `src/hooks/workspaceActions.ts`, such as
+the state with the functions of `src/app/workspaceActions.ts`, such as
 `selectConfig`, which also clear the outputs and keep the routed boards.
 `ConfigEditor`, `Injections`, `SideNavigation`, and `Welcome` get these
 functions as props. Only `renameConfig` and `updateRealtimeConfigInput`, which
@@ -675,42 +684,27 @@ A component generates with `generateNow` from the store.
 messages. Read a part of the state with
 `useRouting(({ routedPcbs }) => routedPcbs)`, or outside a render with
 `getRouting()`, and change it with `startAutoroute`, `cancelAutoroute`, and
-`deleteRoutedPcb`. `src/hooks/workspaceActions.ts` does what also changes other
+`deleteRoutedPcb`. `src/app/workspaceActions.ts` does what also changes other
 folders: it resets the routing when the outputs are cleared or **Autorouting**
 is turned off, and saves or deletes the stored boards with their configuration.
-`src/hooks` holds what connects these stores.
-`src/features/injections/injectionStore.ts` holds the injections, and
-`src/hooks/useAppLifecycle.ts` runs what lives as long as the app: the workers,
-the autorouter, the settings analytics, and the load of a repository in the page
-address. `src/App.tsx` calls it once, beside the page.
-`src/diagnostics` gives each error that the app reports a code. The
-[diagnostics page](docs/diagnostics.md) lists the codes and how to add one.
+`src/features/injections/injectionStore.ts` holds the injections.
 
-The code moves from these folders into feature folders, one feature at a time.
-`src/features/settings` and `src/features/sharing` are the first. Two more
-folders of `src` follow with later moves: `shared` for what several features
-use, and `app` for what puts the features together.
-`scripts/codemods/layout.mts` gives the new path of each file and the order of
-the features, and `node scripts/codemods/move-feature.mts <feature>` moves one.
+`src/app/useAppLifecycle.ts` runs what lives as long as the app: the workers,
+the autorouter, the settings analytics, and the load of a repository in the page
+address. `src/app/App.tsx` calls it once, beside the page.
+
 Production code outside a feature imports it only through its entry, such as
 `src/features/sharing/index.ts`, which names each export that other code uses. A
 test may import any file of a feature.
 
-ESLint enforces the layer order `types`, `theme`, `diagnostics`, `storage`,
-`utils`, `notifications`, `features/settings`, `panels`,
-`features/configurations`, `features/injections`, `features/generation`,
-`features/autorouting`, `features/preview`, `features/offline`,
-`features/local-files`, `features/repository`, `features/downloads`,
-`features/editor`, `features/welcome`, `hooks`, `atoms`, `molecules`, and
-`organisms`.
-`import/no-restricted-paths` checks that a folder in `src` imports only from the
-folders before it. When code in two layers needs the same thing, move it to the
-earlier layer, such as a shared type to `src/types`. `LAYER_EXCEPTIONS` in
-`eslint.config.mjs` lists each import that still breaks the order, with one
-file, one import, and an expiry date. After that date, the import fails lint.
-The same rule keeps the order `shared`, `features`, and `app`. It does not check
-the order of the features or the import through an entry, which the codemod takes
-care of.
+ESLint enforces the order `src/shared`, `src/features`, and `src/app`.
+`import/no-restricted-paths` checks that each folder imports only from the
+folders before it. When code in two folders needs the same thing, move it to the
+earlier folder, such as a shared type to `src/shared/types`. `eslint.config.mjs`
+names the few tests that may import from a later folder. The rule checks neither
+the import through an entry nor the order of the features, which is in
+`scripts/codemods/layout.mts`. To check that order, run
+`node scripts/codemods/move-feature.mts --check <feature>`.
 `import/no-cycle` rejects import cycles in `src`. It skips `import type`
 declarations, because the build removes them.
 
@@ -719,16 +713,16 @@ Three more rules for `src` read types from the project of `tsconfig.json`:
 `switch-exhaustiveness-check` of `@typescript-eslint`. An event handler or an
 effect that starts asynchronous work must handle its failure. Await the work
 where an error is already caught, or add `.catch(reportRejection(...))` from
-`src/utils/reportRejection.ts`, which shows the error to the user and reports
+`src/shared/analytics/reportRejection.ts`, which shows the error to the user and reports
 it.
 
 Build the URL of a file that the app serves, such as `ergogen.png`, with
-`assetUrl` from `src/utils/assetUrl.ts`, so that it also works below a base
+`assetUrl` from `src/shared/platform/assetUrl.ts`, so that it also works below a base
 path. ESLint rejects `BASE_URL` in other production code. Show the logo with
-`src/atoms/Logo.tsx`.
+`src/shared/ui/Logo.tsx`.
 
 Download a file with `downloadBlob(blob, filename)` from
-`src/utils/download.ts`. For a link that stays on the page, get its URL from
+`src/shared/platform/download.ts`. For a link that stays on the page, get its URL from
 `useObjectUrl(blob)` in the same file. Both revoke the URL that they create.
 ESLint rejects `createObjectURL` in other production code.
 
@@ -756,9 +750,9 @@ can fire after the component is gone. Use the first of these that fits:
 4. Use a native event, such as `transitionend`, `visibilitychange`, or the
    message of a worker.
 5. Pass `AbortSignal.timeout(ms)` to stop waiting for a request.
-6. Use `src/utils/timers.ts` when only the time itself marks the moment.
+6. Use `src/shared/platform/timers.ts` when only the time itself marks the moment.
 
-`src/utils/timers.ts` has three helpers:
+`src/shared/platform/timers.ts` has three helpers:
 
 - `openFilePicker(input)` opens the picker of a file input at once, with no
   timer, because the browser allows it only during an action of the user.
@@ -775,7 +769,7 @@ reason in the pull request.
 
 ### Logs
 
-Print with `logger` from `src/utils/logger.ts`, the only module of the page and
+Print with `logger` from `src/shared/platform/logger.ts`, the only module of the page and
 its workers that calls `console`:
 
 - `logger.error` and `logger.warn` always print. Use them for a failure, and for
@@ -902,7 +896,7 @@ the experimental setting **Autorouting** on.
   seconds past the router's time limit. Each failure has one reason from a
   fixed list, such as `parse_error` or `timeout`, and only that reason may go
   to analytics.
-- `src/utils/jlcpcbRules.ts` holds the autorouting settings, in millimetres,
+- `src/shared/lib/jlcpcbRules.ts` holds the autorouting settings, in millimetres,
   with JLCPCB's two-layer rules as defaults, and turns them into the router's
   rule options in micrometres. The app never reads or writes `.kicad_dru`
   files.
@@ -1023,7 +1017,7 @@ share links with these rules:
   limits in `src/features/local-files/ergogenBundleLoader.ts`.
 - **SVG outlines.** An `.svg` outline from a repository, an archive, or an
   upload is stored as the text of its file. `isSvgOutline` in
-  `src/utils/svgOutline.ts` tells it from JavaScript by its first character,
+  `src/shared/lib/svgOutline.ts` tells it from JavaScript by its first character,
   `<`, so the mark survives a reload, a share link, and the conflict dialog.
   The generation worker loads it with `svg.outline(svg.extract(text, name))`
   of the engine, as the engine loads `outlines/<name>.svg` of a bundle, and an
@@ -1032,7 +1026,7 @@ share links with these rules:
   the reason of the engine. A configuration that uses it fails with that
   reason.
 - **Name conflicts.** Repositories, archives, and share links all merge through
-  `src/utils/injections.ts`. On a name conflict, you choose to skip, overwrite,
+  `src/shared/lib/injections.ts`. On a name conflict, you choose to skip, overwrite,
   or keep both as `name_1`, and you can apply that choice to all remaining
   conflicts.
 
@@ -1055,7 +1049,7 @@ payload.
 
 ## Feature flags
 
-`src/utils/featureFlags.ts` gates custom templates and custom outlines, which
+`src/shared/platform/featureFlags.ts` gates custom templates and custom outlines, which
 require Ergogen 4.3.0 or later. It uses the first match among these sources:
 
 1. URL parameters `?ff_templates=` and `?ff_outlines=` set to literal `true` or
@@ -1064,7 +1058,7 @@ require Ergogen 4.3.0 or later. It uses the first match among these sources:
 3. Engine support, which is on when the installed engine version is at least the
    feature's minimum version.
 
-`src/utils/engineRequirements.ts` is the single registry for the engine version
+`src/shared/platform/engineRequirements.ts` is the single registry for the engine version
 and each feature's minimum version. Feature and example checks read
 `installedEngineVersion`, the installed package version. `VITE_ERGOGEN_VERSION`
 changes only the displayed identity. Share-link compatibility compares against
@@ -1083,9 +1077,9 @@ the main thread before generation, and during bulk export in
 Follow these steps to gate UI for a feature from a newer engine:
 
 1. Add the feature and its minimum version to `ENGINE_FEATURES` in
-   `src/utils/engineRequirements.ts`.
+   `src/shared/platform/engineRequirements.ts`.
 2. Add its build-variable override to `featureEnvOverrides` in
-   `src/utils/featureFlags.ts`. TypeScript rejects any feature that lacks an
+   `src/shared/platform/featureFlags.ts`. TypeScript rejects any feature that lacks an
    override entry.
 3. Expose the build variable in `vite.config.mts`.
 4. Gate the UI with `isFeatureEnabled`.
@@ -1112,8 +1106,8 @@ skips the configuration that the load-time generation targets, whose results
 set its preview. It keeps each preview under its own configuration, also when a
 shared preview or no configuration is open by then.
 
-Only `src/storage` uses `localStorage`, and ESLint rejects it in other
-production code. `src/storage/keys.ts` names each key. Browsers of existing
+Only `src/shared/storage` uses `localStorage`, and ESLint rejects it in other
+production code. `src/shared/storage/keys.ts` names each key. Browsers of existing
 users hold data under these names, so keep the names and the stored formats. A
 function there never throws or reports an error. It returns a `StorageError`
 that says whether the browser refused the call or the stored text is corrupted,
@@ -1874,12 +1868,12 @@ follows:
 
 ## Analytics and privacy
 
-`src/utils/analytics.ts` manages analytics consent and transport.
+`src/shared/analytics/analytics.ts` manages analytics consent and transport.
 `src/index.tsx` calls `initAnalytics()` before rendering, and the settings
 switch calls it again when toggled. Analytics follow these rules:
 
 - **No tag ID disables analytics.** Without `VITE_GTAG_ID`, the app never loads
-  the analytics script, and minification removes the loader. `src/ErgogenSettings.tsx`
+  the analytics script, and minification removes the loader. `src/app/ErgogenSettings.tsx`
   then shows **Send Usage Metrics** off and disabled with an explanation,
   regardless of stored consent.
 - **Consent resolution.** The app uses the first match among these sources:
@@ -1919,7 +1913,7 @@ switch calls it again when toggled. Analytics follow these rules:
   the text of an error message. An error is sent by its code, kind, location,
   and stack frames, as
   [Analytics parameters in the diagnostics page](docs/diagnostics.md#analytics-parameters)
-  lists. `src/analyticsPrivacy.test.tsx` records every gtag call of a session
+  lists. `src/app/analyticsPrivacy.test.tsx` records every gtag call of a session
   whose names and error messages hold a marker, and fails when a call holds the
   marker. The [analytics journey](.agents/skills/verify-ergogen-gui/features/analytics.md)
   checks `page_referrer` in the browser.

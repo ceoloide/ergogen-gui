@@ -12,18 +12,18 @@ import {
   dismiss,
   getNotifications,
   resetNotifications,
-} from '../../notifications/notificationStore';
+} from '../../shared/notifications/notificationStore';
 import {
   getSetting,
   resetSettings,
   setSetting,
 } from '../settings/settingsStore';
-import * as analytics from '../../utils/analytics';
+import * as analytics from '../../shared/analytics/analytics';
 import type { RoutedEntry } from './autorouting';
 import {
   DEFAULT_AUTOROUTING_SETTINGS,
   serializeAutoroutingSettings,
-} from '../../utils/jlcpcbRules';
+} from '../../shared/lib/jlcpcbRules';
 import * as routedStorage from './routedStorage';
 import { AutorouteFailure } from './autorouter';
 import {

@@ -95,7 +95,7 @@ const findMapGaps = ({
   exists: (path: string) => boolean;
 }): string[] => {
   const gaps: string[] = [];
-  if (routes.length === 0) gaps.push('read no route from src/App.tsx');
+  if (routes.length === 0) gaps.push('read no route from src/app/App.tsx');
   if (specs.length === 0) gaps.push('read no spec from e2e/');
   if (entries.length === 0) gaps.push(`read no entry from ${mapDir}/`);
   const named = new Set(
@@ -103,7 +103,7 @@ const findMapGaps = ({
   );
   for (const route of routes) {
     if (!named.has(route))
-      gaps.push(`the route ${route} of src/App.tsx has no entry`);
+      gaps.push(`the route ${route} of src/app/App.tsx has no entry`);
   }
   for (const spec of specs) {
     if (!named.has(spec)) gaps.push(`${spec} has no entry`);
@@ -228,7 +228,7 @@ describe('findMapGaps', () => {
     });
 
     expect(gaps).toEqual([
-      'the route /settings of src/App.tsx has no entry',
+      'the route /settings of src/app/App.tsx has no entry',
       'e2e/share.spec.ts has no entry',
       'routing.md:3 names e2e/gone.spec.ts, which does not exist',
     ]);
@@ -243,7 +243,7 @@ describe('findMapGaps', () => {
     });
 
     expect(gaps).toEqual([
-      'read no route from src/App.tsx',
+      'read no route from src/app/App.tsx',
       'read no spec from e2e/',
       `read no entry from ${mapDir}/`,
     ]);
@@ -362,10 +362,10 @@ describe('findFeatureContractProblems', () => {
 });
 
 describe('Feature map', () => {
-  it('names each route of src/App.tsx and each spec in e2e/', () => {
+  it('names each route of src/app/App.tsx and each spec in e2e/', () => {
     const routes = routesOf(
-      readFileSync(join(root, 'src/App.tsx'), 'utf8'),
-      'src/App.tsx'
+      readFileSync(join(root, 'src/app/App.tsx'), 'utf8'),
+      'src/app/App.tsx'
     );
     const specs = listedFiles('e2e').filter(isSpec);
     const entries = listedFiles(mapDir)

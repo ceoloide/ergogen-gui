@@ -2,9 +2,9 @@ import {
   compressToEncodedURIComponent,
   decompressFromEncodedURIComponent,
 } from 'lz-string';
-import { GUI_VERSION } from '../../utils/guiVersion';
-import { logger } from '../../utils/logger';
-import { getFullErgogenVersion } from '../../utils/version';
+import { GUI_VERSION } from '../../shared/platform/guiVersion';
+import { logger } from '../../shared/platform/logger';
+import { getFullErgogenVersion } from '../../shared/platform/version';
 
 /**
  * Structure for sharing keyboard configuration.

@@ -1,14 +1,14 @@
 # Diagnostics
 
 When the app reports an error, it gives the error a code from
-`src/diagnostics/catalog.ts`. The code says what failed and whether the app or
+`src/shared/diagnostics/catalog.ts`. The code says what failed and whether the app or
 the input of the user is at fault. This page lists each code and how to add one.
 Agents repair an error with the
 [diagnostics skill](../.agents/skills/ergogen-gui-diagnostics/SKILL.md).
 
 ## Console output
 
-`trackError()` in `src/utils/analytics.ts` prints one block to the console for
+`trackError()` in `src/shared/analytics/analytics.ts` prints one block to the console for
 each error that it reports, whether or not **Send Usage Metrics** is on:
 
 ```text
@@ -34,14 +34,14 @@ Agents: .agents/skills/ergogen-gui-diagnostics/SKILL.md#generation_worker_failed
 With **Send Usage Metrics** on, `trackError()` sends an `exception` event with
 these parameters:
 
-| Parameter        | Value                                                                                          |
-| ---------------- | ---------------------------------------------------------------------------------------------- |
-| `description`    | The location and the code, such as `[ergogen_worker] GENERATION_WORKER_FAILED`.                |
-| `fatal`          | Whether the error stopped a part of the app.                                                   |
-| `error_stack`    | The stack frames of an `Error`, without its name and message, cut to 100 characters.           |
-| `error_code`     | A code of the catalog, or `UNCLASSIFIED`.                                                      |
-| `error_kind`     | `app` or `config`, as [Kinds](#kinds) describes.                                               |
-| `error_location` | A name from `DiagnosticLocation` in `src/diagnostics/diagnostic.ts`, such as `ergogen_worker`. |
+| Parameter        | Value                                                                                                 |
+| ---------------- | ----------------------------------------------------------------------------------------------------- |
+| `description`    | The location and the code, such as `[ergogen_worker] GENERATION_WORKER_FAILED`.                       |
+| `fatal`          | Whether the error stopped a part of the app.                                                          |
+| `error_stack`    | The stack frames of an `Error`, without its name and message, cut to 100 characters.                  |
+| `error_code`     | A code of the catalog, or `UNCLASSIFIED`.                                                             |
+| `error_kind`     | `app` or `config`, as [Kinds](#kinds) describes.                                                      |
+| `error_location` | A name from `DiagnosticLocation` in `src/shared/diagnostics/diagnostic.ts`, such as `ergogen_worker`. |
 
 No parameter holds the message of the error. A message can repeat names and
 values from a configuration, a file, or a library, and only the console block
@@ -91,7 +91,7 @@ request that the app repeats in another way.
 
 ## Add a code
 
-1. Add an entry to `diagnosticCatalog` in `src/diagnostics/catalog.ts`, with the
+1. Add an entry to `diagnosticCatalog` in `src/shared/diagnostics/catalog.ts`, with the
    code in capital letters and underscores, its `kind`, a `message` without user
    data, and a `fix`.
 2. Add a section for the code to this page, under [Codes](#codes).

@@ -5,10 +5,10 @@ import { WorkerRequest } from './ergogen.worker.types';
 import {
   ENGINE_FEATURES,
   installedEngineVersion,
-} from '../../utils/engineRequirements';
+} from '../../shared/platform/engineRequirements';
 import { createInjectionModule, loadOutline } from './injectionEvaluator';
-import { isValidInjection } from '../../utils/injections';
-import { logger } from '../../utils/logger';
+import { isValidInjection } from '../../shared/lib/injections';
+import { logger } from '../../shared/platform/logger';
 
 logger.info('<-> Ergogen worker module starting...');
 

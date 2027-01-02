@@ -1,15 +1,15 @@
 import {
   LEGACY_CONSENT_STORAGE_KEY,
   LEGACY_SETTING_KEY_PREFIX,
-} from '../../storage/keys';
+} from '../../shared/storage/keys';
 import {
   getSendUsageMetricsEnabled,
   setSendUsageMetricsEnabled,
-} from '../../utils/analytics';
+} from '../../shared/analytics/analytics';
 import {
   DEFAULT_AUTOROUTING_SETTINGS,
   sanitizeAutoroutingSettings,
-} from '../../utils/jlcpcbRules';
+} from '../../shared/lib/jlcpcbRules';
 
 /** How the app checks and keeps one setting. */
 type Setting<T> = {
@@ -47,9 +47,9 @@ const registry = {
   autoGen3D: legacySwitch('autoGen3D', true),
   kicanvasPreview: legacySwitch('kicanvasPreview', true),
   stlPreview: legacySwitch('stlPreview', true),
-  /** Change it with `setAutorouting` of src/hooks, which also stops the router. */
+  /** Change it with `setAutorouting` of src/app, which also stops the router. */
   autorouting: legacySwitch('autorouting', false),
-  /** Consent, whose stored places and default src/utils/analytics.ts resolves. */
+  /** Consent, whose stored places and default src/shared/analytics resolves. */
   sendUsageMetrics: {
     read: () => getSendUsageMetricsEnabled(),
     write: (enabled: boolean) => setSendUsageMetricsEnabled(enabled),

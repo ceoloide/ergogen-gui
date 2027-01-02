@@ -7,7 +7,7 @@ import Tiny20 from '../../src/examples/tiny20';
 import { mapSeparateToInjectionsArray } from '../../src/features/local-files/ergogenBundleLoader';
 import { fetchConfigFromUrl } from '../../src/features/repository/github';
 import '../../src/features/repository/forgejo';
-import { newOutlineCode } from '../../src/utils/svgOutline';
+import { newOutlineCode } from '../../src/shared/lib/svgOutline';
 import type { WorkerResponse } from '../../src/features/generation/ergogen.worker.types';
 import { serveRepositories } from '../fakeRepositories';
 import { generate } from './corpus/inProcessWorker';

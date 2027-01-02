@@ -1,8 +1,8 @@
-import { isFeatureEnabled } from '../../utils/featureFlags';
+import { isFeatureEnabled } from '../../shared/platform/featureFlags';
 import { NotFoundError, RateLimitError } from './gitErrors';
 import type { GitInjection } from './gitProviderTypes';
 import type { GitRepositoryReader } from './gitRepositoryReader';
-import { logger } from '../../utils/logger';
+import { logger } from '../../shared/platform/logger';
 
 /**
  * A repository and the provider and host that serve its files.

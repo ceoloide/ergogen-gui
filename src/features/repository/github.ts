@@ -8,7 +8,7 @@ import {
   RateLimitError,
   tooManyRequestsMessage,
 } from './gitProvider';
-import { logger } from '../../utils/logger';
+import { logger } from '../../shared/platform/logger';
 
 export type { GitInjection } from './gitProvider';
 

@@ -1,11 +1,11 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures';
 import EmptyYAML from '../src/examples/empty_yaml';
-import { CONFIG_LOCAL_STORAGE_KEY } from '../src/storage/keys';
+import { CONFIG_LOCAL_STORAGE_KEY } from '../src/shared/storage/keys';
 import {
   diagnosticCatalog,
   type DiagnosticCode,
-} from '../src/diagnostics/catalog';
+} from '../src/shared/diagnostics/catalog';
 
 /** Opens the app on `config` and collects what it prints as an error. */
 const openConfig = async (page: Page, config: string) => {

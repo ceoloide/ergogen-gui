@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import { test, expect } from './fixtures';
-import { CONFIG_LOCAL_STORAGE_KEY } from '../src/storage/keys';
+import { CONFIG_LOCAL_STORAGE_KEY } from '../src/shared/storage/keys';
 
 // One flat square case, so the STL preview shows one model that the camera
 // sees as a whole.

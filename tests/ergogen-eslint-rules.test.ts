@@ -16,7 +16,10 @@ describe('custom Ergogen ESLint rules', () => {
   // project, which takes longer than the default timeout on a busy machine.
   beforeAll(async () => {
     eslint = new ESLint({ cwd: root });
-    await eslint.lintFiles(['src/utils/platform.ts', 'src/atoms/DevChip.tsx']);
+    await eslint.lintFiles([
+      'src/shared/platform/platform.ts',
+      'src/shared/ui/DevChip.tsx',
+    ]);
   }, 60_000);
 
   // A file in src/ must exist, because ESLint reads its types from the project
@@ -30,7 +33,7 @@ describe('custom Ergogen ESLint rules', () => {
     );
   };
 
-  it('rejects hardcoded hex colors outside src/theme/ and allows theme tokens', async () => {
+  it('rejects hardcoded hex colors outside src/shared/theme/ and allows theme tokens', async () => {
     const badTemplate = await lintRuleIds(
       [
         "import styled from 'styled-components';",
@@ -38,7 +41,7 @@ describe('custom Ergogen ESLint rules', () => {
         '  color: #ff00aa;',
         '`;',
       ].join('\n'),
-      'src/atoms/DevChip.tsx'
+      'src/shared/ui/DevChip.tsx'
     );
     const badInterpolation = await lintRuleIds(
       [
@@ -47,19 +50,19 @@ describe('custom Ergogen ESLint rules', () => {
         "  color: ${({ $ok }) => ($ok ? '#00ff00' : '#ff0000')};",
         '`;',
       ].join('\n'),
-      'src/atoms/DevChip.tsx'
+      'src/shared/ui/DevChip.tsx'
     );
     const badJsxProp = await lintRuleIds(
       'export const Dot = () => <circle stroke="#123456" />;\n',
-      'src/atoms/DevChip.tsx'
+      'src/shared/ui/DevChip.tsx'
     );
     const badPaletteObj = await lintRuleIds(
       "export const COLORS = { ready: { bg: '#ecfdf5' } };\n",
-      'src/atoms/DevChip.tsx'
+      'src/shared/ui/DevChip.tsx'
     );
     const goodThemeFile = await lintRuleIds(
       "export const t = { colors: { accent: '#28a745' } };\n",
-      'src/theme/theme.ts'
+      'src/shared/theme/theme.ts'
     );
     const goodConsumer = await lintRuleIds(
       [
@@ -69,7 +72,7 @@ describe('custom Ergogen ESLint rules', () => {
         '  color: ${theme.colors.text};',
         '`;',
       ].join('\n'),
-      'src/atoms/DevChip.tsx'
+      'src/shared/ui/DevChip.tsx'
     );
 
     expect(badTemplate).toContain('ergogen/no-hardcoded-hex-colors');
@@ -88,7 +91,7 @@ describe('custom Ergogen ESLint rules', () => {
         '  opacity: ${({ active }) => (active ? 1 : 0.5)};',
         '`;',
       ].join('\n'),
-      'src/atoms/DevChip.tsx'
+      'src/shared/ui/DevChip.tsx'
     );
     const badTypeAlias = await lintRuleIds(
       [
@@ -98,7 +101,7 @@ describe('custom Ergogen ESLint rules', () => {
         '  opacity: ${({ active }) => (active ? 1 : 0.5)};',
         '`;',
       ].join('\n'),
-      'src/atoms/DevChip.tsx'
+      'src/shared/ui/DevChip.tsx'
     );
     const badInterfaceAndAttrs = await lintRuleIds(
       [
@@ -108,7 +111,7 @@ describe('custom Ergogen ESLint rules', () => {
         '  opacity: ${({ active }) => (active ? 1 : 0.5)};',
         '`;',
       ].join('\n'),
-      'src/atoms/DevChip.tsx'
+      'src/shared/ui/DevChip.tsx'
     );
     const badIntersection = await lintRuleIds(
       [
@@ -117,7 +120,7 @@ describe('custom Ergogen ESLint rules', () => {
         '  opacity: ${({ $ok, active }) => ($ok && active ? 1 : 0.5)};',
         '`;',
       ].join('\n'),
-      'src/atoms/DevChip.tsx'
+      'src/shared/ui/DevChip.tsx'
     );
     const badCallForm = await lintRuleIds(
       [
@@ -126,7 +129,7 @@ describe('custom Ergogen ESLint rules', () => {
         '  opacity: active ? 1 : 0.5,',
         '}));',
       ].join('\n'),
-      'src/atoms/DevChip.tsx'
+      'src/shared/ui/DevChip.tsx'
     );
     const good = await lintRuleIds(
       [
@@ -140,7 +143,7 @@ describe('custom Ergogen ESLint rules', () => {
         '  display: block;',
         '`;',
       ].join('\n'),
-      'src/atoms/DevChip.tsx'
+      'src/shared/ui/DevChip.tsx'
     );
 
     expect(badInline).toContain('ergogen/styled-transient-props');
@@ -154,11 +157,11 @@ describe('custom Ergogen ESLint rules', () => {
   it('requires accessible labels on interactive controls in src/', async () => {
     const bad = await lintRuleIds(
       'export const Upload = () => <input type="file" />;\n',
-      'src/atoms/DevChip.tsx'
+      'src/shared/ui/DevChip.tsx'
     );
     const good = await lintRuleIds(
       'export const Upload = () => <input type="file" aria-label="Upload file" />;\n',
-      'src/atoms/DevChip.tsx'
+      'src/shared/ui/DevChip.tsx'
     );
 
     expect(bad).toContain('jsx-a11y/control-has-associated-label');
@@ -168,19 +171,19 @@ describe('custom Ergogen ESLint rules', () => {
   it('rejects CSS imports in src/ and allows styled-components', async () => {
     const bad = await lintRuleIds(
       "import './styles.css';\nexport const x = 1;\n",
-      'src/atoms/DevChip.tsx'
+      'src/shared/ui/DevChip.tsx'
     );
     const badDynamic = await lintRuleIds(
       "export const load = () => import('./styles.scss');\n",
-      'src/atoms/DevChip.tsx'
+      'src/shared/ui/DevChip.tsx'
     );
     const badReExport = await lintRuleIds(
       "export * from './styles.css';\n",
-      'src/atoms/DevChip.tsx'
+      'src/shared/ui/DevChip.tsx'
     );
     const good = await lintRuleIds(
       "import styled from 'styled-components';\nexport const Box = styled.div``;\n",
-      'src/atoms/DevChip.tsx'
+      'src/shared/ui/DevChip.tsx'
     );
 
     expect(bad).toContain('ergogen/no-css-imports');
@@ -192,15 +195,15 @@ describe('custom Ergogen ESLint rules', () => {
   it('rejects inline /* eslint ... */ and /* eslint-env ... */ rule configuration comments', async () => {
     const badRule = await lintRuleIds(
       '/* eslint no-console: "off" */\nexport const x = 1;\n',
-      'src/utils/platform.ts'
+      'src/shared/platform/platform.ts'
     );
     const badEnv = await lintRuleIds(
       '/* eslint-env browser */\nexport const x = 1;\n',
-      'src/utils/platform.ts'
+      'src/shared/platform/platform.ts'
     );
     const allowedDisable = await lintRuleIds(
       '// eslint-disable-next-line no-console\nconsole.log(1);\n',
-      'src/utils/platform.ts'
+      'src/shared/platform/platform.ts'
     );
 
     expect(badRule).toContain('ergogen/no-inline-eslint-config');
@@ -227,7 +230,10 @@ describe('custom Ergogen ESLint rules', () => {
         ? directive.replace(/ \*\/$/, `${text} */`)
         : directive + text;
     const lintBefore = (comments: string) =>
-      lintRuleIds(`${comments}\nconsole.log(1);\n`, 'src/utils/platform.ts');
+      lintRuleIds(
+        `${comments}\nconsole.log(1);\n`,
+        'src/shared/platform/platform.ts'
+      );
 
     it.each(directives)('rejects %s without a reason', async (directive) => {
       const bare = await lintBefore(directive);
@@ -274,7 +280,7 @@ describe('custom Ergogen ESLint rules', () => {
       const lintJsx = (comments: string) =>
         lintRuleIds(
           `export const Box = () => (\n  <p>\n${comments}\n    <b />\n  </p>\n);\n`,
-          'src/atoms/DevChip.tsx'
+          'src/shared/ui/DevChip.tsx'
         );
       const directive = '{/* eslint-disable-next-line react/jsx-key */}';
 
@@ -309,7 +315,7 @@ describe('custom Ergogen ESLint rules', () => {
     );
     const otherFile = await lintRuleIds(
       'export const Light = () => <div intensity={1} />;\n',
-      'src/atoms/DevChip.tsx'
+      'src/shared/ui/DevChip.tsx'
     );
 
     expect(threeProps).not.toContain('react/no-unknown-property');
@@ -324,7 +330,7 @@ describe('custom Ergogen ESLint rules', () => {
     );
     const badOnly = await lintRuleIds(
       "it.only('focused', () => {});\n",
-      'src/utils/platform.test.ts'
+      'src/shared/platform/platform.test.ts'
     );
     const badFixme = await lintRuleIds(
       "test.fixme('later', async () => {});\n",
@@ -332,7 +338,7 @@ describe('custom Ergogen ESLint rules', () => {
     );
     const badXit = await lintRuleIds(
       "xit('disabled', () => {});\n",
-      'src/utils/platform.test.ts'
+      'src/shared/platform/platform.test.ts'
     );
     const badSkipEach = await lintRuleIds(
       "it.skip.each([1])('case %i', () => {});\n",
@@ -365,7 +371,7 @@ describe('custom Ergogen ESLint rules', () => {
     expect(badDocument).toContain('no-restricted-globals');
   });
 
-  it('restricts localStorage in production code to src/storage/', async () => {
+  it('restricts localStorage in production code to src/shared/storage/', async () => {
     const wayPastStorage = [
       ["localStorage.getItem('key');", 'no-restricted-globals'],
       ["window.localStorage.setItem('key', '');", 'no-restricted-properties'],
@@ -384,7 +390,9 @@ describe('custom Ergogen ESLint rules', () => {
       .join('\n');
 
     for (const [code, rule] of wayPastStorage) {
-      expect(await lintRuleIds(code, 'src/atoms/DevChip.tsx')).toEqual([rule]);
+      expect(await lintRuleIds(code, 'src/shared/ui/DevChip.tsx')).toEqual([
+        rule,
+      ]);
     }
     const [[bare, bareRule]] = wayPastStorage;
     for (const worker of [
@@ -404,23 +412,23 @@ describe('custom Ergogen ESLint rules', () => {
       ])
     );
     for (const allowed of [
-      'src/storage/browserStorage.ts',
-      'src/utils/analytics.test.ts',
+      'src/shared/storage/browserStorage.ts',
+      'src/shared/analytics/analytics.test.ts',
     ]) {
       expect(await lintRuleIds(direct, allowed)).toEqual([]);
     }
   });
 
-  it('restricts setTimeout and setInterval in production code to src/utils/timers.ts', async () => {
+  it('restricts setTimeout and setInterval in production code to src/shared/platform/timers.ts', async () => {
     const bare = ['setTimeout(() => {}, 1);', 'setInterval(() => {}, 1);'];
     const onObject = [
       'window.setTimeout(() => {}, 1);',
       'window.setInterval(() => {}, 1);',
     ];
     const production = [
-      'src/atoms/DevChip.tsx',
-      'src/storage/browserStorage.ts',
-      'src/utils/assetUrl.ts',
+      'src/shared/ui/DevChip.tsx',
+      'src/shared/storage/browserStorage.ts',
+      'src/shared/platform/assetUrl.ts',
     ];
     const workers = [
       'src/features/generation/ergogen.worker.ts',
@@ -451,12 +459,12 @@ describe('custom Ergogen ESLint rules', () => {
     expect(
       await lintRuleIds(
         'export const { setTimeout: later } = globalThis;',
-        'src/atoms/DevChip.tsx'
+        'src/shared/ui/DevChip.tsx'
       )
     ).toEqual(['no-restricted-properties']);
     for (const allowed of [
-      'src/utils/timers.ts',
-      'src/utils/platform.test.ts',
+      'src/shared/platform/timers.ts',
+      'src/shared/platform/platform.test.ts',
     ]) {
       expect(
         await lintRuleIds([...bare, ...onObject].join('\n'), allowed)
@@ -465,19 +473,19 @@ describe('custom Ergogen ESLint rules', () => {
     expect(
       await lintRuleIds(
         "localStorage.getItem('key');\nwindow.localStorage.getItem('key');",
-        'src/utils/timers.ts'
+        'src/shared/platform/timers.ts'
       )
     ).toEqual(['no-restricted-globals', 'no-restricted-properties']);
   });
 
-  it('restricts console in production code to src/utils/logger.ts', async () => {
+  it('restricts console in production code to src/shared/platform/logger.ts', async () => {
     const levels = ['log', 'debug', 'info', 'warn', 'error'];
     const code = levels.map((level) => `console.${level}(1);`).join('\n');
 
     for (const restricted of [
-      'src/atoms/DevChip.tsx',
-      'src/storage/browserStorage.ts',
-      'src/utils/platform.ts',
+      'src/shared/ui/DevChip.tsx',
+      'src/shared/storage/browserStorage.ts',
+      'src/shared/platform/platform.ts',
       'src/features/generation/workerFactory.ts',
       'src/features/autorouting/autorouter.worker.ts',
       'src/features/generation/ergogen.worker.ts',
@@ -489,15 +497,15 @@ describe('custom Ergogen ESLint rules', () => {
       );
     }
     for (const allowed of [
-      'src/utils/logger.ts',
-      'src/utils/platform.test.ts',
+      'src/shared/platform/logger.ts',
+      'src/shared/platform/platform.test.ts',
       'scripts/probe.mjs',
     ]) {
       expect(await lintRuleIds(code, allowed)).toEqual([]);
     }
   });
 
-  it('restricts BASE_URL in production code to src/utils/assetUrl.ts', async () => {
+  it('restricts BASE_URL in production code to src/shared/platform/assetUrl.ts', async () => {
     const readsBaseUrl = [
       'export const logo = `${import.meta.env.BASE_URL}ergogen.png`;',
       "export const logo = import.meta.env.BASE_URL + 'ergogen.png';",
@@ -508,13 +516,13 @@ describe('custom Ergogen ESLint rules', () => {
     const code = defined(templateString, 'a template string');
 
     for (const read of readsBaseUrl) {
-      expect(await lintRuleIds(read, 'src/atoms/DevChip.tsx')).toEqual([
+      expect(await lintRuleIds(read, 'src/shared/ui/DevChip.tsx')).toEqual([
         'no-restricted-properties',
       ]);
     }
     for (const restricted of [
       'src/service-worker.ts',
-      'src/storage/browserStorage.ts',
+      'src/shared/storage/browserStorage.ts',
       'src/features/generation/ergogen.worker.ts',
     ]) {
       expect(await lintRuleIds(code, restricted)).toEqual([
@@ -522,27 +530,27 @@ describe('custom Ergogen ESLint rules', () => {
       ]);
     }
     for (const allowed of [
-      'src/utils/assetUrl.ts',
-      'src/utils/analytics.test.ts',
+      'src/shared/platform/assetUrl.ts',
+      'src/shared/analytics/analytics.test.ts',
     ]) {
       expect(await lintRuleIds(code, allowed)).toEqual([]);
     }
     expect(
       await lintRuleIds(
         "window.localStorage.getItem('key');",
-        'src/utils/assetUrl.ts'
+        'src/shared/platform/assetUrl.ts'
       )
     ).toEqual(['no-restricted-properties']);
 
     const [result] = await eslint.lintText(code, {
-      filePath: join(root, 'src/atoms/DevChip.tsx'),
+      filePath: join(root, 'src/shared/ui/DevChip.tsx'),
     });
     expect(defined(result, 'a lint result').messages[0]?.message).toContain(
       'assetUrl'
     );
   });
 
-  it('restricts createObjectURL in production code to src/utils/download.ts', async () => {
+  it('restricts createObjectURL in production code to src/shared/platform/download.ts', async () => {
     const createsUrl = [
       'URL.createObjectURL(new Blob([]));',
       'window.URL.createObjectURL(new Blob([]));',
@@ -552,15 +560,15 @@ describe('custom Ergogen ESLint rules', () => {
     const code = defined(direct, 'a direct call');
 
     for (const create of createsUrl) {
-      expect(await lintRuleIds(create, 'src/atoms/DevChip.tsx')).toEqual([
+      expect(await lintRuleIds(create, 'src/shared/ui/DevChip.tsx')).toEqual([
         'no-restricted-properties',
       ]);
     }
     for (const restricted of [
       'src/service-worker.ts',
-      'src/storage/browserStorage.ts',
-      'src/utils/assetUrl.ts',
-      'src/utils/timers.ts',
+      'src/shared/storage/browserStorage.ts',
+      'src/shared/platform/assetUrl.ts',
+      'src/shared/platform/timers.ts',
       'src/features/generation/ergogen.worker.ts',
     ]) {
       expect(await lintRuleIds(code, restricted)).toEqual([
@@ -568,8 +576,8 @@ describe('custom Ergogen ESLint rules', () => {
       ]);
     }
     for (const allowed of [
-      'src/utils/download.ts',
-      'src/utils/analytics.test.ts',
+      'src/shared/platform/download.ts',
+      'src/shared/analytics/analytics.test.ts',
     ]) {
       expect(await lintRuleIds(code, allowed)).toEqual([]);
     }
@@ -578,9 +586,9 @@ describe('custom Ergogen ESLint rules', () => {
       'export const base = import.meta.env.BASE_URL;',
       'window.setTimeout(() => {}, 1);',
     ]) {
-      expect(await lintRuleIds(otherName, 'src/utils/download.ts')).toEqual([
-        'no-restricted-properties',
-      ]);
+      expect(
+        await lintRuleIds(otherName, 'src/shared/platform/download.ts')
+      ).toEqual(['no-restricted-properties']);
     }
   });
 
@@ -600,7 +608,10 @@ describe('custom Ergogen ESLint rules', () => {
       autorouterType,
       'src/features/generation/ergogen.worker.ts'
     );
-    const badKicanvas = await lintRuleIds(kicanvas, 'src/atoms/DevChip.tsx');
+    const badKicanvas = await lintRuleIds(
+      kicanvas,
+      'src/shared/ui/DevChip.tsx'
+    );
     const badReExport = await lintRuleIds(
       "export * from '../public/dependencies/openjscad.js';\n",
       'tests/probe.test.ts'
@@ -624,11 +635,11 @@ describe('custom Ergogen ESLint rules', () => {
   });
 
   it('keeps src/shared below src/features, and src/features below src/app', async () => {
-    // The rule skips an import that leads to no file, and src/shared and
-    // src/app have none yet. So lint a folder that has them, with the same zones.
-    const folders = ['shared', 'features', 'app', 'utils', 'molecules'];
+    // The rule skips an import that leads to no file. So lint a folder that has
+    // a file for each import, with the same zones.
+    const folders = ['shared', 'features', 'app'];
     const config: Linter.Config = await eslint.calculateConfigForFile(
-      join(root, 'src/utils/platform.ts')
+      join(root, 'src/shared/platform/platform.ts')
     );
     const [, options] = config.rules?.['import/no-restricted-paths'] as [
       number,
@@ -673,7 +684,6 @@ describe('custom Ergogen ESLint rules', () => {
         'shared -> features',
         'shared -> app',
         'features -> app',
-        'utils -> molecules',
       ]);
     } finally {
       rmSync(copy, { recursive: true });
@@ -689,14 +699,14 @@ describe('custom Ergogen ESLint rules', () => {
       [...declarations, 'export const run = () => {', '  save();', '};'].join(
         '\n'
       ),
-      'src/utils/platform.ts'
+      'src/shared/platform/platform.ts'
     );
     const misused = await lintRuleIds(
       [
         ...declarations,
         'export const Save = () => <button onClick={save}>Save</button>;',
       ].join('\n'),
-      'src/atoms/DevChip.tsx'
+      'src/shared/ui/DevChip.tsx'
     );
     const incompleteSwitch = await lintRuleIds(
       [
@@ -708,7 +718,7 @@ describe('custom Ergogen ESLint rules', () => {
         '  }',
         '};',
       ].join('\n'),
-      'src/utils/platform.ts'
+      'src/shared/platform/platform.ts'
     );
     const handled = await lintRuleIds(
       [
@@ -717,7 +727,7 @@ describe('custom Ergogen ESLint rules', () => {
         '  save().catch(console.error);',
         '};',
       ].join('\n'),
-      'src/utils/platform.ts'
+      'src/shared/platform/platform.ts'
     );
 
     expect(floating).toContain('@typescript-eslint/no-floating-promises');
@@ -756,7 +766,7 @@ describe('custom Ergogen ESLint rules', () => {
         "import type { SetStateAction as Action } from 'react';",
         declaration,
       ].join('\n'),
-      'src/atoms/DevChip.tsx'
+      'src/shared/ui/DevChip.tsx'
     );
 
     expect(ruleIds).toContain('ergogen/no-set-state-action-types');
@@ -773,7 +783,7 @@ describe('custom Ergogen ESLint rules', () => {
         '  return { text, clear: () => set("") };',
         '};',
       ].join('\n'),
-      'src/atoms/DevChip.tsx'
+      'src/shared/ui/DevChip.tsx'
     );
 
     expect(ruleIds).not.toContain('ergogen/no-set-state-action-types');

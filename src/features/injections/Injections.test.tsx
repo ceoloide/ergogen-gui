@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { getNotifications } from '../../notifications/notificationStore';
+import { getNotifications } from '../../shared/notifications/notificationStore';
 import Injections from './Injections';
 
 describe('Injections', () => {

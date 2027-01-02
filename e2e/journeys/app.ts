@@ -9,7 +9,7 @@ export const isAnalyticsHost = (hostname: string) =>
 
 // The widest viewport, in CSS pixels, at which the app shows its phone
 // layout: the rules `@media (max-width: 639px)` of its styles and
-// `window.innerWidth <= 639` in src/Ergogen.tsx. Below it, the header hides
+// `window.innerWidth <= 639` in src/app/Ergogen.tsx. Below it, the header hides
 // New, a bar above the panes switches between the editor and the outputs,
 // and the editor of an injection covers the list of injections.
 const PHONE_LAYOUT_MAX_WIDTH = 639;

@@ -5,7 +5,7 @@
   "mutate": [
     "src/features/sharing/share.ts",
     "src/features/downloads/zip.ts",
-    "src/utils/injections.ts",
+    "src/shared/lib/injections.ts",
     "src/features/generation/configAnalyzer.ts"
   ],
   "reporters": ["clear-text", "progress", "html", "json"],

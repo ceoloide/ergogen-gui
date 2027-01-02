@@ -9,9 +9,9 @@ import {
 import {
   getNotifications,
   notify,
-} from '../../notifications/notificationStore';
+} from '../../shared/notifications/notificationStore';
 import { getSetting, setSetting } from '../settings/settingsStore';
-import * as analytics from '../../utils/analytics';
+import * as analytics from '../../shared/analytics/analytics';
 import * as workerFactory from './workerFactory';
 import * as generationAnalytics from './generationAnalytics';
 import { isConverting, isGenerating } from './generationReducer';

@@ -1,7 +1,7 @@
 import styled, { keyframes } from 'styled-components';
-import { theme } from '../../theme/theme';
-import { trackEvent } from '../../utils/analytics';
-import { downloadBlob } from '../../utils/download';
+import { theme } from '../../shared/theme/theme';
+import { trackEvent } from '../../shared/analytics/analytics';
+import { downloadBlob } from '../../shared/platform/download';
 import { Preview } from '../preview';
 import InfoPopover from './InfoPopover';
 

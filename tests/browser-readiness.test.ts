@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { ReadinessLog } from '../e2e/utils/readiness';
-import { formatDiagnostic } from '../src/diagnostics/diagnostic';
+import { formatDiagnostic } from '../src/shared/diagnostics/diagnostic';
 
 const machine = (busy: number, idle: number, load: number) => ({
   cpu: { busy, idle },

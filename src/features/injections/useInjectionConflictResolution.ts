@@ -5,9 +5,9 @@ import {
   ConflictResolutionStrategy,
   isValidInjection,
   generateUniqueInjectionName,
-} from '../../utils/injections';
-import { trackEvent } from '../../utils/analytics';
-import { logger } from '../../utils/logger';
+} from '../../shared/lib/injections';
+import { trackEvent } from '../../shared/analytics/analytics';
+import { logger } from '../../shared/platform/logger';
 
 /**
  * Callbacks for context operations that the hook needs to perform.
@@ -56,6 +56,12 @@ interface UseInjectionConflictResolutionReturn {
   /** Silently dismiss any pending conflict queue (e.g., when superseded by a newer selection) */
   clearConflicts: () => void;
 }
+
+const warnInvalidInjection = (injection: unknown) =>
+  logger.warn(
+    '[mergeInjectionArraysWithResolution] Skipping invalid injection format:',
+    injection
+  );
 
 /**
  * Custom hook for managing injection conflict resolution.
@@ -166,7 +172,8 @@ export const useInjectionConflictResolution = (
       const mergedInjections = mergeInjectionArraysWithResolution(
         validInjections,
         injectionsToUse,
-        resolutionToUse
+        resolutionToUse,
+        warnInvalidInjection
       );
 
       // All injections processed, update context and load the config
@@ -222,7 +229,8 @@ export const useInjectionConflictResolution = (
           const mergedInjections = mergeInjectionArraysWithResolution(
             incomingInjections,
             baseInjections,
-            action
+            action,
+            warnInvalidInjection
           );
 
           // Update context and load the config
@@ -309,7 +317,8 @@ export const useInjectionConflictResolution = (
             const mergedInjections = mergeInjectionArraysWithResolution(
               updatedNew,
               updatedBase,
-              'skip' // Should be safe as conflicts are resolved
+              'skip', // Should be safe as conflicts are resolved
+              warnInvalidInjection
             );
 
             callbacks.setInjectionInput(mergedInjections);

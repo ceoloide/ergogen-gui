@@ -11,8 +11,8 @@ import ergogenPkg from 'ergogen/package.json';
 import {
   ENGINE_FEATURES,
   installedEngineVersion,
-} from '../../utils/engineRequirements';
-import { isSvgOutline } from '../../utils/svgOutline';
+} from '../../shared/platform/engineRequirements';
+import { isSvgOutline } from '../../shared/lib/svgOutline';
 
 /**
  * The svg module of the engine, or undefined in an engine older than Ergogen

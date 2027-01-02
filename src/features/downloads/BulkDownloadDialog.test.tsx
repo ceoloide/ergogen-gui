@@ -4,16 +4,16 @@ import React from 'react';
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import BulkDownloadDialog from './BulkDownloadDialog';
 import { exportConfigsProgressively } from './bulkExport';
-import { trackError, trackEvent } from '../../utils/analytics';
-import { DiagnosticError } from '../../diagnostics/diagnostic';
+import { trackError, trackEvent } from '../../shared/analytics/analytics';
+import { DiagnosticError } from '../../shared/diagnostics/diagnostic';
 import type { RoutedEntry } from '../autorouting/autorouting';
-import { DEFAULT_AUTOROUTING_SETTINGS } from '../../utils/jlcpcbRules';
+import { DEFAULT_AUTOROUTING_SETTINGS } from '../../shared/lib/jlcpcbRules';
 
 vi.mock('./bulkExport', () => ({
   exportConfigsProgressively: vi.fn(),
 }));
 
-vi.mock('../../utils/analytics', () => ({
+vi.mock('../../shared/analytics/analytics', () => ({
   trackEvent: vi.fn(),
   trackError: vi.fn(),
 }));

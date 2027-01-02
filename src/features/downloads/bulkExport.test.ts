@@ -1,13 +1,13 @@
 // @vitest-environment node
 import type { Mock } from 'vitest';
 import JSZip from 'jszip';
-import * as download from '../../utils/download';
+import * as download from '../../shared/platform/download';
 import { exportConfigsProgressively } from './bulkExport';
 import type { RoutedEntry } from '../autorouting/autorouting';
 import {
   DEFAULT_AUTOROUTING_SETTINGS,
   serializeAutoroutingSettings,
-} from '../../utils/jlcpcbRules';
+} from '../../shared/lib/jlcpcbRules';
 import type {
   AutorouterWorkerRequest,
   AutorouterWorkerResponse,

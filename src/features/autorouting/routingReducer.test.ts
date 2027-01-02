@@ -4,7 +4,7 @@ import type { RoutedEntry } from './autorouting';
 import {
   DEFAULT_AUTOROUTING_SETTINGS,
   serializeAutoroutingSettings,
-} from '../../utils/jlcpcbRules';
+} from '../../shared/lib/jlcpcbRules';
 import {
   initialRoutingState,
   nextJob,

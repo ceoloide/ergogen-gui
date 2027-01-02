@@ -5,8 +5,8 @@
  */
 
 import type { RouteProgress } from '@ceoloide/ergogen-autorouter';
-import type { Results } from '../../types/results';
-import type { AutoroutingSettings } from '../../utils/jlcpcbRules';
+import type { Results } from '../../shared/types/results';
+import type { AutoroutingSettings } from '../../shared/lib/jlcpcbRules';
 
 /**
  * A routed board, kept beside the generated results. `sourcePcb` and

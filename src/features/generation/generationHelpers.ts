@@ -1,4 +1,4 @@
-import { isFeatureEnabled } from '../../utils/featureFlags';
+import { isFeatureEnabled } from '../../shared/platform/featureFlags';
 
 /**
  * Filter injections list based on feature flags enabled in the application.

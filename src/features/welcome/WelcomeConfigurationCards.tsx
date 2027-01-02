@@ -1,7 +1,7 @@
-import { theme } from '../../theme/theme';
+import { theme } from '../../shared/theme/theme';
 import { SavedConfig } from '../configurations';
 import { ConfigOption } from '../../examples';
-import { assetUrl } from '../../utils/assetUrl';
+import { assetUrl } from '../../shared/platform/assetUrl';
 import {
   ExampleCard,
   ExampleImage,

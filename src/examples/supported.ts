@@ -2,7 +2,7 @@ import yaml from 'js-yaml';
 import {
   installedEngineVersion,
   meetsEngineRequirement,
-} from '../utils/engineRequirements';
+} from '../shared/platform/engineRequirements';
 import EmptyYAML, { emptyConfiguration } from './empty_yaml';
 import { exampleOptions, type ConfigOption } from './index';
 

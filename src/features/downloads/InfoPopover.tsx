@@ -2,7 +2,7 @@ import React, { useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useClickAway, useEvent, useKey } from 'react-use';
 import styled from 'styled-components';
-import { theme } from '../../theme/theme';
+import { theme } from '../../shared/theme/theme';
 
 /** The widest the card gets, and the margin it keeps from the viewport edges, in pixels. */
 const CARD_WIDTH = 260;

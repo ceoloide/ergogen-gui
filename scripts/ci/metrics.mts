@@ -102,12 +102,15 @@ function selectFiles(files: readonly SourceFile[]) {
     productionInside,
     productionOutsideExamples: outside('src/examples'),
     productionOutsideTimers: production.filter(
-      ({ path }) => path !== 'src/utils/timers.ts'
+      ({ path }) => path !== 'src/shared/platform/timers.ts'
     ),
     productionOutsideLogger: production.filter(
-      ({ path }) => path !== 'src/utils/logger.ts'
+      ({ path }) => path !== 'src/shared/platform/logger.ts'
     ),
-    productionOutsideThemeAndExamples: outside('src/theme', 'src/examples'),
+    productionOutsideThemeAndExamples: outside(
+      'src/shared/theme',
+      'src/examples'
+    ),
     file: (path: string) => files.filter((file) => file.path === path),
     unitAndBrowserTests: inside('src', 'e2e').filter(({ path }) =>
       /\.(test\.tsx?|spec\.ts)$/.test(path)
@@ -129,22 +132,22 @@ interface CountDefinition {
 
 /**
  * The global context, which #335 replaced with the stores and
- * src/hooks/useAppLifecycle.ts. Its two counts stay 0, and stay in the report
+ * src/app/useAppLifecycle.ts. Its two counts stay 0, and stay in the report
  * so that it compares with an earlier baseline.
  */
 const configContext = 'src/context/ConfigContext.tsx';
 
-/** Imports from a higher layer, as lines of `from '../<layer>/`. */
-const layerImports = (sets: FileSets, directory: string, layers: string) =>
+/** Imports from a later folder of src, as lines of `from '../<folder>/`. */
+const layerImports = (sets: FileSets, directory: string, folders: string) =>
   matchingLines(
-    new RegExp(`from '(\\.\\./)+(${layers})/`),
+    new RegExp(`from '(\\.\\./)+(${folders})/`),
     sets.productionInside(directory)
   );
 
 /**
  * One entry per line of measure.sh, in its order, and the timer helpers of
- * src/utils/timers.ts. "Production code" means the .ts and .tsx files in src,
- * without test files.
+ * src/shared/platform/timers.ts. "Production code" means the .ts and .tsx files
+ * in src, without test files.
  */
 export const countDefinitions = {
   production_files: {
@@ -174,13 +177,13 @@ export const countDefinitions = {
   },
   set_timeout: {
     description:
-      'setTimeout and setInterval calls in production code outside src/utils/timers.ts',
+      'setTimeout and setInterval calls in production code outside src/shared/platform/timers.ts',
     count: ({ productionOutsideTimers }) =>
       matches(/set(Timeout|Interval)\(/, productionOutsideTimers),
   },
   timer_helper_calls: {
     description:
-      'openFilePicker, useTransientFlag and startTimer calls in production code outside src/utils/timers.ts',
+      'openFilePicker, useTransientFlag and startTimer calls in production code outside src/shared/platform/timers.ts',
     count: ({ productionOutsideTimers }) =>
       matches(
         /\b(openFilePicker|useTransientFlag|startTimer)\(/,
@@ -197,7 +200,8 @@ export const countDefinitions = {
       production.filter((file) => matches(/localStorage\./, [file]) > 0).length,
   },
   console: {
-    description: 'console calls in production code outside src/utils/logger.ts',
+    description:
+      'console calls in production code outside src/shared/platform/logger.ts',
     count: ({ productionOutsideLogger }) =>
       matches(/console\.(log|warn|error|debug|info)/, productionOutsideLogger),
   },
@@ -233,7 +237,7 @@ export const countDefinitions = {
   },
   hex_colors_outside_theme: {
     description:
-      'Hex colors in production code outside src/theme and src/examples',
+      'Hex colors in production code outside src/shared/theme and src/examples',
     count: ({ productionOutsideThemeAndExamples }) =>
       matches(/#[0-9a-fA-F]{3,8}\b/, productionOutsideThemeAndExamples),
   },
@@ -275,14 +279,11 @@ export const countDefinitions = {
     count: ({ browserSpecs }) => browserSpecs.length,
   },
   layer_inversions: {
-    description: 'Imports from a higher layer in src/atoms and src/utils',
+    description:
+      'Imports of src/features or src/app in src/shared, and of src/app in src/features',
     count: (sets) =>
-      layerImports(sets, 'src/atoms', 'molecules|organisms|pages') +
-      layerImports(
-        sets,
-        'src/utils',
-        'atoms|molecules|organisms|pages|workers'
-      ),
+      layerImports(sets, 'src/shared', 'features|app') +
+      layerImports(sets, 'src/features', 'app'),
   },
   development_md_lines: {
     description: 'Lines in DEVELOPMENT.md',

@@ -5,15 +5,17 @@ import EmptyYAML from '../../examples/empty_yaml';
 import { isGenerating } from '../generation/generationReducer';
 import * as generationStore from '../generation/generationStore';
 import { setInjections } from '../injections/injectionStore';
-import { createNewConfig, selectConfig } from '../../hooks/workspaceActions';
-import { getNotifications } from '../../notifications/notificationStore';
-import { trackError } from '../../utils/analytics';
-import { installedEngineVersion } from '../../utils/engineRequirements';
+import { createNewConfig, selectConfig } from '../../app/workspaceActions';
+import { getNotifications } from '../../shared/notifications/notificationStore';
+import { trackError } from '../../shared/analytics/analytics';
+import { installedEngineVersion } from '../../shared/platform/engineRequirements';
 import * as github from '../repository/github';
 import Welcome from './Welcome';
 
-vi.mock('../../utils/analytics', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../utils/analytics')>()),
+vi.mock('../../shared/analytics/analytics', async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import('../../shared/analytics/analytics')
+  >()),
   trackEvent: vi.fn(),
   trackError: vi.fn(),
   classifyFileType: vi.fn(),

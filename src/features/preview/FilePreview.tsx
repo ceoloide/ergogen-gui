@@ -2,10 +2,10 @@ import { lazy, Suspense } from 'react';
 import styled from 'styled-components';
 const PcbPreview = lazy(() => import('./PcbPreview'));
 const StlPreview = lazy(() => import('./StlPreview'));
-import Logo from '../../atoms/Logo';
+import Logo from '../../shared/ui/Logo';
 import SvgPreview from './SvgPreview';
 import TextPreview from './TextPreview';
-import { theme } from '../../theme/theme';
+import { theme } from '../../shared/theme/theme';
 
 const PlaceholderContainer = styled.div`
   display: flex;

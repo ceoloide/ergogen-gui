@@ -3,16 +3,16 @@ import { getConfigs } from '../configurations';
 import {
   diagnosticCatalog,
   type DiagnosticCode,
-} from '../../diagnostics/catalog';
+} from '../../shared/diagnostics/catalog';
 import { getSetting } from '../settings';
-import type { Results } from '../../types/results';
-import { trackEvent } from '../../utils/analytics';
+import type { Results } from '../../shared/types/results';
+import { trackEvent } from '../../shared/analytics/analytics';
 import {
   analyzeConfiguration,
   type KeyboardAnalyticsPayload,
 } from './configAnalyzer';
-import { logger } from '../../utils/logger';
-import { startTimer } from '../../utils/timers';
+import { logger } from '../../shared/platform/logger';
+import { startTimer } from '../../shared/platform/timers';
 import type { ActiveGeneration } from './generationSession';
 
 type GenerationEventName = 'generation_completed' | 'generation_failed';

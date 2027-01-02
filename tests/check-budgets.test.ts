@@ -26,7 +26,7 @@ const useEffectBudget = (ceiling: number) =>
   );
 
 const appWithEffects = (calls: number) => [
-  file('src/App.tsx', 'useEffect(() => {});\n'.repeat(calls)),
+  file('src/app/App.tsx', 'useEffect(() => {});\n'.repeat(calls)),
 ];
 
 describe('budget check', () => {
@@ -68,7 +68,7 @@ describe('budget check', () => {
     // Arrange
     const files = [
       ...appWithEffects(1),
-      file('src/App.test.tsx', 'useEffect(() => {});\n'),
+      file('src/app/App.test.tsx', 'useEffect(() => {});\n'),
       file('tests/app.test.ts', 'useEffect(() => {});\n'),
     ];
 

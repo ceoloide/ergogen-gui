@@ -1,4 +1,4 @@
-import { isFeatureEnabled } from '../../utils/featureFlags';
+import { isFeatureEnabled } from '../../shared/platform/featureFlags';
 import { enforceFileSizeLimit } from '../local-files';
 import { RateLimitError } from './gitErrors';
 import { GitProviderRegistry } from './gitProviderRegistry';
@@ -9,7 +9,7 @@ import {
   processSubmodules,
   type RepositoryLocation,
 } from './gitSubmodules';
-import { logger } from '../../utils/logger';
+import { logger } from '../../shared/platform/logger';
 
 export {
   NotFoundError,

@@ -1,5 +1,5 @@
-import { readJson, writeJson } from '../../storage/browserStorage';
-import { SETTINGS_STORAGE_KEY } from '../../storage/keys';
+import { readJson, writeJson } from '../../shared/storage/browserStorage';
+import { SETTINGS_STORAGE_KEY } from '../../shared/storage/keys';
 import { SETTINGS, type SettingKey, type Settings } from './settingsRegistry';
 
 /** The settings object as it is stored, which can lack a setting. */
