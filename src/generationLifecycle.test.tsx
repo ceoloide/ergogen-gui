@@ -4,7 +4,7 @@ import type { Mock, MockInstance } from 'vitest';
 
 import App from './App';
 import * as analytics from './utils/analytics';
-import * as github from './utils/github';
+import * as github from './features/repository/github';
 import * as workerFactory from './features/generation/workerFactory';
 
 // src/setupTests.tsx mocks the router, and the whole app needs real routes.

@@ -1,5 +1,5 @@
-import { isFeatureEnabled } from './featureFlags';
-import { enforceFileSizeLimit } from '../features/local-files';
+import { isFeatureEnabled } from '../../utils/featureFlags';
+import { enforceFileSizeLimit } from '../local-files';
 import { RateLimitError } from './gitErrors';
 import { GitProviderRegistry } from './gitProviderRegistry';
 import type { ErgogenWorkspaceBundle, GitProvider } from './gitProviderTypes';
@@ -9,7 +9,7 @@ import {
   processSubmodules,
   type RepositoryLocation,
 } from './gitSubmodules';
-import { logger } from './logger';
+import { logger } from '../../utils/logger';
 
 export {
   NotFoundError,

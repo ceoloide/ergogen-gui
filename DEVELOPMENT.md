@@ -699,7 +699,8 @@ ESLint enforces the layer order `types`, `theme`, `diagnostics`, `storage`,
 `utils`, `workers`, `notifications`, `features/settings`, `panels`,
 `features/configurations`, `features/injections`, `features/generation`,
 `features/autorouting`, `features/preview`, `features/offline`,
-`features/local-files`, `hooks`, `atoms`, `molecules`, `organisms`, and `pages`.
+`features/local-files`, `features/repository`, `hooks`, `atoms`, `molecules`,
+`organisms`, and `pages`.
 `import/no-restricted-paths` checks that a folder in `src` imports only from the
 folders before it. When code in two layers needs the same thing, move it to the
 earlier layer, such as a shared type to `src/types`. `LAYER_EXCEPTIONS` in
@@ -981,7 +982,7 @@ Bulk export in `src/workers/bulkExport.ts` adds routed boards too, while
 The app loads configurations and custom injections from Git hosts, archives, and
 share links with these rules:
 
-- **Git providers.** Providers register in `src/utils/gitProvider.ts`. The
+- **Git providers.** Providers register in `src/features/repository/gitProvider.ts`. The
   GitHub provider handles `github.com` and bare `owner/repo` strings, the
   Codeberg provider handles `codeberg.org`, and the Forgejo provider handles any
   other HTTP or HTTPS host because Forgejo and Gitea share that API. The
@@ -1003,7 +1004,7 @@ share links with these rules:
   that names no repository the app can read is skipped with a console warning
   that names its path, and the submodules after it still load. All
   requests are unauthenticated and bounded by the private constants
-  `GIT_BFS_MAX_REQUESTS` and `GIT_BFS_MAX_DEPTH` in `src/utils/gitProvider.ts`.
+  `GIT_BFS_MAX_REQUESTS` and `GIT_BFS_MAX_DEPTH` in `src/features/repository/gitProvider.ts`.
   A rate limit stops the load at its first answer, with a message that names
   the host. That answer is HTTP 429 from any host, or a GitHub API 403 with
   `X-RateLimit-Remaining: 0`. Forgejo documents no other status for a rate

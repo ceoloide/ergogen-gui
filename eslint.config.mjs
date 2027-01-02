@@ -27,6 +27,7 @@ const LAYER_ORDER = [
   'features/preview',
   'features/offline',
   'features/local-files',
+  'features/repository',
   'hooks',
   'atoms',
   'molecules',
@@ -73,7 +74,6 @@ const LAYER_EXCEPTIONS = [
   ],
   ['src/features/preview/FilePreview.tsx', 'src/atoms/Logo.tsx'],
   ['src/features/offline/OfflineOption.tsx', 'src/atoms/Button.tsx'],
-  ['src/utils/gitProvider.ts', 'src/features/local-files/index.ts'],
 ].map(([file, imports]) => ({ file, imports, expires: '2027-03-31' }));
 
 // src/ moves into these folders one feature at a time. Until the last move,
@@ -310,7 +310,7 @@ export default tseslint.config(
     files: [
       'src/theme/**/*.ts',
       'src/examples/**/*.ts',
-      'src/atoms/CodebergIcon.tsx',
+      'src/features/repository/CodebergIcon.tsx',
     ],
     rules: {
       'ergogen/no-hardcoded-hex-colors': 'off',

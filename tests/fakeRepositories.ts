@@ -1,5 +1,5 @@
 import { vi } from 'vitest';
-import type { GitFileItem } from '../src/utils/gitProvider';
+import type { GitFileItem } from '../src/features/repository/gitProvider';
 
 // The files of each repository on one branch, by the address of the
 // repository and then by path.

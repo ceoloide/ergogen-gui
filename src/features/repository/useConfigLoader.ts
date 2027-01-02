@@ -1,11 +1,11 @@
 import { useState, useEffect, useRef } from 'react';
-import { trackError } from '../utils/analytics';
-import { fetchConfigFromUrl } from '../utils/github';
-import { mapSeparateToInjectionsArray } from '../features/local-files';
-import { logger } from '../utils/logger';
-import { repositoryParameter, repositoryUrl } from '../utils/repositoryUrl';
-import '../utils/codeberg';
-import '../utils/forgejo';
+import { trackError } from '../../utils/analytics';
+import { fetchConfigFromUrl } from './github';
+import { mapSeparateToInjectionsArray } from '../local-files';
+import { logger } from '../../utils/logger';
+import { repositoryParameter, repositoryUrl } from './repositoryUrl';
+import './codeberg';
+import './forgejo';
 
 interface UseConfigLoaderProps {
   processInjectionsWithConflictResolution: (

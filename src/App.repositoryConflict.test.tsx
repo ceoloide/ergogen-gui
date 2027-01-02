@@ -8,15 +8,15 @@ import {
 import { MemoryRouter } from 'react-router-dom';
 import App from './App';
 import { setInjections } from './features/injections/injectionStore';
-import { fetchConfigFromUrl } from './utils/github';
+import { fetchConfigFromUrl } from './features/repository/github';
 
 vi.mock('react-router-dom', async (importOriginal) => importOriginal());
 
 vi.mock('./Ergogen', () => ({ default: () => null }));
 vi.mock('./pages/Welcome', () => ({ default: () => null }));
 
-vi.mock('./utils/github', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('./utils/github')>()),
+vi.mock('./features/repository/github', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./features/repository/github')>()),
   fetchConfigFromUrl: vi.fn(),
 }));
 

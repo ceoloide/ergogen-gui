@@ -132,7 +132,7 @@ second load. `e2e/repository-address.spec.ts` opens the app with
 configuration. A value with the host loads from that host. A value without a
 host sends no request and shows the error of the Welcome page. A value with a
 host but no repository keeps its load error after the saved configuration
-generates. `src/utils/github.test.ts` and `src/utils/gitProvider.test.ts`
+generates. `src/features/repository/github.test.ts` and `src/features/repository/gitProvider.test.ts`
 check the parsing of the address and the order of the searches without a
 browser.
 
