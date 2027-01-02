@@ -1,13 +1,18 @@
 /**
- * Reads the app's source and lists the event parameters passed to
+ * Reads the app's source and lists the event names and parameters passed to
  * trackEvent() and queueGenerationEvent(), so ga-config.test.mjs can check
- * each one is registered on the GA4 property.
+ * that the event catalog matches them and that each parameter is registered
+ * on the GA4 property.
  *
  * Object literals are read directly, including spreads of literals and of
  * conditional expressions. A payload held in a variable cannot be read
  * statically. It is accepted only at the exact calls listed in
  * FORWARDING_CALLS, or as one of the INTERFACE_PAYLOADS for the listed
  * events; anything else is reported as unresolved and fails the test.
+ *
+ * An event name is read from a string literal, or from a function parameter
+ * typed as an inline union of string literals. A call in FORWARDING_CALLS may
+ * pass any other name; elsewhere it is reported in `unresolvedNames`.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -140,15 +145,80 @@ const payloadKeys = (expression, context) => {
   return [];
 };
 
+/** The members of an inline union of string literals, or null. */
+const stringUnionMembers = (type) => {
+  if (!type || !ts.isUnionTypeNode(type)) return null;
+  const members = type.types.map((member) =>
+    ts.isLiteralTypeNode(member) && ts.isStringLiteral(member.literal)
+      ? member.literal.text
+      : null
+  );
+  return members.includes(null) ? null : members;
+};
+
+/** The variables and parameters called `name` inside a node. */
+const declarationsNamed = (name, scope) => {
+  const found = [];
+  const visit = (node) => {
+    if (
+      (ts.isParameter(node) ||
+        ts.isVariableDeclaration(node) ||
+        ts.isBindingElement(node)) &&
+      ts.isIdentifier(node.name) &&
+      node.name.text === name
+    ) {
+      found.push(node);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(scope);
+  return found;
+};
+
+/**
+ * Returns the event names that an identifier can hold, or null when it is not
+ * a parameter typed as an inline union. A function that declares the name more
+ * than once also gives null, because one declaration can shadow the other.
+ */
+const parameterNames = (identifier) => {
+  for (let scope = identifier.parent; scope; scope = scope.parent) {
+    if (!ts.isFunctionLike(scope)) continue;
+    const [declaration, ...others] = declarationsNamed(identifier.text, scope);
+    if (!declaration) continue;
+    return others.length === 0 && scope.parameters.includes(declaration)
+      ? stringUnionMembers(declaration.type)
+      : null;
+  }
+  return null;
+};
+
+/**
+ * Returns the event names of a call, adding a name it cannot read to
+ * `unresolvedNames`.
+ */
+const eventNames = (call, { sourceFile, relativeFile, unresolvedNames }) => {
+  const argument = call.arguments[0];
+  if (argument && ts.isStringLiteral(argument)) return [argument.text];
+
+  const names =
+    argument && ts.isIdentifier(argument) ? parameterNames(argument) : null;
+  if (names) return names;
+
+  const callKey = `${relativeFile}: ${callText(call, sourceFile)}`;
+  if (!FORWARDING_CALLS[callKey]) unresolvedNames.push(callKey);
+  return [];
+};
+
 /**
  * Scans one source file.
  *
  * @param {{ relativeFile: string, text: string }} source
- * @returns {{ calls: { location: string, keys: string[] }[], unresolved: string[], usedExemptions: string[] }}
+ * @returns {{ calls: { location: string, names: string[], keys: string[] }[], unresolved: string[], unresolvedNames: string[], usedExemptions: string[] }}
  */
 export const collectFromSource = ({ relativeFile, text }) => {
   const calls = [];
   const unresolved = [];
+  const unresolvedNames = [];
   const usedExemptions = [];
   const sourceFile = ts.createSourceFile(
     relativeFile,
@@ -173,10 +243,12 @@ export const collectFromSource = ({ relativeFile, text }) => {
         relativeFile,
         call: node,
         unresolved,
+        unresolvedNames,
         usedExemptions,
       };
       calls.push({
         location: `${relativeFile}:${line + 1}`,
+        names: eventNames(node, context),
         keys: payload ? payloadKeys(payload, context) : [],
       });
     }
@@ -184,17 +256,18 @@ export const collectFromSource = ({ relativeFile, text }) => {
   };
   visit(sourceFile);
 
-  return { calls, unresolved, usedExemptions };
+  return { calls, unresolved, unresolvedNames, usedExemptions };
 };
 
 /**
  * Scans every non-test source file under src/.
  *
- * @returns {{ calls: { location: string, keys: string[] }[], unresolved: string[], unusedExemptions: string[] }}
+ * @returns {{ calls: { location: string, names: string[], keys: string[] }[], unresolved: string[], unresolvedNames: string[], unusedExemptions: string[] }}
  */
 export const collectEventParameters = () => {
   const calls = [];
   const unresolved = [];
+  const unresolvedNames = [];
   const used = new Set();
 
   for (const file of listSourceFiles()) {
@@ -205,11 +278,12 @@ export const collectEventParameters = () => {
     });
     calls.push(...result.calls);
     unresolved.push(...result.unresolved);
+    unresolvedNames.push(...result.unresolvedNames);
     result.usedExemptions.forEach((key) => used.add(key));
   }
 
   const unusedExemptions = Object.keys(FORWARDING_CALLS).filter(
     (key) => !used.has(key)
   );
-  return { calls, unresolved, unusedExemptions };
+  return { calls, unresolved, unresolvedNames, unusedExemptions };
 };
