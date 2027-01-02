@@ -89,7 +89,7 @@ others as verified by this journey.
 `pnpm test:e2e` covers part of the feature too. `e2e/ergogen.spec.ts` checks
 the STL preview with `STL Preview` and `Debug` stored before the page loads,
 and `e2e/share-link.spec.ts` opens a share link with `Auto-generate` stored
-off. `src/utils/featureFlags.test.ts` checks the order of the sources of a
+off. `src/shared/platform/featureFlags.test.ts` checks the order of the sources of a
 flag without a browser.
 
 ## Gotchas

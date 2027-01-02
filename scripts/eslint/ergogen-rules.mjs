@@ -153,7 +153,7 @@ const noHardcodedHexColors = {
     type: 'problem',
     docs: {
       description:
-        'Forbid hardcoded hex color literals in styled templates, JSX color props, and object palettes outside src/theme/theme.ts.',
+        'Forbid hardcoded hex color literals in styled templates, JSX color props, and object palettes outside src/shared/theme/theme.ts.',
     },
     schema: [],
   },
@@ -161,7 +161,7 @@ const noHardcodedHexColors = {
     const reportHex = (node, color) => {
       context.report({
         node,
-        message: `Do not hardcode color "${color}". Read colors from src/theme/theme.ts or add a token there.`,
+        message: `Do not hardcode color "${color}". Read colors from src/shared/theme/theme.ts or add a token there.`,
       });
     };
     return {
@@ -358,7 +358,7 @@ const noCssImports = {
     type: 'problem',
     docs: {
       description:
-        'Forbid CSS stylesheet imports; use styled-components and src/theme/theme.ts instead.',
+        'Forbid CSS stylesheet imports; use styled-components and src/shared/theme/theme.ts instead.',
     },
     schema: [],
   },
@@ -367,7 +367,7 @@ const noCssImports = {
       if (typeof source === 'string' && CSS_IMPORT_RE.test(source)) {
         context.report({
           node,
-          message: `Do not import CSS files ("${source}"). Style components and global styles with styled-components and tokens from src/theme/theme.ts.`,
+          message: `Do not import CSS files ("${source}"). Style components and global styles with styled-components and tokens from src/shared/theme/theme.ts.`,
         });
       }
     };

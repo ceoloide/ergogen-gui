@@ -1,6 +1,6 @@
 ---
 name: ergogen-gui-diagnostics
-description: Repair an error that Ergogen Web UI reports with a diagnostic code, such as GENERATION_WORKER_FAILED, from its console output or from an exception event in analytics. Use when a console line or an error_code names a code of src/diagnostics/catalog.ts in ceoloide/ergogen-gui; not for defects of the Ergogen engine or of other projects.
+description: Repair an error that Ergogen Web UI reports with a diagnostic code, such as GENERATION_WORKER_FAILED, from its console output or from an exception event in analytics. Use when a console line or an error_code names a code of src/shared/diagnostics/catalog.ts in ceoloide/ergogen-gui; not for defects of the Ergogen engine or of other projects.
 ---
 
 # Repair a diagnostic code
@@ -145,7 +145,7 @@ with [`CONFIG_INVALID`](#config_invalid).
 
 ## `SHARE_LINK_INVALID`
 
-`src/App.tsx` reports this code when `getConfigFromHash` in
+`src/app/App.tsx` reports this code when `getConfigFromHash` in
 `src/features/sharing/share.ts` fails, on load and on a `hashchange` event.
 `decodeConfig` logs a line that starts with `[Share]` before the block, with the step that failed.
 
@@ -220,7 +220,7 @@ when JSZip cannot create the archive. A configuration that fails does not reject
 the export: it gives its own code at the location `bulk_download`.
 
 To reproduce the error, make `JSZip.prototype.generateAsync` reject, as
-`src/analyticsPrivacy.test.tsx` does.
+`src/app/analyticsPrivacy.test.tsx` does.
 
 ## `CONFIG_STORAGE_FAILED`
 
@@ -243,7 +243,7 @@ code.
 
 ## `UNCLASSIFIED`
 
-The listeners that `setupGlobalErrorTracking` in `src/utils/analytics.ts` adds
+The listeners that `setupGlobalErrorTracking` in `src/shared/analytics/analytics.ts` adds
 report this code for an uncaught error (`unhandled_error`) and for an unhandled
 promise rejection (`unhandled_rejection`). They run only while **Send Usage
 Metrics** is on. A reporter that passes no code also reports `UNCLASSIFIED`.

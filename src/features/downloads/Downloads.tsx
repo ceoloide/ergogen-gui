@@ -17,8 +17,8 @@ import {
 } from '../autorouting';
 import type { Settings } from '../settings';
 import { useSetting } from '../settings';
-import { theme } from '../../theme/theme';
-import { serializeAutoroutingSettings } from '../../utils/jlcpcbRules';
+import { theme } from '../../shared/theme/theme';
+import { serializeAutoroutingSettings } from '../../shared/lib/jlcpcbRules';
 
 const Title = styled.h3`
   font-size: ${theme.fontSizes.base};

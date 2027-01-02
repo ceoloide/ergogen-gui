@@ -4,8 +4,8 @@ import {
   startingConfiguration,
   supportedExampleOptions,
 } from '../src/examples/supported';
-import { installedEngineVersion } from '../src/utils/engineRequirements';
-import { newOutlineCode } from '../src/utils/svgOutline';
+import { installedEngineVersion } from '../src/shared/platform/engineRequirements';
+import { newOutlineCode } from '../src/shared/lib/svgOutline';
 import type { WorkerResponse } from '../src/features/generation/ergogen.worker.types';
 import { generate } from './engine-contract/corpus/inProcessWorker';
 

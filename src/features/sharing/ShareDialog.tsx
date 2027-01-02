@@ -3,17 +3,17 @@ import {
   createShareableUri,
   extractUsedInjectionsFromCanonical,
 } from './share';
-import { isValidInjection } from '../../utils/injections';
-import type { Results } from '../../types/results';
+import { isValidInjection } from '../../shared/lib/injections';
+import type { Results } from '../../shared/types/results';
 import type { WorkerRequest, WorkerResponse } from '../generation';
 import {
   createWorkerClient,
   WorkerRequestError,
   createErgogenWorker,
 } from '../generation';
-import { trackError, trackEvent } from '../../utils/analytics';
-import { logger } from '../../utils/logger';
-import { useTransientFlag } from '../../utils/timers';
+import { trackError, trackEvent } from '../../shared/analytics/analytics';
+import { logger } from '../../shared/platform/logger';
+import { useTransientFlag } from '../../shared/platform/timers';
 import {
   Badge,
   ButtonWrapper,

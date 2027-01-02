@@ -1,7 +1,7 @@
 import { useEffect, useState, useRef } from 'react';
 import * as serviceWorkerRegistration from './serviceWorkerRegistration';
-import { logger } from '../../utils/logger';
-import { startTimer } from '../../utils/timers';
+import { logger } from '../../shared/platform/logger';
+import { startTimer } from '../../shared/platform/timers';
 
 /**
  * Top-level service worker registration. Placed here so it runs once when the

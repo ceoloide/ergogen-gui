@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import AutoroutingSettingsPanel from './AutoroutingSettingsPanel';
-import { DEFAULT_AUTOROUTING_SETTINGS } from '../../utils/jlcpcbRules';
+import { DEFAULT_AUTOROUTING_SETTINGS } from '../../shared/lib/jlcpcbRules';
 
 const renderPanel = (settings = DEFAULT_AUTOROUTING_SETTINGS) => {
   const onChange = vi.fn();

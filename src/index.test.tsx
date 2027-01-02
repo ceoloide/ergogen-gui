@@ -3,7 +3,7 @@ let resolveMonaco: (monaco: unknown) => void = () => {};
 let rejectMonaco: (error: unknown) => void = () => {};
 const trackError = vi.hoisted(() => vi.fn());
 
-vi.mock('./utils/analytics', () => ({
+vi.mock('./shared/analytics/analytics', () => ({
   initAnalytics: vi.fn(() => {
     callOrder.push('initAnalytics');
   }),
@@ -27,7 +27,7 @@ vi.mock('./features/editor/monaco', () => ({
   defineErgogenTheme: vi.fn(),
 }));
 
-vi.mock('./App', () => ({
+vi.mock('./app/App', () => ({
   default: () => null,
 }));
 

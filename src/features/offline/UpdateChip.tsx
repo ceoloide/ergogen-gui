@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import styled, { keyframes, css } from 'styled-components';
-import { theme } from '../../theme/theme';
+import { theme } from '../../shared/theme/theme';
 
 type Props = {
   onClick: () => void;

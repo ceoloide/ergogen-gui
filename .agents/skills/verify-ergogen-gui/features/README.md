@@ -7,7 +7,7 @@ Maintained index of user-facing features and their `pnpm verify` journeys. See
 
 `tests/feature-map.test.ts` enforces that every `e2e/journeys/<feature>.journey.ts`
 pairs 1:1 with `<feature>.md` here and is linked from the `Features` list below,
-every route of `src/App.tsx` and spec in `e2e/` is named in a code span (name
+every route of `src/app/App.tsx` and spec in `e2e/` is named in a code span (name
 `*` as `/*`), every named `e2e/` file exists, and each feature file has:
 
 - An H1 title and one user-facing intro paragraph.

@@ -1,13 +1,13 @@
 import type { Mock } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
-import { useServiceWorkerUpdate } from '../../App';
+import { useServiceWorkerUpdate } from '../../app/App';
 import * as serviceWorkerRegistration from './serviceWorkerRegistration';
 
 vi.mock('./serviceWorkerRegistration', () => ({
   register: vi.fn(),
 }));
 
-vi.mock('../../Ergogen', () => {
+vi.mock('../../app/Ergogen', () => {
   const MockErgogen = () => null;
   MockErgogen.displayName = 'MockErgogen';
   return {

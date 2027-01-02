@@ -1,9 +1,9 @@
 name: Mutation testing
 
-# Stryker changes the source of four files in src/utils in small ways and
-# reports each change that no unit test detects. A run takes longer than pull
-# request CI, so it runs each night on main and on demand, never on a pull
-# request. The nightly run needs the repository variable
+# Stryker changes the source of the four files that stryker.config.json names in
+# small ways and reports each change that no unit test detects. A run takes
+# longer than pull request CI, so it runs each night on main and on demand,
+# never on a pull request. The nightly run needs the repository variable
 # ENABLE_MUTATION_TESTING set to true, so a fork, such as ergogen/ergogen-gui,
 # skips it unless it opts in. DEVELOPMENT.md ("Mutation testing") describes it.
 on:

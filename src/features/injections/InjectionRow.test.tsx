@@ -1,6 +1,6 @@
 import { render, screen, fireEvent } from '@testing-library/react';
 import InjectionRow from './InjectionRow';
-import { theme } from '../../theme/theme';
+import { theme } from '../../shared/theme/theme';
 
 const setup = (
   props: Partial<React.ComponentProps<typeof InjectionRow>> = {}

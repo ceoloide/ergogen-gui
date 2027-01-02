@@ -1,12 +1,12 @@
 import { useId, useState } from 'react';
 import styled from 'styled-components';
-import { theme } from '../../theme/theme';
-import { SettingsCard } from '../../atoms/SettingsLayout';
+import { theme } from '../../shared/theme/theme';
+import { SettingsCard } from '../../shared/ui/SettingsLayout';
 import {
   DEFAULT_AUTOROUTING_SETTINGS,
   parseExtraRulesJson,
   type AutoroutingSettings,
-} from '../../utils/jlcpcbRules';
+} from '../../shared/lib/jlcpcbRules';
 
 type Props = {
   settings: AutoroutingSettings;

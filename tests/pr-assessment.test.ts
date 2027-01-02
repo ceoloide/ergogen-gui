@@ -1346,8 +1346,8 @@ describe('jobs that a change may skip', () => {
   });
 
   it.each([
-    'src/App.tsx',
-    'src/Ergogen.test.tsx',
+    'src/app/App.tsx',
+    'src/app/Ergogen.test.tsx',
     'src/README.md',
     'public/llms.txt',
     'e2e/app.spec.ts',

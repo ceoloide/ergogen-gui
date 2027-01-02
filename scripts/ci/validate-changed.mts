@@ -547,10 +547,10 @@ const sourceReadingTests: readonly {
       !matchesGlob(path, 'src/**/*.test.{ts,tsx}') &&
       !path.endsWith('.d.ts'),
   })),
-  // It reads the routes of src/App.tsx for the feature map.
+  // It reads the routes of src/app/App.tsx for the feature map.
   {
     test: 'tests/feature-map.test.ts',
-    reads: (path) => path === 'src/App.tsx',
+    reads: (path) => path === 'src/app/App.tsx',
   },
 ];
 

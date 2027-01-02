@@ -8,9 +8,9 @@ import {
 } from '../configurations';
 import { generateNow } from '../generation';
 import { getInjections } from '../injections';
-import { showError } from '../../notifications/notificationStore';
-import { trackEvent } from '../../utils/analytics';
-import { reportRejection } from '../../utils/reportRejection';
+import { showError } from '../../shared/notifications/notificationStore';
+import { trackEvent } from '../../shared/analytics/analytics';
+import { reportRejection } from '../../shared/analytics/reportRejection';
 
 /**
  * Props for the ConfigEditor component.

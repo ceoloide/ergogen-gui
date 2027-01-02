@@ -7,12 +7,12 @@ import {
   deleteConfig,
   duplicateConfig,
   selectConfig,
-} from '../../hooks/workspaceActions';
-import { getPanels } from '../../panels/panelStore';
+} from '../../app/workspaceActions';
+import { getPanels } from '../../shared/panels/panelStore';
 import { saveStoredConfigs, type SavedConfig } from './configStorage';
 import guiPkg from '../../../package.json';
-import { GUI_VERSION } from '../../utils/guiVersion';
-import { getSemverFromErgogenVersion } from '../../utils/version';
+import { GUI_VERSION } from '../../shared/platform/guiVersion';
+import { getSemverFromErgogenVersion } from '../../shared/platform/version';
 
 const mockNavigate = vi.fn();
 vi.mock('react-router-dom', () => ({

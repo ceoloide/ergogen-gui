@@ -1,6 +1,6 @@
 import { RateLimitError } from './gitErrors';
 import type { GitFileItem, GitInjection } from './gitProviderTypes';
-import { logger } from '../../utils/logger';
+import { logger } from '../../shared/platform/logger';
 
 /**
  * The part of a Git provider that reads the files of one repository. Each

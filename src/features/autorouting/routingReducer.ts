@@ -8,7 +8,7 @@ import {
 import {
   serializeAutoroutingSettings,
   type AutoroutingSettings,
-} from '../../utils/jlcpcbRules';
+} from '../../shared/lib/jlcpcbRules';
 
 /** The boards routed on demand, and the jobs that wait or route. */
 export interface RoutingState {

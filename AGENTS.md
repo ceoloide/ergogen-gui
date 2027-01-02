@@ -31,7 +31,7 @@ these non-enforceable rules and workflows:
   [test keep bar](DEVELOPMENT.md#test-keep-bar) before committing a permanent
   CI test.
 - **Code style**: prefer clear code over short code. Use `styled-components`
-  with tokens from `src/theme/theme.ts` (including spacing), inline `style` for
+  with tokens from `src/shared/theme/theme.ts` (including spacing), inline `style` for
   frequently changing values such as drag widths, and semantic HTML with ARIA
   labels.
 - **Comments**: explain why, external limits, or non-obvious exported

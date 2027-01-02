@@ -1,7 +1,7 @@
 import { getConfigs } from '../configurations';
-import { dismiss, notify } from '../../notifications/notificationStore';
+import { dismiss, notify } from '../../shared/notifications/notificationStore';
 import { getSetting } from '../settings';
-import { trackError, trackEvent } from '../../utils/analytics';
+import { trackError, trackEvent } from '../../shared/analytics/analytics';
 import {
   failedRoutingNotice,
   noConnectionsNotice,

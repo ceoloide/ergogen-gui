@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { CONFIG_LOCAL_STORAGE_KEY } from '../src/storage/keys';
+import { CONFIG_LOCAL_STORAGE_KEY } from '../src/shared/storage/keys';
 import { test, expect } from './fixtures';
 
 for (const name of ['infused-kim/diode', 'infused-kimo/isde']) {

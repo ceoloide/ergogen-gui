@@ -1,7 +1,7 @@
 import React from 'react';
 import styled from 'styled-components';
-import { theme } from '../../theme/theme';
-import Button from '../../atoms/Button';
+import { theme } from '../../shared/theme/theme';
+import Button from '../../shared/ui/Button';
 
 export interface VersionCompatibilityReport {
   isCompatible: boolean;

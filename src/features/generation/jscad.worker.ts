@@ -1,9 +1,9 @@
 /// <reference lib="webworker" />
 
 import { JscadWorkerRequest, JscadWorkerResponse } from './jscad.worker.types';
-import { Results } from '../../types/results';
-import { formatDiagnostic } from '../../diagnostics/diagnostic';
-import { logger } from '../../utils/logger';
+import { Results } from '../../shared/types/results';
+import { formatDiagnostic } from '../../shared/diagnostics/diagnostic';
+import { logger } from '../../shared/platform/logger';
 import { getConvertFunction, type ConvertFunction } from './openjscad';
 
 logger.info('<-> JSCAD worker module starting...');

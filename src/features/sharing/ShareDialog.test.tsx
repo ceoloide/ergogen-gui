@@ -18,8 +18,8 @@ vi.mock('../generation/workerFactory', () => ({
   createErgogenWorker: vi.fn(),
 }));
 
-import { trackError, trackEvent } from '../../utils/analytics';
-vi.mock('../../utils/analytics', () => ({
+import { trackError, trackEvent } from '../../shared/analytics/analytics';
+vi.mock('../../shared/analytics/analytics', () => ({
   trackEvent: vi.fn(),
   trackError: vi.fn(),
 }));

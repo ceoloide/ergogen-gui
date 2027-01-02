@@ -100,11 +100,11 @@ reload, `metrics-opt-in`, `metrics-legacy`, the blocked hosts of
 `metrics-host`, `metrics-no-tag`, or a referrer from another origin or none for
 `metrics-referrer`. Do not report them as verified by this journey.
 
-`pnpm test:e2e` does not cover the feature. `src/utils/analytics.test.ts`
+`pnpm test:e2e` does not cover the feature. `src/shared/analytics/analytics.test.ts`
 checks the order of the sources of the choice, the blocked hosts, the cookies,
 the opt-out in the middle of a session, `page_referrer` for each kind of
 referrer, and the events without a browser.
-`src/Ergogen.test.tsx` checks the switch with and without a tag ID.
+`src/app/Ergogen.test.tsx` checks the switch with and without a tag ID.
 
 ## Gotchas
 

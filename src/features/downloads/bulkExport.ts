@@ -1,6 +1,6 @@
 import JSZip from 'jszip';
 import yaml from 'js-yaml';
-import { Results } from '../../types/results';
+import { Results } from '../../shared/types/results';
 import {
   computeRoutedName,
   isAutoroutable,
@@ -23,7 +23,7 @@ import {
   sanitizeAutoroutingSettings,
   serializeAutoroutingSettings,
   type AutoroutingSettings,
-} from '../../utils/jlcpcbRules';
+} from '../../shared/lib/jlcpcbRules';
 import {
   addResultsToZip,
   generateAndSaveZip,
@@ -33,8 +33,8 @@ import {
 import {
   DiagnosticError,
   diagnosticDetail,
-} from '../../diagnostics/diagnostic';
-import { trackError } from '../../utils/analytics';
+} from '../../shared/diagnostics/diagnostic';
+import { trackError } from '../../shared/analytics/analytics';
 import type {
   WorkerRequest,
   WorkerResponse,

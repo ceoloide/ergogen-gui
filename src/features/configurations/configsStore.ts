@@ -1,9 +1,9 @@
-import { notify } from '../../notifications/notificationStore';
+import { notify } from '../../shared/notifications/notificationStore';
 import {
   valueOrThrow,
   type StorageError,
   type StorageResult,
-} from '../../storage/browserStorage';
+} from '../../shared/storage/browserStorage';
 import {
   migrateConfigStorage,
   readStoredConfigs,
@@ -13,7 +13,7 @@ import {
   type SavedConfig,
 } from './configStorage';
 import { pruneDeletedConfigs, saveDeletedConfig } from './deletedConfigs';
-import { trackError, trackEvent } from '../../utils/analytics';
+import { trackError, trackEvent } from '../../shared/analytics/analytics';
 import {
   configsReducer,
   hydrateConfigs,
@@ -102,7 +102,7 @@ const store = ({ configs, activeConfigId }: ConfigsState) =>
 /**
  * Applies an action, stores the result, and keeps a copy of a deleted
  * configuration. The caller must do the rest of the returned change. A component
- * calls the functions of src/hooks/workspaceActions.ts instead, which do that.
+ * calls the functions of src/app/workspaceActions.ts instead, which do that.
  */
 export const dispatchConfigs = (action: ConfigsAction): ConfigsChange => {
   const current = getLoaded();

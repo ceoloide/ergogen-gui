@@ -5,12 +5,12 @@ import type { RoutedEntry, RoutingJob } from '../autorouting/autorouting';
 import {
   DEFAULT_AUTOROUTING_SETTINGS,
   serializeAutoroutingSettings,
-} from '../../utils/jlcpcbRules';
+} from '../../shared/lib/jlcpcbRules';
 import { dispatchConfigs } from '../configurations/configsStore';
 import { initialRoutingState } from '../autorouting/routingReducer';
 import * as routingStore from '../autorouting/routingStore';
 import { setSetting } from '../settings/settingsStore';
-import type { Results } from '../../types/results';
+import type { Results } from '../../shared/types/results';
 
 // Mock the worker factory to prevent worker creation in tests
 vi.mock('../generation/workerFactory', () => ({

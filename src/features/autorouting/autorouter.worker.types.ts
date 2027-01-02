@@ -10,7 +10,7 @@ import type {
   AutorouteResult,
   RouteProgress,
 } from '@ceoloide/ergogen-autorouter';
-import type { AutoroutingSettings } from '../../utils/jlcpcbRules';
+import type { AutoroutingSettings } from '../../shared/lib/jlcpcbRules';
 
 /** Asks the worker to route the board `pcb` with `settings`. */
 export type AutorouterWorkerRequest = {

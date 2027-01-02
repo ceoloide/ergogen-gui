@@ -9,7 +9,7 @@ import {
   extractUsedInjectionsFromCanonical,
 } from './share';
 import { compressToEncodedURIComponent } from 'lz-string';
-import { isSvgOutline } from '../../utils/svgOutline';
+import { isSvgOutline } from '../../shared/lib/svgOutline';
 
 describe('share utilities', () => {
   const testConfig = 'points:\n  - [0, 0]';

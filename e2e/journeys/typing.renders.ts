@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
-import { CONFIG_LOCAL_STORAGE_KEY } from '../../src/storage/keys';
+import { CONFIG_LOCAL_STORAGE_KEY } from '../../src/shared/storage/keys';
 import Tiny20 from '../../src/examples/tiny20';
 import { test, expect } from '../fixtures';
 import { waitForGenerationEnd } from '../utils/generation';

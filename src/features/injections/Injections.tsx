@@ -1,22 +1,25 @@
 import InjectionRow from './InjectionRow';
 import { Injection } from './InjectionRow';
 import styled from 'styled-components';
-import { theme } from '../../theme/theme';
+import { theme } from '../../shared/theme/theme';
 import { getConfigs } from '../configurations';
 import { useCallback, useRef, useState } from 'react';
-import GrowButton from '../../atoms/GrowButton';
+import GrowButton from '../../shared/ui/GrowButton';
 import { getInjections, setInjections } from './injectionStore';
 import { useInjectionConflictResolution } from './useInjectionConflictResolution';
 import { useInjections } from './useInjections';
-import { showError } from '../../notifications/notificationStore';
+import { showError } from '../../shared/notifications/notificationStore';
 import ConflictResolutionDialog from './ConflictResolutionDialog';
-import Title from '../../atoms/Title';
-import { classifyInjectionType, trackEvent } from '../../utils/analytics';
-import { isValidInjection } from '../../utils/injections';
-import { reportRejection } from '../../utils/reportRejection';
-import { isFeatureEnabled } from '../../utils/featureFlags';
-import { newOutlineCode } from '../../utils/svgOutline';
-import { openFilePicker } from '../../utils/timers';
+import Title from '../../shared/ui/Title';
+import {
+  classifyInjectionType,
+  trackEvent,
+} from '../../shared/analytics/analytics';
+import { isValidInjection } from '../../shared/lib/injections';
+import { reportRejection } from '../../shared/analytics/reportRejection';
+import { isFeatureEnabled } from '../../shared/platform/featureFlags';
+import { newOutlineCode } from '../../shared/lib/svgOutline';
+import { openFilePicker } from '../../shared/platform/timers';
 
 const ActionsContainer = styled.div`
   display: flex;
@@ -108,7 +111,7 @@ type InjectionArr = Array<Injection>;
 
 /**
  * A component that displays and manages lists of custom footprints and templates.
- * It reads the injections of src/hooks and provides functionality to add new injections.
+ * It reads the injections of injectionStore.ts and provides functionality to add new injections.
  *
  * @param {Props} props - The props for the component.
  * @returns {JSX.Element} The rendered component.

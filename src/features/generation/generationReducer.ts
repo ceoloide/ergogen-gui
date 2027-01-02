@@ -1,4 +1,4 @@
-import type { Results } from '../../types/results';
+import type { Results } from '../../shared/types/results';
 import {
   isActiveJscadVersion,
   type ActiveGeneration,

@@ -3,9 +3,9 @@ import {
   readJson,
   writeJson,
   type StorageResult,
-} from '../../storage/browserStorage';
+} from '../../shared/storage/browserStorage';
 import type { SavedConfig } from './configStorage';
-import { DELETED_CONFIGS_STORAGE_KEY } from '../../storage/keys';
+import { DELETED_CONFIGS_STORAGE_KEY } from '../../shared/storage/keys';
 
 interface DeletedConfig extends SavedConfig {
   deletedAt: string;

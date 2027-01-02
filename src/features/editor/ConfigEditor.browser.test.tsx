@@ -10,12 +10,14 @@ import {
 } from '../configurations/configsStore';
 import { disconnectGeneration } from '../generation/generationStore';
 import { resetInjections, setInjections } from '../injections/injectionStore';
-import { setConfigInput } from '../../hooks/workspaceActions';
+import { setConfigInput } from '../../app/workspaceActions';
 import { saveStoredConfigs } from '../configurations/configStorage';
-import { trackEvent } from '../../utils/analytics';
+import { trackEvent } from '../../shared/analytics/analytics';
 
-vi.mock('../../utils/analytics', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../utils/analytics')>()),
+vi.mock('../../shared/analytics/analytics', async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import('../../shared/analytics/analytics')
+  >()),
   trackEvent: vi.fn(),
   trackError: vi.fn(),
 }));

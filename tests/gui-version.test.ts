@@ -79,8 +79,8 @@ describe('readGuiVersion', () => {
     mkdirSync(origin);
     git('init', '-q', '-b', 'main');
     packageJson('0.1.0');
-    commit('src/App.tsx');
-    commit('src/App.tsx');
+    commit('src/app/App.tsx');
+    commit('src/app/App.tsx');
     // The commit that the tests count from.
     packageJson('0.2.0');
     commit();
@@ -94,11 +94,11 @@ describe('readGuiVersion', () => {
   it('raises the patch number with each commit that changes the web app', () => {
     // Act
     const versions = [
-      ['src/App.tsx'],
+      ['src/app/App.tsx'],
       ['DEVELOPMENT.md', 'tests/App.test.ts'],
-      ['src/App.test.tsx', 'src/setupTests.tsx'],
+      ['src/app/App.test.tsx', 'src/setupTests.tsx'],
       ['public/icône.svg'],
-      ['index.html', 'src/App.tsx', 'README.md'],
+      ['index.html', 'src/app/App.tsx', 'README.md'],
     ].map((paths) => {
       commit(...paths);
       return readGuiVersion(origin, ci);
@@ -118,7 +118,7 @@ describe('readGuiVersion', () => {
 
   it('does not count the merge of a pull request that changes only tests', () => {
     // Arrange
-    mergePullRequest(['src/App.test.tsx'], ['tests/App.test.ts']);
+    mergePullRequest(['src/app/App.test.tsx'], ['tests/App.test.ts']);
 
     // Act and assert
     expect(readGuiVersion(origin, ci)).toBe('0.2.0');
@@ -126,7 +126,11 @@ describe('readGuiVersion', () => {
 
   it('counts the merge of a pull request that changes the web app once', () => {
     // Arrange
-    mergePullRequest(['src/App.tsx'], ['src/index.tsx'], ['src/App.test.tsx']);
+    mergePullRequest(
+      ['src/app/App.tsx'],
+      ['src/index.tsx'],
+      ['src/app/App.test.tsx']
+    );
 
     // Act and assert
     expect(readGuiVersion(origin, ci)).toBe('0.2.1');
@@ -134,10 +138,10 @@ describe('readGuiVersion', () => {
 
   it('keeps counting over a commit that changes only a dependency', () => {
     // Arrange
-    commit('src/App.tsx');
+    commit('src/app/App.tsx');
     packageJson('0.2.0', { react: '19.3.1' });
     commit('pnpm-lock.yaml');
-    commit('src/App.tsx');
+    commit('src/app/App.tsx');
 
     // Act and assert
     expect(readGuiVersion(origin, ci)).toBe('0.2.2');
@@ -145,10 +149,13 @@ describe('readGuiVersion', () => {
 
   it.each([
     ['a release commit', []],
-    ['a change to the web app that also raises the version', ['src/App.tsx']],
+    [
+      'a change to the web app that also raises the version',
+      ['src/app/App.tsx'],
+    ],
   ])('starts again from the version of %s', (_label, paths) => {
     // Arrange
-    commit('src/App.tsx');
+    commit('src/app/App.tsx');
     packageJson('0.3.0');
     commit(...paths);
 
@@ -158,7 +165,7 @@ describe('readGuiVersion', () => {
 
   it('uses a version that is not committed yet as it is', () => {
     // Arrange
-    commit('src/App.tsx');
+    commit('src/app/App.tsx');
     packageJson('0.3.0');
 
     // Act and assert
@@ -167,7 +174,7 @@ describe('readGuiVersion', () => {
 
   it('reads the history of the checkout from a copy inside it', () => {
     // Arrange: Stryker runs Vitest in such a copy, without a .git of its own.
-    commit('src/App.tsx');
+    commit('src/app/App.tsx');
     const copy = join(origin, 'reports/stryker-tmp/sandbox-1');
     cpSync(join(origin, 'package.json'), join(copy, 'package.json'));
 
@@ -178,7 +185,7 @@ describe('readGuiVersion', () => {
   it('counts in a shallow clone that holds the last change of the version', () => {
     // Arrange: a depth of 3 holds the new commit, the change of the version and
     // its parent, but not the first commit.
-    commit('src/App.tsx');
+    commit('src/app/App.tsx');
 
     // Act and assert
     expect(readGuiVersion(shallowClone(3), ci)).toBe('0.2.1');
@@ -188,7 +195,7 @@ describe('readGuiVersion', () => {
     [
       'a shallow clone that ends before the last change of the version',
       () => {
-        commit('src/App.tsx');
+        commit('src/app/App.tsx');
         return shallowClone(1);
       },
     ],

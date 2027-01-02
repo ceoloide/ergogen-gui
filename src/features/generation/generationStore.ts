@@ -8,20 +8,20 @@ import {
 import {
   clearGenerationNotifications,
   notify,
-} from '../../notifications/notificationStore';
+} from '../../shared/notifications/notificationStore';
 import { getSetting } from '../settings';
-import { valueOrThrow } from '../../storage/browserStorage';
+import { valueOrThrow } from '../../shared/storage/browserStorage';
 import { saveStoredInjections } from '../injections';
-import type { Results } from '../../types/results';
-import { trackError } from '../../utils/analytics';
+import type { Results } from '../../shared/types/results';
+import { trackError } from '../../shared/analytics/analytics';
 import {
   checkForDeprecationWarnings,
   filterInjectionsByFeatureFlags,
   getSkippedInjectionsWarning,
   preparePreviewConfig,
 } from './generationHelpers';
-import { logger } from '../../utils/logger';
-import { reportRejection } from '../../utils/reportRejection';
+import { logger } from '../../shared/platform/logger';
+import { reportRejection } from '../../shared/analytics/reportRejection';
 import type {
   WorkerRequest as ErgogenWorkerRequest,
   WorkerResponse as ErgogenWorkerResponse,

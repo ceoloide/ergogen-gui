@@ -1,8 +1,8 @@
 import { afterEach, expect, vi } from 'vitest';
 import type { ComponentProps } from 'react';
 import type { LinkProps } from 'react-router-dom';
-import { resetNotifications } from './notifications/notificationStore';
-import { resetPanels } from './panels/panelStore';
+import { resetNotifications } from './shared/notifications/notificationStore';
+import { resetPanels } from './shared/panels/panelStore';
 
 // DOM-only setup. A test file with `@vitest-environment node` has no window,
 // renders nothing, and so does not pay for loading it.
@@ -51,11 +51,14 @@ const runsRealEngine =
   /[\\/]tests[\\/]engine-contract[\\/]/.test(testPath) ||
   /[\\/]tests[\\/]engine-smoke\.test\.ts$/.test(testPath);
 if (!runsRealEngine) {
-  vi.doMock('./utils/engineRequirements', async (importOriginal) => {
+  vi.doMock('./shared/platform/engineRequirements', async (importOriginal) => {
     const actual =
-      await importOriginal<typeof import('./utils/engineRequirements')>();
+      await importOriginal<
+        typeof import('./shared/platform/engineRequirements')
+      >();
     const { default: packageJson } = await import('../package.json');
-    const { getSemverFromErgogenVersion } = await import('./utils/version');
+    const { getSemverFromErgogenVersion } =
+      await import('./shared/platform/version');
     const canonical =
       getSemverFromErgogenVersion(
         packageJson.dependencies.ergogen.replace(/^[\^~]/, '')

@@ -1,4 +1,4 @@
-import { debugWorkerName } from '../../utils/logger';
+import { debugWorkerName } from '../../shared/platform/logger';
 
 /**
  * Factory function for creating a worker that routes one `.kicad_pcb`. The

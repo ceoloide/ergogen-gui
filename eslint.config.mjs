@@ -7,89 +7,10 @@ import reactHooks from 'eslint-plugin-react-hooks';
 import vitest from '@vitest/eslint-plugin';
 import jsxA11y from 'eslint-plugin-jsx-a11y';
 import importPlugin from 'eslint-plugin-import';
-import path from 'node:path';
 import { ergogenPlugin } from './scripts/eslint/ergogen-rules.mjs';
 
-const LAYER_ORDER = [
-  'types',
-  'theme',
-  'diagnostics',
-  'storage',
-  'utils',
-  'notifications',
-  'features/settings',
-  'panels',
-  'features/configurations',
-  'features/injections',
-  'features/generation',
-  'features/autorouting',
-  'features/preview',
-  'features/offline',
-  'features/local-files',
-  'features/repository',
-  'features/downloads',
-  'features/editor',
-  'features/welcome',
-  'hooks',
-  'atoms',
-  'molecules',
-  'organisms',
-];
-
-// Imports between folders that have moved to src/features and files that have
-// not moved yet (#339). Remove each entry when the later moves end the import.
-const LAYER_EXCEPTIONS = [
-  ...[
-    ['SideNavigation.styles.ts', 'src/atoms/Logo.tsx'],
-    ['SideNavigation.tsx', 'src/atoms/DevChip.tsx'],
-    ['SideNavigation.tsx', 'src/atoms/DiscordIcon.tsx'],
-    ['SideNavigation.tsx', 'src/molecules/GithubVersionButton.tsx'],
-    ['SideNavigation.test.tsx', 'src/hooks/workspaceActions.ts'],
-  ].map(([file, imports]) => [`src/features/configurations/${file}`, imports]),
-  ...[
-    ['ConflictResolutionDialog.tsx', 'src/atoms/Button.tsx'],
-    ['Injections.tsx', 'src/atoms/GrowButton.tsx'],
-    ['Injections.tsx', 'src/atoms/Title.tsx'],
-  ].map(([file, imports]) => [`src/features/injections/${file}`, imports]),
-  ...[
-    'configurations/configStorage.ts',
-    'configurations/deletedConfigs.ts',
-    'injections/injectionStorage.ts',
-  ].map((file) => [
-    'src/storage/browserStorage.test.ts',
-    `src/features/${file}`,
-  ]),
-  [
-    'src/features/autorouting/AutoroutingSettingsPanel.tsx',
-    'src/atoms/SettingsLayout.tsx',
-  ],
-  ['src/features/preview/FilePreview.tsx', 'src/atoms/Logo.tsx'],
-  ['src/features/offline/OfflineOption.tsx', 'src/atoms/Button.tsx'],
-  ['src/features/downloads/BulkDownloadDialog.tsx', 'src/atoms/Button.tsx'],
-  [
-    'src/features/downloads/BulkDownloadDialog.styles.ts',
-    'src/atoms/Button.tsx',
-  ],
-  // This test reads back the injections of an exported archive.
-  [
-    'src/features/local-files/ergogenBundleLoader.test.ts',
-    'src/features/downloads/zip.ts',
-  ],
-  [
-    'src/features/editor/ConfigEditor.browser.test.tsx',
-    'src/hooks/workspaceActions.ts',
-  ],
-  ...[
-    ['Welcome.styles.ts', 'src/atoms/Button.tsx'],
-    ['Welcome.tsx', 'src/atoms/Button.tsx'],
-    ['WelcomeRepositoryOption.tsx', 'src/atoms/GithubIcon.tsx'],
-    ['Welcome.test.tsx', 'src/hooks/workspaceActions.ts'],
-  ].map(([file, imports]) => [`src/features/welcome/${file}`, imports]),
-].map(([file, imports]) => ({ file, imports, expires: '2027-03-31' }));
-
-// src/ moves into these folders one feature at a time. Until the last move,
-// these zones apply beside LAYER_ORDER. They do not check the order of the
-// features, which scripts/codemods/layout.mts has.
+// These zones do not check the order of the features, which
+// scripts/codemods/layout.mts has.
 const FEATURE_FOLDER_ZONES = [
   ['shared', 'features'],
   ['shared', 'app'],
@@ -101,7 +22,7 @@ const FEATURE_FOLDER_ZONES = [
 }));
 
 const LOCAL_STORAGE_MESSAGE =
-  'Only src/storage reads and writes localStorage. Use readJson and writeJson from src/storage/browserStorage.ts, with a key from src/storage/keys.ts.';
+  'Only src/shared/storage reads and writes localStorage. Use readJson and writeJson from src/shared/storage/browserStorage.ts, with a key from src/shared/storage/keys.ts.';
 
 const RESTRICTED_LOCAL_STORAGE = {
   property: 'localStorage',
@@ -111,53 +32,25 @@ const RESTRICTED_LOCAL_STORAGE = {
 const RESTRICTED_BASE_URL = {
   property: 'BASE_URL',
   message:
-    'Only src/utils/assetUrl.ts reads BASE_URL. Build the URL of a file with assetUrl(path), or read BASE_PATH, both from src/utils/assetUrl.ts.',
+    'Only src/shared/platform/assetUrl.ts reads BASE_URL. Build the URL of a file with assetUrl(path), or read BASE_PATH, both from src/shared/platform/assetUrl.ts.',
 };
 
 const RESTRICTED_OBJECT_URL = {
   property: 'createObjectURL',
   message:
-    'Only src/utils/download.ts calls createObjectURL, so that each URL is revoked. Download a file with downloadBlob(blob, filename), or get the URL of a link with useObjectUrl(blob), both from src/utils/download.ts.',
+    'Only src/shared/platform/download.ts calls createObjectURL, so that each URL is revoked. Download a file with downloadBlob(blob, filename), or get the URL of a link with useObjectUrl(blob), both from src/shared/platform/download.ts.',
 };
 
 // Without an object, the property rule finds the timer on window, globalThis and
 // self, and in const { setTimeout } = window.
 const RESTRICTED_TIMERS = ['setTimeout', 'setInterval'].map((name) => ({
   name,
-  message: `Only src/utils/timers.ts calls ${name}. Wait for the event itself with CSS, an observer, a native event, or AbortSignal.timeout(ms). If nothing else marks the moment, use startTimer or useTransientFlag from src/utils/timers.ts and write the reason in a comment.`,
+  message: `Only src/shared/platform/timers.ts calls ${name}. Wait for the event itself with CSS, an observer, a native event, or AbortSignal.timeout(ms). If nothing else marks the moment, use startTimer or useTransientFlag from src/shared/platform/timers.ts and write the reason in a comment.`,
 }));
 
 const RESTRICTED_TIMER_PROPERTIES = RESTRICTED_TIMERS.map(
   ({ name, message }) => ({ property: name, message })
 );
-
-const today = new Date().toISOString().slice(0, 10);
-const activeLayerExceptions = LAYER_EXCEPTIONS.filter(
-  ({ expires }) => today <= expires
-);
-
-function layerOrderRule(exceptions) {
-  const zones = LAYER_ORDER.flatMap((layer, index) =>
-    LAYER_ORDER.slice(index + 1).map((laterLayer) => {
-      const from = `src/${laterLayer}`;
-      return {
-        target: `src/${layer}`,
-        from,
-        except: exceptions
-          .filter(({ imports }) => imports.startsWith(`${from}/`))
-          .map(({ imports }) => `./${path.relative(from, imports)}`),
-        message: `src/${layer} must not import ${from}. A folder imports only from the folders before it in ${LAYER_ORDER.join(', ')}. Move what both need to an earlier folder, such as a shared type to src/types.`,
-      };
-    })
-  );
-  return [
-    'error',
-    {
-      basePath: import.meta.dirname,
-      zones: [...zones, ...FEATURE_FOLDER_ZONES],
-    },
-  ];
-}
 
 export default tseslint.config(
   {
@@ -288,7 +181,10 @@ export default tseslint.config(
       ],
       ...jsxA11y.configs.recommended.rules,
       'jsx-a11y/control-has-associated-label': 'error',
-      'import/no-restricted-paths': layerOrderRule([]),
+      'import/no-restricted-paths': [
+        'error',
+        { basePath: import.meta.dirname, zones: FEATURE_FOLDER_ZONES },
+      ],
       'ergogen/no-css-imports': 'error',
       'ergogen/no-hardcoded-hex-colors': 'error',
       'ergogen/no-set-state-action-types': 'error',
@@ -309,17 +205,23 @@ export default tseslint.config(
       },
     },
   },
-  ...Object.entries(
-    Object.groupBy(activeLayerExceptions, ({ file }) => file)
-  ).map(([file, exceptions]) => ({
-    files: [file],
-    rules: { 'import/no-restricted-paths': layerOrderRule(exceptions) },
-  })),
+  {
+    // These tests check their subject together with the code of a later folder
+    // that uses it, such as the actions of src/app/workspaceActions.ts.
+    files: [
+      'src/shared/storage/browserStorage.test.ts',
+      'src/features/configurations/SideNavigation.test.tsx',
+      'src/features/editor/ConfigEditor.browser.test.tsx',
+      'src/features/offline/useServiceWorkerUpdate.test.ts',
+      'src/features/welcome/Welcome.test.tsx',
+    ],
+    rules: { 'import/no-restricted-paths': 'off' },
+  },
   {
     // Theme definitions, example configs, and vendored SVG brand marks define
     // their own palette values.
     files: [
-      'src/theme/**/*.ts',
+      'src/shared/theme/**/*.ts',
       'src/examples/**/*.ts',
       'src/features/repository/CodebergIcon.tsx',
     ],
@@ -328,11 +230,11 @@ export default tseslint.config(
     },
   },
   {
-    // src/utils/logger.ts prints debug and info logs only when debug logs are
-    // on, also in a worker.
+    // src/shared/platform/logger.ts prints debug and info logs only when debug
+    // logs are on, also in a worker.
     files: ['src/**/*.{ts,tsx}'],
     ignores: [
-      'src/utils/logger.ts',
+      'src/shared/platform/logger.ts',
       'src/**/*.test.{ts,tsx}',
       'src/setupTests.tsx',
     ],
@@ -342,7 +244,11 @@ export default tseslint.config(
     // The first rule finds the global, the second finds window.localStorage and
     // const { localStorage } = window.
     files: ['src/**/*.{ts,tsx}'],
-    ignores: ['src/storage/**', 'src/**/*.test.{ts,tsx}', 'src/setupTests.tsx'],
+    ignores: [
+      'src/shared/storage/**',
+      'src/**/*.test.{ts,tsx}',
+      'src/setupTests.tsx',
+    ],
     rules: {
       'no-restricted-globals': [
         'error',
@@ -359,8 +265,9 @@ export default tseslint.config(
     },
   },
   {
-    // src/storage may use localStorage, and is left out of the options above.
-    files: ['src/storage/**/*.{ts,tsx}'],
+    // src/shared/storage may use localStorage, and is left out of the options
+    // above.
+    files: ['src/shared/storage/**/*.{ts,tsx}'],
     ignores: ['src/**/*.test.{ts,tsx}'],
     rules: {
       'no-restricted-globals': ['error', ...RESTRICTED_TIMERS],
@@ -374,7 +281,7 @@ export default tseslint.config(
   },
   {
     // These options replace those above, so they repeat the other names.
-    files: ['src/utils/assetUrl.ts'],
+    files: ['src/shared/platform/assetUrl.ts'],
     rules: {
       'no-restricted-properties': [
         'error',
@@ -386,7 +293,7 @@ export default tseslint.config(
   },
   {
     // These options replace those above, so they repeat the other names.
-    files: ['src/utils/download.ts'],
+    files: ['src/shared/platform/download.ts'],
     rules: {
       'no-restricted-properties': [
         'error',
@@ -398,7 +305,7 @@ export default tseslint.config(
   },
   {
     // These options replace those above, so they repeat the other names.
-    files: ['src/utils/timers.ts'],
+    files: ['src/shared/platform/timers.ts'],
     rules: {
       'no-restricted-globals': [
         'error',
@@ -482,9 +389,9 @@ export default tseslint.config(
     },
   },
   {
-    // useLocalStorage of react-use goes past src/storage. The vendored bundles
-    // have no types, so one module wraps OpenJSCAD, and index.html loads
-    // KiCanvas. This is the core rule on purpose: a second
+    // useLocalStorage of react-use goes past src/shared/storage. The vendored
+    // bundles have no types, so one module wraps OpenJSCAD, and index.html
+    // loads KiCanvas. This is the core rule on purpose: a second
     // @typescript-eslint/no-restricted-imports would replace the options of
     // the one above.
     ignores: ['src/features/generation/openjscad.ts'],

@@ -2,8 +2,8 @@ import {
   readJson,
   writeJson,
   type StorageResult,
-} from '../../storage/browserStorage';
-import { INJECTIONS_STORAGE_KEY } from '../../storage/keys';
+} from '../../shared/storage/browserStorage';
+import { INJECTIONS_STORAGE_KEY } from '../../shared/storage/keys';
 
 /**
  * The stored custom footprints and templates, each as `[type, name, content]`,

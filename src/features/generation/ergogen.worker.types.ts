@@ -1,7 +1,7 @@
 /**
  * Type definitions for messages between the Ergogen worker and main thread.
  */
-import type { DiagnosticCode } from '../../diagnostics/catalog';
+import type { DiagnosticCode } from '../../shared/diagnostics/catalog';
 
 export type WorkerRequest = {
   type: 'generate';

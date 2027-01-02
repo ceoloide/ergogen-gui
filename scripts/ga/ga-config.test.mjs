@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { gaConfig } from './ga-config.mjs';
 import { analyzeConfiguration } from '../../src/features/generation/configAnalyzer';
-import { trackEvent, trackError } from '../../src/utils/analytics';
+import { trackEvent, trackError } from '../../src/shared/analytics/analytics';
 import { collectEventParameters } from './collect-event-parameters.mjs';
 
 // Parameters GA4 understands natively, so they need no registration.

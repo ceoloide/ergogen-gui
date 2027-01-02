@@ -11,7 +11,7 @@ import type {
   AutorouterWorkerResponse,
   AutorouterWorkerResult,
 } from './autorouter.worker.types';
-import { DEFAULT_AUTOROUTING_SETTINGS } from '../../utils/jlcpcbRules';
+import { DEFAULT_AUTOROUTING_SETTINGS } from '../../shared/lib/jlcpcbRules';
 
 /** A worker response without its id, which the fake worker adds. */
 type Reply<Response = AutorouterWorkerResponse> = Response extends unknown

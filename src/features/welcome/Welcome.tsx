@@ -8,28 +8,31 @@ import {
   ConflictResolutionDialog,
   useInjectionConflictResolution,
 } from '../injections';
-import { dismiss, showError } from '../../notifications/notificationStore';
+import {
+  dismiss,
+  showError,
+} from '../../shared/notifications/notificationStore';
 import { ConfigOption } from '../../examples';
 import {
   startingConfiguration,
   supportedExampleOptions,
 } from '../../examples/supported';
-import { installedEngineVersion } from '../../utils/engineRequirements';
+import { installedEngineVersion } from '../../shared/platform/engineRequirements';
 import {
   fetchConfigFromUrl,
   GitInjection,
   RepositoryProvider,
   repositoryUrl,
 } from '../repository';
-import { ConflictResolutionStrategy } from '../../utils/injections';
+import { ConflictResolutionStrategy } from '../../shared/lib/injections';
 import { loadLocalFile, mapSeparateToInjectionsArray } from '../local-files';
-import Button from '../../atoms/Button';
+import Button from '../../shared/ui/Button';
 import {
   trackError,
   trackEvent,
   classifyFileType,
-} from '../../utils/analytics';
-import { reportRejection } from '../../utils/reportRejection';
+} from '../../shared/analytics/analytics';
+import { reportRejection } from '../../shared/analytics/reportRejection';
 import WelcomeConfigurationCards from './WelcomeConfigurationCards';
 import WelcomeRepositoryOption from './WelcomeRepositoryOption';
 import {

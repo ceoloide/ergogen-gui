@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { resetSettings, setSetting } from '../settings/settingsStore';
-import type { Results } from '../../types/results';
-import * as analytics from '../../utils/analytics';
+import type { Results } from '../../shared/types/results';
+import * as analytics from '../../shared/analytics/analytics';
 import {
   connectGenerationAnalytics,
   disconnectGenerationAnalytics,

@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { isAnalyticsHost } from './journeys/app';
-import { MULTI_CONFIG_STORAGE_KEY } from '../src/storage/keys';
+import { MULTI_CONFIG_STORAGE_KEY } from '../src/shared/storage/keys';
 
 const repository = 'owner/repository';
 const forgejoOrigin = 'https://git.example';

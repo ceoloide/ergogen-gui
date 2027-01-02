@@ -120,9 +120,9 @@ on 2026-12-30. All 23 alerts are `runtime` / `transitive` on
 
 Grep across `src/` confirms five production files use the Monaco API or
 `@monaco-editor/react` (outside these five,
-[src/Ergogen.tsx](../../src/Ergogen.tsx) only checks `.closest?.('.monaco-editor')`
+[src/Ergogen.tsx](../../src/app/Ergogen.tsx) only checks `.closest?.('.monaco-editor')`
 DOM selectors at lines 367 and 385 so the global generate hotkey does not
-double-fire inside an editor, and [src/theme/theme.ts](../../src/theme/theme.ts)
+double-fire inside an editor, and [src/theme/theme.ts](../../src/shared/theme/theme.ts)
 lists `'Monaco'` in the monospace font stack):
 
 1. **[src/index.tsx](../../src/index.tsx):** Calls

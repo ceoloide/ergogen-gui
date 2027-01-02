@@ -1,7 +1,7 @@
 # Undetected mutants
 
 `pnpm test:mutation` runs Stryker on `src/features/sharing/share.ts`,
-`src/features/downloads/zip.ts`, `src/utils/injections.ts`, and
+`src/features/downloads/zip.ts`, `src/shared/lib/injections.ts`, and
 `src/features/generation/configAnalyzer.ts`, as
 [Mutation testing in DEVELOPMENT.md](../../DEVELOPMENT.md#mutation-testing)
 describes. This file names each mutant that no unit test detects, under the
@@ -34,7 +34,10 @@ code of 4 of them, and the fix of
 `BitwiseOperator` mutator, which left 3 more, for 99. A run on 2027-01-01 at
 commit 98788fa left 93. The test
 `leaves out an injection without a name and writes an empty file for one without content`,
-added after that run, detects 2 of them, so 91 remain.
+added after that run, detects 2 of them, which left 91. The change for
+[#339](https://github.com/ceoloide/ergogen-gui/issues/339) that moved
+`injections.ts` to `src/shared/lib` also moved a warning text out of it, to a
+file that Stryker does not change, so 90 remain.
 
 ## Equivalent mutants
 
@@ -158,15 +161,15 @@ Both callers read only `hasConflict`, which is falsy in `{}` and in
 `checkForInjectionConflict`, which finds no conflict, so the result is still an
 empty list.
 
-- `src/utils/injections.ts:61:7-61:61` ConditionalExpression `false`
-- `src/utils/injections.ts:61:7-61:61` LogicalOperator `!existingInjections && existingInjections.length === 0`
-- `src/utils/injections.ts:61:30-61:61` ConditionalExpression `false`
-- `src/utils/injections.ts:61:63-63:4` BlockStatement `{}`
-- `src/utils/injections.ts:62:12-62:34` ObjectLiteral `{}`
-- `src/utils/injections.ts:73:10-73:32` ObjectLiteral `{}`
-- `src/utils/injections.ts:86:7-86:61` ConditionalExpression `false`
-- `src/utils/injections.ts:86:30-86:61` ConditionalExpression `false`
-- `src/utils/injections.ts:86:63-88:4` BlockStatement `{}`
+- `src/shared/lib/injections.ts:59:7-59:61` ConditionalExpression `false`
+- `src/shared/lib/injections.ts:59:7-59:61` LogicalOperator `!existingInjections && existingInjections.length === 0`
+- `src/shared/lib/injections.ts:59:30-59:61` ConditionalExpression `false`
+- `src/shared/lib/injections.ts:59:63-61:4` BlockStatement `{}`
+- `src/shared/lib/injections.ts:60:12-60:34` ObjectLiteral `{}`
+- `src/shared/lib/injections.ts:71:10-71:32` ObjectLiteral `{}`
+- `src/shared/lib/injections.ts:84:7-84:61` ConditionalExpression `false`
+- `src/shared/lib/injections.ts:84:30-84:61` ConditionalExpression `false`
+- `src/shared/lib/injections.ts:84:63-86:4` BlockStatement `{}`
 
 ### Each conflict strategy has one path
 
@@ -178,11 +181,11 @@ out. The type has three strategies, and after `skip` and `overwrite` only
 the injection with the same test that found the conflict, so `findIndex` never
 returns -1 there.
 
-- `src/utils/injections.ts:181:11-181:32` ConditionalExpression `false`
-- `src/utils/injections.ts:181:26-181:32` StringLiteral `""`
-- `src/utils/injections.ts:181:34-184:8` BlockStatement `{}`
-- `src/utils/injections.ts:189:13-189:33` ConditionalExpression `true`
-- `src/utils/injections.ts:192:18-192:44` ConditionalExpression `true`
+- `src/shared/lib/injections.ts:179:11-179:32` ConditionalExpression `false`
+- `src/shared/lib/injections.ts:179:26-179:32` StringLiteral `""`
+- `src/shared/lib/injections.ts:179:34-182:8` BlockStatement `{}`
+- `src/shared/lib/injections.ts:187:13-187:33` ConditionalExpression `true`
+- `src/shared/lib/injections.ts:190:18-190:44` ConditionalExpression `true`
 
 ### SHA-256 writes each word before it reads it
 
@@ -238,7 +241,6 @@ These mutants change only the text or the data of a `logger.error` or
 `logger.warn` call, or remove the call. The logger passes both to the console,
 and no code reads the console.
 
-- `src/utils/injections.ts:165:9-165:82` StringLiteral `""`
 - `src/features/sharing/share.ts:71:20-71:79` StringLiteral `""`
 - `src/features/sharing/share.ts:84:20-84:77` StringLiteral `""`
 - `src/features/sharing/share.ts:84:79-88:8` ObjectLiteral `{}`

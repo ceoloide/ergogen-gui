@@ -554,8 +554,8 @@ describe('planStages', () => {
   it('runs every step of pnpm lint in its order when each has a changed file to read', () => {
     // Arrange: a file name with a space stays one argument.
     const changes = [
-      modified('src/utils/a b.ts'),
-      added('src/utils/c.ts'),
+      modified('src/shared/lib/a b.ts'),
+      added('src/shared/lib/c.ts'),
       modified('README.md'),
       modified('.github/workflows/ci.yaml'),
       modified('scripts/install-ci-tools.sh'),
@@ -566,8 +566,8 @@ describe('planStages', () => {
 
     // Assert
     const eslint = eslintOn(
-      './src/utils/a b.ts',
-      './src/utils/c.ts',
+      './src/shared/lib/a b.ts',
+      './src/shared/lib/c.ts',
       './README.md',
       './.github/workflows/ci.yaml',
       './scripts/install-ci-tools.sh'
@@ -692,7 +692,7 @@ describe('planStages', () => {
 
   it('runs the declaration check in full when a module is gone, without reading it', () => {
     // Arrange
-    const changes = [deleted('src/utils/gone.ts')];
+    const changes = [deleted('src/shared/lib/gone.ts')];
     const read = (path: string): string => {
       throw new Error(`read ${path}`);
     };
@@ -702,7 +702,7 @@ describe('planStages', () => {
 
     // Assert
     expect(lines).toContain(
-      'typecheck:declarations runs in full: src/utils/gone.ts is gone, and it may have declared a global that a declaration file uses.'
+      'typecheck:declarations runs in full: src/shared/lib/gone.ts is gone, and it may have declared a global that a declaration file uses.'
     );
   });
 
@@ -786,7 +786,7 @@ describe('planStages', () => {
 
   it('does not read an added module at the merge base, where it did not exist', () => {
     // Arrange
-    const changes = [added('src/utils/new.ts')];
+    const changes = [added('src/shared/lib/new.ts')];
     const read = (path: string, at?: string) => {
       if (at === 'merge base') throw new Error(`no ${path} at the merge base`);
       return 'export const value = 1;\n';
@@ -804,9 +804,9 @@ describe('planStages', () => {
   it('passes no deleted file to a tool and runs every test after a deletion or a rename', () => {
     // Arrange: a rename is a deletion and an addition.
     const changes = [
-      deleted('src/utils/old.ts'),
-      added('src/utils/new.ts'),
-      deleted('src/utils/gone.ts'),
+      deleted('src/shared/lib/old.ts'),
+      added('src/shared/lib/new.ts'),
+      deleted('src/shared/lib/gone.ts'),
     ];
 
     // Act
@@ -819,22 +819,22 @@ describe('planStages', () => {
     });
     expect(commandOf(changes, 'format:check')).toEqual([
       ...['pnpm', 'exec', 'prettier', '--check', '--ignore-unknown'],
-      './src/utils/new.ts',
+      './src/shared/lib/new.ts',
     ]);
     expect(lintStagesOf(...changes)).toEqual([
-      eslintOn('./src/utils/new.ts'),
+      eslintOn('./src/shared/lib/new.ts'),
       lintStep('knip'),
       lintStep('lint:budgets'),
     ]);
     expect(commandOf(changes, 'test:unit')).toEqual(full('test:unit'));
     expect(lines).toContain(
-      'test:unit runs in full: src/utils/old.ts is gone, and vitest related cannot find the tests that imported it.'
+      'test:unit runs in full: src/shared/lib/old.ts is gone, and vitest related cannot find the tests that imported it.'
     );
   });
 
   it('skips Prettier and ESLint and runs every test when every changed file is gone', () => {
     // Arrange
-    const changes = [deleted('src/utils/gone.ts')];
+    const changes = [deleted('src/shared/lib/gone.ts')];
 
     // Act
     const { stages, lines } = plan(...changes);
@@ -938,7 +938,7 @@ describe('planStages', () => {
 
   it.each([
     [
-      'src/Ergogen.tsx',
+      'src/app/Ergogen.tsx',
       [
         'scripts/ga/ga-config.test.mjs',
         'scripts/ga/collect-event-parameters.test.mjs',
@@ -946,7 +946,7 @@ describe('planStages', () => {
       ],
     ],
     [
-      'src/App.tsx',
+      'src/app/App.tsx',
       [
         'scripts/ga/ga-config.test.mjs',
         'scripts/ga/collect-event-parameters.test.mjs',
@@ -982,7 +982,7 @@ describe('planStages', () => {
 
   it.each([
     'src/features/preview/object.test.ts',
-    'src/App.test.tsx',
+    'src/app/App.test.tsx',
     'src/gtag.d.ts',
     'tests/validate.test.ts',
   ])(

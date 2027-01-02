@@ -2,8 +2,8 @@
  * Declared GA4 configuration for Ergogen Web UI.
  *
  * This is the single source of truth for what the GA4 property must register
- * so the events sent by `src/utils/analytics.ts` show up in reports. Run
- * `pnpm ga:setup` to apply it and `pnpm ga:teardown` to remove it (see
+ * so the events sent by `src/shared/analytics/analytics.ts` show up in reports.
+ * Run `pnpm ga:setup` to apply it and `pnpm ga:teardown` to remove it (see
  * DEVELOPMENT.md, "Google Analytics property setup").
  *
  * When the app starts sending a new event parameter, add it here. When it

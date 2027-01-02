@@ -5,7 +5,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { ENGINE_FEATURES } from '../src/utils/engineRequirements';
+import { ENGINE_FEATURES } from '../src/shared/platform/engineRequirements';
 import { defined } from './defined';
 import { codeSpansOf, withoutCodeBlocks } from './markdown';
 import { clearGitRepositoryEnv } from './git-env';

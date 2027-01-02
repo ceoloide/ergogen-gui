@@ -2,7 +2,7 @@
 // the canonical engine of package.json. vite.config.mts serves and builds
 // llms.txt with the link of the engine that the site runs instead, which
 // ERGOGEN_VERSION can select (see DEVELOPMENT.md, "Reference for language
-// models"). The links follow those of src/utils/version.ts.
+// models"). The links follow those of src/shared/platform/version.ts.
 
 /** The heading of the section of llms.txt that holds the engine link. */
 export const ENGINE_HEADING = '## Ergogen engine';

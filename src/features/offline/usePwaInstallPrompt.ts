@@ -1,6 +1,6 @@
 import { useEffect, useState, useRef } from 'react';
-import { trackEvent } from '../../utils/analytics';
-import { logger } from '../../utils/logger';
+import { trackEvent } from '../../shared/analytics/analytics';
+import { logger } from '../../shared/platform/logger';
 
 interface BeforeInstallPromptEvent extends Event {
   readonly platforms: string[];

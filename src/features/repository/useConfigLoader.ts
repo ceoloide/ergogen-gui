@@ -1,8 +1,8 @@
 import { useState, useEffect, useRef } from 'react';
-import { trackError } from '../../utils/analytics';
+import { trackError } from '../../shared/analytics/analytics';
 import { fetchConfigFromUrl } from './github';
 import { mapSeparateToInjectionsArray } from '../local-files';
-import { logger } from '../../utils/logger';
+import { logger } from '../../shared/platform/logger';
 import { repositoryParameter, repositoryUrl } from './repositoryUrl';
 import './codeberg';
 import './forgejo';

@@ -36,7 +36,7 @@ import { precacheAndRoute, createHandlerBoundToURL } from 'workbox-precaching';
 import { registerRoute } from 'workbox-routing';
 import { CacheFirst, StaleWhileRevalidate } from 'workbox-strategies';
 import { CacheableResponsePlugin } from 'workbox-cacheable-response';
-import { assetUrl, BASE_PATH } from './utils/assetUrl';
+import { assetUrl, BASE_PATH } from './shared/platform/assetUrl';
 
 declare const self: ServiceWorkerGlobalScope;
 

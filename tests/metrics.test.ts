@@ -40,34 +40,40 @@ const files = [
     'src/Synthetic.test.tsx',
     "useEffect(() => {});\nscreen.getByTestId('a'); screen.getAllByRole('button');\nconst value: any = 1;\n"
   ),
-  file('src/theme/syntheticTheme.ts', "export const color = '#123456';\n"),
+  file(
+    'src/shared/theme/syntheticTheme.ts',
+    "export const color = '#123456';\n"
+  ),
   file('src/examples/big.ts', `${'\n'.repeat(700)}'#abcdef'`),
   file(
-    'src/utils/syntheticArchive.ts',
-    `import worker from '../workers/zip';\n${'line\n'.repeat(600)}`
+    'src/shared/lib/syntheticArchive.ts',
+    `import worker from '../../features/downloads/zip';\n${'line\n'.repeat(600)}`
   ),
   file(
-    'src/utils/timers.ts',
+    'src/shared/platform/timers.ts',
     'setTimeout(fn, ms);\nsetInterval(fn, ms);\nstartTimer(ms, fn);\n'
   ),
   file(
-    'src/hooks/syntheticTimers.ts',
+    'src/app/syntheticTimers.ts',
     'setTimeout(fn, 1); window.setInterval(fn, 1);\nopenFilePicker(input); useTransientFlag(1); startTimer(1, fn); restartTimer();\n'
   ),
   file(
-    'src/hooks/syntheticTimers.test.ts',
+    'src/app/syntheticTimers.test.ts',
     'setTimeout(fn, 1); startTimer(1);\n'
   ),
   file(
-    'src/utils/logger.ts',
+    'src/shared/platform/logger.ts',
     'console.debug(data);\nconsole.info(data);\nconsole.warn(data);\n'
   ),
   file(
-    'src/workers/synthetic.worker.ts',
+    'src/features/generation/synthetic.worker.ts',
     'console.log(1); console.info(2);\nconsole.debug(3);\nlogger.error(4);\nconsole.warn(5);\nconsole.error(6);\n'
   ),
-  file('src/workers/synthetic.test.ts', 'console.log(1);\n'),
-  file('src/atoms/Header.tsx', "import Dialog from '../molecules/Dialog';\n"),
+  file('src/features/generation/synthetic.test.ts', 'console.log(1);\n'),
+  file(
+    'src/features/settings/Header.tsx',
+    "import Dialog from '../../app/Dialog';\n"
+  ),
   file(
     'e2e/app.spec.ts',
     "test('a', () => {});\n  test('b', () => {});\ntest.describe('c', () => {});\n"
@@ -320,7 +326,7 @@ describe('mutation score', () => {
     // one of each status that the score leaves out. syntheticArchive.ts has 1
     // and 2.
     const json = report({
-      'src/utils/syntheticLink.ts': [
+      'src/shared/lib/syntheticLink.ts': [
         'Killed',
         'Killed',
         'Timeout',
@@ -330,7 +336,11 @@ describe('mutation score', () => {
         'Ignored',
         'Pending',
       ],
-      'src/utils/syntheticArchive.ts': ['Killed', 'NoCoverage', 'Survived'],
+      'src/shared/lib/syntheticArchive.ts': [
+        'Killed',
+        'NoCoverage',
+        'Survived',
+      ],
     });
 
     // Act
@@ -342,8 +352,12 @@ describe('mutation score', () => {
       detected: 4,
       undetected: 3,
       files: {
-        'src/utils/syntheticLink.ts': { score: 75, detected: 3, undetected: 1 },
-        'src/utils/syntheticArchive.ts': {
+        'src/shared/lib/syntheticLink.ts': {
+          score: 75,
+          detected: 3,
+          undetected: 1,
+        },
+        'src/shared/lib/syntheticArchive.ts': {
           score: 33.33,
           detected: 1,
           undetected: 2,
@@ -356,14 +370,14 @@ describe('mutation score', () => {
     // Act
     const mutation = summarizeMutation(
       report({
-        'src/utils/syntheticLink.ts': ['Killed'],
-        'src/utils/syntheticArchive.ts': ['Ignored', 'CompileError'],
+        'src/shared/lib/syntheticLink.ts': ['Killed'],
+        'src/shared/lib/syntheticArchive.ts': ['Ignored', 'CompileError'],
       })
     );
 
     // Assert
     expect(mutation.score).toBe(100);
-    expect(mutation.files['src/utils/syntheticArchive.ts']).toEqual({
+    expect(mutation.files['src/shared/lib/syntheticArchive.ts']).toEqual({
       score: null,
       detected: 0,
       undetected: 0,
@@ -373,7 +387,7 @@ describe('mutation score', () => {
   it('fails on a status that the score does not know', () => {
     // Arrange
     const json = report({
-      'src/utils/syntheticLink.ts': ['Killed', 'Equivalent'],
+      'src/shared/lib/syntheticLink.ts': ['Killed', 'Equivalent'],
     });
 
     // Act and assert
@@ -393,7 +407,7 @@ describe('mutation score', () => {
       bundle: null,
       mutation: summarizeMutation(
         report({
-          'src/utils/syntheticLink.ts': ['Killed', 'Killed', 'Survived'],
+          'src/shared/lib/syntheticLink.ts': ['Killed', 'Killed', 'Survived'],
         })
       ),
       stages: [],

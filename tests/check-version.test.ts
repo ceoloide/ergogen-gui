@@ -15,7 +15,7 @@ const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const script = join(projectRoot, 'scripts/ci/check-version.mts');
 
 describe('checkVersion', () => {
-  const appChange = ['src/App.tsx', 'DEVELOPMENT.md'];
+  const appChange = ['src/app/App.tsx', 'DEVELOPMENT.md'];
   const otherChange = ['DEVELOPMENT.md', 'tests/check-version.test.ts'];
 
   /** Three web app changes merged since the version was set to 0.23.0. */
@@ -65,7 +65,7 @@ describe('checkVersion', () => {
   );
 
   it.each([
-    ['src/App.test.tsx'],
+    ['src/app/App.test.tsx'],
     ['src/features/configurations/configStorage.property.test.ts'],
     ['src/setupTests.tsx'],
   ])('with a change to only the test file %s, a release passes', (path) => {
@@ -160,7 +160,7 @@ describe('the script on real commits', () => {
     mkdirSync(join(directory, 'origin'));
     git('init', '-q', '-b', 'main');
     write('package.json', JSON.stringify({ version: '0.19.4' }));
-    write('src/App.tsx', 'app\n');
+    write('src/app/App.tsx', 'app\n');
     commit('main at 0.19.4');
   });
 
@@ -253,7 +253,7 @@ describe('the script on real commits', () => {
   it('fails a change to the web app that raises the version', () => {
     // Arrange
     git('checkout', '-q', '-b', 'fix');
-    write('src/App.tsx', 'fixed app\n');
+    write('src/app/App.tsx', 'fixed app\n');
     raise('0.19.5');
     commit('fix');
 
@@ -335,7 +335,7 @@ describe('the script on real commits', () => {
     // Arrange: main moved on after the branch started, as for a branch that is
     // behind, and the clone holds only the merge commit and its parents.
     git('checkout', '-q', '-b', 'fix');
-    write('src/App.tsx', 'fixed app\n');
+    write('src/app/App.tsx', 'fixed app\n');
     commit('fix');
     git('checkout', '-q', 'main');
     write('README.md', 'docs\n');
@@ -350,7 +350,7 @@ describe('the script on real commits', () => {
     // Assert
     expect(shallow.status).toBe(0);
     expect(shallow.stdout).toContain('changes 1 file.');
-    expect(shallow.stdout).toContain('[check:version] * src/App.tsx');
+    expect(shallow.stdout).toContain('[check:version] * src/app/App.tsx');
     expect(tooShallow.status).toBe(2);
     expect(tooShallow.stderr).toContain('HEAD^1 names no commit');
   });

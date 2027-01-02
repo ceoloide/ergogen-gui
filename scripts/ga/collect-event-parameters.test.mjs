@@ -5,7 +5,7 @@ import {
   collectEventParameters,
 } from './collect-event-parameters.mjs';
 
-const SETTINGS_FILE = 'src/hooks/useAppLifecycle.ts';
+const SETTINGS_FILE = 'src/app/useAppLifecycle.ts';
 const ANALYTICS_FILE = 'src/features/generation/generationAnalytics.ts';
 
 const scan = (text, relativeFile = 'src/example.tsx') =>

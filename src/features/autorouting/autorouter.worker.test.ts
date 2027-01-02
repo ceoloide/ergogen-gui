@@ -4,7 +4,7 @@ import * as ergogen from 'ergogen';
 import {
   DEFAULT_AUTOROUTING_SETTINGS,
   type AutoroutingSettings,
-} from '../../utils/jlcpcbRules';
+} from '../../shared/lib/jlcpcbRules';
 import type {
   AutorouterWorkerResponse,
   AutorouterWorkerResult,
