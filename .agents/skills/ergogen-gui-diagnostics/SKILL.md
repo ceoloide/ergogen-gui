@@ -177,8 +177,8 @@ requests as `e2e/utils/githubMocks.ts` does, so that the test uses no quota.
 ## `LOCAL_FILE_LOAD_FAILED`
 
 `src/pages/Welcome.tsx` reports this code when `loadLocalFile` in
-`src/utils/localFiles.ts` rejects, or when no dropped file has a supported
-extension. `src/utils/ergogenBundleLoader.ts` reads archives and holds the size
+`src/features/local-files/localFiles.ts` rejects, or when no dropped file has a supported
+extension. `src/features/local-files/ergogenBundleLoader.ts` reads archives and holds the size
 limits.
 
 To reproduce the error, drop a `.png` file on the Welcome page, or choose a ZIP

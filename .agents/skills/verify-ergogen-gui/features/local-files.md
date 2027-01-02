@@ -70,9 +70,9 @@ templates of `local-archive`, `local-drop`, `local-conflict`, or
 `local-error`. Do not report them as verified by this journey.
 
 No browser test of `pnpm test:e2e` opens a local file.
-`src/utils/localFiles.test.ts` checks the reading of each file type and the
+`src/features/local-files/localFiles.test.ts` checks the reading of each file type and the
 folders of an archive without a browser, and
-`src/utils/ergogenBundleLoader.test.ts` checks the size limits and where an
+`src/features/local-files/ergogenBundleLoader.test.ts` checks the size limits and where an
 archive must hold `config.yaml`.
 
 ## Gotchas

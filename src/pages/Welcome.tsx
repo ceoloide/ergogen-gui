@@ -18,8 +18,10 @@ import { installedEngineVersion } from '../utils/engineRequirements';
 import { fetchConfigFromUrl, GitInjection } from '../utils/github';
 import { RepositoryProvider, repositoryUrl } from '../utils/repositoryUrl';
 import { ConflictResolutionStrategy } from '../utils/injections';
-import { loadLocalFile } from '../utils/localFiles';
-import { mapSeparateToInjectionsArray } from '../utils/ergogenBundleLoader';
+import {
+  loadLocalFile,
+  mapSeparateToInjectionsArray,
+} from '../features/local-files';
 import Button from '../atoms/Button';
 import { trackError, trackEvent, classifyFileType } from '../utils/analytics';
 import { reportRejection } from '../utils/reportRejection';

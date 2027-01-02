@@ -1,5 +1,5 @@
 import { isFeatureEnabled } from './featureFlags';
-import { enforceFileSizeLimit } from './ergogenBundleLoader';
+import { enforceFileSizeLimit } from '../features/local-files';
 import { RateLimitError } from './gitErrors';
 import { GitProviderRegistry } from './gitProviderRegistry';
 import type { ErgogenWorkspaceBundle, GitProvider } from './gitProviderTypes';
