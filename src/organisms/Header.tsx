@@ -22,7 +22,7 @@ import { useRoutedResults } from '../features/autorouting';
 import { getSetting } from '../features/settings';
 import { getErgogenVersionInfo } from '../utils/version';
 import { DevChip } from '../atoms/DevChip';
-import UpdateChip from '../atoms/UpdateChip';
+import { UpdateChip } from '../features/offline';
 
 import { createZip } from '../utils/zip';
 import { trackEvent } from '../utils/analytics';

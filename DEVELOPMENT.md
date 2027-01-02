@@ -698,8 +698,8 @@ test may import any file of a feature.
 ESLint enforces the layer order `types`, `theme`, `diagnostics`, `storage`,
 `utils`, `workers`, `notifications`, `features/settings`, `panels`,
 `features/configurations`, `features/injections`, `features/generation`,
-`features/autorouting`, `features/preview`, `hooks`, `atoms`, `molecules`,
-`organisms`, and `pages`.
+`features/autorouting`, `features/preview`, `features/offline`, `hooks`,
+`atoms`, `molecules`, `organisms`, and `pages`.
 `import/no-restricted-paths` checks that a folder in `src` imports only from the
 folders before it. When code in two layers needs the same thing, move it to the
 earlier layer, such as a shared type to `src/types`. `LAYER_EXCEPTIONS` in
@@ -1838,7 +1838,7 @@ the output. `tests/workflow-security.test.ts` fails until they match.
 ## Service worker
 
 `vite-plugin-pwa` builds `src/service-worker.ts` in `injectManifest` mode, and
-`src/serviceWorkerRegistration.ts` registers it only in production builds and
+`src/features/offline/serviceWorkerRegistration.ts` registers it only in production builds and
 from the same origin. The service worker handles caching and updates as
 follows:
 

@@ -1,13 +1,13 @@
 import type { Mock } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
-import { useServiceWorkerUpdate } from '../App';
-import * as serviceWorkerRegistration from '../serviceWorkerRegistration';
+import { useServiceWorkerUpdate } from '../../App';
+import * as serviceWorkerRegistration from './serviceWorkerRegistration';
 
-vi.mock('../serviceWorkerRegistration', () => ({
+vi.mock('./serviceWorkerRegistration', () => ({
   register: vi.fn(),
 }));
 
-vi.mock('../Ergogen', () => {
+vi.mock('../../Ergogen', () => {
   const MockErgogen = () => null;
   MockErgogen.displayName = 'MockErgogen';
   return {
@@ -16,7 +16,7 @@ vi.mock('../Ergogen', () => {
   };
 });
 
-vi.mock('../pages/Welcome', () => {
+vi.mock('../../pages/Welcome', () => {
   const MockWelcome = () => null;
   MockWelcome.displayName = 'MockWelcome';
   return {

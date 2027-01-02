@@ -1,7 +1,7 @@
 import React from 'react';
 import styled from 'styled-components';
-import { theme } from '../theme/theme';
-import Button from './Button';
+import { theme } from '../../theme/theme';
+import Button from '../../atoms/Button';
 
 type Props = {
   isAvailable: boolean;

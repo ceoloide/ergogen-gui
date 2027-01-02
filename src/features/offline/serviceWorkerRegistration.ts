@@ -12,9 +12,9 @@
  * (or localhost for testing).
  */
 
-import { trackError } from './utils/analytics';
-import { assetUrl, BASE_PATH } from './utils/assetUrl';
-import { logger } from './utils/logger';
+import { trackError } from '../../utils/analytics';
+import { assetUrl, BASE_PATH } from '../../utils/assetUrl';
+import { logger } from '../../utils/logger';
 
 type Config = {
   onSuccess?: (registration: ServiceWorkerRegistration) => void;

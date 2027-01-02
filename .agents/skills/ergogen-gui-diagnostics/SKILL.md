@@ -235,7 +235,7 @@ reload the page.
 
 ## `SERVICE_WORKER_FAILED`
 
-`registerValidSW` in `src/serviceWorkerRegistration.ts` reports this code when
+`registerValidSW` in `src/features/offline/serviceWorkerRegistration.ts` reports this code when
 `navigator.serviceWorker.register` rejects. Check that `service-worker.js` is
 served from the base path as JavaScript, and that the browser allows service
 workers for the site. Playwright with `serviceWorkers: 'block'` also gives this
