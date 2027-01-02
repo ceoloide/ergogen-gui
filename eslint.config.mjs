@@ -18,7 +18,7 @@ const LAYER_ORDER = [
   'utils',
   'workers',
   'notifications',
-  'settings',
+  'features/settings',
   'panels',
   'configs',
   'generation',

@@ -10,7 +10,7 @@ import { useGeneration } from '../generation/useGeneration';
 import { showError } from '../notifications/notificationStore';
 import { usePanels } from '../panels/usePanels';
 import { connectRouting } from '../routing/routingStore';
-import { useSetting } from '../settings/useSetting';
+import { useSetting } from '../features/settings';
 import { initAnalytics, trackEvent } from '../utils/analytics';
 import { repositoryParameter } from '../utils/repositoryUrl';
 import { getInjections, setInjections } from './injectionStore';

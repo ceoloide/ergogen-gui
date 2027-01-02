@@ -11,8 +11,8 @@ import {
   startAutoroute,
 } from '../routing/routingStore';
 import { useRoutedResults, useRouting } from '../routing/useRouting';
-import type { Settings } from '../settings/settingsRegistry';
-import { useSetting } from '../settings/useSetting';
+import type { Settings } from '../features/settings';
+import { useSetting } from '../features/settings';
 import { theme } from '../theme/theme';
 import {
   autorouteEligibility,

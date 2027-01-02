@@ -36,7 +36,7 @@ import { showError } from './notifications/notificationStore';
 import { useRouting } from './routing/useRouting';
 import { setPanels } from './panels/panelStore';
 import { usePanels } from './panels/usePanels';
-import { useSetting } from './settings/useSetting';
+import { useSetting } from './features/settings';
 import {
   getConfigFromHash,
   type ShareableConfig,

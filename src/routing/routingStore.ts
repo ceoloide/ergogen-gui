@@ -1,6 +1,6 @@
 import { getConfigs } from '../configs/configsStore';
 import { dismiss, notify } from '../notifications/notificationStore';
-import { getSetting } from '../settings/settingsStore';
+import { getSetting } from '../features/settings';
 import { trackError, trackEvent } from '../utils/analytics';
 import {
   failedRoutingNotice,

@@ -4,7 +4,7 @@ import {
   createFakeAutorouter,
   routed,
 } from '../../tests/fakeAutorouter';
-import { setSetting } from '../settings/settingsStore';
+import { setSetting } from '../features/settings/settingsStore';
 import { connectRouting, startAutoroute } from './routingStore';
 import { useRoutedResults, useRouting } from './useRouting';
 

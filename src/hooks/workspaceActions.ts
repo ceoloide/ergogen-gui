@@ -8,7 +8,7 @@ import {
   loadStoredBoards,
   resetRouting,
 } from '../routing/routingStore';
-import { setSetting } from '../settings/settingsStore';
+import { setSetting } from '../features/settings';
 import { valueOrThrow } from '../storage/browserStorage';
 import { trackEvent } from '../utils/analytics';
 import { deleteConfigRoutedPcbs, saveRoutedPcbs } from '../utils/routedStorage';

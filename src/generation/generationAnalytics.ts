@@ -1,7 +1,7 @@
 import yaml from 'js-yaml';
 import { getConfigs } from '../configs/configsStore';
 import { diagnosticCatalog, type DiagnosticCode } from '../diagnostics/catalog';
-import { getSetting } from '../settings/settingsStore';
+import { getSetting } from '../features/settings';
 import type { Results } from '../types/results';
 import { trackEvent } from '../utils/analytics';
 import {

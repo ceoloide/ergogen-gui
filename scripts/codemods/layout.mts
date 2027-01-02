@@ -63,6 +63,7 @@ export type Layout = Readonly<Record<string, Destination>>;
  */
 export const LAYOUT: Layout = {
   // settings
+  'src/atoms/GenOption.tsx': 'src/features/settings/GenOption.tsx',
   'src/settings/settingsRegistry.ts':
     'src/features/settings/settingsRegistry.ts',
   'src/settings/settingsStore.ts': 'src/features/settings/settingsStore.ts',
@@ -72,16 +73,25 @@ export const LAYOUT: Layout = {
     'src/features/configurations/configsReducer.ts',
   'src/configs/configsStore.ts': 'src/features/configurations/configsStore.ts',
   'src/configs/useConfigs.ts': 'src/features/configurations/useConfigs.ts',
+  'src/molecules/SideNavigation.styles.ts':
+    'src/features/configurations/SideNavigation.styles.ts',
+  'src/molecules/SideNavigation.tsx':
+    'src/features/configurations/SideNavigation.tsx',
   'src/storage/configStorage.ts':
     'src/features/configurations/configStorage.ts',
   'src/storage/deletedConfigs.ts':
     'src/features/configurations/deletedConfigs.ts',
-  // injections. Only state: the components are in editor, because the Injections
-  // panel generates, and generation imports from this feature.
+  // injections
+  'src/atoms/InjectionRow.tsx': 'src/features/injections/InjectionRow.tsx',
   'src/hooks/injectionStore.ts': 'src/features/injections/injectionStore.ts',
   'src/hooks/useInjectionConflictResolution.ts':
     'src/features/injections/useInjectionConflictResolution.ts',
   'src/hooks/useInjections.ts': 'src/features/injections/useInjections.ts',
+  'src/molecules/ConflictResolutionDialog.tsx':
+    'src/features/injections/ConflictResolutionDialog.tsx',
+  'src/molecules/InjectionEditor.tsx':
+    'src/features/injections/InjectionEditor.tsx',
+  'src/molecules/Injections.tsx': 'src/features/injections/Injections.tsx',
   'src/storage/injectionStorage.ts':
     'src/features/injections/injectionStorage.ts',
   // generation
@@ -134,6 +144,7 @@ export const LAYOUT: Layout = {
   'src/atoms/TextPreview.tsx': 'src/features/preview/TextPreview.tsx',
   'src/molecules/FilePreview.tsx': 'src/features/preview/FilePreview.tsx',
   'src/types/preview.ts': 'src/features/preview/previewTypes.ts',
+  'src/utils/object.ts': 'src/features/preview/object.ts',
   'src/utils/preview.ts': 'src/features/preview/preview.ts',
   // offline
   'src/atoms/OfflineOption.tsx': 'src/features/offline/OfflineOption.tsx',
@@ -149,6 +160,8 @@ export const LAYOUT: Layout = {
     'src/features/local-files/ergogenBundleLoader.ts',
   'src/utils/localFiles.ts': 'src/features/local-files/localFiles.ts',
   // repository
+  'src/atoms/CodebergIcon.tsx': 'src/features/repository/CodebergIcon.tsx',
+  'src/atoms/ForgejoIcon.tsx': 'src/features/repository/ForgejoIcon.tsx',
   'src/hooks/useConfigLoader.ts': 'src/features/repository/useConfigLoader.ts',
   'src/utils/codeberg.ts': 'src/features/repository/codeberg.ts',
   'src/utils/forgejo.ts': 'src/features/repository/forgejo.ts',
@@ -172,6 +185,7 @@ export const LAYOUT: Layout = {
   'src/utils/share.ts': 'src/features/sharing/share.ts',
   // downloads
   'src/atoms/DownloadRow.tsx': 'src/features/downloads/DownloadRow.tsx',
+  'src/atoms/InfoPopover.tsx': 'src/features/downloads/InfoPopover.tsx',
   'src/molecules/BulkDownloadDialog.styles.ts':
     'src/features/downloads/BulkDownloadDialog.styles.ts',
   'src/molecules/BulkDownloadDialog.tsx':
@@ -180,14 +194,8 @@ export const LAYOUT: Layout = {
   'src/utils/zip.ts': 'src/features/downloads/zip.ts',
   'src/workers/bulkExport.ts': 'src/features/downloads/bulkExport.ts',
   // editor
-  'src/atoms/InjectionRow.tsx': 'src/features/editor/InjectionRow.tsx',
-  'src/molecules/ConflictResolutionDialog.tsx':
-    'src/features/editor/ConflictResolutionDialog.tsx',
-  'src/molecules/InjectionEditor.tsx':
-    'src/features/editor/InjectionEditor.tsx',
-  'src/hooks/workspaceActions.ts': 'src/features/editor/workspaceActions.ts',
   'src/molecules/ConfigEditor.tsx': 'src/features/editor/ConfigEditor.tsx',
-  'src/molecules/Injections.tsx': 'src/features/editor/Injections.tsx',
+  'src/utils/monaco.ts': 'src/features/editor/monaco.ts',
   // welcome
   'src/pages/Welcome.styles.ts': 'src/features/welcome/Welcome.styles.ts',
   'src/pages/Welcome.tsx': 'src/features/welcome/Welcome.tsx',
@@ -200,10 +208,10 @@ export const LAYOUT: Layout = {
   'src/Ergogen.styles.ts': 'src/app/Ergogen.styles.ts',
   'src/Ergogen.tsx': 'src/app/Ergogen.tsx',
   'src/ErgogenSettings.tsx': 'src/app/ErgogenSettings.tsx',
+  'src/atoms/LoadingBar.tsx': 'src/app/LoadingBar.tsx',
   'src/hooks/useAppLifecycle.ts': 'src/app/useAppLifecycle.ts',
-  'src/molecules/GithubVersionButton.tsx': 'src/app/GithubVersionButton.tsx',
-  'src/molecules/SideNavigation.styles.ts': 'src/app/SideNavigation.styles.ts',
-  'src/molecules/SideNavigation.tsx': 'src/app/SideNavigation.tsx',
+  'src/hooks/workspaceActions.ts': 'src/app/workspaceActions.ts',
+  'src/organisms/Banners.tsx': 'src/app/Banners.tsx',
   'src/organisms/Header.styles.ts': 'src/app/Header.styles.ts',
   'src/organisms/Header.tsx': 'src/app/Header.tsx',
   // app: tests of the whole app, which no single file owns
@@ -211,20 +219,17 @@ export const LAYOUT: Layout = {
   'src/generationLifecycle.test.tsx': 'src/app/generationLifecycle.test.tsx',
   // shared/ui
   'src/atoms/Button.tsx': 'src/shared/ui/Button.tsx',
-  'src/atoms/CodebergIcon.tsx': 'src/shared/ui/CodebergIcon.tsx',
   'src/atoms/DevChip.tsx': 'src/shared/ui/DevChip.tsx',
   'src/atoms/DiscordIcon.tsx': 'src/shared/ui/DiscordIcon.tsx',
-  'src/atoms/ForgejoIcon.tsx': 'src/shared/ui/ForgejoIcon.tsx',
-  'src/atoms/GenOption.tsx': 'src/shared/ui/GenOption.tsx',
   'src/atoms/GithubIcon.tsx': 'src/shared/ui/GithubIcon.tsx',
   'src/atoms/GrowButton.tsx': 'src/shared/ui/GrowButton.tsx',
-  'src/atoms/InfoPopover.tsx': 'src/shared/ui/InfoPopover.tsx',
   'src/atoms/Input.tsx': 'src/shared/ui/Input.tsx',
-  'src/atoms/LoadingBar.tsx': 'src/shared/ui/LoadingBar.tsx',
   'src/atoms/Logo.tsx': 'src/shared/ui/Logo.tsx',
   'src/atoms/OutlineIconButton.tsx': 'src/shared/ui/OutlineIconButton.tsx',
   'src/atoms/SettingsLayout.tsx': 'src/shared/ui/SettingsLayout.tsx',
   'src/atoms/Title.tsx': 'src/shared/ui/Title.tsx',
+  'src/molecules/GithubVersionButton.tsx':
+    'src/shared/ui/GithubVersionButton.tsx',
   'src/molecules/ResizablePanel.tsx': 'src/shared/ui/ResizablePanel.tsx',
   // shared/theme
   'src/theme/theme.ts': 'src/shared/theme/theme.ts',
@@ -238,7 +243,6 @@ export const LAYOUT: Layout = {
     'src/shared/notifications/notificationStore.ts',
   'src/notifications/useNotifications.ts':
     'src/shared/notifications/useNotifications.ts',
-  'src/organisms/Banners.tsx': 'src/shared/notifications/Banners.tsx',
   // shared/panels
   'src/panels/panelStore.ts': 'src/shared/panels/panelStore.ts',
   'src/panels/usePanels.ts': 'src/shared/panels/usePanels.ts',
@@ -249,21 +253,20 @@ export const LAYOUT: Layout = {
   'src/types/results.ts': 'src/shared/types/results.ts',
   // shared/analytics
   'src/utils/analytics.ts': 'src/shared/analytics/analytics.ts',
+  'src/utils/reportRejection.ts': 'src/shared/analytics/reportRejection.ts',
   // shared/platform
+  'src/utils/assetUrl.ts': 'src/shared/platform/assetUrl.ts',
+  'src/utils/download.ts': 'src/shared/platform/download.ts',
+  'src/utils/engineRequirements.ts':
+    'src/shared/platform/engineRequirements.ts',
+  'src/utils/featureFlags.ts': 'src/shared/platform/featureFlags.ts',
+  'src/utils/guiVersion.ts': 'src/shared/platform/guiVersion.ts',
+  'src/utils/logger.ts': 'src/shared/platform/logger.ts',
   'src/utils/platform.ts': 'src/shared/platform/platform.ts',
+  'src/utils/timers.ts': 'src/shared/platform/timers.ts',
+  'src/utils/version.ts': 'src/shared/platform/version.ts',
   // shared/lib
-  'src/utils/assetUrl.ts': 'src/shared/lib/assetUrl.ts',
-  'src/utils/download.ts': 'src/shared/lib/download.ts',
-  'src/utils/engineRequirements.ts': 'src/shared/lib/engineRequirements.ts',
-  'src/utils/featureFlags.ts': 'src/shared/lib/featureFlags.ts',
-  'src/utils/guiVersion.ts': 'src/shared/lib/guiVersion.ts',
   'src/utils/injections.ts': 'src/shared/lib/injections.ts',
   'src/utils/jlcpcbRules.ts': 'src/shared/lib/jlcpcbRules.ts',
-  'src/utils/monaco.ts': 'src/shared/lib/monaco.ts',
-  'src/utils/logger.ts': 'src/shared/lib/logger.ts',
-  'src/utils/object.ts': 'src/shared/lib/object.ts',
-  'src/utils/reportRejection.ts': 'src/shared/lib/reportRejection.ts',
   'src/utils/svgOutline.ts': 'src/shared/lib/svgOutline.ts',
-  'src/utils/timers.ts': 'src/shared/lib/timers.ts',
-  'src/utils/version.ts': 'src/shared/lib/version.ts',
 };

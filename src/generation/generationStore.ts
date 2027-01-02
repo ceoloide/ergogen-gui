@@ -9,7 +9,7 @@ import {
   clearGenerationNotifications,
   notify,
 } from '../notifications/notificationStore';
-import { getSetting } from '../settings/settingsStore';
+import { getSetting } from '../features/settings';
 import { valueOrThrow } from '../storage/browserStorage';
 import { saveStoredInjections } from '../storage/injectionStorage';
 import type { Results } from '../types/results';

@@ -9,7 +9,7 @@ import {
 import { dispatchConfigs } from '../configs/configsStore';
 import { initialRoutingState } from '../routing/routingReducer';
 import * as routingStore from '../routing/routingStore';
-import { setSetting } from '../settings/settingsStore';
+import { setSetting } from '../features/settings/settingsStore';
 import type { Results } from '../types/results';
 
 // Mock the worker factory to prevent worker creation in tests

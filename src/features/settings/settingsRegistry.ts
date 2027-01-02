@@ -1,15 +1,15 @@
 import {
   LEGACY_CONSENT_STORAGE_KEY,
   LEGACY_SETTING_KEY_PREFIX,
-} from '../storage/keys';
+} from '../../storage/keys';
 import {
   getSendUsageMetricsEnabled,
   setSendUsageMetricsEnabled,
-} from '../utils/analytics';
+} from '../../utils/analytics';
 import {
   DEFAULT_AUTOROUTING_SETTINGS,
   sanitizeAutoroutingSettings,
-} from '../utils/jlcpcbRules';
+} from '../../utils/jlcpcbRules';
 
 /** How the app checks and keeps one setting. */
 type Setting<T> = {

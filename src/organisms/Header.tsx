@@ -16,7 +16,7 @@ import { showError } from '../notifications/notificationStore';
 import { setPanels } from '../panels/panelStore';
 import { usePanels } from '../panels/usePanels';
 import { useRoutedResults } from '../routing/useRouting';
-import { getSetting } from '../settings/settingsStore';
+import { getSetting } from '../features/settings';
 import { getErgogenVersionInfo } from '../utils/version';
 import { DevChip } from '../atoms/DevChip';
 import UpdateChip from '../atoms/UpdateChip';
