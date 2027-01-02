@@ -10,7 +10,7 @@
       "sha256": "ca910f25276c3efb9aacb3a5d6341d4d9af4736d4c875fb0440d2cc856865ab7",
       "notes": [
         "KiCanvas has no release or tag, so the version is the head of its main branch, a commit of 2026-04-28, on the day of the download.",
-        "KiCanvas needs no typed module: index.html loads it in a script tag, and src/atoms/PcbPreview.tsx uses its <kicanvas-embed> element."
+        "KiCanvas needs no typed module: index.html loads it in a script tag, and src/features/preview/PcbPreview.tsx uses its <kicanvas-embed> element."
       ]
     },
     "openjscad.js": {
