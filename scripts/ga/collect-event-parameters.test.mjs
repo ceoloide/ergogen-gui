@@ -90,6 +90,75 @@ describe('collectFromSource', () => {
       `${SETTINGS_FILE}: trackEvent('probe', reportedSettings)`,
     ]);
   });
+
+  it.each([
+    {
+      case: 'a literal',
+      text: `queueGenerationEvent('generation_failed', {}, true);`,
+      names: ['generation_failed'],
+    },
+    {
+      case: 'a parameter typed as an inline union',
+      text: `const send = (name: 'a' | 'b') => list.forEach(() => trackEvent(name));`,
+      names: ['a', 'b'],
+    },
+  ])('reads the event name from $case', ({ text, names }) => {
+    // Act
+    const { calls, unresolvedNames } = scan(text);
+
+    // Assert
+    expect(calls.map((call) => call.names)).toEqual([names]);
+    expect(unresolvedNames).toEqual([]);
+  });
+
+  it.each([
+    { call: 'trackEvent(name, payload)', names: [] },
+    {
+      call: 'trackEvent(pendingGeneration.name, pendingGeneration.payload)',
+      names: [],
+    },
+    {
+      call: "trackEvent('keyboard_generated', payload)",
+      names: ['keyboard_generated'],
+    },
+  ])('accepts the event name of the forwarding call $call', (fixture) => {
+    // Arrange
+    const text = `
+      const send = (name: GenerationEventName, payload: Payload) => {
+        ${fixture.call};
+      };
+    `;
+
+    // Act
+    const { calls, unresolvedNames } = scan(text, ANALYTICS_FILE);
+
+    // Assert
+    expect(calls.map((call) => call.names)).toEqual([fixture.names]);
+    expect(unresolvedNames).toEqual([]);
+  });
+
+  it.each([
+    { case: 'a variable', text: `const name = 'a'; trackEvent(name, {});` },
+    {
+      case: 'a parameter with a named type',
+      text: `const send = (name: EventName) => trackEvent(name, {});`,
+    },
+    {
+      case: 'a union with a member that is not a literal',
+      text: `const send = (name: 'a' | EventName) => trackEvent(name, {});`,
+    },
+    {
+      case: 'a variable that shadows a union parameter',
+      text: `const send = (name: 'a' | 'b') => { { const name = other(); trackEvent(name, {}); } };`,
+    },
+  ])('reports an event name held in $case', ({ text }) => {
+    // Act
+    const { calls, unresolvedNames } = scan(text);
+
+    // Assert
+    expect(calls.map((call) => call.names)).toEqual([[]]);
+    expect(unresolvedNames).toEqual(['src/example.tsx: trackEvent(name, {})']);
+  });
 });
 
 describe('collectEventParameters', () => {

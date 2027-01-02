@@ -1,6 +1,12 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "entry": ["**/*.test.{ts,tsx}", "src/**/*.worker.{ts,tsx}"],
+  "entry": [
+    "**/*.test.{ts,tsx}",
+    "src/**/*.worker.{ts,tsx}",
+    // Generated event types, which no module imports until trackEvent() takes
+    // them (https://github.com/ceoloide/ergogen-gui/issues/346).
+    "src/shared/analytics/events.ts",
+  ],
   "project": ["src/**/*.{ts,tsx}"],
   // Native programs installed separately from the Node dependency graph.
   "ignoreBinaries": ["actionlint", "gcloud", "shellcheck", "zizmor"],

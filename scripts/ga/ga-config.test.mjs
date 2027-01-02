@@ -1,8 +1,10 @@
+import { readFileSync } from 'node:fs';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { gaConfig } from './ga-config.mjs';
 import { analyzeConfiguration } from '../../src/features/generation/configAnalyzer';
 import { trackEvent, trackError } from '../../src/shared/analytics/analytics';
 import { collectEventParameters } from './collect-event-parameters.mjs';
+import { EVENT_TYPES_FILE, renderEventTypes } from './generate-event-types.mjs';
 
 // Parameters GA4 understands natively, so they need no registration.
 const BUILT_IN_PARAMETERS = new Set([
@@ -18,6 +20,14 @@ const registered = new Set([...dimensionNames, ...metricNames]);
 const unregistered = (params) =>
   Object.keys(params).filter(
     (key) => !registered.has(key) && !BUILT_IN_PARAMETERS.has(key)
+  );
+
+const analyzeKeyboard = () =>
+  analyzeConfiguration(
+    'points:\n  zones:\n    matrix:\n      columns:\n        a:\n      rows:\n        b:\n',
+    '{}',
+    10,
+    'previous'
   );
 
 describe('gaConfig', () => {
@@ -69,12 +79,8 @@ describe('gaConfig', () => {
   });
 
   it('registers every keyboard_generated parameter', () => {
-    // Arrange
-    const canonical =
-      'points:\n  zones:\n    matrix:\n      columns:\n        a:\n      rows:\n        b:\n';
-
     // Act
-    const payload = analyzeConfiguration(canonical, '{}', 10, 'previous');
+    const payload = analyzeKeyboard();
 
     // Assert
     expect(unregistered(payload)).toEqual([]);
@@ -127,7 +133,7 @@ describe('gaConfig', () => {
   });
 
   describe('parameters sent from the source code', () => {
-    const { calls, unresolved } = collectEventParameters();
+    const { calls, unresolved, unresolvedNames } = collectEventParameters();
 
     it('finds the call sites it inspects', () => {
       // Assert: guards against the scanner silently matching nothing.
@@ -153,5 +159,37 @@ describe('gaConfig', () => {
       // together with a test that checks its keys.
       expect(unresolved).toEqual([]);
     });
+
+    it('only passes event names the scanner can read', () => {
+      // Assert
+      expect(unresolvedNames).toEqual([]);
+    });
+
+    it('sends exactly the events and parameters of the catalog', () => {
+      // Arrange: the scanner cannot read the keyboard_generated payload.
+      const sent = { keyboard_generated: Object.keys(analyzeKeyboard()) };
+
+      // Act
+      for (const { names, keys } of calls) {
+        for (const name of names) {
+          sent[name] = [...new Set([...(sent[name] ?? []), ...keys])];
+        }
+      }
+
+      // Assert
+      const sorted = (events) =>
+        Object.fromEntries(
+          Object.entries(events).map(([name, keys]) => [name, keys.toSorted()])
+        );
+      expect(sorted(sent)).toEqual(sorted(gaConfig.events));
+    });
+  });
+
+  it('matches the generated event types', () => {
+    // Act
+    const generated = readFileSync(EVENT_TYPES_FILE, 'utf8');
+
+    // Assert: on failure, run `node scripts/ga/generate-event-types.mjs`.
+    expect(generated).toBe(renderEventTypes(gaConfig));
   });
 });
