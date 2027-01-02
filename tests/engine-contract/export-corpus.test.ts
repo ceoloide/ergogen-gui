@@ -22,7 +22,7 @@ import {
   unknownOutlineConfig,
 } from './corpus/corpus';
 import { generate } from './corpus/inProcessWorker';
-import type { WorkerResponse } from '../../src/workers/ergogen.worker.types';
+import type { WorkerResponse } from '../../src/features/generation/ergogen.worker.types';
 import {
   type ArchiveContents,
   dxfLineSegments,
@@ -40,7 +40,7 @@ import {
 const downloadBlob = vi
   .spyOn(download, 'downloadBlob')
   .mockImplementation(() => {});
-vi.mock('../../src/workers/workerFactory', async () => {
+vi.mock('../../src/features/generation/workerFactory', async () => {
   const { InProcessErgogenWorker } = await import('./corpus/inProcessWorker');
   return {
     createErgogenWorker: () => new InProcessErgogenWorker(),

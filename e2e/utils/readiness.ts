@@ -20,7 +20,7 @@ export const sampleMachine = (): MachineSample => {
 /**
  * Makes the workers of the app print the milestones that `ReadinessLog` records.
  * It gives them the name that `?debug` in the address would
- * (src/workers/workerFactory.ts), and leaves the address and the logs of the
+ * (src/features/generation/workerFactory.ts), and leaves the address and the logs of the
  * page alone. Call it before a page of the context opens the app.
  */
 export const printWorkerLogs = (

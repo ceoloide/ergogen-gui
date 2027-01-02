@@ -3,7 +3,7 @@ import React from 'react';
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import ShareDialog from './ShareDialog';
 import { createShareableUri } from './share';
-import { createErgogenWorker } from '../../workers/workerFactory';
+import { createErgogenWorker } from '../generation/workerFactory';
 
 vi.mock('./share', async () => {
   const original = await vi.importActual<typeof import('./share')>('./share');
@@ -14,7 +14,7 @@ vi.mock('./share', async () => {
 });
 
 // Mock the worker factory
-vi.mock('../../workers/workerFactory', () => ({
+vi.mock('../generation/workerFactory', () => ({
   createErgogenWorker: vi.fn(),
 }));
 

@@ -5,7 +5,7 @@
  * and ensure results are applied in the correct order using config version tracking.
  */
 
-import { Results } from '../types/results';
+import { Results } from '../../types/results';
 
 /**
  * Request sent to JSCAD worker to convert JSCAD cases to STL format.

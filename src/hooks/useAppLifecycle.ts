@@ -4,8 +4,8 @@ import {
   connectGeneration,
   generateNow,
   updateGenerationInputs,
-} from '../generation/generationStore';
-import { useGeneration } from '../generation/useGeneration';
+  useGeneration,
+} from '../features/generation';
 import { showError } from '../notifications/notificationStore';
 import { usePanels } from '../panels/usePanels';
 import { connectRouting } from '../routing/routingStore';
@@ -150,7 +150,7 @@ export const useAppLifecycle = (shareLinkError: string | null) => {
     showAddressError,
   });
 
-  // Lets src/generation store the injections, and decide what to generate.
+  // Lets src/features/generation store the injections, and decide what to generate.
   useEffect(() => {
     const queryParameters = new URLSearchParams(window.location.search);
     updateGenerationInputs({

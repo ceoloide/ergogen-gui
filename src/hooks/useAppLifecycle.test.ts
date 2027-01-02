@@ -9,7 +9,7 @@ import { setSetting } from '../features/settings/settingsStore';
 import * as analytics from '../utils/analytics';
 import { DEFAULT_AUTOROUTING_SETTINGS } from '../utils/jlcpcbRules';
 import * as autorouterModule from '../workers/autorouter';
-import * as workerFactory from '../workers/workerFactory';
+import * as workerFactory from '../features/generation/workerFactory';
 import { setInjections } from '../features/injections/injectionStore';
 import { useAppLifecycle } from './useAppLifecycle';
 import { setAutorouting, setConfigInput } from './workspaceActions';

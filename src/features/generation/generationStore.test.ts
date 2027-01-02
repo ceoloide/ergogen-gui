@@ -5,11 +5,14 @@ import {
   dispatchConfigs,
   getConfigs,
   resetConfigs,
-} from '../features/configurations/configsStore';
-import { getNotifications, notify } from '../notifications/notificationStore';
-import { getSetting, setSetting } from '../features/settings/settingsStore';
-import * as analytics from '../utils/analytics';
-import * as workerFactory from '../workers/workerFactory';
+} from '../configurations/configsStore';
+import {
+  getNotifications,
+  notify,
+} from '../../notifications/notificationStore';
+import { getSetting, setSetting } from '../settings/settingsStore';
+import * as analytics from '../../utils/analytics';
+import * as workerFactory from './workerFactory';
 import * as generationAnalytics from './generationAnalytics';
 import { isConverting, isGenerating } from './generationReducer';
 import {

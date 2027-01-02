@@ -22,7 +22,7 @@ const LAYER_ORDER = [
   'panels',
   'features/configurations',
   'features/injections',
-  'generation',
+  'features/generation',
   'routing',
   'hooks',
   'atoms',
@@ -54,6 +54,11 @@ const LAYER_EXCEPTIONS = [
     'src/storage/browserStorage.test.ts',
     `src/features/${file}`,
   ]),
+  ['src/workers/bulkExport.ts', 'src/features/generation/index.ts'],
+  [
+    'src/workers/autorouter.worker.test.ts',
+    'src/features/generation/communityFootprints.ts',
+  ],
 ].map(([file, imports]) => ({ file, imports, expires: '2027-03-31' }));
 
 // src/ moves into these folders one feature at a time. Until the last move,
@@ -456,7 +461,7 @@ export default tseslint.config(
     // KiCanvas. This is the core rule on purpose: a second
     // @typescript-eslint/no-restricted-imports would replace the options of
     // the one above.
-    ignores: ['src/workers/openjscad.ts'],
+    ignores: ['src/features/generation/openjscad.ts'],
     rules: {
       'no-restricted-imports': [
         'error',
@@ -472,7 +477,7 @@ export default tseslint.config(
             {
               regex: '(^|/)dependencies/(kicanvas|openjscad)(\\.js)?($|\\?)',
               message:
-                'Import OpenJSCAD from src/workers/openjscad.ts. index.html loads KiCanvas, so use its <kicanvas-embed> element.',
+                'Import OpenJSCAD from src/features/generation/openjscad.ts. index.html loads KiCanvas, so use its <kicanvas-embed> element.',
             },
           ],
         },
@@ -493,7 +498,7 @@ export default tseslint.config(
   },
   // Workers and service workers configurations
   {
-    files: ['src/workers/*.worker.ts', 'src/service-worker.ts'],
+    files: ['src/**/*.worker.ts', 'src/service-worker.ts'],
     rules: {
       '@typescript-eslint/no-explicit-any': 'off',
       '@typescript-eslint/no-unused-vars': 'warn',

@@ -6,7 +6,7 @@ import {
   updateRealtimeConfigInput,
   useConfigs,
 } from '../features/configurations';
-import { generateNow } from '../generation/generationStore';
+import { generateNow } from '../features/generation';
 import { getInjections } from '../features/injections';
 import { showError } from '../notifications/notificationStore';
 import { trackEvent } from '../utils/analytics';

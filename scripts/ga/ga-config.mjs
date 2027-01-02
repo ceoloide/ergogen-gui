@@ -22,7 +22,7 @@ export const gaConfig = {
     { parameterName: 'trigger', displayName: 'Generation Trigger' },
     { parameterName: 'has_outlines', displayName: 'Has Outlines' },
 
-    // keyboard_generated (src/utils/configAnalyzer.ts)
+    // keyboard_generated (src/features/generation/configAnalyzer.ts)
     { parameterName: 'config_id', displayName: 'Config ID' },
     { parameterName: 'previous_config_id', displayName: 'Previous Config ID' },
     { parameterName: 'is_reversible', displayName: 'Is Reversible' },

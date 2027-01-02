@@ -628,7 +628,7 @@ copy_of_pinky:
 
   describe('mirrors that the engine accepts', () => {
     // Runs the real engine, which rejects any other mirror, and passes its
-    // output on as src/generation does. The board has two keys and a zone
+    // output on as src/features/generation does. The board has two keys and a zone
     // without settings, whose single point is not part of a matrix.
     const analyzeBoard = async (mirrors: {
       points?: unknown;

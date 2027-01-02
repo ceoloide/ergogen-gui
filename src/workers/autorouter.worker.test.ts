@@ -9,7 +9,7 @@ import type {
   AutorouterWorkerResponse,
   AutorouterWorkerResult,
 } from './autorouter.worker.types';
-import { registerCommunityFootprints } from './communityFootprints';
+import { registerCommunityFootprints } from '../features/generation/communityFootprints';
 
 /**
  * Runs the real autorouter worker module, with the real autorouter, in the

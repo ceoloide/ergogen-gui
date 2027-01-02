@@ -1,4 +1,4 @@
-import { createAutorouterWorker } from './autorouterWorkerFactory';
+import { createAutorouterWorker } from '../../workers/autorouterWorkerFactory';
 import { createErgogenWorker, createJscadWorker } from './workerFactory';
 
 const unknownType = { type: 'error', error: 'Unknown message type: ping' };

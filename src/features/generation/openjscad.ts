@@ -5,7 +5,7 @@
  * records where the bundle comes from.
  */
 
-import '../../public/dependencies/openjscad.js';
+import '../../../public/dependencies/openjscad.js';
 
 type ConvertOptions = {
   source: string;

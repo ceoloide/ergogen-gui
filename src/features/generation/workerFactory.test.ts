@@ -1,8 +1,8 @@
 // @vitest-environment node
-import { createAutorouterWorker } from './autorouterWorkerFactory';
+import { createAutorouterWorker } from '../../workers/autorouterWorkerFactory';
 import { createErgogenWorker, createJscadWorker } from './workerFactory';
 
-vi.unmock('./autorouterWorkerFactory');
+vi.unmock('../../workers/autorouterWorkerFactory');
 vi.unmock('./workerFactory');
 
 // workerFactory.browser.test.ts starts the workers in a browser.

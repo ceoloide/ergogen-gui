@@ -26,7 +26,7 @@ import {
   it,
   vi,
 } from 'vitest';
-import { communityFootprints } from '../src/workers/communityFootprints';
+import { communityFootprints } from '../src/features/generation/communityFootprints';
 
 /**
  * These tests exercise the real engine preparation scripts against small
@@ -597,11 +597,11 @@ describe('generate-previews.js', () => {
     root = mkdtempSync(join(workspace, 'previews-'));
     mkdirSync(join(root, 'scripts'));
     mkdirSync(join(root, 'src', 'examples'), { recursive: true });
-    mkdirSync(join(root, 'src', 'workers'));
+    mkdirSync(join(root, 'src', 'features', 'generation'), { recursive: true });
     for (const file of [
       join('scripts', 'generate-previews.js'),
       join('scripts', 'community-footprints.js'),
-      join('src', 'workers', 'communityFootprints.ts'),
+      join('src', 'features', 'generation', 'communityFootprints.ts'),
     ]) {
       cpSync(join(projectRoot, file), join(root, file));
     }

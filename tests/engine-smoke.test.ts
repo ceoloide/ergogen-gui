@@ -6,7 +6,7 @@ import {
 } from '../src/examples/supported';
 import { installedEngineVersion } from '../src/utils/engineRequirements';
 import { newOutlineCode } from '../src/utils/svgOutline';
-import type { WorkerResponse } from '../src/workers/ergogen.worker.types';
+import type { WorkerResponse } from '../src/features/generation/ergogen.worker.types';
 import { generate } from './engine-contract/corpus/inProcessWorker';
 
 /**

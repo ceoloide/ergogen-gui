@@ -8,7 +8,14 @@ import {
   routedFreshness,
   type RoutedEntry,
 } from '../utils/autorouting';
-import { filterInjectionsByFeatureFlags } from '../utils/generationHelpers';
+import {
+  filterInjectionsByFeatureFlags,
+  createVersionedWorkerClient,
+  createWorkerClient,
+  WorkerRequestError,
+  createErgogenWorker,
+  createJscadWorker,
+} from '../features/generation';
 import {
   sanitizeAutoroutingSettings,
   serializeAutoroutingSettings,
@@ -27,17 +34,12 @@ import {
   autorouteFailureCode,
   createAutorouter,
 } from './autorouter';
-import type { WorkerRequest, WorkerResponse } from './ergogen.worker.types';
 import type {
+  WorkerRequest,
+  WorkerResponse,
   JscadWorkerRequest,
   JscadWorkerResponse,
-} from './jscad.worker.types';
-import {
-  createVersionedWorkerClient,
-  createWorkerClient,
-  WorkerRequestError,
-} from './workerClient';
-import { createErgogenWorker, createJscadWorker } from './workerFactory';
+} from '../features/generation';
 
 const WORKER_TIMEOUT_MS = 30000;
 

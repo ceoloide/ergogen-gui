@@ -8,7 +8,7 @@ import { mapSeparateToInjectionsArray } from '../../src/utils/ergogenBundleLoade
 import { fetchConfigFromUrl } from '../../src/utils/github';
 import '../../src/utils/forgejo';
 import { newOutlineCode } from '../../src/utils/svgOutline';
-import type { WorkerResponse } from '../../src/workers/ergogen.worker.types';
+import type { WorkerResponse } from '../../src/features/generation/ergogen.worker.types';
 import { serveRepositories } from '../fakeRepositories';
 import { generate } from './corpus/inProcessWorker';
 

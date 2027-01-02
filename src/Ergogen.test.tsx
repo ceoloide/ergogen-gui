@@ -4,7 +4,7 @@ import { act, render, screen, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import Ergogen from './Ergogen';
 import { updateRealtimeConfigInput } from './features/configurations/configsStore';
-import * as generationStore from './generation/generationStore';
+import * as generationStore from './features/generation/generationStore';
 import { setInjections } from './features/injections/injectionStore';
 import { getNotifications } from './notifications/notificationStore';
 import { saveStoredConfigs } from './features/configurations/configStorage';

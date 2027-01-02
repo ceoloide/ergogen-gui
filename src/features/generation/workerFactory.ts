@@ -1,4 +1,4 @@
-import { debugWorkerName, logger } from '../utils/logger';
+import { debugWorkerName, logger } from '../../utils/logger';
 
 /**
  * Factory function for creating the Ergogen worker.

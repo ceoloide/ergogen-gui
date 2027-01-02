@@ -13,7 +13,7 @@ import { setSetting } from '../features/settings/settingsStore';
 import type { Results } from '../types/results';
 
 // Mock the worker factory to prevent worker creation in tests
-vi.mock('../workers/workerFactory', () => ({
+vi.mock('../features/generation/workerFactory', () => ({
   createErgogenWorker: () => ({
     postMessage: vi.fn(),
     terminate: vi.fn(),

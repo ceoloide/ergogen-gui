@@ -3,7 +3,7 @@ const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 
 /**
- * Loads src/workers/communityFootprints.ts, the registry of the community
+ * Loads src/features/generation/communityFootprints.ts, the registry of the community
  * footprints, in Node. The registry imports the footprints from `ergogen/...`,
  * which Node would look up in the installed package. While the registry loads,
  * a hook looks them up in `engineDir` instead, an engine that
@@ -23,7 +23,7 @@ exports.loadCommunityFootprints = (engineDir) => {
       ),
   });
   try {
-    return require('../src/workers/communityFootprints.ts');
+    return require('../src/features/generation/communityFootprints.ts');
   } finally {
     hooks.deregister();
   }

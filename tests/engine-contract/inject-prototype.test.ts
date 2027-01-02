@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { communityFootprints } from '../../src/workers/communityFootprints';
+import { communityFootprints } from '../../src/features/generation/communityFootprints';
 import {
   differingFiles,
   fetchedFootprints,

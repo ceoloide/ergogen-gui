@@ -6,7 +6,7 @@
 # it is treated as read-only. Instead, this script copies it into a
 # checkout-owned folder (ENGINE_DIR) and adds the files of the @ceoloide and
 # @infused-kim footprint libraries at pinned commits. The footprint index of the
-# engine stays as it is: src/workers/communityFootprints.ts imports the files,
+# engine stays as it is: src/features/generation/communityFootprints.ts imports the files,
 # and the app and the scripts inject them into the engine. Bundlers and scripts
 # import the engine from ENGINE_DIR.
 #
@@ -87,7 +87,7 @@ expected_stamp=$(
   echo "ergogen=$INSTALLED_ERGOGEN_REAL@$INSTALLED_VERSION"
   echo "ceoloide=$CEOLOIDE_FOOTPRINTS_URL@$CEOLOIDE_FOOTPRINTS_COMMIT"
   echo "infused-kim=$INFUSED_KIM_FOOTPRINTS_URL@$INFUSED_KIM_FOOTPRINTS_COMMIT"
-  echo "registry=$(cksum < "$PATCH_DIR/../src/workers/communityFootprints.ts")"
+  echo "registry=$(cksum < "$PATCH_DIR/../src/features/generation/communityFootprints.ts")"
   echo "script=$(cksum < "$0")"
 )
 

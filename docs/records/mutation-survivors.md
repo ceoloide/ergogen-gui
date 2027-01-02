@@ -136,9 +136,9 @@ number, or a boolean has no `pcbs`, `outlines`, `meta`, or `zone` property.
 `getPointZone` returns a zone that is a number or a boolean unchanged, and no
 zone name equals it, because zone names are strings.
 
-- `src/utils/configAnalyzer.ts:156:14-156:36` ConditionalExpression `false`
-- `src/utils/configAnalyzer.ts:158:16-158:40` ConditionalExpression `false`
-- `src/utils/configAnalyzer.ts:164:7-164:31` ConditionalExpression `true`
+- `src/features/generation/configAnalyzer.ts:156:14-156:36` ConditionalExpression `false`
+- `src/features/generation/configAnalyzer.ts:158:16-158:40` ConditionalExpression `false`
+- `src/features/generation/configAnalyzer.ts:164:7-164:31` ConditionalExpression `true`
 - `src/features/sharing/share.ts:311:21-311:50` ConditionalExpression `false`
 - `src/features/sharing/share.ts:318:31-318:71` ConditionalExpression `true`
 - `src/features/sharing/share.ts:320:19-320:42` ConditionalExpression `false`
@@ -193,11 +193,11 @@ character after the end. That character code is `NaN`, and `NaN << n` is 0, so
 next loop sets again before any read. One more step of the expansion loop sets
 `w[64]`, which the compression loop never reads.
 
-- `src/utils/configAnalyzer.ts:32:27-32:29` ArrayDeclaration `["Stryker was here"]`
-- `src/utils/configAnalyzer.ts:55:21-55:38` EqualityOperator `idx <= utf8.length`
-- `src/utils/configAnalyzer.ts:69:25-69:27` ArrayDeclaration `["Stryker was here"]`
-- `src/utils/configAnalyzer.ts:70:21-70:27` EqualityOperator `i <= 16`
-- `src/utils/configAnalyzer.ts:73:22-73:28` EqualityOperator `i <= 64`
+- `src/features/generation/configAnalyzer.ts:32:27-32:29` ArrayDeclaration `["Stryker was here"]`
+- `src/features/generation/configAnalyzer.ts:55:21-55:38` EqualityOperator `idx <= utf8.length`
+- `src/features/generation/configAnalyzer.ts:69:25-69:27` ArrayDeclaration `["Stryker was here"]`
+- `src/features/generation/configAnalyzer.ts:70:21-70:27` EqualityOperator `i <= 16`
+- `src/features/generation/configAnalyzer.ts:73:22-73:28` EqualityOperator `i <= 64`
 
 ### SHA-256 keeps one byte of each shifted word
 
@@ -206,9 +206,9 @@ next loop sets again before any read. One more step of the expansion loop sets
 The mask keeps bits 0 to 7, which none of these shifts fills, so both give the
 same byte for every 32-bit word.
 
-- `src/utils/configAnalyzer.ts:122:14-122:25` BitwiseOperator `word >> 24`
-- `src/utils/configAnalyzer.ts:123:14-123:25` BitwiseOperator `word >> 16`
-- `src/utils/configAnalyzer.ts:124:14-124:24` BitwiseOperator `word >> 8`
+- `src/features/generation/configAnalyzer.ts:122:14-122:25` BitwiseOperator `word >> 24`
+- `src/features/generation/configAnalyzer.ts:123:14-123:25` BitwiseOperator `word >> 16`
+- `src/features/generation/configAnalyzer.ts:124:14-124:24` BitwiseOperator `word >> 8`
 
 ### An earlier line already settles the check
 
@@ -219,15 +219,15 @@ times, and the counts stay empty strings. That loop reads only the zones that
 `getPointZone` returns a zone name only for a point that is an object with an
 object `meta`, so the checks of `pt` and `ptMeta` after it are always true.
 
-- `src/utils/configAnalyzer.ts:161:35-161:48` ConditionalExpression `true`
-- `src/utils/configAnalyzer.ts:247:7-247:17` ConditionalExpression `true`
-- `src/utils/configAnalyzer.ts:266:56-266:68` OptionalChaining `zone.mirror`
-- `src/utils/configAnalyzer.ts:273:13-273:41` ConditionalExpression `true`
-- `src/utils/configAnalyzer.ts:273:13-273:41` LogicalOperator `pt || typeof pt === 'object'`
-- `src/utils/configAnalyzer.ts:273:19-273:41` ConditionalExpression `true`
-- `src/utils/configAnalyzer.ts:275:15-275:51` ConditionalExpression `true`
-- `src/utils/configAnalyzer.ts:275:15-275:51` LogicalOperator `ptMeta || typeof ptMeta === 'object'`
-- `src/utils/configAnalyzer.ts:275:25-275:51` ConditionalExpression `true`
+- `src/features/generation/configAnalyzer.ts:161:35-161:48` ConditionalExpression `true`
+- `src/features/generation/configAnalyzer.ts:247:7-247:17` ConditionalExpression `true`
+- `src/features/generation/configAnalyzer.ts:266:56-266:68` OptionalChaining `zone.mirror`
+- `src/features/generation/configAnalyzer.ts:273:13-273:41` ConditionalExpression `true`
+- `src/features/generation/configAnalyzer.ts:273:13-273:41` LogicalOperator `pt || typeof pt === 'object'`
+- `src/features/generation/configAnalyzer.ts:273:19-273:41` ConditionalExpression `true`
+- `src/features/generation/configAnalyzer.ts:275:15-275:51` ConditionalExpression `true`
+- `src/features/generation/configAnalyzer.ts:275:15-275:51` LogicalOperator `ptMeta || typeof ptMeta === 'object'`
+- `src/features/generation/configAnalyzer.ts:275:25-275:51` ConditionalExpression `true`
 
 ## Console output only
 
@@ -281,4 +281,4 @@ changes the result only for a point whose zone is the empty string, in a
 configuration with a zone named with the empty string. The engine never writes
 a zone as a string.
 
-- `src/utils/configAnalyzer.ts:160:7-160:12` ConditionalExpression `false`
+- `src/features/generation/configAnalyzer.ts:160:7-160:12` ConditionalExpression `false`

@@ -12,11 +12,12 @@ import {
 import Downloads from './molecules/Downloads';
 import ResizablePanel from './molecules/ResizablePanel';
 import { Preview } from './types/preview';
-
 import { getConfigs, useLatestConfigInput } from './features/configurations';
-import { isGenerating } from './generation/generationReducer';
-import { generateNow } from './generation/generationStore';
-import { useGeneration } from './generation/useGeneration';
+import {
+  isGenerating,
+  generateNow,
+  useGeneration,
+} from './features/generation';
 import { setConfigInput } from './hooks/workspaceActions';
 import { showError } from './notifications/notificationStore';
 import { setPanels } from './panels/panelStore';
@@ -30,7 +31,6 @@ import OutlineIconButton from './atoms/OutlineIconButton';
 import GrowButton from './atoms/GrowButton';
 import Title from './atoms/Title';
 import type { PwaState } from './App';
-
 import { classifyInjectionType, trackEvent } from './utils/analytics';
 import { downloadBlob } from './utils/download';
 import { reportRejection } from './utils/reportRejection';

@@ -1,7 +1,7 @@
 /**
  * A custom outline is stored as the text of its file: JavaScript, or the
  * markup of an SVG file, which the generation worker converts with the svg
- * module of the engine (`loadOutline` in src/utils/injectionEvaluator.ts).
+ * module of the engine (`loadOutline` in src/features/generation/injectionEvaluator.ts).
  * The text itself is the mark, so a reload, a share link, and an archive keep
  * it: SVG markup starts with `<`, after white space or a byte order mark, and
  * JavaScript does not, apart from the HTML-like comment `<!--`.

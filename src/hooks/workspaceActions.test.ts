@@ -6,8 +6,11 @@ import {
   routed,
 } from '../../tests/fakeAutorouter';
 import { getConfigs } from '../features/configurations/configsStore';
-import * as generationAnalytics from '../generation/generationAnalytics';
-import { getGeneration, setGenerating } from '../generation/generationStore';
+import * as generationAnalytics from '../features/generation/generationAnalytics';
+import {
+  getGeneration,
+  setGenerating,
+} from '../features/generation/generationStore';
 import {
   clearGenerationNotifications,
   getNotifications,

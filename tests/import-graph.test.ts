@@ -326,7 +326,7 @@ describe('The import graph of src/', () => {
     expect([...graph.keys()].filter(isWorkerEntry)).toEqual(
       expect.arrayContaining([
         'src/service-worker.ts',
-        'src/workers/ergogen.worker.ts',
+        'src/features/generation/ergogen.worker.ts',
       ])
     );
     expect(

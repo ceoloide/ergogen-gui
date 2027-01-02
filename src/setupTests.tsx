@@ -65,7 +65,7 @@ if (!runsRealEngine) {
 }
 
 // Global mock for workers to avoid import.meta syntax issues in Jest
-vi.mock('./workers/workerFactory', () => ({
+vi.mock('./features/generation/workerFactory', () => ({
   createErgogenWorker: () => null,
   createJscadWorker: () => null,
 }));
@@ -81,7 +81,8 @@ afterEach(resetPanels);
 afterEach(async () => {
   const { disconnectRouting } = await import('./routing/routingStore');
   disconnectRouting();
-  const { disconnectGeneration } = await import('./generation/generationStore');
+  const { disconnectGeneration } =
+    await import('./features/generation/generationStore');
   disconnectGeneration();
   const { resetSettings } = await import('./features/settings/settingsStore');
   resetSettings();

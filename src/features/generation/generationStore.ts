@@ -4,41 +4,38 @@ import {
   getConfigs,
   savePreviewSvg,
   upgradeStoredConfigs,
-} from '../features/configurations';
+} from '../configurations';
 import {
   clearGenerationNotifications,
   notify,
-} from '../notifications/notificationStore';
-import { getSetting } from '../features/settings';
-import { valueOrThrow } from '../storage/browserStorage';
-import { saveStoredInjections } from '../features/injections';
-import type { Results } from '../types/results';
-import { trackError } from '../utils/analytics';
+} from '../../notifications/notificationStore';
+import { getSetting } from '../settings';
+import { valueOrThrow } from '../../storage/browserStorage';
+import { saveStoredInjections } from '../injections';
+import type { Results } from '../../types/results';
+import { trackError } from '../../utils/analytics';
 import {
   checkForDeprecationWarnings,
   filterInjectionsByFeatureFlags,
   getSkippedInjectionsWarning,
   preparePreviewConfig,
-} from '../utils/generationHelpers';
-import { logger } from '../utils/logger';
-import { reportRejection } from '../utils/reportRejection';
+} from './generationHelpers';
+import { logger } from '../../utils/logger';
+import { reportRejection } from '../../utils/reportRejection';
 import type {
   WorkerRequest as ErgogenWorkerRequest,
   WorkerResponse as ErgogenWorkerResponse,
-} from '../workers/ergogen.worker.types';
+} from './ergogen.worker.types';
 import type {
   JscadWorkerRequest,
   JscadWorkerResponse,
-} from '../workers/jscad.worker.types';
+} from './jscad.worker.types';
 import {
   createVersionedWorkerClient,
   createWorkerClient,
   WorkerRequestError,
-} from '../workers/workerClient';
-import {
-  createErgogenWorker,
-  createJscadWorker,
-} from '../workers/workerFactory';
+} from './workerClient';
+import { createErgogenWorker, createJscadWorker } from './workerFactory';
 import {
   connectGenerationAnalytics,
   disconnectGenerationAnalytics,

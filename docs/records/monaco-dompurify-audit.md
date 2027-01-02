@@ -275,7 +275,7 @@ no CSP `<meta>` header in [index.html](../../index.html)).
 
 Equally important for risk triage: as documented in
 [Generation in DEVELOPMENT.md](../../DEVELOPMENT.md#generation),
-[src/utils/injectionEvaluator.ts](../../src/utils/injectionEvaluator.ts)
+[src/utils/injectionEvaluator.ts](../../src/features/generation/injectionEvaluator.ts)
 executes JavaScript injections from share links or imported repositories via
 `new Function` inside a same-origin Web Worker (explicitly not a sandbox). Any
 attacker able to convince a user to load a malicious JavaScript injection

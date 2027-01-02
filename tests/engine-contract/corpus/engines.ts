@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { assert } from 'vitest';
-import { registerCommunityFootprints } from '../../../src/workers/communityFootprints';
+import { registerCommunityFootprints } from '../../../src/features/generation/communityFootprints';
 import { withoutPcbGenerationDate } from './inspect';
 
 /**
@@ -97,7 +97,7 @@ for (const [name, footprint] of Object.entries(fetchedFootprints)) {
 }
 registerCommunityFootprints(prepared);
 
-/** Generates with the options of src/workers/ergogen.worker.ts. */
+/** Generates with the options of src/features/generation/ergogen.worker.ts. */
 export const generateFiles = (engine: Engine, config: string | object) =>
   engine.process(config, { debug: true, svg: true });
 

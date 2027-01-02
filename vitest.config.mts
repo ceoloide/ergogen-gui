@@ -36,7 +36,7 @@ const browserConfig = async (): Promise<ViteUserConfig> => {
     // reloads a running test, which can then fail, when it finds one more. It
     // does not follow `new Worker`, so name the workers. `force` looks for
     // packages again on every run, so a new import causes no reload either.
-    optimizeDeps: { entries: ['src/workers/*.worker.ts'], force: true },
+    optimizeDeps: { entries: ['src/**/*.worker.ts'], force: true },
     test: {
       globals: true,
       maxWorkers,
