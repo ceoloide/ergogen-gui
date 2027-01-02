@@ -25,6 +25,7 @@ const LAYER_ORDER = [
   'features/generation',
   'features/autorouting',
   'features/preview',
+  'features/offline',
   'hooks',
   'atoms',
   'molecules',
@@ -70,6 +71,7 @@ const LAYER_EXCEPTIONS = [
     'src/atoms/SettingsLayout.tsx',
   ],
   ['src/features/preview/FilePreview.tsx', 'src/atoms/Logo.tsx'],
+  ['src/features/offline/OfflineOption.tsx', 'src/atoms/Button.tsx'],
 ].map(([file, imports]) => ({ file, imports, expires: '2027-03-31' }));
 
 // src/ moves into these folders one feature at a time. Until the last move,

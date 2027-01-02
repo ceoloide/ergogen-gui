@@ -1,6 +1,6 @@
 import { setAutorouting } from './hooks/workspaceActions';
 import { useSetting, GenOption } from './features/settings';
-import OfflineOption from './atoms/OfflineOption';
+import { OfflineOption } from './features/offline';
 import { SettingsCard, SettingsGroupTitle } from './atoms/SettingsLayout';
 import { AutoroutingSettingsPanel } from './features/autorouting';
 import { DEFAULT_AUTOROUTING_SETTINGS } from './utils/jlcpcbRules';

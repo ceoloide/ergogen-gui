@@ -30,8 +30,8 @@ import { useAppLifecycle } from './hooks/useAppLifecycle';
 import {
   usePwaInstallPrompt,
   type PwaState,
-} from './hooks/usePwaInstallPrompt';
-import { useServiceWorkerUpdate } from './hooks/useServiceWorkerUpdate';
+  useServiceWorkerUpdate,
+} from './features/offline';
 import {
   createNewConfig,
   deleteConfig,

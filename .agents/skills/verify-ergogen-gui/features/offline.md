@@ -81,7 +81,7 @@ file, and `llms.txt` with the public file apart from the item of
 `## Ergogen engine`, which links the engine of the build.
 `e2e/service-worker-update.spec.ts` checks the update below a subpath, that no
 third worker installs, and the next version offline.
-`src/serviceWorkerRegistration.test.ts` and `src/service-worker.test.ts` check
+`src/features/offline/serviceWorkerRegistration.test.ts` and `src/service-worker.test.ts` check
 the registration and the routes without a browser.
 
 ## Gotchas
