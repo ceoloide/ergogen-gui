@@ -54,7 +54,7 @@ parameter on the GA4 property.
 
 The `generation_failed` event sends `error_code` and `error_kind`, and no
 message. `bulk_download_failed` sends a `failure_reason` from the fixed list in
-`src/molecules/BulkDownloadDialog.tsx`, `all_configs_failed` or `export_threw`,
+`src/features/downloads/BulkDownloadDialog.tsx`, `all_configs_failed` or `export_threw`,
 and the `error_code` of a `DiagnosticError`.
 
 ## Kinds

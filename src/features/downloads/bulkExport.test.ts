@@ -1,18 +1,18 @@
 // @vitest-environment node
 import type { Mock } from 'vitest';
 import JSZip from 'jszip';
-import * as download from '../utils/download';
+import * as download from '../../utils/download';
 import { exportConfigsProgressively } from './bulkExport';
-import type { RoutedEntry } from '../features/autorouting/autorouting';
+import type { RoutedEntry } from '../autorouting/autorouting';
 import {
   DEFAULT_AUTOROUTING_SETTINGS,
   serializeAutoroutingSettings,
-} from '../utils/jlcpcbRules';
+} from '../../utils/jlcpcbRules';
 import type {
   AutorouterWorkerRequest,
   AutorouterWorkerResponse,
-} from '../features/autorouting/autorouter.worker.types';
-import * as autorouterWorkerFactory from '../features/autorouting/autorouterWorkerFactory';
+} from '../autorouting/autorouter.worker.types';
+import * as autorouterWorkerFactory from '../autorouting/autorouterWorkerFactory';
 vi.mock('jszip', () => ({
   default: vi.fn(),
 }));
@@ -26,7 +26,7 @@ const mockCreateAutorouterWorker = vi.spyOn(
   autorouterWorkerFactory,
   'createAutorouterWorker'
 );
-vi.mock('../features/generation/workerFactory', () => ({
+vi.mock('../generation/workerFactory', () => ({
   createErgogenWorker: () => mockCreateErgogenWorker(),
   createJscadWorker: () => mockCreateJscadWorker(),
 }));

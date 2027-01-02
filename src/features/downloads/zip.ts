@@ -1,7 +1,7 @@
 import JSZip from 'jszip';
-import { Results } from '../types/results';
-import { downloadBlob } from './download';
-import { injectionFileExtension } from './svgOutline';
+import { Results } from '../../types/results';
+import { downloadBlob } from '../../utils/download';
+import { injectionFileExtension } from '../../utils/svgOutline';
 
 const sanitizeName = (name: string): string =>
   name.replace(/[/\\?%*:|"<>]/g, '_') || 'Untitled';

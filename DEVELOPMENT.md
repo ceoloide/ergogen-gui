@@ -463,15 +463,16 @@ Ergogen worker in different ways
 ### Mutation testing
 
 `pnpm test:mutation` runs Stryker with `stryker.config.json`. Stryker changes
-`src/features/sharing/share.ts`, and `zip.ts`, `injections.ts`, and
-`configAnalyzer.ts` in `src/utils/`, in small ways, one change at a time, and
-runs the unit tests that import the changed file, directly or through other
-modules. Stryker calls each change a mutant. A mutant that makes a test
-fail or time out is detected. A mutant that passes every test, or that no test
-runs, is undetected. The score is the percentage of detected mutants. Stryker
-copies the project to `reports/stryker-tmp/` and deletes the copy after a run
-that succeeds. It writes `reports/mutation/mutation.html`, which shows each
-undetected mutant, and `reports/mutation/mutation.json`.
+`src/features/sharing/share.ts`, `src/features/downloads/zip.ts`,
+`src/utils/injections.ts`, and `src/features/generation/configAnalyzer.ts` in
+small ways, one change at a time, and runs the unit tests that import the
+changed file, directly or through other modules. Stryker calls each change a
+mutant. A mutant that makes a test fail or time out is detected. A mutant that
+passes every test, or that no test runs, is undetected. The score is the
+percentage of detected mutants. Stryker copies the project to
+`reports/stryker-tmp/` and deletes the copy after a run that succeeds. It writes
+`reports/mutation/mutation.html`, which shows each undetected mutant, and
+`reports/mutation/mutation.json`.
 
 `pnpm metrics` reads `reports/mutation/mutation.json` when it exists and writes
 the score of each file and of all four files to `mutation` in
@@ -624,8 +625,8 @@ footprint pin update, follow these steps:
 UI components follow atomic design in `src/atoms`, `src/molecules`,
 `src/organisms`, and `src/pages`. State that several components share is in
 stores outside React, one folder for each, as described below. `src/storage`
-reads and writes `localStorage`, `src/utils` holds pure logic, `src/workers`
-holds Web Workers, and `src/theme/theme.ts` defines theme tokens.
+reads and writes `localStorage`, `src/utils` holds pure logic, and
+`src/theme/theme.ts` defines theme tokens.
 `src/notifications` holds the messages that the banners show, in a store outside
 React. Show one with `notify` from
 `src/notifications/notificationStore.ts`, and read them with `useNotifications`.
@@ -696,11 +697,11 @@ Production code outside a feature imports it only through its entry, such as
 test may import any file of a feature.
 
 ESLint enforces the layer order `types`, `theme`, `diagnostics`, `storage`,
-`utils`, `workers`, `notifications`, `features/settings`, `panels`,
+`utils`, `notifications`, `features/settings`, `panels`,
 `features/configurations`, `features/injections`, `features/generation`,
 `features/autorouting`, `features/preview`, `features/offline`,
-`features/local-files`, `features/repository`, `hooks`, `atoms`, `molecules`,
-`organisms`, and `pages`.
+`features/local-files`, `features/repository`, `features/downloads`, `hooks`,
+`atoms`, `molecules`, `organisms`, and `pages`.
 `import/no-restricted-paths` checks that a folder in `src` imports only from the
 folders before it. When code in two layers needs the same thing, move it to the
 earlier layer, such as a shared type to `src/types`. `LAYER_EXCEPTIONS` in
@@ -878,7 +879,7 @@ Configuration generation and preview updates work as follows:
   `Cmd+Enter` shortcut, and the single-file YAML download read `realtimeConfigInput`. A
   component reads it with `useLatestConfigInput()`. Inside Monaco, the shortcut
   reads `editor.getValue()` and flushes immediately.
-- After downloads, `src/atoms/DownloadRow.tsx` revokes blob URLs and removes
+- After downloads, `src/features/downloads/DownloadRow.tsx` revokes blob URLs and removes
   temporary anchors. `src/features/injections/InjectionRow.tsx` revokes its blob URLs on
   content change or unmount. `src/features/preview/StlPreview.tsx` disposes replaced
   geometries on update or unmount.
@@ -960,7 +961,7 @@ the experimental setting **Autorouting** on.
   each show one line in a warning banner. A failure leaves the other outputs
   and any earlier routed board as they were.
 
-Bulk export in `src/workers/bulkExport.ts` adds routed boards too, while
+Bulk export in `src/features/downloads/bulkExport.ts` adds routed boards too, while
 **Only download configs** is off:
 
 - **Routed boards.** With **Autorouting** on, `BulkDownloadDialog` reads
@@ -1074,7 +1075,7 @@ minor and patch version at least as high.
 
 Feature gates apply in the injections panel, in local and repository loaders, on
 the main thread before generation, and during bulk export in
-`src/workers/bulkExport.ts`.
+`src/features/downloads/bulkExport.ts`.
 
 ### Adding a feature flag
 
@@ -1117,8 +1118,8 @@ function there never throws or reports an error. It returns a `StorageError`
 that says whether the browser refused the call or the stored text is corrupted,
 and the caller decides what to do.
 
-`src/utils/zip.ts` provides `createZip` for a single configuration, and
-`src/workers/bulkExport.ts` provides `exportConfigsProgressively` for bulk
+`src/features/downloads/zip.ts` provides `createZip` for a single configuration, and
+`src/features/downloads/bulkExport.ts` provides `exportConfigsProgressively` for bulk
 export. With **Only download configs**
 selected, bulk export packages only the selected configurations and their
 injections. Otherwise, it compiles each selected configuration with a worker

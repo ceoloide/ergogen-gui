@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import InfoPopover from './InfoPopover';
-import { theme } from '../theme/theme';
+import { theme } from '../../theme/theme';
 
 const renderPopover = () =>
   render(

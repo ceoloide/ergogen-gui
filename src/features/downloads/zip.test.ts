@@ -1,7 +1,7 @@
 // @vitest-environment node
 import type { Mock } from 'vitest';
 import JSZip from 'jszip';
-import * as download from './download';
+import * as download from '../../utils/download';
 import { createZip } from './zip';
 vi.mock('jszip', () => ({
   default: vi.fn(),

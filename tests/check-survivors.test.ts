@@ -18,15 +18,16 @@ const mutant = (
   location: { start: { line, column: 7 }, end: { line, column: 19 } },
 });
 
-/** A report of src/utils/zip.ts with the given mutants. */
+/** A report of src/features/downloads/zip.ts with the given mutants. */
 const report = (...mutants: ReturnType<typeof mutant>[]) =>
-  JSON.stringify({ files: { 'src/utils/zip.ts': { mutants } } });
+  JSON.stringify({ files: { 'src/features/downloads/zip.ts': { mutants } } });
 
 const survived = mutant('Survived', 38, 'ConditionalExpression', 'true');
 const survivedEntry =
-  '- `src/utils/zip.ts:38:7-38:19` ConditionalExpression `true`';
+  '- `src/features/downloads/zip.ts:38:7-38:19` ConditionalExpression `true`';
 const untested = mutant('NoCoverage', 6, 'StringLiteral', '""');
-const untestedEntry = '- `src/utils/zip.ts:6:7-6:19` StringLiteral `""`';
+const untestedEntry =
+  '- `src/features/downloads/zip.ts:6:7-6:19` StringLiteral `""`';
 
 describe('survivor check', () => {
   it('passes when the file names every undetected mutant and nothing else', () => {
@@ -76,7 +77,7 @@ describe('survivor check', () => {
 
     // Assert
     expect(check.missing).toEqual([
-      '- `src/utils/zip.ts:38:7-38:19` ConditionalExpression `false`',
+      '- `src/features/downloads/zip.ts:38:7-38:19` ConditionalExpression `false`',
     ]);
   });
 
@@ -95,7 +96,7 @@ describe('survivor check', () => {
 
     // Assert
     expect(check.missing).toEqual([
-      '- `src/utils/zip.ts:38:7-38:9` ConditionalExpression `true`',
+      '- `src/features/downloads/zip.ts:38:7-38:9` ConditionalExpression `true`',
     ]);
   });
 
@@ -127,7 +128,7 @@ describe('survivor check', () => {
 
     // Assert
     expect(check.missing).toEqual([
-      '- `src/utils/zip.ts:12:7-12:19` StringLiteral `` `${name} _copy` ``',
+      '- `src/features/downloads/zip.ts:12:7-12:19` StringLiteral `` `${name} _copy` ``',
     ]);
   });
 

@@ -1,8 +1,8 @@
 import styled, { keyframes } from 'styled-components';
-import { theme } from '../theme/theme';
-import { trackEvent } from '../utils/analytics';
-import { downloadBlob } from '../utils/download';
-import { Preview } from '../features/preview';
+import { theme } from '../../theme/theme';
+import { trackEvent } from '../../utils/analytics';
+import { downloadBlob } from '../../utils/download';
+import { Preview } from '../preview';
 import InfoPopover from './InfoPopover';
 
 const spin = keyframes`

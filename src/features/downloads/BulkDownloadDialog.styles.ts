@@ -1,6 +1,6 @@
 import styled from 'styled-components';
-import { theme } from '../theme/theme';
-import Button from '../atoms/Button';
+import { theme } from '../../theme/theme';
+import Button from '../../atoms/Button';
 
 export const Overlay = styled.div`
   position: fixed;

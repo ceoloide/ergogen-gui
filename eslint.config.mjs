@@ -16,7 +16,6 @@ const LAYER_ORDER = [
   'diagnostics',
   'storage',
   'utils',
-  'workers',
   'notifications',
   'features/settings',
   'panels',
@@ -28,6 +27,7 @@ const LAYER_ORDER = [
   'features/offline',
   'features/local-files',
   'features/repository',
+  'features/downloads',
   'hooks',
   'atoms',
   'molecules',
@@ -58,22 +58,22 @@ const LAYER_EXCEPTIONS = [
     'src/storage/browserStorage.test.ts',
     `src/features/${file}`,
   ]),
-  ['src/workers/bulkExport.ts', 'src/features/generation/index.ts'],
-  ...[
-    ['bulkExport.ts', 'index.ts'],
-    ['bulkExport.test.ts', 'autorouting.ts'],
-    ['bulkExport.test.ts', 'autorouter.worker.types.ts'],
-    ['bulkExport.test.ts', 'autorouterWorkerFactory.ts'],
-  ].map(([file, imports]) => [
-    `src/workers/${file}`,
-    `src/features/autorouting/${imports}`,
-  ]),
   [
     'src/features/autorouting/AutoroutingSettingsPanel.tsx',
     'src/atoms/SettingsLayout.tsx',
   ],
   ['src/features/preview/FilePreview.tsx', 'src/atoms/Logo.tsx'],
   ['src/features/offline/OfflineOption.tsx', 'src/atoms/Button.tsx'],
+  ['src/features/downloads/BulkDownloadDialog.tsx', 'src/atoms/Button.tsx'],
+  [
+    'src/features/downloads/BulkDownloadDialog.styles.ts',
+    'src/atoms/Button.tsx',
+  ],
+  // This test reads back the injections of an exported archive.
+  [
+    'src/features/local-files/ergogenBundleLoader.test.ts',
+    'src/features/downloads/zip.ts',
+  ],
 ].map(([file, imports]) => ({ file, imports, expires: '2027-03-31' }));
 
 // src/ moves into these folders one feature at a time. Until the last move,

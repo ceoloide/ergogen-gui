@@ -6,7 +6,7 @@
 // The report defaults to the one that `pnpm test:mutation` writes. The file
 // names each mutant on a line of its own, in the form that this script prints:
 //
-//   - `src/utils/zip.ts:38:9-38:21` ConditionalExpression `true`
+//   - `src/features/downloads/zip.ts:38:9-38:21` ConditionalExpression `true`
 //
 // The range is the code that Stryker replaces, in the form that
 // `stryker run --mutate` reads. It tells apart mutants that start at one

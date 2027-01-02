@@ -50,7 +50,7 @@ import {
   ShareVersionCompatibilityDialog,
   type VersionCompatibilityReport,
 } from './features/sharing';
-import BulkDownloadDialog from './molecules/BulkDownloadDialog';
+import { BulkDownloadDialog } from './features/downloads';
 import { trackError, trackEvent } from './utils/analytics';
 import { reportRejection } from './utils/reportRejection';
 import { installedEngineVersion } from './utils/engineRequirements';

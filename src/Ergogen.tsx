@@ -9,7 +9,7 @@ import {
   useInjections,
   Injection,
 } from './features/injections';
-import Downloads from './molecules/Downloads';
+import { Downloads, createZip } from './features/downloads';
 import ResizablePanel from './molecules/ResizablePanel';
 import { Preview, previewKind, resolvePreview } from './features/preview';
 import { getConfigs, useLatestConfigInput } from './features/configurations';
@@ -34,7 +34,6 @@ import { classifyInjectionType, trackEvent } from './utils/analytics';
 import { downloadBlob } from './utils/download';
 import { reportRejection } from './utils/reportRejection';
 import { ShareDialog } from './features/sharing';
-import { createZip } from './utils/zip';
 import ErgogenSettings from './ErgogenSettings';
 import {
   ButtonContainer,
