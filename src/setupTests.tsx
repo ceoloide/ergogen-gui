@@ -68,6 +68,8 @@ if (!runsRealEngine) {
 vi.mock('./workers/workerFactory', () => ({
   createErgogenWorker: () => null,
   createJscadWorker: () => null,
+}));
+vi.mock('./workers/autorouterWorkerFactory', () => ({
   createAutorouterWorker: () => null,
 }));
 

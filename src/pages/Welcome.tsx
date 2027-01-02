@@ -4,7 +4,6 @@ import { pruneConfigBackups } from '../configs/configsStore';
 import { useConfigs } from '../configs/useConfigs';
 import { generateNow, setGenerating } from '../generation/generationStore';
 import { getInjections, setInjections } from '../hooks/injectionStore';
-import { createNewConfig, selectConfig } from '../hooks/workspaceActions';
 import { dismiss, showError } from '../notifications/notificationStore';
 import { ConfigOption } from '../examples';
 import {
@@ -37,7 +36,12 @@ import {
   WelcomePageWrapper,
 } from './Welcome.styles';
 
-const Welcome = () => {
+type WelcomeProps = {
+  createNewConfig: (config: string) => void;
+  selectConfig: (id: string) => void;
+};
+
+const Welcome = ({ createNewConfig, selectConfig }: WelcomeProps) => {
   // Flatten the examples this build's engine can generate into a single list,
   // excluding the "Empty" one which has a dedicated button
   const engineVersion = installedEngineVersion();

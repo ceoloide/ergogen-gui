@@ -3,13 +3,11 @@ import { Injection } from '../atoms/InjectionRow';
 import styled from 'styled-components';
 import { theme } from '../theme/theme';
 import { getConfigs } from '../configs/configsStore';
-import { generateNow } from '../generation/generationStore';
 import { useCallback, useRef, useState } from 'react';
 import GrowButton from '../atoms/GrowButton';
 import { getInjections, setInjections } from '../hooks/injectionStore';
 import { useInjectionConflictResolution } from '../hooks/useInjectionConflictResolution';
 import { useInjections } from '../hooks/useInjections';
-import { setConfigInput } from '../hooks/workspaceActions';
 import { showError } from '../notifications/notificationStore';
 import ConflictResolutionDialog from './ConflictResolutionDialog';
 import Title from '../atoms/Title';
@@ -84,12 +82,16 @@ const UPLOAD_TYPES = {
  * @typedef {object} Props
  * @property {(injection: Injection) => void} setInjectionToEdit - Function to set the injection to be edited.
  * @property {(injection: Injection) => void} deleteInjection - Function to delete an injection.
+ * @property {(config: string) => void} setConfigInput - Function to save the text of the configuration.
+ * @property {(config: string, injections: string[][]) => Promise<void>} generateNow - Function to generate with the loaded injections.
  * @property {() => void} [onInjectionSelect] - Optional callback when an injection is selected (for mobile).
  */
 type Props = {
   setInjectionToEdit: (injection: Injection) => void;
   deleteInjection: (injection: Injection) => void;
   injectionToEdit: Injection;
+  setConfigInput: (config: string) => void;
+  generateNow: (config: string, injections: string[][]) => Promise<void>;
   onInjectionSelect?: () => void;
   'data-testid'?: string;
 };
@@ -111,6 +113,8 @@ const Injections = ({
   setInjectionToEdit,
   deleteInjection,
   injectionToEdit,
+  setConfigInput,
+  generateNow,
   onInjectionSelect,
   'data-testid': dataTestId,
 }: Props) => {

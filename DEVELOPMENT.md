@@ -650,8 +650,10 @@ the result. Read a part of the state with
 `useConfigs(({ configs }) => configs)`, or outside a render with `getConfigs()`,
 which is up to date as soon as an action returns. A component changes the state
 with the functions of `src/hooks/workspaceActions.ts`, such as `selectConfig`,
-which also clear the outputs and keep the routed boards. Only `renameConfig` and
-`updateRealtimeConfigInput`, which affect nothing else, come from the store.
+which also clear the outputs and keep the routed boards. `ConfigEditor`,
+`Injections`, `SideNavigation`, and `Welcome` get these functions as props. Only
+`renameConfig` and `updateRealtimeConfigInput`, which affect nothing else, come
+from the store.
 `src/generation` holds the current [generation](#generation) and its results, in
 a store outside React. `src/generation/generationReducer.ts` is a pure reducer
 with every transition, and `src/generation/generationStore.ts` runs the Ergogen
@@ -779,9 +781,10 @@ its workers that calls `console`:
 An in-app navigation can remove `?debug` from the address, and the logs of the
 page then stop. `VITE_DEBUG_LOGS=true pnpm dev` keeps them on.
 
-`src/workers/workerFactory.ts` passes the flag to each worker in its `name`,
-which the worker can read before its first message. A worker keeps its name, so
-it prints the same levels until it ends.
+`src/workers/workerFactory.ts` and `src/workers/autorouterWorkerFactory.ts` pass
+the flag to each worker in its `name`, which the worker can read before its
+first message. A worker keeps its name, so it prints the same levels until it
+ends.
 
 ESLint rejects `console` in other production code. To report an error with a
 code to analytics as well, call `trackError`, as
@@ -836,8 +839,8 @@ Configuration generation and preview updates work as follows:
 
 - `ergogen.worker.ts` runs Ergogen, and `jscad.worker.ts` converts its output
   into 3D previews and STL files. `src/workers/workerFactory.ts` creates these
-  workers and the autorouter worker (see [Autorouter](#autorouter)) so tests
-  can mock `Worker`.
+  workers, and `src/workers/autorouterWorkerFactory.ts` creates the autorouter
+  worker (see [Autorouter](#autorouter)), so tests can mock `Worker`.
 - `src/generation` matches worker replies to the active generation, by request
   for `ergogen.worker.ts` and by `configVersion` for `jscad.worker.ts`. It drops
   late replies from older requests or other configurations. Background preview

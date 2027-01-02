@@ -25,7 +25,13 @@ import {
   type PwaState,
 } from './hooks/usePwaInstallPrompt';
 import { useServiceWorkerUpdate } from './hooks/useServiceWorkerUpdate';
-import { loadPreview } from './hooks/workspaceActions';
+import {
+  createNewConfig,
+  deleteConfig,
+  duplicateConfig,
+  loadPreview,
+  selectConfig,
+} from './hooks/workspaceActions';
 import { showError } from './notifications/notificationStore';
 import { useRouting } from './routing/useRouting';
 import { setPanels } from './panels/panelStore';
@@ -460,7 +466,15 @@ const AppContent = ({
               )
             }
           />
-          <Route path="/new" element={<Welcome />} />
+          <Route
+            path="/new"
+            element={
+              <Welcome
+                createNewConfig={createNewConfig}
+                selectConfig={selectConfig}
+              />
+            }
+          />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </PageWrapper>
@@ -539,6 +553,9 @@ const SideNavigationPanel = () => (
   <SideNavigation
     isOpen={usePanels((panels) => panels.showSideNav)}
     onClose={() => setPanels({ showSideNav: false })}
+    deleteConfig={deleteConfig}
+    duplicateConfig={duplicateConfig}
+    selectConfig={selectConfig}
     data-testid="side-navigation"
   />
 );

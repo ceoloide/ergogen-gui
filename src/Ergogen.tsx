@@ -14,6 +14,7 @@ import { generateNow } from './generation/generationStore';
 import { useGeneration } from './generation/useGeneration';
 import { getInjections, setInjections } from './hooks/injectionStore';
 import { useInjections } from './hooks/useInjections';
+import { setConfigInput } from './hooks/workspaceActions';
 import { showError } from './notifications/notificationStore';
 import { setPanels } from './panels/panelStore';
 import { usePanels } from './panels/usePanels';
@@ -429,7 +430,10 @@ const Ergogen = ({ pwaState }: ErgogenProps) => {
                   data-testid="config-panel"
                 >
                   <EditorContainer>
-                    <StyledConfigEditor data-testid="config-editor" />
+                    <StyledConfigEditor
+                      setConfigInput={setConfigInput}
+                      data-testid="config-editor"
+                    />
                     <ButtonContainer>
                       <GrowButton
                         onClick={handleGenerate}
@@ -518,6 +522,8 @@ const Ergogen = ({ pwaState }: ErgogenProps) => {
                     setInjectionToEdit={setInjectionToEdit}
                     deleteInjection={handleDeleteInjection}
                     injectionToEdit={injectionToEdit}
+                    setConfigInput={setConfigInput}
+                    generateNow={generateNow}
                     onInjectionSelect={() => setShowMobileEditor(true)}
                     data-testid="injections-container"
                   />
