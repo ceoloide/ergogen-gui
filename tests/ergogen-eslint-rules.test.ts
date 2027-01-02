@@ -841,3 +841,149 @@ describe('custom Ergogen ESLint rules', () => {
     expect(goodJourney).not.toContain('ergogen/journey-rules');
   });
 }, 30_000);
+
+describe('ergogen/feature-imports', () => {
+  // eslint.config.mjs does not enable the rule yet. No other rule runs, so no
+  // file needs types, and a path may name a file that does not exist.
+  const eslint = new ESLint({
+    cwd: root,
+    overrideConfig: {
+      files: ['src/**/*.{ts,tsx}'],
+      languageOptions: { parserOptions: { projectService: false } },
+      rules: { 'ergogen/feature-imports': 'error' },
+    },
+    ruleFilter: ({ ruleId }) => ruleId === 'ergogen/feature-imports',
+  });
+
+  const lintMessages = async (code: string, relativePath: string) => {
+    const [result] = await eslint.lintText(code, {
+      filePath: join(root, relativePath),
+    });
+    return defined(result, 'a lint result').messages.map(
+      ({ message }) => message
+    );
+  };
+
+  const PREVIEW = 'src/features/preview/FilePreview.tsx';
+  const WORKER = 'src/features/generation/ergogen.worker.ts';
+  const SERVICE_WORKER = 'src/service-worker.ts';
+
+  it.each([
+    "import { a } from '../settings/settingsStore';",
+    "import '../settings/settingsStore.ts';",
+    "import type { A } from '../settings/settingsStore';",
+    "type A = import('../settings/settingsStore').A;",
+    "export { a } from '../settings/settingsStore';",
+    "export * from '../settings/settingsStore';",
+    "const a = () => import('../settings/settingsStore');",
+    "const a = require('../settings/settingsStore');",
+    "import a from '../settings/settingsStore?raw';",
+    "import { a } from '../settings/nested/index';",
+  ])(
+    'rejects an internal file of another feature and names the entry: %s',
+    async (code) => {
+      const messages = await lintMessages(code, PREVIEW);
+
+      expect(messages).toEqual([
+        'Import src/features/settings only through its entry, src/features/settings/index.ts. Export what you need there.',
+      ]);
+    }
+  );
+
+  it.each([
+    ['src/app/App.tsx', '../features/sharing/share', 'sharing'],
+    ['src/index.tsx', './features/editor/monaco', 'editor'],
+  ])(
+    'rejects an internal file of a feature in %s: %s',
+    async (path, source, feature) => {
+      const messages = await lintMessages(`import '${source}';`, path);
+
+      expect(messages).toEqual([
+        expect.stringContaining(
+          `only through its entry, src/features/${feature}/index.ts.`
+        ),
+      ]);
+    }
+  );
+
+  it.each([
+    ['src/features/settings/a.ts', '../preview', 'src/features/preview'],
+    ['src/features/settings/a.ts', '../preview/a', 'src/features/preview'],
+    // A test may import an internal file, but not one of a later folder.
+    ['src/features/settings/a.test.ts', '../preview/a', 'src/features/preview'],
+    // FEATURES does not list this folder.
+    [PREVIEW, '../unlisted', 'src/features/unlisted'],
+    [PREVIEW, '../../app/App', 'src/app'],
+    [PREVIEW, '../../index', 'src/index.tsx'],
+    ['src/examples/index.ts', '../features/settings', 'src/features/settings'],
+    ['src/examples/index.ts', '../app/App', 'src/app'],
+    ['src/shared/ui/a.ts', '../../features/settings', 'src/features/settings'],
+    ['src/shared/ui/a.ts', '../../app/App', 'src/app'],
+  ])(
+    'rejects an import from a later folder in %s: %s',
+    async (path, source, folder) => {
+      const messages = await lintMessages(`import '${source}';`, path);
+
+      expect(messages).toEqual([
+        expect.stringContaining(
+          `must not import ${folder}, which is later in the import order`
+        ),
+      ]);
+    }
+  );
+
+  it.each([
+    [WORKER, '../settings', 'src/features/settings'],
+    [WORKER, '../settings/settingsStore', 'src/features/settings'],
+    [WORKER, '../preview', 'src/features/preview'],
+    [WORKER, '../../app/App', 'src/app'],
+    [WORKER, '../../examples/index', 'src/examples'],
+    [SERVICE_WORKER, './features/offline', 'src/features/offline'],
+    [SERVICE_WORKER, './features/offline/UpdateChip', 'src/features/offline'],
+  ])('rejects in the worker %s: %s', async (path, source, folder) => {
+    const messages = await lintMessages(`import '${source}';`, path);
+
+    expect(messages).toEqual([
+      expect.stringContaining(`A worker must not import ${folder}.`),
+    ]);
+  });
+
+  it.each([
+    [PREVIEW, "import { a } from '../settings';"],
+    [PREVIEW, "import { a } from '../settings/index';"],
+    [PREVIEW, "import { a } from '../settings/index.ts';"],
+    [PREVIEW, "const a = () => import('../settings');"],
+    [PREVIEW, "const a = () => import('./nested/PcbPreview');"],
+    [PREVIEW, "import { a } from '../../shared/theme/theme';"],
+    [PREVIEW, "import { a } from '../../examples/absolem';"],
+    [PREVIEW, "import { lazy } from 'react';"],
+    ['src/app/App.tsx', "import { a } from '../features/welcome';"],
+    ['src/app/App.tsx', "import { a } from '../shared/theme/theme';"],
+    ['src/app/App.tsx', "import { a } from '../examples/index';"],
+    ['src/index.tsx', "import { a } from './features/editor';"],
+    ['src/index.tsx', "import App from './app/App';"],
+    ['src/examples/index.ts', "import { a } from '../shared/lib/injections';"],
+    ['src/examples/index.ts', "import { a } from './absolem';"],
+    [WORKER, "import { a } from './injectionEvaluator';"],
+    [WORKER, "import { a } from '../../shared/platform/logger';"],
+    [WORKER, "import { a } from '../../emptyEngineModule';"],
+    [WORKER, "import * as ergogen from 'ergogen';"],
+    [SERVICE_WORKER, "import { a } from './shared/platform/assetUrl';"],
+    // Tests may import an internal file of a feature.
+    ['src/app/App.test.tsx', "import { a } from '../features/sharing/share';"],
+    ['src/features/preview/a.spec.ts', "import { a } from '../settings/a';"],
+    [
+      'src/features/preview/a.browser.test.tsx',
+      "import { a } from '../settings/a';",
+    ],
+    ['src/setupTests.tsx', "const a = import('./features/settings/a');"],
+    // The rule does not check these files.
+    ['src/emptyEngineModule.ts', "import { a } from './features/settings/a';"],
+    ['src/ergogen.d.ts', "import { a } from './features/settings/a';"],
+    ['src/features/preview/a.d.ts', "import { a } from '../settings/a';"],
+  ])('accepts in %s: %s', async (path, code) => {
+    const messages = await lintMessages(code, path);
+
+    expect(messages).toEqual([]);
+  });
+}, 30_000);
