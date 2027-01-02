@@ -544,7 +544,7 @@ Install the browser once, and pass a path to run one file:
 
 ```bash
 pnpm exec playwright install --only-shell chromium
-pnpm test:browser src/atoms/StlPreview.browser.test.tsx
+pnpm test:browser src/features/preview/StlPreview.browser.test.tsx
 ```
 
 `tests/browser-setup.ts` prepares each file. It mocks nothing, so a worker
@@ -698,7 +698,8 @@ test may import any file of a feature.
 ESLint enforces the layer order `types`, `theme`, `diagnostics`, `storage`,
 `utils`, `workers`, `notifications`, `features/settings`, `panels`,
 `features/configurations`, `features/injections`, `features/generation`,
-`features/autorouting`, `hooks`, `atoms`, `molecules`, `organisms`, and `pages`.
+`features/autorouting`, `features/preview`, `hooks`, `atoms`, `molecules`,
+`organisms`, and `pages`.
 `import/no-restricted-paths` checks that a folder in `src` imports only from the
 folders before it. When code in two layers needs the same thing, move it to the
 earlier layer, such as a shared type to `src/types`. `LAYER_EXCEPTIONS` in
@@ -806,7 +807,7 @@ Do not edit the copy. The app changes KiCanvas only from outside it:
 - The global style of `src/index.tsx` makes the background of
   `<kicanvas-embed>` transparent. A page style overrides the `:host` rule of
   the element, which KiCanvas sets to aqua.
-- `src/atoms/PcbPreview.tsx` calls `zoom_to_board()` of the board viewer when
+- `src/features/preview/PcbPreview.tsx` calls `zoom_to_board()` of the board viewer when
   KiCanvas has loaded a board, or `zoom_to_page()` when the Edge.Cuts outline
   is empty or larger than a KiCad board can be. It does so again each time the
   canvas changes size, until the user moves the camera.
@@ -853,7 +854,7 @@ Configuration generation and preview updates work as follows:
   debounces edits by 300 ms and skips any request whose configuration,
   injections, points-only flag, and debug flag match the current or pending
   results, so a duplicate request cannot clear a finished STL conversion. During
-  render, `resolvePreview` in `src/utils/preview.ts` selects the active preview
+  render, `resolvePreview` in `src/features/preview/preview.ts` selects the active preview
   payload and uses `demo.svg` when the selected output is absent.
 - When `ergogen.worker.ts` fails to load or start, `src/features/generation` terminates it
   and shows the error. Auto-generation leaves the error in place, and the next
@@ -878,7 +879,7 @@ Configuration generation and preview updates work as follows:
   reads `editor.getValue()` and flushes immediately.
 - After downloads, `src/atoms/DownloadRow.tsx` revokes blob URLs and removes
   temporary anchors. `src/features/injections/InjectionRow.tsx` revokes its blob URLs on
-  content change or unmount. `src/atoms/StlPreview.tsx` disposes replaced
+  content change or unmount. `src/features/preview/StlPreview.tsx` disposes replaced
   geometries on update or unmount.
 
 ### Autorouter
@@ -1907,7 +1908,7 @@ switch calls it again when toggled. Analytics follow these rules:
   name of a configuration, zone, column, row, outline, case, PCB, or injection,
   an author, a filename, or a repository URL. `preview_loaded` sends the kind of
   the preview, such as `outline` or `pcb`, from the fixed list in
-  `previewKind()` in `src/utils/preview.ts`. An injection type other than
+  `previewKind()` in `src/features/preview/preview.ts`. An injection type other than
   `footprint`, `outline`, or `template` is sent as `other`. `keyboard_generated`
   sends numbers derived from the layout, such as key and zone counts, and
   `config_id`, the first 12 characters of a SHA-256 hash of the key positions

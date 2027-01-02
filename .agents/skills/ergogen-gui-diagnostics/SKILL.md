@@ -105,7 +105,7 @@ conversion is wrong.
 
 ## `STL_PREVIEW_FAILED`
 
-`CanvasErrorBoundary` in `src/atoms/StlPreview.tsx` reports this code for an
+`CanvasErrorBoundary` in `src/features/preview/StlPreview.tsx` reports this code for an
 error that the 3D preview throws while it renders. The `Canvas error:` line
 above the block holds the React component stack. The causes include a browser
 without WebGL and a defect in `SceneContent`, `CameraController`, or

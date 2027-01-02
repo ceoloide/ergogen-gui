@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { previewKind, resolvePreview } from './preview';
-import { Results } from '../types/results';
+import { Results } from '../../types/results';
 
 describe('resolvePreview', () => {
   it('resolves svg and kicad_pcb strings directly', () => {

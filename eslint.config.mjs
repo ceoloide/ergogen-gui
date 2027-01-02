@@ -24,6 +24,7 @@ const LAYER_ORDER = [
   'features/injections',
   'features/generation',
   'features/autorouting',
+  'features/preview',
   'hooks',
   'atoms',
   'molecules',
@@ -68,6 +69,7 @@ const LAYER_EXCEPTIONS = [
     'src/features/autorouting/AutoroutingSettingsPanel.tsx',
     'src/atoms/SettingsLayout.tsx',
   ],
+  ['src/features/preview/FilePreview.tsx', 'src/atoms/Logo.tsx'],
 ].map(([file, imports]) => ({ file, imports, expires: '2027-03-31' }));
 
 // src/ moves into these folders one feature at a time. Until the last move,
@@ -178,7 +180,7 @@ export default tseslint.config(
   {
     // React Three Fiber elements take three.js properties, which are not DOM
     // attributes.
-    files: ['src/atoms/StlPreview.tsx'],
+    files: ['src/features/preview/StlPreview.tsx'],
     rules: {
       'react/no-unknown-property': [
         'error',

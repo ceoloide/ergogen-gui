@@ -145,9 +145,9 @@ lists `'Monaco'` in the monospace font stack):
    where `options` only passes `{ readOnly }` and `language` is `'xml'` for SVG
    outlines (Monarch tokenizer only, `basic-languages/xml`) or `'javascript'`
    for footprint, template, and JS outline injections.
-5. **[src/atoms/TextPreview.tsx](../../src/atoms/TextPreview.tsx):** Read-only
+5. **[src/atoms/TextPreview.tsx](../../src/features/preview/TextPreview.tsx):** Read-only
    preview wrapper rendered only by
-   [src/molecules/FilePreview.tsx](../../src/molecules/FilePreview.tsx) for
+   [src/molecules/FilePreview.tsx](../../src/features/preview/FilePreview.tsx) for
    `yaml` (`language="yaml"`), `txt`/`dsn`/`ses` (`language="text"`), and
    `jscad` (`language="javascript"`).
 

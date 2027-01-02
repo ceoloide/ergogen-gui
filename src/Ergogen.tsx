@@ -11,7 +11,7 @@ import {
 } from './features/injections';
 import Downloads from './molecules/Downloads';
 import ResizablePanel from './molecules/ResizablePanel';
-import { Preview } from './types/preview';
+import { Preview, previewKind, resolvePreview } from './features/preview';
 import { getConfigs, useLatestConfigInput } from './features/configurations';
 import {
   isGenerating,
@@ -24,7 +24,6 @@ import { setPanels } from './panels/panelStore';
 import { usePanels } from './panels/usePanels';
 import { useRoutedResults } from './features/autorouting';
 import { useSetting } from './features/settings';
-import { previewKind, resolvePreview } from './utils/preview';
 import { isMacOS } from './utils/platform';
 import Input from './atoms/Input';
 import OutlineIconButton from './atoms/OutlineIconButton';

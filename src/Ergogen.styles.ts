@@ -3,7 +3,7 @@ import styled from 'styled-components';
 
 import OutlineIconButton from './atoms/OutlineIconButton';
 import ConfigEditor from './molecules/ConfigEditor';
-import FilePreview from './molecules/FilePreview';
+import { FilePreview } from './features/preview';
 import { theme } from './theme/theme';
 
 // Shortcut key sub-label styled component

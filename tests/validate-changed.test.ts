@@ -487,7 +487,7 @@ describe('planStages', () => {
   it('runs the stages of validate:fast in their order', () => {
     // Act: a changed declaration file runs the declaration check.
     const { stages } = plan(
-      modified('src/utils/object.ts'),
+      modified('src/features/preview/object.ts'),
       modified('src/gtag.d.ts')
     );
 
@@ -505,9 +505,9 @@ describe('planStages', () => {
     ]);
   });
 
-  it('checks a changed module in src/utils with each tool, runs two type checks in full and skips the declaration check', () => {
+  it('checks a changed source module with each tool, runs two type checks in full and skips the declaration check', () => {
     // Arrange
-    const changes = [modified('src/utils/object.ts')];
+    const changes = [modified('src/features/preview/object.ts')];
 
     // Act
     const { stages, lines } = plan(...changes);
@@ -515,10 +515,10 @@ describe('planStages', () => {
     // Assert
     expect(commandOf(changes, 'format:check')).toEqual([
       ...['pnpm', 'exec', 'prettier', '--check', '--ignore-unknown'],
-      './src/utils/object.ts',
+      './src/features/preview/object.ts',
     ]);
     expect(lintStagesOf(...changes)).toEqual([
-      eslintOn('./src/utils/object.ts'),
+      eslintOn('./src/features/preview/object.ts'),
       lintStep('knip'),
       lintStep('lint:budgets'),
     ]);
@@ -532,7 +532,7 @@ describe('planStages', () => {
     expect(commandOf(changes, 'test:unit')).toEqual([
       ...['pnpm', 'exec', 'vitest', 'related', '--run', '--passWithNoTests'],
       '--reporter=default',
-      './src/utils/object.ts',
+      './src/features/preview/object.ts',
       './scripts/ga/ga-config.test.mjs',
       './scripts/ga/collect-event-parameters.test.mjs',
       './tests/import-graph.test.ts',
@@ -545,9 +545,9 @@ describe('planStages', () => {
       'typecheck:app and typecheck:tooling run in full: a change in one file can break the types of every file that uses it. They reuse the results of their last run in node_modules/.cache/tsc.',
       'typecheck:declarations does not run: no changed file is a declaration file or one of its inputs, and no changed module has a triple-slash directive or adds to the global scope or to a module, now or at the merge base.',
       'test:unit runs the tests that import 1 changed file.',
-      'test:unit runs scripts/ga/ga-config.test.mjs: it reads src/utils/object.ts without importing it.',
-      'test:unit runs scripts/ga/collect-event-parameters.test.mjs: it reads src/utils/object.ts without importing it.',
-      'test:unit runs tests/import-graph.test.ts: it reads src/utils/object.ts without importing it.',
+      'test:unit runs scripts/ga/ga-config.test.mjs: it reads src/features/preview/object.ts without importing it.',
+      'test:unit runs scripts/ga/collect-event-parameters.test.mjs: it reads src/features/preview/object.ts without importing it.',
+      'test:unit runs tests/import-graph.test.ts: it reads src/features/preview/object.ts without importing it.',
     ]);
   });
 
@@ -600,7 +600,10 @@ describe('planStages', () => {
     ['.shellcheckrc', ['lint:shell']],
   ])('runs the lint steps that read %s and says why', (path, steps) => {
     // Arrange
-    const changes = [modified('src/utils/object.ts'), modified(path)];
+    const changes = [
+      modified('src/features/preview/object.ts'),
+      modified(path),
+    ];
     const scoped = ['lint:md', 'lint:workflows', 'lint:security', 'lint:shell'];
 
     // Act
@@ -635,7 +638,10 @@ describe('planStages', () => {
     'runs the declaration check in full and says why when %s changes',
     (path, because) => {
       // Arrange
-      const changes = [modified('src/utils/object.ts'), modified(path)];
+      const changes = [
+        modified('src/features/preview/object.ts'),
+        modified(path),
+      ];
 
       // Act
       const { lines } = plan(...changes);
@@ -667,7 +673,7 @@ describe('planStages', () => {
     (_, text) => {
       // Arrange: TypeScript can report such a conflict in src/gtag.d.ts,
       // which tsc skips under skipLibCheck.
-      const changes = [modified('src/utils/object.ts')];
+      const changes = [modified('src/features/preview/object.ts')];
 
       // Act
       const { stages, lines } = planStages(changes, () => text);
@@ -678,7 +684,7 @@ describe('planStages', () => {
       );
       expect(lines).toContainEqual(
         expect.stringMatching(
-          /^typecheck:declarations runs in full: src\/utils\/object\.ts changed, and .* conflict with a declaration file\.$/
+          /^typecheck:declarations runs in full: src\/features\/preview\/object\.ts changed, and .* conflict with a declaration file\.$/
         )
       );
     }
@@ -710,7 +716,7 @@ describe('planStages', () => {
     (_, directive) => {
       // Arrange: the directive brings types into the program that can
       // conflict with src/gtag.d.ts, which tsc skips under skipLibCheck.
-      const changes = [modified('src/utils/object.ts')];
+      const changes = [modified('src/features/preview/object.ts')];
       const text = `${directive}\r\nexport const value = 1;\r\n`;
 
       // Act
@@ -718,7 +724,7 @@ describe('planStages', () => {
 
       // Assert
       expect(lines).toContain(
-        'typecheck:declarations runs in full: src/utils/object.ts changed, and it has a triple-slash directive, which changes the files, types or libraries of the program, where they can conflict with a declaration file.'
+        'typecheck:declarations runs in full: src/features/preview/object.ts changed, and it has a triple-slash directive, which changes the files, types or libraries of the program, where they can conflict with a declaration file.'
       );
     }
   );
@@ -742,7 +748,7 @@ describe('planStages', () => {
     (_, before) => {
       // Arrange: a declaration file can use what the module declared, and
       // tsc skips the declaration file under skipLibCheck.
-      const changes = [modified('src/utils/object.ts')];
+      const changes = [modified('src/features/preview/object.ts')];
       const read = (_path: string, at?: string) =>
         at === 'merge base' ? before : 'export const value = 1;\n';
 
@@ -755,7 +761,7 @@ describe('planStages', () => {
       );
       expect(lines).toContainEqual(
         expect.stringMatching(
-          /^typecheck:declarations runs in full: src\/utils\/object\.ts changed, and at the merge base .*a declaration file may use.*\.$/
+          /^typecheck:declarations runs in full: src\/features\/preview\/object\.ts changed, and at the merge base .*a declaration file may use.*\.$/
         )
       );
     }
@@ -763,7 +769,7 @@ describe('planStages', () => {
 
   it('runs the declaration check in full when Git cannot read a modified module at the merge base', () => {
     // Arrange: a clone can lack the objects of the merge base.
-    const changes = [modified('src/utils/object.ts')];
+    const changes = [modified('src/features/preview/object.ts')];
     const read = (path: string, at?: string) => {
       if (at === 'merge base') throw new Error(`no ${path} at the merge base`);
       return 'export const value = 1;\n';
@@ -774,7 +780,7 @@ describe('planStages', () => {
 
     // Assert
     expect(lines).toContain(
-      'typecheck:declarations runs in full: src/utils/object.ts changed, and Git cannot read it at the merge base, where it may have declared a global that a declaration file uses.'
+      'typecheck:declarations runs in full: src/features/preview/object.ts changed, and Git cannot read it at the merge base, where it may have declared a global that a declaration file uses.'
     );
   });
 
@@ -868,7 +874,10 @@ describe('planStages', () => {
     'runs a stage in full and says why when %s changes',
     (path, fullStages) => {
       // Arrange
-      const changes = [modified('src/utils/object.ts'), modified(path)];
+      const changes = [
+        modified('src/features/preview/object.ts'),
+        modified(path),
+      ];
 
       // Act
       const { stages, lines } = plan(...changes);
@@ -910,7 +919,7 @@ describe('planStages', () => {
     );
   });
 
-  it.each(['src/utils/object.test.ts', 'tests/validate.test.ts'])(
+  it.each(['src/features/preview/object.test.ts', 'tests/validate.test.ts'])(
     'runs a changed test file %s through vitest related',
     (path) => {
       // Act
@@ -972,7 +981,7 @@ describe('planStages', () => {
   });
 
   it.each([
-    'src/utils/object.test.ts',
+    'src/features/preview/object.test.ts',
     'src/App.test.tsx',
     'src/gtag.d.ts',
     'tests/validate.test.ts',
