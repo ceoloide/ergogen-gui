@@ -164,11 +164,11 @@ To reproduce the error, block the clipboard permission of the site and make
 
 ## `REPOSITORY_LOAD_FAILED`
 
-`src/hooks/useConfigLoader.ts` reports this code for a repository in the page
+`src/features/repository/useConfigLoader.ts` reports this code for a repository in the page
 address, and `src/pages/Welcome.tsx` for one that the user enters. The errors
-start in `src/utils/github.ts`, `src/utils/gitProvider.ts`,
-`src/utils/codeberg.ts`, `src/utils/forgejo.ts`, and
-`src/utils/repositoryUrl.ts`. First check the address, the rate limit, and the
+start in `src/features/repository/github.ts`, `src/features/repository/gitProvider.ts`,
+`src/features/repository/codeberg.ts`, `src/features/repository/forgejo.ts`, and
+`src/features/repository/repositoryUrl.ts`. First check the address, the rate limit, and the
 visibility of the repository, which are no defect of the app.
 
 To reproduce the error, open `/?github=owner/missing`. In a test, answer the

@@ -15,8 +15,12 @@ import {
   supportedExampleOptions,
 } from '../examples/supported';
 import { installedEngineVersion } from '../utils/engineRequirements';
-import { fetchConfigFromUrl, GitInjection } from '../utils/github';
-import { RepositoryProvider, repositoryUrl } from '../utils/repositoryUrl';
+import {
+  fetchConfigFromUrl,
+  GitInjection,
+  RepositoryProvider,
+  repositoryUrl,
+} from '../features/repository';
 import { ConflictResolutionStrategy } from '../utils/injections';
 import {
   loadLocalFile,

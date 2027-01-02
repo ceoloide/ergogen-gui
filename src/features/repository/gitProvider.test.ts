@@ -4,7 +4,7 @@ import { gitProviderRegistry, RateLimitError } from './gitProvider';
 import { fetchConfigFromUrl } from './github';
 import './codeberg';
 import './forgejo';
-import { serveRepositories } from '../../tests/fakeRepositories';
+import { serveRepositories } from '../../../tests/fakeRepositories';
 
 // A keyboard with a footprint, an outline, a template, and one submodule
 // `shared` below `folder`, whose URL is `submoduleUrl`.

@@ -2,9 +2,9 @@
 import type { Mock, MockedFunction } from 'vitest';
 import { fetchConfigFromUrl, checkRateLimit } from './github';
 import { parseGitmodules } from './gitProvider';
-import { isFeatureEnabled } from './featureFlags';
+import { isFeatureEnabled } from '../../utils/featureFlags';
 
-vi.mock('./featureFlags', () => ({
+vi.mock('../../utils/featureFlags', () => ({
   isFeatureEnabled: vi.fn(() => true),
 }));
 

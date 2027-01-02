@@ -1,8 +1,10 @@
 import React, { useRef } from 'react';
-import { RepositoryProvider } from '../utils/repositoryUrl';
+import {
+  RepositoryProvider,
+  CodebergIcon,
+  ForgejoIcon,
+} from '../features/repository';
 import GithubIcon from '../atoms/GithubIcon';
-import CodebergIcon from '../atoms/CodebergIcon';
-import ForgejoIcon from '../atoms/ForgejoIcon';
 import {
   CustomDropdownContainer,
   DropdownDivider,

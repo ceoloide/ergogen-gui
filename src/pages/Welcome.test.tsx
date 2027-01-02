@@ -9,7 +9,7 @@ import { createNewConfig, selectConfig } from '../hooks/workspaceActions';
 import { getNotifications } from '../notifications/notificationStore';
 import { trackError } from '../utils/analytics';
 import { installedEngineVersion } from '../utils/engineRequirements';
-import * as github from '../utils/github';
+import * as github from '../features/repository/github';
 import Welcome from './Welcome';
 
 vi.mock('../utils/analytics', async (importOriginal) => ({
