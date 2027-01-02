@@ -129,10 +129,10 @@ The journey does not drive `autorouting-ineligible`, `autorouting-notices`,
 `autorouting-bulk`, a queue of two
 boards, `Reset to JLCPCB Defaults`, or `Advanced rules (JSON)`. Do not report
 them as verified by this journey. Unit tests of
-`src/features/autorouting/routingStore.test.ts`, `src/molecules/Downloads.test.tsx`,
+`src/features/autorouting/routingStore.test.ts`, `src/features/downloads/Downloads.test.tsx`,
 `src/features/autorouting/AutoroutingSettingsPanel.test.tsx`,
-`src/workers/bulkExport.test.ts`, and
-`src/molecules/BulkDownloadDialog.test.tsx` cover them without a browser.
+`src/features/downloads/bulkExport.test.ts`, and
+`src/features/downloads/BulkDownloadDialog.test.tsx` cover them without a browser.
 
 `pnpm test:e2e` covers `autorouting-bundle`: `e2e/service-worker.spec.ts`
 checks that the service worker leaves the chunk of the router out of the

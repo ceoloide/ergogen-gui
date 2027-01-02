@@ -9,8 +9,8 @@ import {
 } from 'vitest';
 import { parseZipArchive } from '../../src/features/local-files/ergogenBundleLoader';
 import * as download from '../../src/utils/download';
-import { createZip } from '../../src/utils/zip';
-import { exportConfigsProgressively } from '../../src/workers/bulkExport';
+import { createZip } from '../../src/features/downloads/zip';
+import { exportConfigsProgressively } from '../../src/features/downloads/bulkExport';
 import {
   bulkProbePadInjection,
   bulkStaggeredThumbsConfig,

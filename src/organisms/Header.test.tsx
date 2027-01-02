@@ -13,7 +13,7 @@ import { getPanels } from '../panels/panelStore';
 import { saveStoredConfigs } from '../features/configurations/configStorage';
 
 const mockCreateZip = vi.fn().mockResolvedValue(undefined);
-vi.mock('../utils/zip', () => ({
+vi.mock('../features/downloads/zip', () => ({
   createZip: (...args: any[]) => mockCreateZip(...args),
 }));
 

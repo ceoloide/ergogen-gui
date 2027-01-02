@@ -1,6 +1,6 @@
 import JSZip from 'jszip';
 import yaml from 'js-yaml';
-import { Results } from '../types/results';
+import { Results } from '../../types/results';
 import {
   computeRoutedName,
   isAutoroutable,
@@ -10,7 +10,7 @@ import {
   AutorouteFailure,
   autorouteFailureCode,
   createAutorouter,
-} from '../features/autorouting';
+} from '../autorouting';
 import {
   filterInjectionsByFeatureFlags,
   createVersionedWorkerClient,
@@ -18,26 +18,29 @@ import {
   WorkerRequestError,
   createErgogenWorker,
   createJscadWorker,
-} from '../features/generation';
+} from '../generation';
 import {
   sanitizeAutoroutingSettings,
   serializeAutoroutingSettings,
   type AutoroutingSettings,
-} from '../utils/jlcpcbRules';
+} from '../../utils/jlcpcbRules';
 import {
   addResultsToZip,
   generateAndSaveZip,
   getUniqueName,
   writeInjections,
-} from '../utils/zip';
-import { DiagnosticError, diagnosticDetail } from '../diagnostics/diagnostic';
-import { trackError } from '../utils/analytics';
+} from './zip';
+import {
+  DiagnosticError,
+  diagnosticDetail,
+} from '../../diagnostics/diagnostic';
+import { trackError } from '../../utils/analytics';
 import type {
   WorkerRequest,
   WorkerResponse,
   JscadWorkerRequest,
   JscadWorkerResponse,
-} from '../features/generation';
+} from '../generation';
 
 const WORKER_TIMEOUT_MS = 30000;
 

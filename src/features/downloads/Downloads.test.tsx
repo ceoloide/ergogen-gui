@@ -1,22 +1,19 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import type { ComponentProps } from 'react';
-import { showGeneration } from '../../tests/fakeGeneration';
-import type {
-  RoutedEntry,
-  RoutingJob,
-} from '../features/autorouting/autorouting';
+import { showGeneration } from '../../../tests/fakeGeneration';
+import type { RoutedEntry, RoutingJob } from '../autorouting/autorouting';
 import {
   DEFAULT_AUTOROUTING_SETTINGS,
   serializeAutoroutingSettings,
-} from '../utils/jlcpcbRules';
-import { dispatchConfigs } from '../features/configurations/configsStore';
-import { initialRoutingState } from '../features/autorouting/routingReducer';
-import * as routingStore from '../features/autorouting/routingStore';
-import { setSetting } from '../features/settings/settingsStore';
-import type { Results } from '../types/results';
+} from '../../utils/jlcpcbRules';
+import { dispatchConfigs } from '../configurations/configsStore';
+import { initialRoutingState } from '../autorouting/routingReducer';
+import * as routingStore from '../autorouting/routingStore';
+import { setSetting } from '../settings/settingsStore';
+import type { Results } from '../../types/results';
 
 // Mock the worker factory to prevent worker creation in tests
-vi.mock('../features/generation/workerFactory', () => ({
+vi.mock('../generation/workerFactory', () => ({
   createErgogenWorker: () => ({
     postMessage: vi.fn(),
     terminate: vi.fn(),
@@ -30,9 +27,9 @@ vi.mock('../features/generation/workerFactory', () => ({
 }));
 
 // Wrap each DownloadRow in an element that names its file and extension
-vi.mock('../atoms/DownloadRow', async (importOriginal) => {
+vi.mock('./DownloadRow', async (importOriginal) => {
   const { default: DownloadRow } =
-    await importOriginal<typeof import('../atoms/DownloadRow')>();
+    await importOriginal<typeof import('./DownloadRow')>();
   return {
     default: function MockDownloadRow(
       props: ComponentProps<typeof DownloadRow>

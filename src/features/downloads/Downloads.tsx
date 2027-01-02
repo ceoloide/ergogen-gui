@@ -1,10 +1,10 @@
-import DownloadRow from '../atoms/DownloadRow';
-import { Preview } from '../features/preview';
+import DownloadRow from './DownloadRow';
+import { Preview } from '../preview';
 import yaml from 'js-yaml';
 import styled from 'styled-components';
-import { useConfigs } from '../features/configurations';
-import { useGeneration } from '../features/generation';
-import type { RoutingState } from '../features/autorouting';
+import { useConfigs } from '../configurations';
+import { useGeneration } from '../generation';
+import type { RoutingState } from '../autorouting';
 import {
   cancelAutoroute,
   deleteRoutedPcb,
@@ -14,11 +14,11 @@ import {
   autorouteEligibility,
   routedFreshness,
   type RoutingJob,
-} from '../features/autorouting';
-import type { Settings } from '../features/settings';
-import { useSetting } from '../features/settings';
-import { theme } from '../theme/theme';
-import { serializeAutoroutingSettings } from '../utils/jlcpcbRules';
+} from '../autorouting';
+import type { Settings } from '../settings';
+import { useSetting } from '../settings';
+import { theme } from '../../theme/theme';
+import { serializeAutoroutingSettings } from '../../utils/jlcpcbRules';
 
 const Title = styled.h3`
   font-size: ${theme.fontSizes.base};

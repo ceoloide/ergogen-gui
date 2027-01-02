@@ -77,7 +77,7 @@ describe('checkVersion', () => {
   });
 
   it.each([
-    ['src/utils/zip.ts'],
+    ['src/features/downloads/zip.ts'],
     ['src/testing.ts'],
     ['public/manifest.json'],
     ['public/.well-known/security.txt'],

@@ -12,7 +12,7 @@ import {
   MAX_TEXT_FILE_SIZE_BYTES,
 } from './ergogenBundleLoader';
 import { isFeatureEnabled } from '../../utils/featureFlags';
-import { writeInjections } from '../../utils/zip';
+import { writeInjections } from '../downloads/zip';
 
 // Mock featureFlags
 vi.mock('../../utils/featureFlags', () => ({

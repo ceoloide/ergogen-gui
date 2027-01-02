@@ -60,7 +60,7 @@ check that `pnpm build` writes the worker file to `dist/assets`.
 
 ## `GENERATION_WORKER_TIMEOUT`
 
-`compileConfigAbortable` in `src/workers/bulkExport.ts` rejects with this code
+`compileConfigAbortable` in `src/features/downloads/bulkExport.ts` rejects with this code
 when a generation of **Download All** takes longer than `WORKER_TIMEOUT_MS`. The
 editor has no such limit. The `Error` line names the configuration.
 
@@ -91,7 +91,7 @@ This code has three sources:
 - `src/features/generation/jscad.worker.ts` posts an `error` message when OpenJSCAD has no
   convert function or the whole batch fails. `convertCases` in
   `src/features/generation/generationStore.ts` and `compileJscadToStlAbortable` in
-  `src/workers/bulkExport.ts` report it. The second also reports a conversion
+  `src/features/downloads/bulkExport.ts` report it. The second also reports a conversion
   that takes longer than `WORKER_TIMEOUT_MS`.
 - The worker prints the block itself when one case fails and converts the other
   cases. The `Error` line starts with `Failed to convert case` and names the
@@ -119,7 +119,7 @@ turned off, or throw from `SceneContent` in a local change.
 
 `src/features/generation/ergogen.worker.ts` posts this code when `ergogen.process` throws.
 `src/features/generation` shows the message under the editor and reports the code. The
-share dialog and `src/workers/bulkExport.ts` report it for their own
+share dialog and `src/features/downloads/bulkExport.ts` report it for their own
 generations. The configuration is at fault, not the app, so fix
 the configuration as the message says. A message that starts with
 `Outline "<name>" could not be loaded:` names a custom outline that the worker
@@ -188,7 +188,7 @@ archive without a configuration.
 
 `autorouteFailureCode` in `src/features/autorouting/autorouter.ts` gives this code to an
 `AutorouteFailure` with the reason `unsupported_board` or `parse_error`.
-`src/features/autorouting/routingStore.ts` and `src/workers/bulkExport.ts` report it. The
+`src/features/autorouting/routingStore.ts` and `src/features/downloads/bulkExport.ts` report it. The
 board or the extra rules are at fault, so read the `Error` line. If KiCad 8
 opens the board without an error, the defect is in
 `@ceoloide/ergogen-autorouter`.
@@ -214,8 +214,8 @@ To reproduce a crash, route the request for `autorouter.worker` as for
 
 ## `BULK_DOWNLOAD_FAILED`
 
-`src/molecules/BulkDownloadDialog.tsx` reports this code when
-`exportConfigsProgressively` in `src/workers/bulkExport.ts` rejects, for example
+`src/features/downloads/BulkDownloadDialog.tsx` reports this code when
+`exportConfigsProgressively` in `src/features/downloads/bulkExport.ts` rejects, for example
 when JSZip cannot create the archive. A configuration that fails does not reject
 the export: it gives its own code at the location `bulk_download`.
 

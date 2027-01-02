@@ -1,7 +1,8 @@
 # Undetected mutants
 
-`pnpm test:mutation` runs Stryker on `src/features/sharing/share.ts`, and on
-`zip.ts`, `injections.ts`, and `configAnalyzer.ts` in `src/utils/`, as
+`pnpm test:mutation` runs Stryker on `src/features/sharing/share.ts`,
+`src/features/downloads/zip.ts`, `src/utils/injections.ts`, and
+`src/features/generation/configAnalyzer.ts`, as
 [Mutation testing in DEVELOPMENT.md](../../DEVELOPMENT.md#mutation-testing)
 describes. This file names each mutant that no unit test detects, under the
 reason why it stays undetected. The mutant behaves like the original code, it
@@ -49,16 +50,16 @@ true. A second call for the same path returns a folder at the same path, so the
 folder cache in `writeInjections` saves calls but changes no entry of the
 archive.
 
-- `src/utils/zip.ts:41:9-41:21` ConditionalExpression `true`
-- `src/utils/zip.ts:49:13-49:24` ConditionalExpression `true`
-- `src/utils/zip.ts:51:11-51:48` CallExpression `;`
-- `src/utils/zip.ts:82:15-82:30` ConditionalExpression `true`
-- `src/utils/zip.ts:85:15-85:29` ConditionalExpression `true`
-- `src/utils/zip.ts:100:9-100:19` ConditionalExpression `true`
-- `src/utils/zip.ts:126:13-126:25` ConditionalExpression `true`
-- `src/utils/zip.ts:129:13-129:24` ConditionalExpression `true`
-- `src/utils/zip.ts:143:9-143:20` ConditionalExpression `true`
-- `src/utils/zip.ts:182:7-182:20` ConditionalExpression `true`
+- `src/features/downloads/zip.ts:41:9-41:21` ConditionalExpression `true`
+- `src/features/downloads/zip.ts:49:13-49:24` ConditionalExpression `true`
+- `src/features/downloads/zip.ts:51:11-51:48` CallExpression `;`
+- `src/features/downloads/zip.ts:82:15-82:30` ConditionalExpression `true`
+- `src/features/downloads/zip.ts:85:15-85:29` ConditionalExpression `true`
+- `src/features/downloads/zip.ts:100:9-100:19` ConditionalExpression `true`
+- `src/features/downloads/zip.ts:126:13-126:25` ConditionalExpression `true`
+- `src/features/downloads/zip.ts:129:13-129:24` ConditionalExpression `true`
+- `src/features/downloads/zip.ts:143:9-143:20` ConditionalExpression `true`
+- `src/features/downloads/zip.ts:182:7-182:20` ConditionalExpression `true`
 
 ### An empty list leads to the same result
 
@@ -73,8 +74,8 @@ and `encodeConfig` leaves an empty injection list out of the link. The test
 - `src/features/sharing/share.ts:227:26-227:54` ConditionalExpression `true`
 - `src/features/sharing/share.ts:227:26-227:54` EqualityOperator `injectionsToShare.length >= 0`
 - `src/features/sharing/share.ts:380:22-380:45` ConditionalExpression `false`
-- `src/utils/zip.ts:186:21-186:42` ConditionalExpression `true`
-- `src/utils/zip.ts:186:21-186:42` EqualityOperator `injections.length >= 0`
+- `src/features/downloads/zip.ts:186:21-186:42` ConditionalExpression `true`
+- `src/features/downloads/zip.ts:186:21-186:42` EqualityOperator `injections.length >= 0`
 
 ### An injection without a type is a footprint
 
@@ -82,7 +83,7 @@ and `encodeConfig` leaves an empty injection list out of the link. The test
 treats every other type as a footprint. An empty default type gives the same
 folder and the same file extension as the default `footprint`.
 
-- `src/utils/zip.ts:30:19-30:30` StringLiteral `""`
+- `src/features/downloads/zip.ts:30:19-30:30` StringLiteral `""`
 
 ### No set of used names holds undefined
 
@@ -99,7 +100,7 @@ injection out.
 only the date before `T`. The date has neither character, so the replacement
 text never reaches the file name.
 
-- `src/utils/zip.ts:166:23-166:26` StringLiteral `""`
+- `src/features/downloads/zip.ts:166:23-166:26` StringLiteral `""`
 
 ### JSON has no undefined value
 

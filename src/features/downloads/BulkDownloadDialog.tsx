@@ -1,11 +1,11 @@
 import React, { useState, useEffect, useRef } from 'react';
-import Button from '../atoms/Button';
-import { exportConfigsProgressively } from '../workers/bulkExport';
-import { trackError, trackEvent } from '../utils/analytics';
-import { DiagnosticError } from '../diagnostics/diagnostic';
-import { loadRoutedPcbsForConfigs } from '../features/autorouting';
-import type { RoutedEntry } from '../features/autorouting';
-import type { AutoroutingSettings } from '../utils/jlcpcbRules';
+import Button from '../../atoms/Button';
+import { exportConfigsProgressively } from './bulkExport';
+import { trackError, trackEvent } from '../../utils/analytics';
+import { DiagnosticError } from '../../diagnostics/diagnostic';
+import { loadRoutedPcbsForConfigs } from '../autorouting';
+import type { RoutedEntry } from '../autorouting';
+import type { AutoroutingSettings } from '../../utils/jlcpcbRules';
 import {
   AbortButton,
   ActionButton,

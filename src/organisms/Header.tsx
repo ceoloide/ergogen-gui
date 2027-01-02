@@ -24,7 +24,7 @@ import { getErgogenVersionInfo } from '../utils/version';
 import { DevChip } from '../atoms/DevChip';
 import { UpdateChip } from '../features/offline';
 
-import { createZip } from '../utils/zip';
+import { createZip } from '../features/downloads';
 import { trackEvent } from '../utils/analytics';
 import { reportRejection } from '../utils/reportRejection';
 import { ShareDialog } from '../features/sharing';

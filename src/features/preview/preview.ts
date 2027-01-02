@@ -34,7 +34,7 @@ const KIND_OF_KEY_PREFIX: [prefix: string, kind: PreviewKind][] = [
 ];
 
 /**
- * Maps a preview key, as src/molecules/Downloads.tsx builds it, to a kind.
+ * Maps a preview key, as src/features/downloads/Downloads.tsx builds it, to a kind.
  */
 export const previewKind = (key: string): PreviewKind =>
   KIND_OF_FIXED_KEY.get(key) ??

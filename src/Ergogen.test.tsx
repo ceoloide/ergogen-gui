@@ -44,7 +44,7 @@ vi.mock('./features/injections/InjectionEditor', () => {
   MockInjectionEditor.displayName = 'MockInjectionEditor';
   return { default: MockInjectionEditor };
 });
-vi.mock('./molecules/Downloads', () => {
+vi.mock('./features/downloads/Downloads', () => {
   const MockDownloads = ({ previewKey, setPreview }: any) => (
     <div data-testid="mock-downloads" data-preview-key={previewKey}>
       <button
@@ -137,7 +137,7 @@ vi.mock('./molecules/ResizablePanel', () => {
 
 // Mock zip, share, and analytics utils
 const mockCreateZip = vi.fn().mockResolvedValue(undefined);
-vi.mock('./utils/zip', () => ({
+vi.mock('./features/downloads/zip', () => ({
   createZip: (...args: any[]) => mockCreateZip(...args),
 }));
 

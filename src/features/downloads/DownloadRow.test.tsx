@@ -1,8 +1,8 @@
 import { render, screen, fireEvent } from '@testing-library/react';
-import * as download from '../utils/download';
+import * as download from '../../utils/download';
 import DownloadRow from './DownloadRow';
 
-vi.mock('../utils/analytics', () => ({
+vi.mock('../../utils/analytics', () => ({
   trackEvent: vi.fn(),
 }));
 
