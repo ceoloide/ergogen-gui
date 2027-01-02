@@ -1,4 +1,4 @@
-import * as routedStorage from '../utils/routedStorage';
+import * as routedStorage from '../features/autorouting/routedStorage';
 import type { Mock } from 'vitest';
 import React from 'react';
 import { render, screen, fireEvent, act } from '@testing-library/react';
@@ -6,7 +6,7 @@ import BulkDownloadDialog from './BulkDownloadDialog';
 import { exportConfigsProgressively } from '../workers/bulkExport';
 import { trackError, trackEvent } from '../utils/analytics';
 import { DiagnosticError } from '../diagnostics/diagnostic';
-import type { RoutedEntry } from '../utils/autorouting';
+import type { RoutedEntry } from '../features/autorouting/autorouting';
 import { DEFAULT_AUTOROUTING_SETTINGS } from '../utils/jlcpcbRules';
 
 vi.mock('../workers/bulkExport', () => ({

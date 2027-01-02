@@ -7,7 +7,10 @@ import {
   mergeRoutedPcbs,
   routedFreshness,
   type RoutedEntry,
-} from '../utils/autorouting';
+  AutorouteFailure,
+  autorouteFailureCode,
+  createAutorouter,
+} from '../features/autorouting';
 import {
   filterInjectionsByFeatureFlags,
   createVersionedWorkerClient,
@@ -29,11 +32,6 @@ import {
 } from '../utils/zip';
 import { DiagnosticError, diagnosticDetail } from '../diagnostics/diagnostic';
 import { trackError } from '../utils/analytics';
-import {
-  AutorouteFailure,
-  autorouteFailureCode,
-  createAutorouter,
-} from './autorouter';
 import type {
   WorkerRequest,
   WorkerResponse,

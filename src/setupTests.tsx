@@ -69,7 +69,7 @@ vi.mock('./features/generation/workerFactory', () => ({
   createErgogenWorker: () => null,
   createJscadWorker: () => null,
 }));
-vi.mock('./workers/autorouterWorkerFactory', () => ({
+vi.mock('./features/autorouting/autorouterWorkerFactory', () => ({
   createAutorouterWorker: () => null,
 }));
 
@@ -79,7 +79,8 @@ afterEach(resetPanels);
 // These import modules that tests mock, such as the analytics. A test cannot
 // mock a module that this file has already loaded, so load them later.
 afterEach(async () => {
-  const { disconnectRouting } = await import('./routing/routingStore');
+  const { disconnectRouting } =
+    await import('./features/autorouting/routingStore');
   disconnectRouting();
   const { disconnectGeneration } =
     await import('./features/generation/generationStore');

@@ -11,8 +11,8 @@ import {
   type RoutedEntry,
   type RoutingJob,
 } from './autorouting';
-import { DEFAULT_AUTOROUTING_SETTINGS } from './jlcpcbRules';
-import type { Results } from '../types/results';
+import { DEFAULT_AUTOROUTING_SETTINGS } from '../../utils/jlcpcbRules';
+import type { Results } from '../../types/results';
 
 const KICAD8_PCB = '(kicad_pcb (version 20240108) (generator "pcbnew"))';
 const KICAD5_PCB = '(kicad_pcb (version 20171130) (host pcbnew 5.1.6))';

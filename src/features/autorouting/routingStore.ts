@@ -1,24 +1,24 @@
-import { getConfigs } from '../features/configurations';
-import { dismiss, notify } from '../notifications/notificationStore';
-import { getSetting } from '../features/settings';
-import { trackError, trackEvent } from '../utils/analytics';
+import { getConfigs } from '../configurations';
+import { dismiss, notify } from '../../notifications/notificationStore';
+import { getSetting } from '../settings';
+import { trackError, trackEvent } from '../../utils/analytics';
 import {
   failedRoutingNotice,
   noConnectionsNotice,
   partialRoutingNotice,
   type RoutedEntry,
   type RoutingJob,
-} from '../utils/autorouting';
+} from './autorouting';
 import {
   deleteConfigRoutedPcbs,
   loadRoutedPcbs,
   saveRoutedPcbs,
-} from '../utils/routedStorage';
+} from './routedStorage';
 import {
   AutorouteFailure,
   autorouteFailureCode,
   createAutorouter,
-} from '../workers/autorouter';
+} from './autorouter';
 import {
   initialRoutingState,
   nextJob,

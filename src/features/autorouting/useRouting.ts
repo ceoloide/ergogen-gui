@@ -1,6 +1,6 @@
 import { useMemo, useSyncExternalStore } from 'react';
-import type { Results } from '../types/results';
-import { mergeRoutedPcbs } from '../utils/autorouting';
+import type { Results } from '../../types/results';
+import { mergeRoutedPcbs } from './autorouting';
 import type { RoutingState } from './routingReducer';
 import { getRouting, subscribeToRouting } from './routingStore';
 

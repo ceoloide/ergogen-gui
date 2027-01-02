@@ -6,11 +6,12 @@ import {
   getRouting,
   loadStoredBoards,
   resetRouting,
-} from '../routing/routingStore';
+  deleteConfigRoutedPcbs,
+  saveRoutedPcbs,
+} from '../features/autorouting';
 import { setSetting } from '../features/settings';
 import { valueOrThrow } from '../storage/browserStorage';
 import { trackEvent } from '../utils/analytics';
-import { deleteConfigRoutedPcbs, saveRoutedPcbs } from '../utils/routedStorage';
 
 // Each of these changes one slice, and then the others that depend on it.
 

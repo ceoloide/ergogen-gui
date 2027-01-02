@@ -186,9 +186,9 @@ archive without a configuration.
 
 ## `AUTOROUTING_BOARD_INVALID`
 
-`autorouteFailureCode` in `src/workers/autorouter.ts` gives this code to an
+`autorouteFailureCode` in `src/features/autorouting/autorouter.ts` gives this code to an
 `AutorouteFailure` with the reason `unsupported_board` or `parse_error`.
-`src/routing/routingStore.ts` and `src/workers/bulkExport.ts` report it. The
+`src/features/autorouting/routingStore.ts` and `src/workers/bulkExport.ts` report it. The
 board or the extra rules are at fault, so read the `Error` line. If KiCad 8
 opens the board without an error, the defect is in
 `@ceoloide/ergogen-autorouter`.
@@ -202,7 +202,7 @@ rules that are not JSON in the settings.
 `worker_crash`, `unavailable`, and `unknown`. The reason `no_nets` is a notice
 and gives no code. The `autorouting_failed` event holds the reason.
 
-- `worker_crash`: check that the chunk of `src/workers/autorouter.worker.ts`
+- `worker_crash`: check that the chunk of `src/features/autorouting/autorouter.worker.ts`
   loads. The browser fetches it when the first routing starts, so it fails
   offline before that.
 - `timeout`: the worker did not answer within the time limit plus

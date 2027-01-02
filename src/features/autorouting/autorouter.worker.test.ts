@@ -4,12 +4,12 @@ import * as ergogen from 'ergogen';
 import {
   DEFAULT_AUTOROUTING_SETTINGS,
   type AutoroutingSettings,
-} from '../utils/jlcpcbRules';
+} from '../../utils/jlcpcbRules';
 import type {
   AutorouterWorkerResponse,
   AutorouterWorkerResult,
 } from './autorouter.worker.types';
-import { registerCommunityFootprints } from '../features/generation/communityFootprints';
+import { registerCommunityFootprints } from '../generation/communityFootprints';
 
 /**
  * Runs the real autorouter worker module, with the real autorouter, in the

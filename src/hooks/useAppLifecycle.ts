@@ -8,7 +8,7 @@ import {
 } from '../features/generation';
 import { showError } from '../notifications/notificationStore';
 import { usePanels } from '../panels/usePanels';
-import { connectRouting } from '../routing/routingStore';
+import { connectRouting } from '../features/autorouting';
 import { useSetting } from '../features/settings';
 import { initAnalytics, trackEvent } from '../utils/analytics';
 import { repositoryParameter } from '../utils/repositoryUrl';

@@ -6,29 +6,26 @@ import {
   createFakeAutorouter,
   OTHER_BOARD,
   routed,
-} from '../../tests/fakeAutorouter';
-import {
-  dispatchConfigs,
-  resetConfigs,
-} from '../features/configurations/configsStore';
+} from '../../../tests/fakeAutorouter';
+import { dispatchConfigs, resetConfigs } from '../configurations/configsStore';
 import {
   dismiss,
   getNotifications,
   resetNotifications,
-} from '../notifications/notificationStore';
+} from '../../notifications/notificationStore';
 import {
   getSetting,
   resetSettings,
   setSetting,
-} from '../features/settings/settingsStore';
-import * as analytics from '../utils/analytics';
-import type { RoutedEntry } from '../utils/autorouting';
+} from '../settings/settingsStore';
+import * as analytics from '../../utils/analytics';
+import type { RoutedEntry } from './autorouting';
 import {
   DEFAULT_AUTOROUTING_SETTINGS,
   serializeAutoroutingSettings,
-} from '../utils/jlcpcbRules';
-import * as routedStorage from '../utils/routedStorage';
-import { AutorouteFailure } from '../workers/autorouter';
+} from '../../utils/jlcpcbRules';
+import * as routedStorage from './routedStorage';
+import { AutorouteFailure } from './autorouter';
 import {
   cancelAutoroute,
   connectRouting,

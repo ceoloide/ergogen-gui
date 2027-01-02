@@ -3,7 +3,7 @@ import type { Mock } from 'vitest';
 import JSZip from 'jszip';
 import * as download from '../utils/download';
 import { exportConfigsProgressively } from './bulkExport';
-import type { RoutedEntry } from '../utils/autorouting';
+import type { RoutedEntry } from '../features/autorouting/autorouting';
 import {
   DEFAULT_AUTOROUTING_SETTINGS,
   serializeAutoroutingSettings,
@@ -11,8 +11,8 @@ import {
 import type {
   AutorouterWorkerRequest,
   AutorouterWorkerResponse,
-} from './autorouter.worker.types';
-import * as autorouterWorkerFactory from './autorouterWorkerFactory';
+} from '../features/autorouting/autorouter.worker.types';
+import * as autorouterWorkerFactory from '../features/autorouting/autorouterWorkerFactory';
 vi.mock('jszip', () => ({
   default: vi.fn(),
 }));

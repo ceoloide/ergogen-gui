@@ -2,7 +2,7 @@ import { setAutorouting } from './hooks/workspaceActions';
 import { useSetting, GenOption } from './features/settings';
 import OfflineOption from './atoms/OfflineOption';
 import { SettingsCard, SettingsGroupTitle } from './atoms/SettingsLayout';
-import AutoroutingSettingsPanel from './molecules/AutoroutingSettingsPanel';
+import { AutoroutingSettingsPanel } from './features/autorouting';
 import { DEFAULT_AUTOROUTING_SETTINGS } from './utils/jlcpcbRules';
 import type { PwaState } from './App';
 import { OptionContainer, OptionHint } from './Ergogen.styles';

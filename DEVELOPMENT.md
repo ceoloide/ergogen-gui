@@ -667,10 +667,10 @@ generates on its own, in a pure function of the inputs that `useAppLifecycle`
 passes to `updateGenerationInputs`. `src/features/generation/generationAnalytics.ts`
 reports each outcome to analytics.
 A component generates with `generateNow` from the store.
-`src/routing` holds the routed boards and the queue of the
+`src/features/autorouting` holds the routed boards and the queue of the
 [autorouter](#autorouter), in a store outside React.
-`src/routing/routingReducer.ts` is a pure reducer with every transition, and
-`src/routing/routingStore.ts` runs the queue, stores the boards, and shows the
+`src/features/autorouting/routingReducer.ts` is a pure reducer with every transition, and
+`src/features/autorouting/routingStore.ts` runs the queue, stores the boards, and shows the
 messages. Read a part of the state with
 `useRouting(({ routedPcbs }) => routedPcbs)`, or outside a render with
 `getRouting()`, and change it with `startAutoroute`, `cancelAutoroute`, and
@@ -698,7 +698,7 @@ test may import any file of a feature.
 ESLint enforces the layer order `types`, `theme`, `diagnostics`, `storage`,
 `utils`, `workers`, `notifications`, `features/settings`, `panels`,
 `features/configurations`, `features/injections`, `features/generation`,
-`routing`, `hooks`, `atoms`, `molecules`, `organisms`, and `pages`.
+`features/autorouting`, `hooks`, `atoms`, `molecules`, `organisms`, and `pages`.
 `import/no-restricted-paths` checks that a folder in `src` imports only from the
 folders before it. When code in two layers needs the same thing, move it to the
 earlier layer, such as a shared type to `src/types`. `LAYER_EXCEPTIONS` in
@@ -784,7 +784,7 @@ its workers that calls `console`:
 An in-app navigation can remove `?debug` from the address, and the logs of the
 page then stop. `VITE_DEBUG_LOGS=true pnpm dev` keeps them on.
 
-`src/features/generation/workerFactory.ts` and `src/workers/autorouterWorkerFactory.ts` pass
+`src/features/generation/workerFactory.ts` and `src/features/autorouting/autorouterWorkerFactory.ts` pass
 the flag to each worker in its `name`, which the worker can read before its
 first message. A worker keeps its name, so it prints the same levels until it
 ends.
@@ -842,7 +842,7 @@ Configuration generation and preview updates work as follows:
 
 - `ergogen.worker.ts` runs Ergogen, and `jscad.worker.ts` converts its output
   into 3D previews and STL files. `src/features/generation/workerFactory.ts` creates these
-  workers, and `src/workers/autorouterWorkerFactory.ts` creates the autorouter
+  workers, and `src/features/autorouting/autorouterWorkerFactory.ts` creates the autorouter
   worker (see [Autorouter](#autorouter)), so tests can mock `Worker`.
 - `src/features/generation` matches worker replies to the active generation, by request
   for `ergogen.worker.ts` and by `configVersion` for `jscad.worker.ts`. It drops
@@ -891,7 +891,7 @@ tracks and vias to the board text, so the main thread does none of that work.
 The app starts it only when a user chooses **Autoroute** beside a PCB, with
 the experimental setting **Autorouting** on.
 
-- `createAutorouter` in `src/workers/autorouter.ts` starts a fresh worker for
+- `createAutorouter` in `src/features/autorouting/autorouter.ts` starts a fresh worker for
   each board and terminates it when the job succeeds, fails, is cancelled, or
   times out. Cancelling therefore stops the router at once, and the next job
   never waits for the last one. A watchdog terminates a worker that runs 20
@@ -912,20 +912,20 @@ the experimental setting **Autorouting** on.
   board with no nets, and for a board that it routed before, it reports
   `complete` with `stoppedBy: 'converged'`, no unrouted connections, and
   `netsTotal` 0, and returns the board text unchanged.
-  `src/workers/autorouter.worker.test.ts` routes boards that the prepared
+  `src/features/autorouting/autorouter.worker.test.ts` routes boards that the prepared
   engine generates and checks both cases.
 
-`src/routing` routes on demand and never on its own:
+`src/features/autorouting` routes on demand and never on its own:
 
 - **Queue.** `startAutoroute` adds a job and shows its row at once.
-  `src/routing/routingStore.ts` routes the jobs one at a time, in order, with
+  `src/features/autorouting/routingStore.ts` routes the jobs one at a time, in order, with
   the settings of the moment the user chose **Autoroute**, and creates the
   autorouter client on the first job. Each job has its own `AbortController`,
   so **Cancel** stops only its job. The next job starts only when the work of
   the job before it has ended. A new configuration, a turned-off setting, and
   an unmount reset the queue: they abort the running job, whose reply then
   changes nothing, and start a new routing epoch.
-- **Storage.** `src/utils/routedStorage.ts` stores each configuration's routed
+- **Storage.** `src/features/autorouting/routedStorage.ts` stores each configuration's routed
   boards under its ID in the `byConfig` store of the IndexedDB database
   `ergogen:routed-pcbs`. A completed job or a deletion updates that record.
   Deleting the last board or the configuration removes it, even while
@@ -936,7 +936,7 @@ the experimental setting **Autorouting** on.
   late reads. Jobs that finish during a read wait for the other boards before
   saving the updated set. Reads skip invalid entries. The app waits up to
   three seconds for storage before continuing with in-memory boards.
-- **Results.** `mergeRoutedPcbs` in `src/utils/autorouting.ts` adds boards to
+- **Results.** `mergeRoutedPcbs` in `src/features/autorouting/autorouting.ts` adds boards to
   `results.pcbs` as `<name>_routed`, or `<name>_routed_2` when a PCB of the
   configuration has that name. `results.pcbDsns` and `results.pcbSess` hold
   the `.dsn` and `.ses` of each source board, which Outputs and the archive
@@ -952,7 +952,7 @@ the experimental setting **Autorouting** on.
   never a routed board or a private PCB whose name starts with `_`.
 - **Settings.** `ergogen:settings` stores the switch `autorouting` and, beside
   it, `autoroutingSettings`, which `sanitizeAutoroutingSettings` cleans on
-  read. `src/molecules/AutoroutingSettingsPanel.tsx` stores a change only when
+  read. `src/features/autorouting/AutoroutingSettingsPanel.tsx` stores a change only when
   every field is valid.
 - **Notices.** A partial routing, a board with nothing to route, and a failure
   each show one line in a warning banner. A failure leaves the other outputs
@@ -1922,7 +1922,7 @@ switch calls it again when toggled. Analytics follow these rules:
 - **Autorouting events.** `autorouting_completed` sends the `status`,
   `stopped_by`, `nets_total`, `unrouted`, and `duration_ms` of a routing.
   `autorouting_failed` sends only a `reason` from the fixed list of
-  `src/workers/autorouter.ts`. Neither sends the name of a board or the rules
+  `src/features/autorouting/autorouter.ts`. Neither sends the name of a board or the rules
   of the router, and `setting_changed` reports the switch `autorouting` but
   not the rules.
 - **Generation events.** `generationAnalytics.ts` and `configAnalyzer.ts` send

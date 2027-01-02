@@ -479,7 +479,7 @@ describe('custom Ergogen ESLint rules', () => {
       'src/storage/browserStorage.ts',
       'src/utils/platform.ts',
       'src/features/generation/workerFactory.ts',
-      'src/workers/autorouter.worker.ts',
+      'src/features/autorouting/autorouter.worker.ts',
       'src/features/generation/ergogen.worker.ts',
       'src/features/generation/jscad.worker.ts',
       'src/service-worker.ts',
