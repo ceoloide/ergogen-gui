@@ -26,7 +26,7 @@ const mockCreateAutorouterWorker = vi.spyOn(
   autorouterWorkerFactory,
   'createAutorouterWorker'
 );
-vi.mock('./workerFactory', () => ({
+vi.mock('../features/generation/workerFactory', () => ({
   createErgogenWorker: () => mockCreateErgogenWorker(),
   createJscadWorker: () => mockCreateJscadWorker(),
 }));

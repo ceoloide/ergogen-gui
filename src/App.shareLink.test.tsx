@@ -174,7 +174,7 @@ describe('App opening a share link', () => {
       onmessage: ((event: { data: unknown }) => void) | null;
     }> = [];
     vi.resetModules();
-    const workerFactory = await import('./workers/workerFactory');
+    const workerFactory = await import('./features/generation/workerFactory');
     vi.spyOn(workerFactory, 'createErgogenWorker').mockImplementation(() => {
       const worker = {
         postMessage: vi.fn(),
@@ -251,7 +251,7 @@ describe('App opening a share link', () => {
       onmessage: ((event: { data: unknown }) => void) | null;
     }> = [];
     vi.resetModules();
-    const workerFactory = await import('./workers/workerFactory');
+    const workerFactory = await import('./features/generation/workerFactory');
     vi.spyOn(workerFactory, 'createErgogenWorker').mockImplementation(() => {
       const worker = {
         postMessage: vi.fn(),

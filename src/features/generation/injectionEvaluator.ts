@@ -8,8 +8,11 @@ import * as ergogenAnchor from 'ergogen/src/anchor';
 import * as ergogenFilter from 'ergogen/src/filter';
 import * as engineSvgModule from 'ergogen/src/svg';
 import ergogenPkg from 'ergogen/package.json';
-import { ENGINE_FEATURES, installedEngineVersion } from './engineRequirements';
-import { isSvgOutline } from './svgOutline';
+import {
+  ENGINE_FEATURES,
+  installedEngineVersion,
+} from '../../utils/engineRequirements';
+import { isSvgOutline } from '../../utils/svgOutline';
 
 /**
  * The svg module of the engine, or undefined in an engine older than Ergogen

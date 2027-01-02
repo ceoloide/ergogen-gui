@@ -89,9 +89,11 @@ const moduleName = (specifier: string): string =>
   specifier.slice(engineModulePrefix.length).replace(/\.js$/, '');
 
 describe('imports of engine modules', () => {
-  it('finds the static imports of src/utils/injectionEvaluator.ts', () => {
+  it('finds the static imports of src/features/generation/injectionEvaluator.ts', () => {
     // Act
-    const imports = staticEngineImports('src/utils/injectionEvaluator.ts');
+    const imports = staticEngineImports(
+      'src/features/generation/injectionEvaluator.ts'
+    );
 
     // Assert
     expect(imports).toContain('ergogen/src/utils');

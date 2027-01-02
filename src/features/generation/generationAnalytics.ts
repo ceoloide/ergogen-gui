@@ -1,15 +1,18 @@
 import yaml from 'js-yaml';
-import { getConfigs } from '../features/configurations';
-import { diagnosticCatalog, type DiagnosticCode } from '../diagnostics/catalog';
-import { getSetting } from '../features/settings';
-import type { Results } from '../types/results';
-import { trackEvent } from '../utils/analytics';
+import { getConfigs } from '../configurations';
+import {
+  diagnosticCatalog,
+  type DiagnosticCode,
+} from '../../diagnostics/catalog';
+import { getSetting } from '../settings';
+import type { Results } from '../../types/results';
+import { trackEvent } from '../../utils/analytics';
 import {
   analyzeConfiguration,
   type KeyboardAnalyticsPayload,
-} from '../utils/configAnalyzer';
-import { logger } from '../utils/logger';
-import { startTimer } from '../utils/timers';
+} from './configAnalyzer';
+import { logger } from '../../utils/logger';
+import { startTimer } from '../../utils/timers';
 import type { ActiveGeneration } from './generationSession';
 
 type GenerationEventName = 'generation_completed' | 'generation_failed';

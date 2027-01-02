@@ -179,7 +179,7 @@ describe('analytics events', () => {
     vi.resetModules();
     App = (await import('./App')).default;
     analytics = await import('./utils/analytics');
-    const workerFactory = await import('./workers/workerFactory');
+    const workerFactory = await import('./features/generation/workerFactory');
     vi.spyOn(workerFactory, 'createErgogenWorker').mockImplementation(
       () => new InProcessErgogenWorker() as unknown as Worker
     );

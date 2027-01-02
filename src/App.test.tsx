@@ -85,7 +85,7 @@ vi.mock('./features/configurations/SideNavigation', () => {
 });
 
 // Mock worker Factory
-vi.mock('./workers/workerFactory', () => ({
+vi.mock('./features/generation/workerFactory', () => ({
   createErgogenWorker: () => ({
     postMessage: vi.fn(),
     terminate: vi.fn(),

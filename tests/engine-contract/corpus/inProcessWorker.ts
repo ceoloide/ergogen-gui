@@ -2,10 +2,10 @@ import yaml from 'js-yaml';
 import type {
   WorkerRequest,
   WorkerResponse,
-} from '../../../src/workers/ergogen.worker.types';
+} from '../../../src/features/generation/ergogen.worker.types';
 
 /**
- * Runs the app's real Ergogen worker module (src/workers/ergogen.worker.ts) in
+ * Runs the app's real Ergogen worker module (src/features/generation/ergogen.worker.ts) in
  * the Vitest process. Vitest has no Web Worker runtime, so only the transport
  * is replaced: each request goes to the worker's own `onmessage` handler, which
  * evaluates injections with the app's evaluator and calls the prepared engine,
@@ -30,7 +30,7 @@ const loadWorkerHandler = (): Promise<WorkerHandler> => {
     const previousOnMessage = self.onmessage;
     const previousOnError = self.onerror;
     try {
-      await import('../../../src/workers/ergogen.worker');
+      await import('../../../src/features/generation/ergogen.worker');
       return self.onmessage as unknown as WorkerHandler;
     } finally {
       self.onmessage = previousOnMessage;
@@ -75,7 +75,7 @@ const runWorkerRequest = (request: WorkerRequest): Promise<WorkerResponse> => {
   return result;
 };
 
-// Like `startGeneration` of src/generation, parse YAML on the main thread and post
+// Like `startGeneration` of src/features/generation, parse YAML on the main thread and post
 // the raw text instead when parsing fails, so the engine reports the error.
 const parseLikeTheApp = (configText: string): string | object => {
   try {

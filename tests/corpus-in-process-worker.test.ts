@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { WorkerRequest } from '../src/workers/ergogen.worker.types';
+import type { WorkerRequest } from '../src/features/generation/ergogen.worker.types';
 
 // The worker module is replaced by one whose handler misbehaves on purpose.
 // Each case registers it again and loads a fresh adapter, so the adapter
@@ -39,7 +39,7 @@ const postAndWait = async (): Promise<ErrorEvent> => {
 
 beforeEach(() => {
   vi.resetModules();
-  vi.doMock('../src/workers/ergogen.worker', workerModule);
+  vi.doMock('../src/features/generation/ergogen.worker', workerModule);
   worker.importError = undefined;
   worker.handler = () => undefined;
 });

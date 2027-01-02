@@ -3,7 +3,7 @@ import { Preview } from '../types/preview';
 import yaml from 'js-yaml';
 import styled from 'styled-components';
 import { useConfigs } from '../features/configurations';
-import { useGeneration } from '../generation/useGeneration';
+import { useGeneration } from '../features/generation';
 import type { RoutingState } from '../routing/routingReducer';
 import {
   cancelAutoroute,

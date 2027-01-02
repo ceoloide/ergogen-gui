@@ -25,7 +25,7 @@
       "notes": [
         "No URL is known to publish this file, so the record names the commit of this repository that added these bytes. Commit 1a2176f2622587db24b779f6fd93afe6d2f063ef added the first, different build at this path.",
         "The bundle names no version or repository. Both are inferred: its OpenJSCAD modules match the source of the repository except for formatting, and its package.json says 1.6.1. The entry module, which defines convert, is not in that repository.",
-        "src/workers/openjscad.ts is the typed module for this bundle, and lint bans other imports of it.",
+        "src/features/generation/openjscad.ts is the typed module for this bundle, and lint bans other imports of it.",
         "The engine writes JSCAD 1 scripts, so the app stays on JSCAD 1 until the engine ships its JSCAD update.",
         "The bundle contains the @jscad code that it needs, so package.json lists no @jscad package."
       ]

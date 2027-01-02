@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import * as ergogen from 'ergogen';
 import yaml from 'js-yaml';
 import { describe, expect, it } from 'vitest';
-import { registerCommunityFootprints } from '../../src/workers/communityFootprints';
+import { registerCommunityFootprints } from '../../src/features/generation/communityFootprints';
 import { yamlBlocksOf } from '../markdown';
 
 // Each complete configuration in public/llms-full.txt, one with meta.engine,

@@ -12,9 +12,11 @@ import {
   getConfigs,
   useConfigs,
 } from './features/configurations';
-import { isGenerating } from './generation/generationReducer';
-import { generateNow } from './generation/generationStore';
-import { useGeneration } from './generation/useGeneration';
+import {
+  isGenerating,
+  generateNow,
+  useGeneration,
+} from './features/generation';
 import {
   getInjections,
   loadInjections,

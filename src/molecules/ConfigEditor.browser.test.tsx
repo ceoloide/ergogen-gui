@@ -8,7 +8,7 @@ import {
   getConfigs,
   resetConfigs,
 } from '../features/configurations/configsStore';
-import { disconnectGeneration } from '../generation/generationStore';
+import { disconnectGeneration } from '../features/generation/generationStore';
 import {
   resetInjections,
   setInjections,

@@ -120,7 +120,7 @@ const llmsEngineLink = (specifier: string): Plugin => {
 
 /**
  * Marks the vendored OpenJSCAD bundle as an ES module in the worker build. The
- * bundle sets the global that src/workers/openjscad.ts reads only when it finds
+ * bundle sets the global that src/features/generation/openjscad.ts reads only when it finds
  * no CommonJS `exports`, and Rolldown gives `exports` to each file that names
  * it and has no ES module syntax.
  */

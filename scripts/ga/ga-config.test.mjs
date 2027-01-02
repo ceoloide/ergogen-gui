@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { gaConfig } from './ga-config.mjs';
-import { analyzeConfiguration } from '../../src/utils/configAnalyzer';
+import { analyzeConfiguration } from '../../src/features/generation/configAnalyzer';
 import { trackEvent, trackError } from '../../src/utils/analytics';
 import { collectEventParameters } from './collect-event-parameters.mjs';
 

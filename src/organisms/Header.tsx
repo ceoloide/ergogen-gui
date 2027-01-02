@@ -7,8 +7,7 @@ import {
   useConfigs,
   useLatestConfigInput,
 } from '../features/configurations';
-import { isGenerating } from '../generation/generationReducer';
-import { useGeneration } from '../generation/useGeneration';
+import { isGenerating, useGeneration } from '../features/generation';
 import { useInjections } from '../features/injections';
 import {
   deleteConfig,

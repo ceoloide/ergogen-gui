@@ -6,7 +6,7 @@
     "src/features/sharing/share.ts",
     "src/utils/zip.ts",
     "src/utils/injections.ts",
-    "src/utils/configAnalyzer.ts"
+    "src/features/generation/configAnalyzer.ts"
   ],
   "reporters": ["clear-text", "progress", "html", "json"],
   "tempDirName": "reports/stryker-tmp",

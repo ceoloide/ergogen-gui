@@ -656,15 +656,15 @@ the state with the functions of `src/hooks/workspaceActions.ts`, such as
 `ConfigEditor`, `Injections`, `SideNavigation`, and `Welcome` get these
 functions as props. Only `renameConfig` and `updateRealtimeConfigInput`, which
 affect nothing else, come from the store.
-`src/generation` holds the current [generation](#generation) and its results, in
-a store outside React. `src/generation/generationReducer.ts` is a pure reducer
-with every transition, and `src/generation/generationStore.ts` runs the Ergogen
+`src/features/generation` holds the current [generation](#generation) and its results, in
+a store outside React, and the workers that make them. `src/features/generation/generationReducer.ts` is a pure reducer
+with every transition, and `src/features/generation/generationStore.ts` runs the Ergogen
 and STL workers, sends them each request, drops late answers, and shows the
 messages. Read a part of the state with
 `useGeneration(({ results }) => results)`, or outside a render with
-`getGeneration()`. `src/generation/generationTriggers.ts` decides when the app
+`getGeneration()`. `src/features/generation/generationTriggers.ts` decides when the app
 generates on its own, in a pure function of the inputs that `useAppLifecycle`
-passes to `updateGenerationInputs`. `src/generation/generationAnalytics.ts`
+passes to `updateGenerationInputs`. `src/features/generation/generationAnalytics.ts`
 reports each outcome to analytics.
 A component generates with `generateNow` from the store.
 `src/routing` holds the routed boards and the queue of the
@@ -697,8 +697,8 @@ test may import any file of a feature.
 
 ESLint enforces the layer order `types`, `theme`, `diagnostics`, `storage`,
 `utils`, `workers`, `notifications`, `features/settings`, `panels`,
-`features/configurations`, `generation`, `routing`, `hooks`, `atoms`,
-`molecules`, `organisms`, and `pages`.
+`features/configurations`, `features/injections`, `features/generation`,
+`routing`, `hooks`, `atoms`, `molecules`, `organisms`, and `pages`.
 `import/no-restricted-paths` checks that a folder in `src` imports only from the
 folders before it. When code in two layers needs the same thing, move it to the
 earlier layer, such as a shared type to `src/types`. `LAYER_EXCEPTIONS` in
@@ -784,7 +784,7 @@ its workers that calls `console`:
 An in-app navigation can remove `?debug` from the address, and the logs of the
 page then stop. `VITE_DEBUG_LOGS=true pnpm dev` keeps them on.
 
-`src/workers/workerFactory.ts` and `src/workers/autorouterWorkerFactory.ts` pass
+`src/features/generation/workerFactory.ts` and `src/workers/autorouterWorkerFactory.ts` pass
 the flag to each worker in its `name`, which the worker can read before its
 first message. A worker keeps its name, so it prints the same levels until it
 ends.
@@ -828,7 +828,7 @@ To update KiCanvas:
 
 ### OpenJSCAD
 
-`src/workers/openjscad.ts` is the only module that imports
+`src/features/generation/openjscad.ts` is the only module that imports
 `public/dependencies/openjscad.js`. It gives the bundle types, and
 `no-restricted-imports` in `eslint.config.mjs` rejects any other import of it.
 The plugin `openjscad-module` of `vite.config.mts` marks the bundle as an ES
@@ -841,10 +841,10 @@ To replace the bundle, change that module and `SOURCES.json` with it.
 Configuration generation and preview updates work as follows:
 
 - `ergogen.worker.ts` runs Ergogen, and `jscad.worker.ts` converts its output
-  into 3D previews and STL files. `src/workers/workerFactory.ts` creates these
+  into 3D previews and STL files. `src/features/generation/workerFactory.ts` creates these
   workers, and `src/workers/autorouterWorkerFactory.ts` creates the autorouter
   worker (see [Autorouter](#autorouter)), so tests can mock `Worker`.
-- `src/generation` matches worker replies to the active generation, by request
+- `src/features/generation` matches worker replies to the active generation, by request
   for `ergogen.worker.ts` and by `configVersion` for `jscad.worker.ts`. It drops
   late replies from older requests or other configurations. Background preview
   replies carry a `background-preview-<configId>` request ID and update only
@@ -855,7 +855,7 @@ Configuration generation and preview updates work as follows:
   results, so a duplicate request cannot clear a finished STL conversion. During
   render, `resolvePreview` in `src/utils/preview.ts` selects the active preview
   payload and uses `demo.svg` when the selected output is absent.
-- When `ergogen.worker.ts` fails to load or start, `src/generation` terminates it
+- When `ergogen.worker.ts` fails to load or start, `src/features/generation` terminates it
   and shows the error. Auto-generation leaves the error in place, and the next
   **Generate**, or any other `generateNow` call, starts a new worker.
 - Ergogen keeps injected footprints, templates, and outlines in a module-level
@@ -864,7 +864,7 @@ Configuration generation and preview updates work as follows:
   Toggling settings such as STL
   preview restarts neither worker. Auto-generation pauses while settings are
   open.
-- `src/utils/injectionEvaluator.ts` evaluates injection code with `new Function`
+- `src/features/generation/injectionEvaluator.ts` evaluates injection code with `new Function`
   inside the worker, with a `require` function that resolves only `makerjs` and
   Ergogen internals. It is not a sandbox. Injected code from share links or
   imported repositories runs in a same-origin worker with no further isolation,
@@ -1088,7 +1088,7 @@ Follow these steps to gate UI for a feature from a newer engine:
 5. If the feature needs an engine module that older engines lack, add it to
    `optionalEngineModules` in `vite.config.mts`. With an engine that lacks
    it, the import resolves to a module that exports nothing, as
-   `src/utils/injectionEvaluator.ts` expects for `src/svg.js`.
+   `src/features/generation/injectionEvaluator.ts` expects for `src/svg.js`.
    `tests/older-engine-imports.test.ts` fails on a static import of any other
    module that Ergogen 4.2.1 lacks.
 
@@ -1137,7 +1137,7 @@ and never changes Git configuration. An input stamp skips repeat runs when
 inputs are unchanged, and changed inputs clear the Vite cache. Vite and Vitest
 alias `ergogen` and its subpaths to `node_modules/.ergogen-engine`.
 
-`src/workers/communityFootprints.ts` is the registry of the community
+`src/features/generation/communityFootprints.ts` is the registry of the community
 footprints. The Ergogen worker adds them to the engine once, with
 `ergogen.inject`, before it injects the footprints of a user, so a footprint of
 a user replaces a community footprint with the same name. Scripts that run in
@@ -1258,7 +1258,7 @@ writes everything from that heading to the end of the file, from the registry
 of the community footprints, the footprint index of the prepared engine, and
 the default commit of @ceoloide's footprint library in
 `patch/patch_ergogen.sh`. Run it, and commit the result, whenever you change
-`src/workers/communityFootprints.ts` or a footprint pin. It formats what it
+`src/features/generation/communityFootprints.ts` or a footprint pin. It formats what it
 writes with Prettier, fails when the heading is missing, and a second run
 changes nothing:
 

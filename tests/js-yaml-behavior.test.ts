@@ -4,7 +4,7 @@ import * as ergogen from 'ergogen';
 import yaml from 'js-yaml';
 import { beforeAll, describe, expect, it } from 'vitest';
 import Plank from '../src/examples/plank';
-import { registerCommunityFootprints } from '../src/workers/communityFootprints';
+import { registerCommunityFootprints } from '../src/features/generation/communityFootprints';
 
 // Pin the app's YAML behavior so upgrades change it only on purpose.
 describe('js-yaml load behavior', () => {

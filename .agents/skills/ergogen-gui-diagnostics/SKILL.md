@@ -23,18 +23,18 @@ the analytics parameters, and how to add a code.
 
 ## `GENERATION_WORKER_FAILED`
 
-`startWorker` in `src/generation/generationStore.ts` reports this code from
+`startWorker` in `src/features/generation/generationStore.ts` reports this code from
 the `error` event of the `Worker` that `createErgogenWorker` in
-`src/workers/workerFactory.ts` creates. The browser fires that event in two
+`src/features/generation/workerFactory.ts` creates. The browser fires that event in two
 cases:
 
 - The worker script fails to load. Causes include a network error, an HTTP 404
   for a hashed worker file that a deploy replaced, and a wrong MIME type. The
   `Error` line is then `Worker crash`, because the event has no message.
 - A module of the worker throws while it evaluates, before
-  `src/workers/ergogen.worker.ts` sets `self.onerror`. The modules are the
-  Ergogen engine and `src/utils/injectionEvaluator.ts`. Direct `window` and
-  `document` reads inside `src/workers/*.worker.ts` are blocked by ESLint
+  `src/features/generation/ergogen.worker.ts` sets `self.onerror`. The modules are the
+  Ergogen engine and `src/features/generation/injectionEvaluator.ts`. Direct `window` and
+  `document` reads inside `src/**/*.worker.ts` are blocked by ESLint
   (`no-restricted-globals`), so check imported modules and engine code.
 
 The worker catches the errors of a generation itself and posts them as messages,
@@ -71,12 +71,12 @@ runs at once.
 
 ## `STL_WORKER_FAILED`
 
-`startJscadWorker` in `src/generation/generationStore.ts` reports this code
+`startJscadWorker` in `src/features/generation/generationStore.ts` reports this code
 from the `error` event of the `Worker` that `createJscadWorker` in
-`src/workers/workerFactory.ts` creates. The causes are the same as for
+`src/features/generation/workerFactory.ts` creates. The causes are the same as for
 [`GENERATION_WORKER_FAILED`](#generation_worker_failed). The module that can
 throw while it evaluates is `public/dependencies/openjscad.js`, which
-`src/workers/jscad.worker.ts` imports through `src/workers/openjscad.ts`.
+`src/features/generation/jscad.worker.ts` imports through `src/features/generation/openjscad.ts`.
 
 The worker catches a missing OpenJSCAD convert function and a failed conversion
 itself. Those give [`STL_CONVERSION_FAILED`](#stl_conversion_failed).
@@ -88,9 +88,9 @@ the generation worker, then load a configuration that has a case.
 
 This code has three sources:
 
-- `src/workers/jscad.worker.ts` posts an `error` message when OpenJSCAD has no
+- `src/features/generation/jscad.worker.ts` posts an `error` message when OpenJSCAD has no
   convert function or the whole batch fails. `convertCases` in
-  `src/generation/generationStore.ts` and `compileJscadToStlAbortable` in
+  `src/features/generation/generationStore.ts` and `compileJscadToStlAbortable` in
   `src/workers/bulkExport.ts` report it. The second also reports a conversion
   that takes longer than `WORKER_TIMEOUT_MS`.
 - The worker prints the block itself when one case fails and converts the other
@@ -117,8 +117,8 @@ turned off, or throw from `SceneContent` in a local change.
 
 ## `CONFIG_INVALID`
 
-`src/workers/ergogen.worker.ts` posts this code when `ergogen.process` throws.
-`src/generation` shows the message under the editor and reports the code. The
+`src/features/generation/ergogen.worker.ts` posts this code when `ergogen.process` throws.
+`src/features/generation` shows the message under the editor and reports the code. The
 share dialog and `src/workers/bulkExport.ts` report it for their own
 generations. The configuration is at fault, not the app, so fix
 the configuration as the message says. A message that starts with
@@ -133,8 +133,8 @@ its way to the engine. Compare the input that the worker logs with
 
 ## `INJECTION_INVALID`
 
-`src/workers/ergogen.worker.ts` posts this code when `createInjectionModule` in
-`src/utils/injectionEvaluator.ts` or `ergogen.inject` throws for a custom
+`src/features/generation/ergogen.worker.ts` posts this code when `createInjectionModule` in
+`src/features/generation/injectionEvaluator.ts` or `ergogen.inject` throws for a custom
 footprint or template. Fix or delete the injection that the message names, in
 **Custom Libraries** in the settings. An injection whose type is not
 `footprint`, `outline`, or `template` always fails. A share link or a file can

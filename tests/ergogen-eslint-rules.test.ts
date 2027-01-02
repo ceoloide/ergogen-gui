@@ -354,11 +354,11 @@ describe('custom Ergogen ESLint rules', () => {
   it('rejects window and document globals inside web workers', async () => {
     const badWindow = await lintRuleIds(
       'export const href = window.location.href;\n',
-      'src/workers/ergogen.worker.ts'
+      'src/features/generation/ergogen.worker.ts'
     );
     const badDocument = await lintRuleIds(
       'export const title = document.title;\n',
-      'src/workers/ergogen.worker.ts'
+      'src/features/generation/ergogen.worker.ts'
     );
 
     expect(badWindow).toContain('no-restricted-globals');
@@ -388,14 +388,16 @@ describe('custom Ergogen ESLint rules', () => {
     }
     const [[bare, bareRule]] = wayPastStorage;
     for (const worker of [
-      'src/workers/ergogen.worker.ts',
+      'src/features/generation/ergogen.worker.ts',
       'src/service-worker.ts',
     ]) {
       // The worker options also reject `window`, so only the bare name proves
       // that they repeat localStorage.
       expect(await lintRuleIds(bare, worker)).toEqual([bareRule]);
     }
-    expect(await lintRuleIds(direct, 'src/workers/ergogen.worker.ts')).toEqual(
+    expect(
+      await lintRuleIds(direct, 'src/features/generation/ergogen.worker.ts')
+    ).toEqual(
       expect.arrayContaining([
         'no-restricted-globals',
         'no-restricted-properties',
@@ -420,7 +422,10 @@ describe('custom Ergogen ESLint rules', () => {
       'src/storage/browserStorage.ts',
       'src/utils/assetUrl.ts',
     ];
-    const workers = ['src/workers/ergogen.worker.ts', 'src/service-worker.ts'];
+    const workers = [
+      'src/features/generation/ergogen.worker.ts',
+      'src/service-worker.ts',
+    ];
 
     for (const path of [...production, ...workers]) {
       for (const code of bare) {
@@ -473,10 +478,10 @@ describe('custom Ergogen ESLint rules', () => {
       'src/atoms/DevChip.tsx',
       'src/storage/browserStorage.ts',
       'src/utils/platform.ts',
-      'src/workers/workerFactory.ts',
+      'src/features/generation/workerFactory.ts',
       'src/workers/autorouter.worker.ts',
-      'src/workers/ergogen.worker.ts',
-      'src/workers/jscad.worker.ts',
+      'src/features/generation/ergogen.worker.ts',
+      'src/features/generation/jscad.worker.ts',
       'src/service-worker.ts',
     ]) {
       expect(await lintRuleIds(code, restricted)).toEqual(
@@ -510,7 +515,7 @@ describe('custom Ergogen ESLint rules', () => {
     for (const restricted of [
       'src/service-worker.ts',
       'src/storage/browserStorage.ts',
-      'src/workers/ergogen.worker.ts',
+      'src/features/generation/ergogen.worker.ts',
     ]) {
       expect(await lintRuleIds(code, restricted)).toEqual([
         'no-restricted-properties',
@@ -556,7 +561,7 @@ describe('custom Ergogen ESLint rules', () => {
       'src/storage/browserStorage.ts',
       'src/utils/assetUrl.ts',
       'src/utils/timers.ts',
-      'src/workers/ergogen.worker.ts',
+      'src/features/generation/ergogen.worker.ts',
     ]) {
       expect(await lintRuleIds(code, restricted)).toEqual([
         'no-restricted-properties',
@@ -589,11 +594,11 @@ describe('custom Ergogen ESLint rules', () => {
 
     const both = await lintRuleIds(
       autorouter + openjscad,
-      'src/workers/jscad.worker.ts'
+      'src/features/generation/jscad.worker.ts'
     );
     const typeOnly = await lintRuleIds(
       autorouterType,
-      'src/workers/ergogen.worker.ts'
+      'src/features/generation/ergogen.worker.ts'
     );
     const badKicanvas = await lintRuleIds(kicanvas, 'src/atoms/DevChip.tsx');
     const badReExport = await lintRuleIds(
@@ -604,7 +609,10 @@ describe('custom Ergogen ESLint rules', () => {
       "import '../public/dependencies/openjscad.js';\n",
       'scripts/probe.mjs'
     );
-    const wrapper = await lintRuleIds(openjscad, 'src/workers/openjscad.ts');
+    const wrapper = await lintRuleIds(
+      openjscad,
+      'src/features/generation/openjscad.ts'
+    );
 
     expect(both).toContain('@typescript-eslint/no-restricted-imports');
     expect(both).toContain('no-restricted-imports');

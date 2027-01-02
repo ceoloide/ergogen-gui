@@ -5,15 +5,12 @@ import {
 } from './share';
 import { isValidInjection } from '../../utils/injections';
 import type { Results } from '../../types/results';
-import type {
-  WorkerRequest,
-  WorkerResponse,
-} from '../../workers/ergogen.worker.types';
+import type { WorkerRequest, WorkerResponse } from '../generation';
 import {
   createWorkerClient,
   WorkerRequestError,
-} from '../../workers/workerClient';
-import { createErgogenWorker } from '../../workers/workerFactory';
+  createErgogenWorker,
+} from '../generation';
 import { trackError, trackEvent } from '../../utils/analytics';
 import { logger } from '../../utils/logger';
 import { useTransientFlag } from '../../utils/timers';

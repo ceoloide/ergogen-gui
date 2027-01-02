@@ -2,8 +2,8 @@ import { vi } from 'vitest';
 import {
   initialGenerationState,
   type GenerationState,
-} from '../src/generation/generationReducer';
-import * as generationStore from '../src/generation/generationStore';
+} from '../src/features/generation/generationReducer';
+import * as generationStore from '../src/features/generation/generationStore';
 
 /**
  * Gives the components a generation that no worker ran. It tells no component

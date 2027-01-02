@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { pruneConfigBackups, useConfigs } from '../features/configurations';
-import { generateNow, setGenerating } from '../generation/generationStore';
+import { generateNow, setGenerating } from '../features/generation';
 import {
   getInjections,
   setInjections,

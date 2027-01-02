@@ -80,8 +80,8 @@ as a plain `string`.
 A worker cannot send a `DiagnosticError` to the main thread. The structured
 clone of `postMessage` keeps the message and drops the class and its `code`.
 A worker that posts an error message must send the code as a separate field of
-that message. `src/workers/ergogen.worker.ts` sends it in the `code` field of
-each error message, and `src/generation/generationStore.ts`, the share dialog, and the bulk download
+that message. `src/features/generation/ergogen.worker.ts` sends it in the `code` field of
+each error message, and `src/features/generation/generationStore.ts`, the share dialog, and the bulk download
 pass that field to `trackError()`. For a worker that does not start, the handler
 of the `error` event on the `Worker` object passes the code.
 

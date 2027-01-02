@@ -4,7 +4,7 @@
 //
 // The reference starts at the heading `## Bundled footprint reference` and
 // runs to the end of the file. The script replaces only that part, from the
-// registry of the community footprints (src/workers/communityFootprints.ts) and
+// registry of the community footprints (src/features/generation/communityFootprints.ts) and
 // the footprint index of the prepared engine (node_modules/.ergogen-engine, see
 // patch/patch_ergogen.sh), and fails when the file has no such heading. It
 // reads the params of each footprint and the header comment of its source
@@ -45,7 +45,7 @@ export type FootprintIndex = {
 type CommunityFootprintsLoader = {
   loadCommunityFootprints: (
     engineDir: string
-  ) => typeof import('../../src/workers/communityFootprints.ts');
+  ) => typeof import('../../src/features/generation/communityFootprints.ts');
 };
 
 type Param = { type: string; shown: string };

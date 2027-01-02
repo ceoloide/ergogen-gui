@@ -6,7 +6,7 @@ const LOADING_BAR = '[role="progressbar"][aria-label="Loading"]';
 
 // The app starts the generation of a change late: 500 ms after the last change
 // in the editor (src/molecules/ConfigEditor.tsx) it takes the text, and 300 ms
-// after that (src/generation/generationStore.ts) it generates. Until then,
+// after that (src/features/generation/generationStore.ts) it generates. Until then,
 // nothing on the page shows that a generation is due. So a generation has ended
 // only once the bar stays away for longer than both, here 1 s.
 const TICK_MS = 50;

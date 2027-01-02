@@ -1,7 +1,6 @@
 import type { ConfigsAction } from '../features/configurations';
 import { dispatchConfigs, getConfigs } from '../features/configurations';
-import { resetLineage } from '../generation/generationAnalytics';
-import { clearGeneration } from '../generation/generationStore';
+import { resetLineage, clearGeneration } from '../features/generation';
 import { notify } from '../notifications/notificationStore';
 import {
   getRouting,
