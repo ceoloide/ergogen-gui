@@ -1,5 +1,5 @@
 import { Monaco } from '@monaco-editor/react';
-import { theme } from '../theme/theme';
+import { theme } from '../../theme/theme';
 
 let themeDefined = false;
 

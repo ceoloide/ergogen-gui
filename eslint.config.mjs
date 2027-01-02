@@ -28,6 +28,7 @@ const LAYER_ORDER = [
   'features/local-files',
   'features/repository',
   'features/downloads',
+  'features/editor',
   'hooks',
   'atoms',
   'molecules',
@@ -73,6 +74,10 @@ const LAYER_EXCEPTIONS = [
   [
     'src/features/local-files/ergogenBundleLoader.test.ts',
     'src/features/downloads/zip.ts',
+  ],
+  [
+    'src/features/editor/ConfigEditor.browser.test.tsx',
+    'src/hooks/workspaceActions.ts',
   ],
 ].map(([file, imports]) => ({ file, imports, expires: '2027-03-31' }));
 

@@ -5,7 +5,7 @@ import styled, { createGlobalStyle } from 'styled-components';
 import { loader, type Monaco } from '@monaco-editor/react';
 import App from './App';
 import { assetUrl, BASE_PATH } from './utils/assetUrl';
-import { defineErgogenTheme } from './utils/monaco';
+import { defineErgogenTheme } from './features/editor';
 import { initAnalytics, trackError } from './utils/analytics';
 import { theme } from './theme/theme';
 

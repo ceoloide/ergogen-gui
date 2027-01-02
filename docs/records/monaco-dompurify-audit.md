@@ -130,10 +130,10 @@ lists `'Monaco'` in the monospace font stack):
    initializes `loader.init()`, and calls `defineErgogenTheme(monaco)` before
    mounting React. Registers no language providers, hover providers, completion
    providers, or custom widgets.
-2. **[src/utils/monaco.ts](../../src/utils/monaco.ts):** Calls
+2. **[src/utils/monaco.ts](../../src/features/editor/monaco.ts):** Calls
    `monaco.editor.defineTheme('ergogen-theme', ...)` once. Touches no other
    Monaco API.
-3. **[src/molecules/ConfigEditor.tsx](../../src/molecules/ConfigEditor.tsx):**
+3. **[src/molecules/ConfigEditor.tsx](../../src/features/editor/ConfigEditor.tsx):**
    Mounts `<Editor language="yaml" theme="ergogen-theme" ... />` for the
    keyboard YAML configuration. In `onMount`, registers one editor action
    (`generate-config` bound to `Ctrl/Cmd+Enter`) and an `onDidBlurEditorText`

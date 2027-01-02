@@ -5,12 +5,12 @@ import {
   getConfigs,
   updateRealtimeConfigInput,
   useConfigs,
-} from '../features/configurations';
-import { generateNow } from '../features/generation';
-import { getInjections } from '../features/injections';
-import { showError } from '../notifications/notificationStore';
-import { trackEvent } from '../utils/analytics';
-import { reportRejection } from '../utils/reportRejection';
+} from '../configurations';
+import { generateNow } from '../generation';
+import { getInjections } from '../injections';
+import { showError } from '../../notifications/notificationStore';
+import { trackEvent } from '../../utils/analytics';
+import { reportRejection } from '../../utils/reportRejection';
 
 /**
  * Props for the ConfigEditor component.
