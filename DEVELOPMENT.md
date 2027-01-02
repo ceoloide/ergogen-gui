@@ -633,15 +633,15 @@ React. Show one with `notify` from
 close one with `setPanels` from `src/panels/panelStore.ts`, and read one with
 `usePanels((panels) => panels.showSettings)`, so that a component renders again
 only when that panel changes.
-`src/settings` holds the settings of the user, in a store outside React that
-`ergogen:settings` keeps. `src/settings/settingsRegistry.ts` defines each
-setting in one entry, with its default and the check of a stored value. Read and
-change one with `const [debug, setDebug] = useSetting('debug')`, or outside a
-component with `getSetting` and `setSetting` from
-`src/settings/settingsStore.ts`. Change `autorouting` only with `setAutorouting`
-from `src/hooks/workspaceActions.ts`, which also stops the router. To report a
-new setting to analytics, add it to `AppSettings` in
-`src/hooks/useAppLifecycle.ts`.
+`src/features/settings` holds the settings of the user, in a store outside React
+that `ergogen:settings` keeps, and `GenOption`, the switch for one of them.
+`src/features/settings/settingsRegistry.ts` defines each setting in one entry,
+with its default and the check of a stored value. Read and change one with
+`const [debug, setDebug] = useSetting('debug')`, or outside a component with
+`getSetting` and `setSetting`, all from `src/features/settings`. Change
+`autorouting` only with `setAutorouting` from `src/hooks/workspaceActions.ts`,
+which also stops the router. To report a new setting to analytics, add it to
+`AppSettings` in `src/hooks/useAppLifecycle.ts`.
 `src/configs` holds the saved configurations and the document in the editor,
 which can be a shared preview, in a store outside React that
 `ergogen:multi-config` keeps. `src/configs/configsReducer.ts` is a pure reducer
@@ -683,9 +683,9 @@ a repository in the page address. `src/App.tsx` calls it once, beside the page.
 [diagnostics page](docs/diagnostics.md) lists the codes and how to add one.
 
 The code moves from these folders into feature folders, one feature at a time.
-`src/features/sharing` is the first. Two more folders of `src` follow with later
-moves: `shared` for what several features use, and `app` for what puts the
-features together.
+`src/features/settings` and `src/features/sharing` are the first. Two more
+folders of `src` follow with later moves: `shared` for what several features
+use, and `app` for what puts the features together.
 `scripts/codemods/layout.mts` gives the new path of each file and the order of
 the features, and `node scripts/codemods/move-feature.mts <feature>` moves one.
 Production code outside a feature imports it only through its entry, such as
@@ -693,7 +693,7 @@ Production code outside a feature imports it only through its entry, such as
 test may import any file of a feature.
 
 ESLint enforces the layer order `types`, `theme`, `diagnostics`, `storage`,
-`utils`, `workers`, `notifications`, `settings`, `panels`, `configs`,
+`utils`, `workers`, `notifications`, `features/settings`, `panels`, `configs`,
 `generation`, `routing`, `hooks`, `atoms`, `molecules`, `organisms`, and
 `pages`.
 `import/no-restricted-paths` checks that a folder in `src` imports only from the

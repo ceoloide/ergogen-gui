@@ -17,7 +17,7 @@ import {
   getSetting,
   resetSettings,
   setSetting,
-} from '../settings/settingsStore';
+} from '../features/settings/settingsStore';
 import * as analytics from '../utils/analytics';
 import type { RoutedEntry } from '../utils/autorouting';
 import {

@@ -7,7 +7,7 @@ import {
   resetConfigs,
 } from '../configs/configsStore';
 import { getNotifications, notify } from '../notifications/notificationStore';
-import { getSetting, setSetting } from '../settings/settingsStore';
+import { getSetting, setSetting } from '../features/settings/settingsStore';
 import * as analytics from '../utils/analytics';
 import * as workerFactory from '../workers/workerFactory';
 import * as generationAnalytics from './generationAnalytics';

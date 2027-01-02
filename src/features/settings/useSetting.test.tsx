@@ -1,5 +1,5 @@
 import { act, renderHook } from '@testing-library/react';
-import { DEFAULT_AUTOROUTING_SETTINGS } from '../utils/jlcpcbRules';
+import { DEFAULT_AUTOROUTING_SETTINGS } from '../../utils/jlcpcbRules';
 import { getSetting, setSetting } from './settingsStore';
 import { useSetting } from './useSetting';
 

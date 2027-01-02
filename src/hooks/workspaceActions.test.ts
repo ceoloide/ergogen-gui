@@ -17,7 +17,7 @@ import {
   getRouting,
   startAutoroute,
 } from '../routing/routingStore';
-import { getSetting } from '../settings/settingsStore';
+import { getSetting } from '../features/settings/settingsStore';
 import type { SavedConfig } from '../storage/configStorage';
 import * as analytics from '../utils/analytics';
 import { loadRoutedPcbs, saveRoutedPcbs } from '../utils/routedStorage';

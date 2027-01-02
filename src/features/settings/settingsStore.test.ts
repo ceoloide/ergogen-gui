@@ -1,4 +1,4 @@
-import { DEFAULT_AUTOROUTING_SETTINGS } from '../utils/jlcpcbRules';
+import { DEFAULT_AUTOROUTING_SETTINGS } from '../../utils/jlcpcbRules';
 import { SETTINGS, type SettingKey } from './settingsRegistry';
 import { getSetting, resetSettings, setSetting } from './settingsStore';
 

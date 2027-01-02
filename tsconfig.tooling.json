@@ -10,6 +10,7 @@
     "esModuleInterop": true,
     "skipLibCheck": true,
     "noEmit": true,
+    "jsx": "react-jsx",
     "allowImportingTsExtensions": true,
     "erasableSyntaxOnly": true,
     "types": ["node", "vite/client", "vitest/globals"]

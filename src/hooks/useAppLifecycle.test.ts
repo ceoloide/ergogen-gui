@@ -5,7 +5,7 @@ import { getConfigs } from '../configs/configsStore';
 import { getNotifications } from '../notifications/notificationStore';
 import { setPanels } from '../panels/panelStore';
 import { startAutoroute } from '../routing/routingStore';
-import { setSetting } from '../settings/settingsStore';
+import { setSetting } from '../features/settings/settingsStore';
 import * as analytics from '../utils/analytics';
 import { DEFAULT_AUTOROUTING_SETTINGS } from '../utils/jlcpcbRules';
 import * as autorouterModule from '../workers/autorouter';

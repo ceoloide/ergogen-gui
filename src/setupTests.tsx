@@ -83,7 +83,7 @@ afterEach(async () => {
   disconnectRouting();
   const { disconnectGeneration } = await import('./generation/generationStore');
   disconnectGeneration();
-  const { resetSettings } = await import('./settings/settingsStore');
+  const { resetSettings } = await import('./features/settings/settingsStore');
   resetSettings();
   const { resetConfigs } = await import('./configs/configsStore');
   resetConfigs();
