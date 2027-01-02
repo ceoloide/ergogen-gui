@@ -2,9 +2,9 @@
 import {
   getNotifications,
   resetNotifications,
-} from '../notifications/notificationStore';
-import type { SavedConfig } from '../storage/configStorage';
-import * as analytics from '../utils/analytics';
+} from '../../notifications/notificationStore';
+import type { SavedConfig } from './configStorage';
+import * as analytics from '../../utils/analytics';
 import {
   dispatchConfigs,
   getConfigs,

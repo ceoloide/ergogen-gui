@@ -5,7 +5,7 @@ import {
   createFakeAutorouter,
   routed,
 } from '../../tests/fakeAutorouter';
-import { getConfigs } from '../configs/configsStore';
+import { getConfigs } from '../features/configurations/configsStore';
 import * as generationAnalytics from '../generation/generationAnalytics';
 import { getGeneration, setGenerating } from '../generation/generationStore';
 import {
@@ -18,7 +18,7 @@ import {
   startAutoroute,
 } from '../routing/routingStore';
 import { getSetting } from '../features/settings/settingsStore';
-import type { SavedConfig } from '../storage/configStorage';
+import type { SavedConfig } from '../features/configurations/configStorage';
 import * as analytics from '../utils/analytics';
 import { loadRoutedPcbs, saveRoutedPcbs } from '../utils/routedStorage';
 import {

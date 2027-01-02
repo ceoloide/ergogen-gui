@@ -2,7 +2,7 @@ import DownloadRow from '../atoms/DownloadRow';
 import { Preview } from '../types/preview';
 import yaml from 'js-yaml';
 import styled from 'styled-components';
-import { useConfigs } from '../configs/useConfigs';
+import { useConfigs } from '../features/configurations';
 import { useGeneration } from '../generation/useGeneration';
 import type { RoutingState } from '../routing/routingReducer';
 import {

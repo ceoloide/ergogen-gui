@@ -7,7 +7,10 @@ import {
   OTHER_BOARD,
   routed,
 } from '../../tests/fakeAutorouter';
-import { dispatchConfigs, resetConfigs } from '../configs/configsStore';
+import {
+  dispatchConfigs,
+  resetConfigs,
+} from '../features/configurations/configsStore';
 import {
   dismiss,
   getNotifications,

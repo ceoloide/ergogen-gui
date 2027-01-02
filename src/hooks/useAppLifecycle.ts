@@ -1,6 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { pruneConfigBackups } from '../configs/configsStore';
-import { useConfigs } from '../configs/useConfigs';
+import { pruneConfigBackups, useConfigs } from '../features/configurations';
 import {
   connectGeneration,
   generateNow,

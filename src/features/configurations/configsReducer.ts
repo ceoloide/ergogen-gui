@@ -1,7 +1,4 @@
-import type {
-  MultiConfigContainer,
-  SavedConfig,
-} from '../storage/configStorage';
+import type { MultiConfigContainer, SavedConfig } from './configStorage';
 
 /** The saved configurations and the document in the editor. */
 interface Workspace {

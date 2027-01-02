@@ -7,8 +7,7 @@ import Injections from './molecules/Injections';
 import ResizablePanel from './molecules/ResizablePanel';
 import { Preview } from './types/preview';
 
-import { getConfigs } from './configs/configsStore';
-import { useLatestConfigInput } from './configs/useConfigs';
+import { getConfigs, useLatestConfigInput } from './features/configurations';
 import { isGenerating } from './generation/generationReducer';
 import { generateNow } from './generation/generationStore';
 import { useGeneration } from './generation/useGeneration';

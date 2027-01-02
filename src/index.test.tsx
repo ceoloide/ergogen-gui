@@ -31,7 +31,10 @@ vi.mock('./App', () => ({
   default: () => null,
 }));
 
-vi.mock('react-router-dom', () => ({
+vi.mock('react-router-dom', async (importOriginal) => ({
+  // The test setup loads the stores, and through the entry of the
+  // configurations feature also SideNavigation, which styles Link.
+  ...(await importOriginal<typeof import('react-router-dom')>()),
   BrowserRouter: ({ children }: { children: unknown }) => children,
 }));
 

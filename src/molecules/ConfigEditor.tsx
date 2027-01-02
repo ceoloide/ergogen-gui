@@ -1,8 +1,11 @@
 import { Editor, OnMount } from '@monaco-editor/react';
 import { useCallback, useEffect, useRef } from 'react';
 import debounce from 'lodash.debounce';
-import { getConfigs, updateRealtimeConfigInput } from '../configs/configsStore';
-import { useConfigs } from '../configs/useConfigs';
+import {
+  getConfigs,
+  updateRealtimeConfigInput,
+  useConfigs,
+} from '../features/configurations';
 import { generateNow } from '../generation/generationStore';
 import { getInjections } from '../hooks/injectionStore';
 import { showError } from '../notifications/notificationStore';
@@ -26,7 +29,7 @@ type Props = {
 /**
  * A component that provides a YAML editor for configuring Ergogen settings.
  * It uses the Monaco Editor for a rich editing experience and shows the document
- * of src/configs, which it changes through `setConfigInput`.
+ * of src/features/configurations, which it changes through `setConfigInput`.
  *
  * @param {Props} props - The props for the component.
  * @returns {JSX.Element} A container with the Monaco Editor instance.

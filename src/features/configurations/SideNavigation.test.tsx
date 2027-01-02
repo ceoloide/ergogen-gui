@@ -2,17 +2,17 @@ import { assert } from 'vitest';
 import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
 import SideNavigation from './SideNavigation';
-import { dispatchConfigs, getConfigs } from '../configs/configsStore';
+import { dispatchConfigs, getConfigs } from './configsStore';
 import {
   deleteConfig,
   duplicateConfig,
   selectConfig,
-} from '../hooks/workspaceActions';
-import { getPanels } from '../panels/panelStore';
-import { saveStoredConfigs, type SavedConfig } from '../storage/configStorage';
-import guiPkg from '../../package.json';
-import { GUI_VERSION } from '../utils/guiVersion';
-import { getSemverFromErgogenVersion } from '../utils/version';
+} from '../../hooks/workspaceActions';
+import { getPanels } from '../../panels/panelStore';
+import { saveStoredConfigs, type SavedConfig } from './configStorage';
+import guiPkg from '../../../package.json';
+import { GUI_VERSION } from '../../utils/guiVersion';
+import { getSemverFromErgogenVersion } from '../../utils/version';
 
 const mockNavigate = vi.fn();
 vi.mock('react-router-dom', () => ({

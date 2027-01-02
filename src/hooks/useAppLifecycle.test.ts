@@ -1,7 +1,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import type { Mock, MockInstance } from 'vitest';
 import { BOARD, createFakeAutorouter } from '../../tests/fakeAutorouter';
-import { getConfigs } from '../configs/configsStore';
+import { getConfigs } from '../features/configurations/configsStore';
 import { getNotifications } from '../notifications/notificationStore';
 import { setPanels } from '../panels/panelStore';
 import { startAutoroute } from '../routing/routingStore';

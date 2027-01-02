@@ -75,7 +75,7 @@ vi.mock('./organisms/Banners', () => {
 });
 
 // Mock SideNavigation component
-vi.mock('./molecules/SideNavigation', () => {
+vi.mock('./features/configurations/SideNavigation', () => {
   const MockSideNavigation = () => <div data-testid="mock-side-navigation" />;
   MockSideNavigation.displayName = 'MockSideNavigation';
   return {

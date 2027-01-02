@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { getConfigs } from '../configs/configsStore';
+import { getConfigs } from '../features/configurations/configsStore';
 import EmptyYAML from '../examples/empty_yaml';
 import { isGenerating } from '../generation/generationReducer';
 import * as generationStore from '../generation/generationStore';

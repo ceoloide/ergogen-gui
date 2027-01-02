@@ -1,9 +1,9 @@
-import { notify } from '../notifications/notificationStore';
+import { notify } from '../../notifications/notificationStore';
 import {
   valueOrThrow,
   type StorageError,
   type StorageResult,
-} from '../storage/browserStorage';
+} from '../../storage/browserStorage';
 import {
   migrateConfigStorage,
   readStoredConfigs,
@@ -11,12 +11,9 @@ import {
   saveStoredConfigs,
   writeMigratedConfigs,
   type SavedConfig,
-} from '../storage/configStorage';
-import {
-  pruneDeletedConfigs,
-  saveDeletedConfig,
-} from '../storage/deletedConfigs';
-import { trackError, trackEvent } from '../utils/analytics';
+} from './configStorage';
+import { pruneDeletedConfigs, saveDeletedConfig } from './deletedConfigs';
+import { trackError, trackEvent } from '../../utils/analytics';
 import {
   configsReducer,
   hydrateConfigs,

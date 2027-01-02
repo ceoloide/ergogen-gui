@@ -7,11 +7,11 @@ import {
   dispatchConfigs,
   getConfigs,
   resetConfigs,
-} from '../configs/configsStore';
+} from '../features/configurations/configsStore';
 import { disconnectGeneration } from '../generation/generationStore';
 import { resetInjections, setInjections } from '../hooks/injectionStore';
 import { setConfigInput } from '../hooks/workspaceActions';
-import { saveStoredConfigs } from '../storage/configStorage';
+import { saveStoredConfigs } from '../features/configurations/configStorage';
 import { trackEvent } from '../utils/analytics';
 
 vi.mock('../utils/analytics', async (importOriginal) => ({

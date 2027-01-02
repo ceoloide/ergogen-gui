@@ -1,5 +1,5 @@
-import type { ConfigsAction } from '../configs/configsReducer';
-import { dispatchConfigs, getConfigs } from '../configs/configsStore';
+import type { ConfigsAction } from '../features/configurations';
+import { dispatchConfigs, getConfigs } from '../features/configurations';
 import { resetLineage } from '../generation/generationAnalytics';
 import { clearGeneration } from '../generation/generationStore';
 import { notify } from '../notifications/notificationStore';

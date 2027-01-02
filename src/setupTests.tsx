@@ -85,7 +85,8 @@ afterEach(async () => {
   disconnectGeneration();
   const { resetSettings } = await import('./features/settings/settingsStore');
   resetSettings();
-  const { resetConfigs } = await import('./configs/configsStore');
+  const { resetConfigs } =
+    await import('./features/configurations/configsStore');
   resetConfigs();
   const { resetInjections } = await import('./hooks/injectionStore');
   resetInjections();

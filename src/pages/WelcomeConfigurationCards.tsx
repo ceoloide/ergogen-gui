@@ -1,5 +1,5 @@
 import { theme } from '../theme/theme';
-import { SavedConfig } from '../storage/configStorage';
+import { SavedConfig } from '../features/configurations';
 import { ConfigOption } from '../examples';
 import { assetUrl } from '../utils/assetUrl';
 import {

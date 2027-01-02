@@ -20,7 +20,7 @@ const LAYER_ORDER = [
   'notifications',
   'features/settings',
   'panels',
-  'configs',
+  'features/configurations',
   'generation',
   'routing',
   'hooks',
@@ -30,7 +30,21 @@ const LAYER_ORDER = [
   'pages',
 ];
 
-const LAYER_EXCEPTIONS = [];
+// Imports between folders that have moved to src/features and files that have
+// not moved yet (#339). Remove each entry when the later moves end the import.
+const LAYER_EXCEPTIONS = [
+  ...[
+    ['SideNavigation.styles.ts', 'src/atoms/Logo.tsx'],
+    ['SideNavigation.tsx', 'src/atoms/DevChip.tsx'],
+    ['SideNavigation.tsx', 'src/atoms/DiscordIcon.tsx'],
+    ['SideNavigation.tsx', 'src/molecules/GithubVersionButton.tsx'],
+    ['SideNavigation.test.tsx', 'src/hooks/workspaceActions.ts'],
+  ].map(([file, imports]) => [`src/features/configurations/${file}`, imports]),
+  ...['configStorage.ts', 'deletedConfigs.ts'].map((file) => [
+    'src/storage/browserStorage.test.ts',
+    `src/features/configurations/${file}`,
+  ]),
+].map(([file, imports]) => ({ file, imports, expires: '2027-03-31' }));
 
 // src/ moves into these folders one feature at a time. Until the last move,
 // these zones apply beside LAYER_ORDER. They do not check the order of the

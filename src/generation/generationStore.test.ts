@@ -5,7 +5,7 @@ import {
   dispatchConfigs,
   getConfigs,
   resetConfigs,
-} from '../configs/configsStore';
+} from '../features/configurations/configsStore';
 import { getNotifications, notify } from '../notifications/notificationStore';
 import { getSetting, setSetting } from '../features/settings/settingsStore';
 import * as analytics from '../utils/analytics';

@@ -3,11 +3,11 @@ import React from 'react';
 import { act, render, screen, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import Ergogen from './Ergogen';
-import { updateRealtimeConfigInput } from './configs/configsStore';
+import { updateRealtimeConfigInput } from './features/configurations/configsStore';
 import * as generationStore from './generation/generationStore';
 import { setInjections } from './hooks/injectionStore';
 import { getNotifications } from './notifications/notificationStore';
-import { saveStoredConfigs } from './storage/configStorage';
+import { saveStoredConfigs } from './features/configurations/configStorage';
 import { INJECTIONS_STORAGE_KEY } from './storage/keys';
 import { setPanels } from './panels/panelStore';
 import {
@@ -21,7 +21,10 @@ import { DEFAULT_AUTOROUTING_SETTINGS } from './utils/jlcpcbRules';
 import { BOARD, createFakeAutorouter } from '../tests/fakeAutorouter';
 import { showGeneration } from '../tests/fakeGeneration';
 
-vi.mock('react-router-dom', () => ({
+vi.mock('react-router-dom', async (importOriginal) => ({
+  // The stores load SideNavigation, which styles Link, through the entry of the
+  // configurations feature.
+  ...(await importOriginal<typeof import('react-router-dom')>()),
   useNavigate: () => vi.fn(),
   useLocation: () => ({ pathname: '/' }),
 }));

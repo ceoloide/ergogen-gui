@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import styled from 'styled-components';
-import Logo from '../atoms/Logo';
-import { theme } from '../theme/theme';
+import Logo from '../../atoms/Logo';
+import { theme } from '../../theme/theme';
 
 export const Overlay = styled.div<{ $isOpen: boolean; $isOpening: boolean }>`
   position: fixed;
