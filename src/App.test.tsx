@@ -2,7 +2,7 @@ import { assert, type Mock } from 'vitest';
 import React from 'react';
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import App, { type PwaState } from './App';
-import { getConfigFromHash } from './utils/share';
+import { getConfigFromHash } from './features/sharing/share';
 import { GUI_VERSION } from './utils/guiVersion';
 
 // Parse dynamic package versions for mock matching
@@ -99,9 +99,10 @@ vi.mock('./workers/workerFactory', () => ({
 }));
 
 // Mock getConfigFromHash
-vi.mock('./utils/share', async () => {
-  const originalModule =
-    await vi.importActual<typeof import('./utils/share')>('./utils/share');
+vi.mock('./features/sharing/share', async () => {
+  const originalModule = await vi.importActual<
+    typeof import('./features/sharing/share')
+  >('./features/sharing/share');
   return {
     ...originalModule,
     getConfigFromHash: vi.fn(),

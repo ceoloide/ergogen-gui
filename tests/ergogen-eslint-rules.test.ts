@@ -1,7 +1,9 @@
 // @vitest-environment node
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ESLint } from 'eslint';
+import { ESLint, type Linter } from 'eslint';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { defined } from './defined';
 
@@ -611,6 +613,63 @@ describe('custom Ergogen ESLint rules', () => {
     expect(badReExport).toContain('no-restricted-imports');
     expect(badScript).toContain('no-restricted-imports');
     expect(wrapper).not.toContain('no-restricted-imports');
+  });
+
+  it('keeps src/shared below src/features, and src/features below src/app', async () => {
+    // The rule skips an import that leads to no file, and src/shared and
+    // src/app have none yet. So lint a folder that has them, with the same zones.
+    const folders = ['shared', 'features', 'app', 'utils', 'molecules'];
+    const config: Linter.Config = await eslint.calculateConfigForFile(
+      join(root, 'src/utils/platform.ts')
+    );
+    const [, options] = config.rules?.['import/no-restricted-paths'] as [
+      number,
+      object,
+    ];
+    const copy = mkdtempSync(join(tmpdir(), 'ergogen-zones-'));
+    try {
+      for (const folder of folders) {
+        mkdirSync(join(copy, 'src', folder, 'part'), { recursive: true });
+        writeFileSync(join(copy, 'src', folder, 'part/index.ts'), '');
+      }
+      const copyEslint = new ESLint({
+        cwd: copy,
+        overrideConfigFile: true,
+        overrideConfig: {
+          files: ['**/*.ts'],
+          plugins: { import: defined(config.plugins?.import, 'the plugin') },
+          settings: config.settings ?? {},
+          rules: {
+            'import/no-restricted-paths': [
+              'error',
+              { ...options, basePath: copy },
+            ],
+          },
+        },
+      });
+
+      const rejected: string[] = [];
+      for (const importer of folders) {
+        for (const imported of folders) {
+          const [result] = await copyEslint.lintText(
+            `import '../../${imported}/part';\n`,
+            { filePath: join(copy, 'src', importer, 'part/index.ts') }
+          );
+          if (defined(result, 'a lint result').errorCount > 0) {
+            rejected.push(`${importer} -> ${imported}`);
+          }
+        }
+      }
+
+      expect(rejected).toEqual([
+        'shared -> features',
+        'shared -> app',
+        'features -> app',
+        'utils -> molecules',
+      ]);
+    } finally {
+      rmSync(copy, { recursive: true });
+    }
   });
 
   it('rejects unhandled promises and incomplete switches in src/', async () => {

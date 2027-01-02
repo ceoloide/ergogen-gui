@@ -31,7 +31,12 @@ import { useRouting } from './routing/useRouting';
 import { setPanels } from './panels/panelStore';
 import { usePanels } from './panels/usePanels';
 import { useSetting } from './settings/useSetting';
-import { getConfigFromHash, type ShareableConfig } from './utils/share';
+import {
+  getConfigFromHash,
+  type ShareableConfig,
+  ShareVersionCompatibilityDialog,
+  type VersionCompatibilityReport,
+} from './features/sharing';
 import ConflictResolutionDialog from './molecules/ConflictResolutionDialog';
 import { useInjectionConflictResolution } from './hooks/useInjectionConflictResolution';
 import BulkDownloadDialog from './molecules/BulkDownloadDialog';
@@ -48,9 +53,6 @@ import {
   getFullErgogenVersion,
   getErgogenVersionInfo,
 } from './utils/version';
-import ShareVersionCompatibilityDialog, {
-  VersionCompatibilityReport,
-} from './molecules/ShareVersionCompatibilityDialog';
 
 // Module-level variable to persist hash result across React StrictMode remounts
 // React StrictMode in dev mode intentionally remounts components, which resets refs

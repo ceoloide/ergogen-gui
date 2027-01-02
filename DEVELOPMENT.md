@@ -463,10 +463,10 @@ Ergogen worker in different ways
 ### Mutation testing
 
 `pnpm test:mutation` runs Stryker with `stryker.config.json`. Stryker changes
-`share.ts`, `zip.ts`, `injections.ts`, and `configAnalyzer.ts` in `src/utils/`
-in small ways, one change at a time, and runs the unit tests that import the
-changed file, directly or through other modules. Stryker calls each change a
-mutant. A mutant that makes a test
+`src/features/sharing/share.ts`, and `zip.ts`, `injections.ts`, and
+`configAnalyzer.ts` in `src/utils/`, in small ways, one change at a time, and
+runs the unit tests that import the changed file, directly or through other
+modules. Stryker calls each change a mutant. A mutant that makes a test
 fail or time out is detected. A mutant that passes every test, or that no test
 runs, is undetected. The score is the percentage of detected mutants. Stryker
 copies the project to `reports/stryker-tmp/` and deletes the copy after a run
@@ -680,6 +680,16 @@ a repository in the page address. `src/App.tsx` calls it once, beside the page.
 `src/diagnostics` gives each error that the app reports a code. The
 [diagnostics page](docs/diagnostics.md) lists the codes and how to add one.
 
+The code moves from these folders into feature folders, one feature at a time.
+`src/features/sharing` is the first. Two more folders of `src` follow with later
+moves: `shared` for what several features use, and `app` for what puts the
+features together.
+`scripts/codemods/layout.mts` gives the new path of each file and the order of
+the features, and `node scripts/codemods/move-feature.mts <feature>` moves one.
+Production code outside a feature imports it only through its entry, such as
+`src/features/sharing/index.ts`, which names each export that other code uses. A
+test may import any file of a feature.
+
 ESLint enforces the layer order `types`, `theme`, `diagnostics`, `storage`,
 `utils`, `workers`, `notifications`, `settings`, `panels`, `configs`,
 `generation`, `routing`, `hooks`, `atoms`, `molecules`, `organisms`, and
@@ -689,6 +699,9 @@ folders before it. When code in two layers needs the same thing, move it to the
 earlier layer, such as a shared type to `src/types`. `LAYER_EXCEPTIONS` in
 `eslint.config.mjs` lists each import that still breaks the order, with one
 file, one import, and an expiry date. After that date, the import fails lint.
+The same rule keeps the order `shared`, `features`, and `app`. It does not check
+the order of the features or the import through an entry, which the codemod takes
+care of.
 `import/no-cycle` rejects import cycles in `src`. It skips `import type`
 declarations, because the build removes them.
 
@@ -1015,8 +1028,9 @@ share links with these rules:
 
 ## Sharing
 
-`src/utils/share.ts` encodes `{ config, injections?, guiVersion, ergogenVersion }`
-into the URL hash with `lz-string`.
+`src/features/sharing/share.ts` encodes
+`{ config, injections?, guiVersion, ergogenVersion }` into the URL hash with
+`lz-string`.
 [Share links in README.md](README.md#share-links) states the public contract.
 The share dialog runs a temporary worker in debug mode and offers only the
 footprints, templates, and outlines that the canonical PCB or outline output

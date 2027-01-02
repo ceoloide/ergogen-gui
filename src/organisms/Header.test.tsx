@@ -18,7 +18,7 @@ vi.mock('../utils/zip', () => ({
 }));
 
 const mockCreateShareableUri = vi.fn().mockReturnValue('https://share.link');
-vi.mock('../utils/share', () => ({
+vi.mock('../features/sharing/share', () => ({
   createShareableUri: (...args: any[]) => mockCreateShareableUri(...args),
 }));
 

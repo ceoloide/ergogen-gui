@@ -24,7 +24,7 @@ import UpdateChip from '../atoms/UpdateChip';
 import { createZip } from '../utils/zip';
 import { trackEvent } from '../utils/analytics';
 import { reportRejection } from '../utils/reportRejection';
-import ShareDialog from '../molecules/ShareDialog';
+import { ShareDialog } from '../features/sharing';
 import {
   AccentIconButton,
   ActiveConfigNameSection,

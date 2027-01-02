@@ -3,7 +3,7 @@
   "testRunner": "vitest",
   "plugins": ["@stryker-mutator/vitest-runner"],
   "mutate": [
-    "src/utils/share.ts",
+    "src/features/sharing/share.ts",
     "src/utils/zip.ts",
     "src/utils/injections.ts",
     "src/utils/configAnalyzer.ts"

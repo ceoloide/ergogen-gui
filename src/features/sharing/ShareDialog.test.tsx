@@ -2,12 +2,11 @@ import type { Mock } from 'vitest';
 import React from 'react';
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import ShareDialog from './ShareDialog';
-import { createShareableUri } from '../utils/share';
-import { createErgogenWorker } from '../workers/workerFactory';
+import { createShareableUri } from './share';
+import { createErgogenWorker } from '../../workers/workerFactory';
 
-vi.mock('../utils/share', async () => {
-  const original =
-    await vi.importActual<typeof import('../utils/share')>('../utils/share');
+vi.mock('./share', async () => {
+  const original = await vi.importActual<typeof import('./share')>('./share');
   return {
     ...original,
     createShareableUri: vi.fn(),
@@ -15,12 +14,12 @@ vi.mock('../utils/share', async () => {
 });
 
 // Mock the worker factory
-vi.mock('../workers/workerFactory', () => ({
+vi.mock('../../workers/workerFactory', () => ({
   createErgogenWorker: vi.fn(),
 }));
 
-import { trackError, trackEvent } from '../utils/analytics';
-vi.mock('../utils/analytics', () => ({
+import { trackError, trackEvent } from '../../utils/analytics';
+vi.mock('../../utils/analytics', () => ({
   trackEvent: vi.fn(),
   trackError: vi.fn(),
 }));

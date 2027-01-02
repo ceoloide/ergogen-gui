@@ -145,17 +145,17 @@ with [`CONFIG_INVALID`](#config_invalid).
 
 ## `SHARE_LINK_INVALID`
 
-`src/App.tsx` reports this code when `getConfigFromHash` in `src/utils/share.ts`
-fails, on load and on a `hashchange` event. `decodeConfig` logs a line that
-starts with `[Share]` before the block, with the step that failed.
+`src/App.tsx` reports this code when `getConfigFromHash` in
+`src/features/sharing/share.ts` fails, on load and on a `hashchange` event.
+`decodeConfig` logs a line that starts with `[Share]` before the block, with the step that failed.
 
 To reproduce the error, open `/#not-a-share-link`. If a link that the app itself
 made fails, compare `encodeConfig` with `decodeConfig`.
 
 ## `SHARE_LINK_COPY_FAILED`
 
-`copyToClipboardWithFallback` in `src/molecules/ShareDialog.tsx` reports this
-code when `navigator.clipboard.writeText` and then `document.execCommand('copy')`
+`copyToClipboardWithFallback` in `src/features/sharing/ShareDialog.tsx` reports
+this code when `navigator.clipboard.writeText` and then `document.execCommand('copy')`
 both fail. The line `Failed to copy shareable URI to clipboard:` above the block
 holds the first failure. A page without HTTPS has no `navigator.clipboard`.
 

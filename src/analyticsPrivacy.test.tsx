@@ -3,7 +3,7 @@ import type { ComponentType } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 
 import type * as Analytics from './utils/analytics';
-import { encodeConfig } from './utils/share';
+import { encodeConfig } from './features/sharing/share';
 import {
   generate,
   InProcessErgogenWorker,
