@@ -22,7 +22,7 @@ import { setConfigInput } from './hooks/workspaceActions';
 import { showError } from './notifications/notificationStore';
 import { setPanels } from './panels/panelStore';
 import { usePanels } from './panels/usePanels';
-import { useRoutedResults } from './routing/useRouting';
+import { useRoutedResults } from './features/autorouting';
 import { useSetting } from './features/settings';
 import { previewKind, resolvePreview } from './utils/preview';
 import { isMacOS } from './utils/platform';

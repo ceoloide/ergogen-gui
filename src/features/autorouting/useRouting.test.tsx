@@ -3,8 +3,8 @@ import {
   BOARD,
   createFakeAutorouter,
   routed,
-} from '../../tests/fakeAutorouter';
-import { setSetting } from '../features/settings/settingsStore';
+} from '../../../tests/fakeAutorouter';
+import { setSetting } from '../settings/settingsStore';
 import { connectRouting, startAutoroute } from './routingStore';
 import { useRoutedResults, useRouting } from './useRouting';
 

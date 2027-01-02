@@ -19,11 +19,14 @@ import {
   connectRouting,
   getRouting,
   startAutoroute,
-} from '../routing/routingStore';
+} from '../features/autorouting/routingStore';
 import { getSetting } from '../features/settings/settingsStore';
 import type { SavedConfig } from '../features/configurations/configStorage';
 import * as analytics from '../utils/analytics';
-import { loadRoutedPcbs, saveRoutedPcbs } from '../utils/routedStorage';
+import {
+  loadRoutedPcbs,
+  saveRoutedPcbs,
+} from '../features/autorouting/routedStorage';
 import {
   createNewConfig,
   deleteConfig,

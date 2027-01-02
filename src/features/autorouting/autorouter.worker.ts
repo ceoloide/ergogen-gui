@@ -16,7 +16,7 @@ import {
   kicadPcbToDsn,
   mergeRuleOptions,
 } from '@ceoloide/ergogen-autorouter/kicad';
-import { buildRuleOptionsFromSettings } from '../utils/jlcpcbRules';
+import { buildRuleOptionsFromSettings } from '../../utils/jlcpcbRules';
 import type {
   AutorouterWorkerError,
   AutorouterWorkerRequest,

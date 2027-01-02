@@ -23,7 +23,7 @@ const LAYER_ORDER = [
   'features/configurations',
   'features/injections',
   'features/generation',
-  'routing',
+  'features/autorouting',
   'hooks',
   'atoms',
   'molecules',
@@ -55,9 +55,18 @@ const LAYER_EXCEPTIONS = [
     `src/features/${file}`,
   ]),
   ['src/workers/bulkExport.ts', 'src/features/generation/index.ts'],
+  ...[
+    ['bulkExport.ts', 'index.ts'],
+    ['bulkExport.test.ts', 'autorouting.ts'],
+    ['bulkExport.test.ts', 'autorouter.worker.types.ts'],
+    ['bulkExport.test.ts', 'autorouterWorkerFactory.ts'],
+  ].map(([file, imports]) => [
+    `src/workers/${file}`,
+    `src/features/autorouting/${imports}`,
+  ]),
   [
-    'src/workers/autorouter.worker.test.ts',
-    'src/features/generation/communityFootprints.ts',
+    'src/features/autorouting/AutoroutingSettingsPanel.tsx',
+    'src/atoms/SettingsLayout.tsx',
   ],
 ].map(([file, imports]) => ({ file, imports, expires: '2027-03-31' }));
 
@@ -435,7 +444,7 @@ export default tseslint.config(
     // users who never route a board never download it. Elsewhere, import
     // only its types, which the build erases.
     files: ['**/*.{ts,tsx,mts,cts}'],
-    ignores: ['src/workers/autorouter.worker.ts'],
+    ignores: ['src/features/autorouting/autorouter.worker.ts'],
     rules: {
       '@typescript-eslint/no-restricted-imports': [
         'error',
@@ -448,7 +457,7 @@ export default tseslint.config(
               ],
               allowTypeImports: true,
               message:
-                'Only src/workers/autorouter.worker.ts imports the autorouter. Use `import type` here, or route the board with createAutorouter from src/workers/autorouter.ts.',
+                'Only src/features/autorouting/autorouter.worker.ts imports the autorouter. Use `import type` here, or route the board with createAutorouter from src/features/autorouting/autorouter.ts.',
             },
           ],
         },

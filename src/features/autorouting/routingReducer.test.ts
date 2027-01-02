@@ -1,10 +1,10 @@
 // @vitest-environment node
 import type { RouteProgress } from '@ceoloide/ergogen-autorouter';
-import type { RoutedEntry } from '../utils/autorouting';
+import type { RoutedEntry } from './autorouting';
 import {
   DEFAULT_AUTOROUTING_SETTINGS,
   serializeAutoroutingSettings,
-} from '../utils/jlcpcbRules';
+} from '../../utils/jlcpcbRules';
 import {
   initialRoutingState,
   nextJob,

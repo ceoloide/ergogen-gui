@@ -40,7 +40,7 @@ import {
   selectConfig,
 } from './hooks/workspaceActions';
 import { showError } from './notifications/notificationStore';
-import { useRouting } from './routing/useRouting';
+import { useRouting } from './features/autorouting';
 import { setPanels } from './panels/panelStore';
 import { usePanels } from './panels/usePanels';
 import { useSetting } from './features/settings';

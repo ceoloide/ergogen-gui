@@ -14,7 +14,7 @@ import {
   connectRouting,
   getRouting,
   startAutoroute,
-} from './routing/routingStore';
+} from './features/autorouting/routingStore';
 import { getSetting, setSetting } from './features/settings/settingsStore';
 import { useHotkeys } from 'react-hotkeys-hook';
 import { DEFAULT_AUTOROUTING_SETTINGS } from './utils/jlcpcbRules';

@@ -1,5 +1,5 @@
 import { assert, vi } from 'vitest';
-import type { createAutorouter } from '../src/workers/autorouter';
+import type { createAutorouter } from '../src/features/autorouting/autorouter';
 
 type Autorouter = ReturnType<typeof createAutorouter>;
 type RouteOptions = Parameters<Autorouter['routePcb']>[1];

@@ -4,11 +4,11 @@ import {
   isAutoroutable,
   type RoutedEntry,
   type RoutingJob,
-} from '../utils/autorouting';
+} from './autorouting';
 import {
   serializeAutoroutingSettings,
   type AutoroutingSettings,
-} from '../utils/jlcpcbRules';
+} from '../../utils/jlcpcbRules';
 
 /** The boards routed on demand, and the jobs that wait or route. */
 export interface RoutingState {

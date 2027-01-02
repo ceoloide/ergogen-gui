@@ -1,14 +1,17 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import { showGeneration } from '../../tests/fakeGeneration';
-import type { RoutedEntry, RoutingJob } from '../utils/autorouting';
+import type {
+  RoutedEntry,
+  RoutingJob,
+} from '../features/autorouting/autorouting';
 import {
   DEFAULT_AUTOROUTING_SETTINGS,
   serializeAutoroutingSettings,
 } from '../utils/jlcpcbRules';
 import { dispatchConfigs } from '../features/configurations/configsStore';
-import { initialRoutingState } from '../routing/routingReducer';
-import * as routingStore from '../routing/routingStore';
+import { initialRoutingState } from '../features/autorouting/routingReducer';
+import * as routingStore from '../features/autorouting/routingStore';
 import { setSetting } from '../features/settings/settingsStore';
 import type { Results } from '../types/results';
 

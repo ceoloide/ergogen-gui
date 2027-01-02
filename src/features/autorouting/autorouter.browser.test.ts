@@ -1,6 +1,6 @@
 import type { RouteProgress } from '@ceoloide/ergogen-autorouter';
 import { createAutorouter } from './autorouter';
-import { DEFAULT_AUTOROUTING_SETTINGS } from '../utils/jlcpcbRules';
+import { DEFAULT_AUTOROUTING_SETTINGS } from '../../utils/jlcpcbRules';
 
 const pad = (reference: string, x: number) => `
   (footprint "pad" (layer "F.Cu") (at ${x} 10)

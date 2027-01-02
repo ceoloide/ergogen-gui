@@ -4,21 +4,20 @@ import yaml from 'js-yaml';
 import styled from 'styled-components';
 import { useConfigs } from '../features/configurations';
 import { useGeneration } from '../features/generation';
-import type { RoutingState } from '../routing/routingReducer';
+import type { RoutingState } from '../features/autorouting';
 import {
   cancelAutoroute,
   deleteRoutedPcb,
   startAutoroute,
-} from '../routing/routingStore';
-import { useRoutedResults, useRouting } from '../routing/useRouting';
-import type { Settings } from '../features/settings';
-import { useSetting } from '../features/settings';
-import { theme } from '../theme/theme';
-import {
+  useRoutedResults,
+  useRouting,
   autorouteEligibility,
   routedFreshness,
   type RoutingJob,
-} from '../utils/autorouting';
+} from '../features/autorouting';
+import type { Settings } from '../features/settings';
+import { useSetting } from '../features/settings';
+import { theme } from '../theme/theme';
 import { serializeAutoroutingSettings } from '../utils/jlcpcbRules';
 
 const Title = styled.h3`

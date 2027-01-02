@@ -8,8 +8,8 @@
  */
 
 import type { RouteProgress } from '@ceoloide/ergogen-autorouter';
-import type { DiagnosticCode } from '../diagnostics/catalog';
-import type { AutoroutingSettings } from '../utils/jlcpcbRules';
+import type { DiagnosticCode } from '../../diagnostics/catalog';
+import type { AutoroutingSettings } from '../../utils/jlcpcbRules';
 import type {
   AutorouterWorkerError,
   AutorouterWorkerRequest,
