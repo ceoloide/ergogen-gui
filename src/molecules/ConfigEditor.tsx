@@ -7,7 +7,7 @@ import {
   useConfigs,
 } from '../features/configurations';
 import { generateNow } from '../generation/generationStore';
-import { getInjections } from '../hooks/injectionStore';
+import { getInjections } from '../features/injections';
 import { showError } from '../notifications/notificationStore';
 import { trackEvent } from '../utils/analytics';
 import { reportRejection } from '../utils/reportRejection';

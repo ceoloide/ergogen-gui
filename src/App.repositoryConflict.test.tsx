@@ -7,7 +7,7 @@ import {
 } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import App from './App';
-import { setInjections } from './hooks/injectionStore';
+import { setInjections } from './features/injections/injectionStore';
 import { fetchConfigFromUrl } from './utils/github';
 
 vi.mock('react-router-dom', async (importOriginal) => importOriginal());

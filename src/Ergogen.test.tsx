@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event';
 import Ergogen from './Ergogen';
 import { updateRealtimeConfigInput } from './features/configurations/configsStore';
 import * as generationStore from './generation/generationStore';
-import { setInjections } from './hooks/injectionStore';
+import { setInjections } from './features/injections/injectionStore';
 import { getNotifications } from './notifications/notificationStore';
 import { saveStoredConfigs } from './features/configurations/configStorage';
 import { INJECTIONS_STORAGE_KEY } from './storage/keys';
@@ -39,7 +39,7 @@ vi.mock('./molecules/ConfigEditor', () => {
   MockConfigEditor.displayName = 'MockConfigEditor';
   return { default: MockConfigEditor };
 });
-vi.mock('./molecules/InjectionEditor', () => {
+vi.mock('./features/injections/InjectionEditor', () => {
   const MockInjectionEditor = () => <div data-testid="mock-injection-editor" />;
   MockInjectionEditor.displayName = 'MockInjectionEditor';
   return { default: MockInjectionEditor };
@@ -89,7 +89,7 @@ vi.mock('./molecules/Downloads', () => {
   MockDownloads.displayName = 'MockDownloads';
   return { default: MockDownloads };
 });
-vi.mock('./molecules/Injections', () => {
+vi.mock('./features/injections/Injections', () => {
   const MockInjections = ({ setInjectionToEdit }: any) => (
     <div data-testid="mock-injections">
       <button

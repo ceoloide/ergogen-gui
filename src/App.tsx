@@ -19,9 +19,12 @@ import {
   getInjections,
   loadInjections,
   setInjections,
-} from './hooks/injectionStore';
+  useInjections,
+  ConflictResolutionDialog,
+  useInjectionConflictResolution,
+  saveStoredInjections,
+} from './features/injections';
 import { useAppLifecycle } from './hooks/useAppLifecycle';
-import { useInjections } from './hooks/useInjections';
 import {
   usePwaInstallPrompt,
   type PwaState,
@@ -45,12 +48,9 @@ import {
   ShareVersionCompatibilityDialog,
   type VersionCompatibilityReport,
 } from './features/sharing';
-import ConflictResolutionDialog from './molecules/ConflictResolutionDialog';
-import { useInjectionConflictResolution } from './hooks/useInjectionConflictResolution';
 import BulkDownloadDialog from './molecules/BulkDownloadDialog';
 import { trackError, trackEvent } from './utils/analytics';
 import { reportRejection } from './utils/reportRejection';
-import { saveStoredInjections } from './storage/injectionStorage';
 import { installedEngineVersion } from './utils/engineRequirements';
 import { GUI_VERSION } from './utils/guiVersion';
 import {

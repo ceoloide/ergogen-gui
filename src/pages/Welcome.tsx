@@ -2,7 +2,12 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { pruneConfigBackups, useConfigs } from '../features/configurations';
 import { generateNow, setGenerating } from '../generation/generationStore';
-import { getInjections, setInjections } from '../hooks/injectionStore';
+import {
+  getInjections,
+  setInjections,
+  ConflictResolutionDialog,
+  useInjectionConflictResolution,
+} from '../features/injections';
 import { dismiss, showError } from '../notifications/notificationStore';
 import { ConfigOption } from '../examples';
 import {
@@ -16,10 +21,8 @@ import { ConflictResolutionStrategy } from '../utils/injections';
 import { loadLocalFile } from '../utils/localFiles';
 import { mapSeparateToInjectionsArray } from '../utils/ergogenBundleLoader';
 import Button from '../atoms/Button';
-import ConflictResolutionDialog from '../molecules/ConflictResolutionDialog';
 import { trackError, trackEvent, classifyFileType } from '../utils/analytics';
 import { reportRejection } from '../utils/reportRejection';
-import { useInjectionConflictResolution } from '../hooks/useInjectionConflictResolution';
 import WelcomeConfigurationCards from './WelcomeConfigurationCards';
 import WelcomeRepositoryOption from './WelcomeRepositoryOption';
 import {

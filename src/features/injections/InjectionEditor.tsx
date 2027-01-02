@@ -1,7 +1,7 @@
 import { Editor } from '@monaco-editor/react';
 import styled from 'styled-components';
-import { Injection } from '../atoms/InjectionRow';
-import { injectionFileExtension } from '../utils/svgOutline';
+import { Injection } from './InjectionRow';
+import { injectionFileExtension } from '../../utils/svgOutline';
 
 /**
  * Defines the options for the Monaco Editor instance.

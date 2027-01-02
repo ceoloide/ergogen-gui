@@ -21,6 +21,7 @@ const LAYER_ORDER = [
   'features/settings',
   'panels',
   'features/configurations',
+  'features/injections',
   'generation',
   'routing',
   'hooks',
@@ -40,9 +41,18 @@ const LAYER_EXCEPTIONS = [
     ['SideNavigation.tsx', 'src/molecules/GithubVersionButton.tsx'],
     ['SideNavigation.test.tsx', 'src/hooks/workspaceActions.ts'],
   ].map(([file, imports]) => [`src/features/configurations/${file}`, imports]),
-  ...['configStorage.ts', 'deletedConfigs.ts'].map((file) => [
+  ...[
+    ['ConflictResolutionDialog.tsx', 'src/atoms/Button.tsx'],
+    ['Injections.tsx', 'src/atoms/GrowButton.tsx'],
+    ['Injections.tsx', 'src/atoms/Title.tsx'],
+  ].map(([file, imports]) => [`src/features/injections/${file}`, imports]),
+  ...[
+    'configurations/configStorage.ts',
+    'configurations/deletedConfigs.ts',
+    'injections/injectionStorage.ts',
+  ].map((file) => [
     'src/storage/browserStorage.test.ts',
-    `src/features/configurations/${file}`,
+    `src/features/${file}`,
   ]),
 ].map(([file, imports]) => ({ file, imports, expires: '2027-03-31' }));
 
