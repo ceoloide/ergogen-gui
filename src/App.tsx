@@ -3,7 +3,7 @@ import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import styled from 'styled-components';
 
 import Ergogen from './Ergogen';
-import Welcome from './pages/Welcome';
+import { Welcome } from './features/welcome';
 import Header from './organisms/Header';
 import LoadingBar from './atoms/LoadingBar';
 import Banners from './organisms/Banners';

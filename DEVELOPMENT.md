@@ -622,8 +622,8 @@ footprint pin update, follow these steps:
 
 ## Source layout
 
-UI components follow atomic design in `src/atoms`, `src/molecules`,
-`src/organisms`, and `src/pages`. State that several components share is in
+UI components follow atomic design in `src/atoms`, `src/molecules`, and
+`src/organisms`. State that several components share is in
 stores outside React, one folder for each, as described below. `src/storage`
 reads and writes `localStorage`, `src/utils` holds pure logic, and
 `src/theme/theme.ts` defines theme tokens.
@@ -701,7 +701,8 @@ ESLint enforces the layer order `types`, `theme`, `diagnostics`, `storage`,
 `features/configurations`, `features/injections`, `features/generation`,
 `features/autorouting`, `features/preview`, `features/offline`,
 `features/local-files`, `features/repository`, `features/downloads`,
-`features/editor`, `hooks`, `atoms`, `molecules`, `organisms`, and `pages`.
+`features/editor`, `features/welcome`, `hooks`, `atoms`, `molecules`, and
+`organisms`.
 `import/no-restricted-paths` checks that a folder in `src` imports only from the
 folders before it. When code in two layers needs the same thing, move it to the
 earlier layer, such as a shared type to `src/types`. `LAYER_EXCEPTIONS` in

@@ -13,7 +13,7 @@ import { fetchConfigFromUrl } from './features/repository/github';
 vi.mock('react-router-dom', async (importOriginal) => importOriginal());
 
 vi.mock('./Ergogen', () => ({ default: () => null }));
-vi.mock('./pages/Welcome', () => ({ default: () => null }));
+vi.mock('./features/welcome/Welcome', () => ({ default: () => null }));
 
 vi.mock('./features/repository/github', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./features/repository/github')>()),

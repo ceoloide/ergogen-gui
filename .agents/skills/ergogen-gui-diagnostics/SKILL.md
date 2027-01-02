@@ -165,7 +165,7 @@ To reproduce the error, block the clipboard permission of the site and make
 ## `REPOSITORY_LOAD_FAILED`
 
 `src/features/repository/useConfigLoader.ts` reports this code for a repository in the page
-address, and `src/pages/Welcome.tsx` for one that the user enters. The errors
+address, and `src/features/welcome/Welcome.tsx` for one that the user enters. The errors
 start in `src/features/repository/github.ts`, `src/features/repository/gitProvider.ts`,
 `src/features/repository/codeberg.ts`, `src/features/repository/forgejo.ts`, and
 `src/features/repository/repositoryUrl.ts`. First check the address, the rate limit, and the
@@ -176,7 +176,7 @@ requests as `e2e/utils/githubMocks.ts` does, so that the test uses no quota.
 
 ## `LOCAL_FILE_LOAD_FAILED`
 
-`src/pages/Welcome.tsx` reports this code when `loadLocalFile` in
+`src/features/welcome/Welcome.tsx` reports this code when `loadLocalFile` in
 `src/features/local-files/localFiles.ts` rejects, or when no dropped file has a supported
 extension. `src/features/local-files/ergogenBundleLoader.ts` reads archives and holds the size
 limits.

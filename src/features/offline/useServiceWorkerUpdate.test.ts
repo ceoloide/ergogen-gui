@@ -16,7 +16,7 @@ vi.mock('../../Ergogen', () => {
   };
 });
 
-vi.mock('../../pages/Welcome', () => {
+vi.mock('../welcome/Welcome', () => {
   const MockWelcome = () => null;
   MockWelcome.displayName = 'MockWelcome';
   return {
